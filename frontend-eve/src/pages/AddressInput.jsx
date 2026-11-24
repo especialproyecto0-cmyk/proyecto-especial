@@ -4,6 +4,7 @@ import { VIA_OPTIONS, OTHER, partsFromText, parseAddress, addressText, addressPr
 // Dirección por partes — la misma en Cargas → Manual, Editar desde la ficha
 // y la corrección del Pedagogo, para que todas queden igual:
 //   [Calle ▾] [45B] # [23] - [10]   + complemento   → "CALLE 45B #23-10, APTO 301"
+// La placa (después del -) es opcional: una esquina queda "CALLE 68 #72" (punto 70).
 // "Otra" deja escribir libre lo que no es calle/carrera (manzana, vereda…).
 //
 // value: el texto guardado; onChange(texto, problema): el texto ('' si está
@@ -83,8 +84,8 @@ function AddressInput({ value, onChange, label = 'Dirección', roomy = false }) 
             <input
               value={parts.n3}
               onChange={(e) => update({ n3: e.target.value.toUpperCase() })}
-              placeholder="10"
-              aria-label="Número de la placa"
+              placeholder="Si hay"
+              aria-label="Número de la placa (si hay)"
               className={`${input} w-0 min-w-0 flex-1`}
             />
           </div>

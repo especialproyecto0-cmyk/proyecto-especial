@@ -31,6 +31,14 @@ const NUMBERED = new RegExp(
 const NAMED = new RegExp(
   `^([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 ]*?)\\s*(?:#|NO\\.?|NRO\\.?)\\s*(${PIECE})\\s*(?:-|\\s)\\s*(${PLATE})(?![0-9])(.*)$`,
 );
+// Sin placa, una esquina: «CALLE 68 #72» (punto 70). Solo si no encaja con placa, y sin partir un número en dos
+// («CALLE 68» no es «CALLE 6 #8»). El () vacío es el lugar de la placa.
+const CORNER = new RegExp(
+  `^(${PIECE})(?![0-9])${SEP}(${PIECE})(?![0-9])()(.*)$`,
+);
+const NAMED_CORNER = new RegExp(
+  `^([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 ]*?)\\s*(?:#|NO\\.?|NRO\\.?)\\s*(${PIECE})(?![0-9])()(.*)$`,
+);
 
 const squeeze = (s: unknown) =>
   String(s ?? '')
@@ -64,13 +72,16 @@ export function parseAddress(raw: unknown): AddressParts | null {
     if (!m) continue;
     const rest = s.slice(m[0].length).trim();
     const parts =
-      rest.match(NUMBERED) ?? (NAMED_VIAS.has(via) ? rest.match(NAMED) : null);
+      rest.match(NUMBERED) ??
+      (NAMED_VIAS.has(via) ? rest.match(NAMED) : null) ??
+      rest.match(CORNER) ??
+      (NAMED_VIAS.has(via) ? rest.match(NAMED_CORNER) : null);
     if (!parts) return null;
     return {
       via,
       n1: normalizePiece(parts[1]),
       n2: normalizePiece(parts[2]),
-      n3: normalizePiece(parts[3]).replace(/\s/g, ''),
+      n3: normalizePiece(parts[3] ?? '').replace(/\s/g, ''),
       complement: cleanComplement(parts[4]),
     };
   }
@@ -78,7 +89,8 @@ export function parseAddress(raw: unknown): AddressParts | null {
 }
 
 export function formatAddress(p: AddressParts): string {
-  const base = `${p.via} ${p.n1} #${p.n2}-${p.n3}`;
+  // Sin placa: «CALLE 68 #72» (una esquina)
+  const base = `${p.via} ${p.n1} #${p.n2}${p.n3 ? `-${p.n3}` : ''}`;
   return p.complement ? `${base}, ${p.complement}` : base;
 }
 

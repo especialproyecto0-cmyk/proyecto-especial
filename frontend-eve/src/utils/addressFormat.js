@@ -36,6 +36,10 @@ const PLATE = String.raw`\d+(?:\s?[A-Z](?![A-Z0-9]))?`
 const SEP = String.raw`\s*-?\s*(?:#|NO\.?(?=\s*\d)|NRO\.?|NUM\.?|NUMERO|N(?=\s*\d))?\s*`
 const NUMBERED = new RegExp(`^(${PIECE})${SEP}(${PIECE})\\s*(?:-|\\s)\\s*(${PLATE})(?![0-9])(.*)$`)
 const NAMED = new RegExp(`^([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 ]*?)\\s*(?:#|NO\\.?|NRO\\.?)\\s*(${PIECE})\\s*(?:-|\\s)\\s*(${PLATE})(?![0-9])(.*)$`)
+// Sin placa, una esquina: «CALLE 68 #72» (punto 70). Solo si no encaja con placa, y sin partir un número en dos
+// («CALLE 68» no es «CALLE 6 #8»). El () vacío es el lugar de la placa.
+const CORNER = new RegExp(`^(${PIECE})(?![0-9])${SEP}(${PIECE})(?![0-9])()(.*)$`)
+const NAMED_CORNER = new RegExp(`^([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 ]*?)\\s*(?:#|NO\\.?|NRO\\.?)\\s*(${PIECE})(?![0-9])()(.*)$`)
 
 const squeeze = (s) =>
   String(s ?? '')
@@ -66,7 +70,9 @@ export function parseAddress(raw) {
     const m = s.match(pattern)
     if (!m) continue
     const rest = s.slice(m[0].length).trim()
-    const parts = rest.match(NUMBERED) ?? (NAMED_VIAS.has(via) ? rest.match(NAMED) : null)
+    const named = NAMED_VIAS.has(via)
+    const parts =
+      rest.match(NUMBERED) ?? (named ? rest.match(NAMED) : null) ?? rest.match(CORNER) ?? (named ? rest.match(NAMED_CORNER) : null)
     if (!parts) return null
     return {
       via,
@@ -79,8 +85,10 @@ export function parseAddress(raw) {
   return null
 }
 
+// Sin placa: «CALLE 68 #72» (una esquina)
 export function formatAddress({ via, n1, n2, n3, complement }) {
-  const base = `${via} ${normalizePiece(n1)} #${normalizePiece(n2)}-${normalizePlate(n3)}`
+  const plate = normalizePlate(n3)
+  const base = `${via} ${normalizePiece(n1)} #${normalizePiece(n2)}${plate ? `-${plate}` : ''}`
   const extra = cleanComplement(complement)
   return extra ? `${base}, ${extra}` : base
 }
@@ -107,11 +115,12 @@ export function addressProblem(parts) {
   const n2 = normalizePiece(parts.n2)
   const n3 = normalizePlate(parts.n3)
   if (!n1 && !n2 && !n3 && !squeeze(parts.complement)) return null
-  const missing = [!n1 && 'el N° de la vía', !n2 && 'el número después del #', !n3 && 'el número después del -'].filter(Boolean)
+  // La placa (después del -) es opcional: una esquina, «CALLE 68 #72» (punto 70)
+  const missing = [!n1 && 'el N° de la vía', !n2 && 'el número después del #'].filter(Boolean)
   if (missing.length) return `Falta ${missing.join(', ')}`
   if (!NAMED_VIAS.has(parts.via) && !PIECE_ONLY.test(n1)) return `«${n1}» no parece un N° de vía (ej. 45, 45B, 7A BIS, 12 SUR)`
   if (!PIECE_ONLY.test(n2)) return `«${n2}» no parece un número (ej. 23, 23A, 23 BIS)`
-  if (!PLATE_ONLY.test(n3)) return `«${n3}» no parece un número de placa (ej. 10, 10A)`
+  if (n3 && !PLATE_ONLY.test(n3)) return `«${n3}» no parece un número de placa (ej. 10, 10A)`
   return null
 }
 

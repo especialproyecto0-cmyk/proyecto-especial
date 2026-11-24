@@ -2718,6 +2718,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       §3, se puso al día).
     - Se puso al día `docs/plan-seguridad.md` (§4 y §5).
 
+70. **Dirección sin placa (una esquina: «Calle 68 # 72»)** — **Propuesta (24 nov 2026), por aprobar.** El usuario:
+    «cuando estoy digitando, no me deja poner una dirección con dos partes… ejemplo Calle 68 #72… me dice que tengo que
+    llenar el otro campo, verifícalo y confírmame».
+    - **Confirmado:** la regla del campo de dirección por partes (`frontend-eve/src/utils/addressFormat.js`,
+      `addressProblem`) pide siempre las tres partes; sin la placa dice «Falta el número después del -» y no deja
+      guardar. Lo usan digitar (digitador y coordinador), Cargas › Manual, editar desde la ficha y la corrección del
+      pedagogo. Visto en la pantalla (Cargas › Manual, sin guardar). Además: el servidor
+      (`backend-eve/src/shared/address-format.ts`) guarda «CL 68 # 72» tal como llega, sin el formato de siempre, y
+      una «CALLE 68 #72» ya guardada se abre para editar como «Otra (manzana, vereda…)».
+    - **Propuesta:** la placa opcional («CALLE 68 #72», con complemento «CALLE 68 #72, APTO 3»); el N° de la vía y el
+      número después del # siguen obligatorios; la tercera casilla dice «10 (si hay)»; la misma regla en el servidor
+      (Excel y lo que llega se pone en el formato) y al abrir una ya guardada; lo guardado no se toca; pruebas en las
+      dos reglas y en la QA que guarda.
+    - **Pregunta:** solo la placa opcional (recomendado) o también el número después del #.
+
 ## 10. Historial de entregas
 
 - **23 nov 2026** — Punto 68 (aligerar los informes, las 3 partes) y punto 69 (cómo trabajan las dos sesiones) subidos

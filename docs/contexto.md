@@ -1896,8 +1896,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (punto 69): `RolesGuard` lee el `@Roles` de la ruta y, si no hay, el del controlador
       (`reflector.getAllAndOverride`); prueba nueva en `roles.guard.spec.ts`. Hoy ningún controlador lo pone arriba:
       nada cambia para nadie. Servidor 1.195 pruebas; QA completa: la que mira 5.457 bien (0 fallaron), la que escribe
-      159 bien y 1 falla de reloj en `[adm2-pantallas]` (activar los dos pasos del Admin), repetida 3 bien. Espera
-      «súbelo a main».
+      159 bien y 1 falla de reloj en `[adm2-pantallas]` (activar los dos pasos del Admin), repetida 3 bien. **En main
+      (24 nov 2026)** con «súbelo a main».
     - **Área 2, permisos por rol (23 nov 2026, terminada)**: la misma sesión, con «sigue con el área 2»; sin agentes y
       todo en local (lo que escribe, sobre una copia que se borró). **Sin hallazgos.** Revisado: el guardia de roles
       (Super Admin solo en lo suyo; ayudante, auxiliar del Visor y encargado encerrados; coordinador sin «Mis Líderes»
@@ -2742,6 +2742,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Arreglo del guardia de roles (lee también el `@Roles` del controlador) y la auditoría del área 3
+  subidos a main, con «súbelo a main». Main no había cambiado. QA completa: la que mira 5.457 bien (0 fallaron), la
+  que escribe 159 bien y 1 de reloj repetida bien. Revisión rápida de seguridad: sin hallazgos. Chequeo de escala con
+  la base grande: 1 falla, «No encontrados» en el celular (10–11 s), **igual con el código de main sin el cambio** en
+  la base grande de esta sesión (ahí ese informe baja 1,4 MB; en la medición del punto 68, 140–160 KB): no viene del
+  guardia; queda para la sesión de los informes revisar por qué en esta base trae tanto. Los 7 avisos: Consolidado,
+  Cumpleaños y No encontrados en computador y celular, Gráficas en el celular y Configuración.
 - **24 nov 2026** — Auditoría de seguridad, área 3 (entrada y sesiones) terminada en la rama: 3 confirmados (n.º 15,
   medio, el código de seguridad se puede adivinar probando en las rutas de borrar; n.º 16 y 17, bajos), cada uno con
   su propuesta. Arreglo del guardia de roles en la rama, con la QA completa (punto 53).

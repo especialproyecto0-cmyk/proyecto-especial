@@ -10,6 +10,7 @@ import { PlatformIcon } from './platform-icon.entity.js';
 import { ALL_ENTITIES, schemaFor } from './entities.js';
 import { tenantStorage, type TenantStore } from './tenant-context.js';
 import { keepCampaignNumbersAhead } from './campaign-numbers.js';
+import { guardCampaignUsernames } from './username-owners.js';
 import { ensureSearchIndex } from '../people/person-search.js';
 
 // Conexiones por campaña: cada una abre su propio grupo de conexiones con
@@ -66,6 +67,8 @@ export class TenancyService implements OnApplicationShutdown {
   private readonly logger = new Logger('Campañas');
   private readonly storage = tenantStorage;
   private readonly sources = new Map<number, Promise<DataSource>>();
+  // El primer intento de armar el índice de búsqueda de cada campaña (nunca falla: si no puede, reintenta solo)
+  private readonly searchIndexes = new Map<number, Promise<void>>();
   private campaigns: Campaign[] = [];
   private refreshedAt = 0;
   private missRefresh: Promise<boolean> | null = null;
@@ -285,9 +288,22 @@ export class TenancyService implements OnApplicationShutdown {
       extra: { ...base.extra, max: TENANT_POOL_MAX, options: `-c search_path=${schema},public` },
     } as PostgresConnectionOptions);
     await ds.initialize();
+    // Sus usuarios quedan apartados para ella y la base no deja guardar uno de otra campaña (hallazgo n.º 8)
+    const { conflicts } = await guardCampaignUsernames(this.main, campaignId, schema);
+    if (conflicts > 0)
+      this.logger.warn(
+        `Campaña ${campaignId}: ${conflicts} usuario(s) de sus cuentas ya eran de otra campaña desde antes; cámbiales el usuario en Credenciales`,
+      );
     // En segundo plano: mientras tanto, la búsqueda va como siempre
-    void ensureSearchIndex(this.main, campaignId, schema);
+    this.searchIndexes.set(campaignId, ensureSearchIndex(this.main, campaignId, schema));
     return ds;
+  }
+
+  // Cuando terminó el primer intento de armar el índice de búsqueda de una campaña recién abierta. Restaurar una
+  // campaña borrada lo espera antes de vaciar sus tablas: si no, los dos se bloquean entre sí y Postgres cancela uno
+  // (la restauración, o el índice).
+  searchIndexSettled(campaignId: number): Promise<void> {
+    return this.searchIndexes.get(campaignId) ?? Promise.resolve();
   }
 
   // Abre (y sincroniza) la conexión de todas las campañas — al arrancar, para
@@ -370,15 +386,19 @@ export class TenancyService implements OnApplicationShutdown {
   }
 
   // Usuarios ya tomados FUERA de la tabla de usuarios de la campaña activa: el
-  // Super Admin, los de las otras campañas y los de las cuentas eliminadas de
-  // TODAS (punto 49: ese usuario no se le da a nadie más, por si la cuenta
-  // vuelve) — para que al generar "juan.perez" no choque con ninguno.
+  // Super Admin, los apartados para otras campañas (sus cuentas, sus cuentas
+  // eliminadas y las de campañas borradas; ver username-owners.ts, hallazgo n.º 8)
+  // y las cuentas eliminadas de esta (punto 49: ese usuario no se le da a nadie
+  // más, por si la cuenta vuelve) — para que al generar "juan.perez" no choque.
   private takenElsewhereSql(where: string): string {
     const current = this.currentCampaignId();
+    const and = where.replace(/^ WHERE /, ' AND ');
     return [
       `SELECT username FROM public.platform_admins${where}`,
-      ...this.campaigns.filter((c) => c.id !== current).map((c) => `SELECT username FROM "${schemaFor(c.id)}".users${where}`),
-      ...this.campaigns.map((c) => `SELECT username FROM "${schemaFor(c.id)}".removed_users${where}`),
+      current === undefined
+        ? `SELECT username FROM public.username_owners${where}`
+        : `SELECT username FROM public.username_owners WHERE "campaignId" <> ${Number(current)}${and}`,
+      ...(current === undefined ? [] : [`SELECT username FROM "${schemaFor(current)}".removed_users${where}`]),
     ].join(' UNION ALL ');
   }
 

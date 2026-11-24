@@ -11,7 +11,7 @@ import { campaignForUser } from '../auth/auth.service.js';
 import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
 import { BackupBefore } from '../backups/backup-before.interceptor.js';
 import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
-import { ACCESS_UNTIL, BULK_GENERATE, BULK_RESET, BULK_STAFF, CREATE_ACCOUNT, REACTIVATE, REMOVE_ACCOUNT, RESET_ONE, staffCreated, SUSPEND, UNLOCK } from '../sensitive-log/sensitive-specs.js';
+import { ACCESS_UNTIL, BULK_GENERATE, BULK_RESET, BULK_STAFF, REACTIVATE, REMOVE_ACCOUNT, RESET_ONE, staffCreated, SUSPEND, UNLOCK } from '../sensitive-log/sensitive-specs.js';
 
 @Controller('users')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -29,12 +29,8 @@ export class UsersController {
     return this.usersService.findAll();
   }
 
-  @Post()
-  @Roles('admin')
-  @Sensitive(CREATE_ACCOUNT)
-  create(@Body() data: any) {
-    return this.usersService.create(data);
-  }
+  // (POST /users, crear una cuenta con cualquier usuario, se quitó: ninguna pantalla la usaba y no revisaba que el
+  // usuario no fuera de otra campaña; hallazgo n.º 8. Las cuentas se crean desde Credenciales y cada pantalla de equipo.)
 
   // POST /users/bulk-generate   body: { candidates: [{ personCedula, role }, ...] }
   @Post('bulk-generate')

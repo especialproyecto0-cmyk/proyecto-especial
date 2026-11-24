@@ -18,6 +18,7 @@ import { MovementsService } from '../movements/movements.service.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { keepCampaignNumbersAhead } from '../tenancy/campaign-numbers.js';
 import { dropForeignPhotos } from './foreign-photos.js';
+import { PLATFORM_OWNER } from '../tenancy/username-owners.js';
 import { Campaign } from '../tenancy/campaign.entity.js';
 import { deleteCampaignPhotos } from '../shared/campaign-photos.js';
 import { createS3Client, s3Settings } from '../storage/s3-settings.js';
@@ -702,7 +703,11 @@ export class BackupsService
     }
     if (created.length > 0) {
       await this.tenancy.refreshCampaigns();
-      for (const t of created) await this.tenancy.dataSource(t); // crea sus tablas
+      for (const t of created) {
+        await this.tenancy.dataSource(t); // crea sus tablas
+        // Y su índice de búsqueda, antes de vaciarlas para cargar (si no, se bloquean entre sí)
+        await this.tenancy.searchIndexSettled(t);
+      }
     }
 
     try {
@@ -954,13 +959,23 @@ export class BackupsService
           `SELECT username, ${c.id} AS cid FROM ${ident(schemaFor(c.id))}.removed_users WHERE username = ANY($1)`,
       ),
     ];
-    const clashes: Array<{ username: string; cid: number | null }> =
+    const found: Array<{ username: string; cid: number | null }> =
       await this.main.query(parts.join(' UNION ALL '), [[...incoming.keys()]]);
+    // Y los apartados para otra campaña, también una borrada (hallazgo n.º 8, ver tenancy/username-owners.ts)
+    const owners: Array<{ username: string; cid: number }> = await this.main.query(
+      `SELECT username, "campaignId" AS cid FROM public.username_owners WHERE username = ANY($1)`,
+      [[...incoming.keys()]],
+    );
+    for (const o of owners)
+      if (o.cid !== incoming.get(o.username))
+        found.push({ username: o.username, cid: o.cid === PLATFORM_OWNER ? null : o.cid });
+    const clashes = [...new Map(found.map((c) => [c.username, c])).values()];
     if (clashes.length === 0) return;
-    const where = (cid: number | null) =>
-      cid === null
-        ? 'el Super Admin'
-        : `la campaña "${this.tenancy.findCampaign(cid)?.name ?? cid}"`;
+    const where = (cid: number | null) => {
+      if (cid === null) return 'el Super Admin';
+      const campaign = this.tenancy.findCampaign(cid);
+      return campaign ? `la campaña "${campaign.name}"` : `una campaña eliminada (n.º ${cid})`;
+    };
     const list = clashes
       .slice(0, 5)
       .map((c) => `${c.username} (ya está en ${where(c.cid)})`);

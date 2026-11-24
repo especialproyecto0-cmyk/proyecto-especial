@@ -31,13 +31,6 @@ export function generatePassword(length = 8): string {
 // diferencia de reloj entre el celular del Admin y el servidor.
 const MIN_ACCESS_MS = 59 * 60 * 1000;
 
-interface CreateUserInput {
-  personCedula: string;
-  username: string;
-  password: string;
-  role: UserRole;
-}
-
 interface GenerateCredentialsInput {
   personCedula: string;
   role: UserRole;
@@ -87,11 +80,6 @@ function assertBulkSize(list: unknown): void {
 const HELPER_ONLY_FROM_COORDINATORS = 'Los ayudantes se crean en Digitadores › Coordinadores';
 // Y un Auxiliar del Visor (ver notebook/visor-aux.service.ts)
 const AUX_ONLY_FROM_VISORS = 'Los auxiliares del Visor se crean en Credenciales › Auxiliares del Visor';
-function assertNotDigitizer(role: UserRole) {
-  if (role === 'digitador') throw new BadRequestException(DIGITIZER_ONLY_FROM_TEAM);
-  if (role === 'ayudante') throw new BadRequestException(HELPER_ONLY_FROM_COORDINATORS);
-  if (role === 'visor_aux') throw new BadRequestException(AUX_ONLY_FROM_VISORS);
-}
 
 @Injectable()
 export class UsersService {
@@ -150,20 +138,6 @@ export class UsersService {
   // helperOf: el coordinador de un Ayudante (ver CoordinatorHelpersService)
   sessionState(username: string): Promise<Pick<User, 'suspendedAt' | 'sessionVersion' | 'accessUntil' | 'helperOf' | 'transportPointId'> | null> {
     return this.usersRepository.findOne({ where: { username }, select: ['id', 'suspendedAt', 'sessionVersion', 'accessUntil', 'helperOf', 'transportPointId'] });
-  }
-
-  async create(data: CreateUserInput): Promise<PublicUser> {
-    assertNotDigitizer(data.role);
-    const passwordHash = await bcrypt.hash(data.password, 10);
-
-    const user = this.usersRepository.create({
-      personCedula: data.personCedula,
-      username: data.username,
-      passwordHash,
-      role: data.role,
-    });
-
-    return publicUser(await this.usersRepository.save(user));
   }
 
   private normalizeUsernamePart(raw: string): string {

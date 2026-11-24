@@ -2,6 +2,7 @@ import { ArgumentsHost, Catch, HttpServer, HttpStatus, IntrinsicException, Logge
 import { AbstractHttpAdapter, BaseExceptionFilter } from '@nestjs/core';
 import { hideNumbers } from '../sensitive-log/sensitive-rules.js';
 import { safeErrorStack, safeErrorText } from './safe-error.js';
+import { isUsernameTakenError, USERNAME_TAKEN_MESSAGE } from '../tenancy/username-owners.js';
 
 // Los errores que nadie atrapó (docs/seguridad/hallazgos.md, n.º 14).
 //
@@ -16,6 +17,16 @@ export class SafeExceptionsFilter extends BaseExceptionFilter {
   private static readonly safeLogger = new Logger('ExceptionsHandler');
 
   override handleUnknownError(exception: unknown, host: ArgumentsHost, applicationRef: AbstractHttpAdapter | HttpServer): void {
+    // Dos campañas tomaron el mismo usuario a la vez y la base no dejó guardar la segunda (hallazgo n.º 8): no es un
+    // error del servidor, la persona solo tiene que volver a intentarlo
+    if (isUsernameTakenError(exception)) {
+      const body = { statusCode: HttpStatus.CONFLICT, message: USERNAME_TAKEN_MESSAGE, error: 'Conflict' };
+      const response = host.getArgByIndex(1);
+      if (!applicationRef.isHeadersSent(response)) applicationRef.reply(response, body, body.statusCode);
+      else applicationRef.end(response);
+      SafeExceptionsFilter.safeLogger.warn(`${routeOf(host)} · un usuario que otra campaña tomó al mismo tiempo; se pidió volver a intentar`);
+      return;
+    }
     const body = this.isHttpError(exception)
       ? { statusCode: exception.statusCode, message: this.getHttpErrorMessage(exception) }
       : { statusCode: HttpStatus.INTERNAL_SERVER_ERROR, message: 'Internal server error' };

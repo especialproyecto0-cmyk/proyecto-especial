@@ -569,7 +569,6 @@ GET    /transport/walk/report                                           admin, v
 GET    /transport/walk/status                                           admin, viewer
 GET    /transport/walk/summary                                          admin, viewer
 GET    /users                                                           admin
-POST   /users                                                           admin
 POST   /users/access-until                                              admin
 POST   /users/bulk-generate                                             admin
 POST   /users/bulk-reset-password                                       admin

@@ -17,14 +17,6 @@ const countOf = async (ctx: SensitiveContext, sql: (s: string) => string, params
 
 // ---- Cuentas (Credenciales) ----
 
-export const CREATE_ACCOUNT: SensitiveSpec = {
-  after: async (ctx) => {
-    const role = ctx.res?.role ?? ctx.req.body?.role;
-    const name = await nameOne(ctx, ctx.res?.personCedula ?? ctx.req.body?.personCedula);
-    return typeof role === 'string' ? createdEntry({ [role]: 1 }, name ? [name] : []) : null;
-  },
-};
-
 // Lo que la pantalla manda de a partes (punto 58: credenciales de a 100, con avance): cada parte
 // queda en el historial con «· parte 3 de 30», para saber que fue una sola tanda.
 export function partOf(value: unknown): { n: number; of: number } | null {

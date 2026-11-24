@@ -67,4 +67,14 @@ describe('SafeExceptionsFilter: los errores que nadie atrapó (hallazgo n.º 14)
     filter.catch(new IntrinsicException('silencio'), host);
     expect(logged).not.toHaveBeenCalled();
   });
+
+  it('usuario que otra campaña tomó al mismo tiempo (hallazgo n.º 8): 409 con un aviso claro, sin el usuario en el registro', () => {
+    const { adapter, host, filter, res, logged } = setup({ url: '/users/bulk-generate' });
+    const warned = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const err = new QueryFailedError('INSERT INTO "users"("username") VALUES ($1)', ['juan.perez'], Object.assign(new Error('Ese usuario ya es de otra campaña'), { code: '23505', constraint: 'eve_username_taken' }));
+    filter.catch(err, host);
+    expect(adapter.reply).toHaveBeenCalledWith(res, expect.objectContaining({ statusCode: 409, message: expect.stringContaining('Vuelve a intentarlo') }), 409);
+    expect(logged).not.toHaveBeenCalled();
+    expect(warned.mock.calls.map(String).join('\n')).not.toContain('juan.perez');
+  });
 });

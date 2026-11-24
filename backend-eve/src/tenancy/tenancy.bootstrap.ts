@@ -5,6 +5,7 @@ import * as bcrypt from 'bcrypt';
 import { schemaFor, tenantTableNames } from './entities.js';
 import { PlatformAdmin } from './platform-admin.entity.js';
 import { hasTwoFactorKey, TWO_FACTOR_KEY_VAR } from '../auth/secret-box.js';
+import { claimPlatformUsername } from './username-owners.js';
 
 const logger = new Logger('Campañas');
 
@@ -110,6 +111,12 @@ export async function ensurePlatformAdmin(main: DataSource): Promise<void> {
     await repo.save(existing);
     logger.log(`Contraseña del Super Admin actualizada: ${username}`);
   }
+
+  // Su usuario también queda apartado: ninguna campaña lo puede tomar (hallazgo n.º 8)
+  if (!(await claimPlatformUsername(main, username)))
+    logger.warn(
+      'El usuario del Super Admin (SUPERADMIN_USERNAME) ya es de una cuenta de una campaña: esa cuenta no puede entrar. Cámbiale el usuario a esa cuenta o usa otro para el Super Admin.',
+    );
 
   if (!hasTwoFactorKey())
     logger.warn(

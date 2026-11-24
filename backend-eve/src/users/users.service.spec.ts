@@ -14,22 +14,18 @@ describe('UsersService', () => {
 
   // La contraseña cifrada y la versión de sesión son solo del servidor: nunca
   // salen en una respuesta (antes la lista de Credenciales las traía).
-  it('la lista de usuarios y la cuenta recién creada no llevan la contraseña cifrada', async () => {
+  it('la lista de usuarios no lleva la contraseña cifrada', async () => {
     const usersRepo = mockRepository<User>();
     const row = { id: 1, personCedula: '1', username: 'ana.p', role: 'leader', passwordHash: '$2b$10$secreto', sessionVersion: 2, suspendedAt: null } as User;
     vi.mocked(usersRepo.find).mockResolvedValue([row]);
-    vi.mocked(usersRepo.create).mockImplementation((data) => data as User);
-    vi.mocked(usersRepo.save).mockImplementation(async (u) => ({ id: 2, ...u }) as User);
     const service = new UsersService(usersRepo, mockRepository<Person>());
 
     const [listed] = await service.findAll();
     expect(listed).toMatchObject({ username: 'ana.p', suspendedAt: null });
     expect(listed).not.toHaveProperty('passwordHash');
     expect(listed).not.toHaveProperty('sessionVersion');
-
-    const created = await service.create({ personCedula: '9', username: 'nuevo', password: 'clave123', role: 'leader' } as never);
-    expect(created).toMatchObject({ id: 2, username: 'nuevo' });
-    expect(created).not.toHaveProperty('passwordHash');
+    // (la creación suelta, POST /users, se quitó: hallazgo n.º 8)
+    expect((service as unknown as Record<string, unknown>).create).toBeUndefined();
   });
 
   describe('bulkGenerateCredentials', () => {

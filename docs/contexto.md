@@ -1761,8 +1761,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **Auditoría:** área 1 (la otra sesión), área 4 (datos sensibles: n.º 13 alto y n.º 14 medio), área 2 (permisos
         por rol: sin hallazgos, 3.718 intentos de escribir con un rol sin permiso sobre una copia, todos 403), área 3
         (entrada y sesiones: n.º 15 medio, n.º 16 y 17 bajos), área 6 (descargas e informes: sin hallazgos, n.º 18
-        descartado), área 5 (archivos: n.º 19 medio) y área 7 (pantallas: n.º 20 y 21, bajos). Faltan el área 9 y,
-        del área 1, el tema «varias pestañas del mismo navegador». **El área 8 (costos y abuso) la hizo la otra sesión**
+        descartado), área 5 (archivos: n.º 19 medio), área 7 (pantallas: n.º 20 y 21, bajos) y área 9 (servidor y
+        montaje: n.º 26 alto). Falta, del área 1, el tema «varias pestañas del mismo navegador». **El área 8 (costos y abuso) la hizo la otra sesión**
         (la de `claude/dreamy-mendel-nnvhaw`; el usuario, 24 nov: «el área 8 se lo voy a dejar al otro»), con el skill
         de seguridad y sus reglas, sin agentes y todo sobre la copia local de la base grande con un Google de mentira:
         **n.º 22 (medio)** Pedagogía › ubicar líderes gasta Google aunque el Super Admin lo apagó para la campaña;
@@ -1776,7 +1776,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
         (24 nov), el n.º 19, los n.º 20 y 21 (24 nov) y los n.º 22 a 25 (24 nov, punto 72, por la sesión de
         `claude/dreamy-mendel-nnvhaw`, con «dale, arregla los 4» y «súbelo a main»). **Pendientes de arreglar (fase 2):**
-        n.º 3 a 10; el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
+        n.º 3 a 10 y 26; el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
         Pedagogía, `google-maps/`, `affiliates/`, `people/` y los avisos de transporte (`transport-push.service.ts` y la
         prueba `[trp-avisos]`, que ahora usa una dirección de un servicio de avisos).
       - **Piezas nuevas que hay que respetar al programar** (punto 72): los armados pesados que no se comparten van por
@@ -1940,6 +1940,26 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - Bien: el límite de 5 por usuario (no se salta con mayúsculas), los dos pasos (no se repite un código, intentos
         por cuenta aparte de la clave, el pase corto no sirve de sesión), cortar sesiones, el pase solo en el
         encabezado. Las variables de Railway (`JWT_SECRET`, la llave de los dos pasos), para el área 9.
+    - **Área 9, servidor y montaje (24 nov 2026, terminada)**: la misma sesión, con «mira los cambios y continua con
+      la 9»; sin agentes, leyendo código y con un sondeo en una copia cuyo servidor arrancó sin `JWT_SECRET` (se
+      borró); nada contra Railway ni Vercel. 1 confirmado, con su propuesta (falta el «dale»):
+      - **n.º 26, alto:** sin `JWT_SECRET`, el servidor arranca **sin avisar** con una llave que está en el código
+        (`auth/jwt-secret.ts`). En la copia, un pase hecho con esa llave entró como **Super Admin** sin su clave ni su
+        código de dos pasos (los pases de Super Admin sin «sid», de antes de las sesiones, no se revisan contra las
+        sesiones abiertas); con otra llave, 401. En Railway la variable está (por validar que sea larga y al azar): el
+        riesgo queda para un montaje nuevo (otro cliente, `CLIENT_MODE`) o un error al pegarla. **Propuesta:** (1) en
+        producción no arrancar sin `JWT_SECRET` de 32 o más caracteres ni sin `SUPERADMIN_2FA_KEY`, con un mensaje claro;
+        (2) que los pases de Super Admin, Admin, Supervisor y Visor exijan su sesión abierta («sid»): los de antes ya
+        vencieron, y así ni con la llave se puede fabricar uno.
+      - Bien: CORS con lista cerrada (otro sitio no entra, comprobado), cuerpo hasta 5 MB y cargas con tope, la
+        dirección de quien entra sacada con cuidado detrás de Railway (sin guardar la IP), `ACCOUNT_ACTIVE`, los errores
+        sin datos, nada publicado de `uploads/`; dependencias recientes (la de Excel, con fallas conocidas, encerrada).
+      - Observaciones de montaje (van a `docs/por-checar-al-montar.md`): encabezados de las pantallas en Vercel (que otro
+        sitio no meta EVE en un marco, `nosniff`, `Referrer-Policy`, `Permissions-Policy`), quitar `X-Powered-By` del
+        servidor, la base por la dirección privada de Railway (con la pública el certificado no se revisa),
+        `synchronize: true` puede borrar una columna con sus datos si se quita o renombra en el código, y 14 variables
+        que lee el servidor y no están en §5 (entre ellas `SUPERADMIN_2FA_KEY`, las `VAPID_*` y `GOOGLE_GEOCODING_URL` /
+        `GOOGLE_ROUTES_URL`, que solo son para el Google de mentira y en Railway no deben existir).
     - **Área 7, pantallas (24 nov 2026, terminada)**: la misma sesión, con «dale, después sigue con el área 7»; sin
       agentes, leyendo código y con un sondeo en una copia que se borró. 2 confirmados, bajos, cada uno con su propuesta
       (falta el «dale»):
@@ -3009,6 +3029,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   sobre la copia local de la base grande con un Google de mentira: 4 confirmados, n.º 22 y 24 medios, n.º 23 y 25
   bajos (`docs/seguridad/hallazgos.md`, punto 53). Los informes completos quedaron fuera del repositorio. Ninguno se
   arregla sin el «dale» del usuario.
+- **24 nov 2026** — Auditoría de seguridad, área 9 (servidor y montaje), con «mira los cambios y continua con la 9»
+  (antes se trajo main: el punto 71 y el área 8 de la otra sesión, con sus arreglos n.º 22 a 25): 1 confirmado alto
+  (n.º 26: sin `JWT_SECRET` el servidor usa una llave del código y se puede fabricar un pase de Super Admin) y
+  observaciones de montaje. Punto 53. Solo documentos; el arreglo espera el «dale».
 - **24 nov 2026** — Arreglo de los hallazgos n.º 20 y 21 subido a main, con «súbelo a main». QA completa: la que mira
   5.499 bien, 0 fallaron; la que escribe 160 bien y 1 falla del chequeo nuevo (la prueba, no la app), rehecho y las 11
   de transporte bien. Servidor 1.223 y pantallas 846 pruebas, lint y compilación bien. Chequeo de escala con la base

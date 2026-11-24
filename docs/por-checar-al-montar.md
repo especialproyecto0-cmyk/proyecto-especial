@@ -573,6 +573,22 @@ reales. Se van tachando a medida que se hacen.
       - Subir un Excel de prueba de más de 500 MB: la pantalla avisa «El archivo
         pesa más de 500 MB…» sin subirlo; y uno normal entra como siempre.
 
+- [ ] **Seguridad, área 9 (servidor y montaje)** (`docs/seguridad/hallazgos.md`, n.º 26 y punto 53).
+      - `JWT_SECRET` y `SUPERADMIN_2FA_KEY` en Railway: que existan, largas (32 o más caracteres) y al azar. Sin
+        `JWT_SECRET` el servidor usa una llave que está en el código (hallazgo n.º 26) y no avisa.
+      - Que **no** existan en Railway `GOOGLE_GEOCODING_URL` ni `GOOGLE_ROUTES_URL` (solo son para probar con un
+        Google de mentira: mandarían las direcciones a otra parte).
+      - `DATABASE_URL` por la dirección privada de Railway (`…railway.internal`): con la pública, la conexión no revisa
+        el certificado de la base.
+      - En Vercel, los encabezados de las pantallas: revisar qué manda hoy el sitio y agregar (con `vercel.json`) que
+        otro sitio no pueda meter EVE en un marco, `X-Content-Type-Options: nosniff`, `Referrer-Policy` y
+        `Permissions-Policy` (cámara y ubicación solo para EVE).
+      - `synchronize: true`: antes de cada despliegue con datos reales, revisar que ningún cambio de entidades quite o
+        renombre una columna (se borraría con sus datos); mejor pasar a migraciones antes de los datos reales.
+      - La lista de variables del contexto (§5) no tiene todas: `ACCOUNT_ACTIVE`, `BULK_HASH_AT_ONCE`,
+        `SUPERADMIN_2FA_KEY`, `SUPERADMIN_2FA_RESET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`,
+        `MOVEMENTS_AUTO`, `WALK_NIGHTLY`, `LEGACY_PHOTO_CLEANUP`, `NOMINATIM_CONTACT`, `GOOGLE_ROUTES_PER_MINUTE`.
+
 ## Del análisis a gran escala (octubre 2026)
 
 Medido con una campaña de 100.000 afiliados, 1.000 líderes y 50

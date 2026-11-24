@@ -2822,6 +2822,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Arreglos de seguridad n.º 15, 16 y 17 subidos a main, con «Dale hazlo sube a main y los
+  arreglos» (punto 53): el código de seguridad con un solo contador de intentos; todas las contraseñas que genera EVE
+  con el generador seguro; la entrada ya no deja saber si un usuario existe («campaña suspendida» solo con la clave
+  buena y el mismo tiempo con un usuario que no existe). Servidor 1.211 pruebas, compila; QA completa: la que mira
+  5.479 bien, la que escribe 161 bien, 0 fallaron. Chequeo de escala con la base grande: 87 revisadas, 7 avisos ya
+  conocidos (Consolidado, Cumpleaños, No encontrados en el computador, Gráficas en el celular y Configuración) y 1 falla
+  que no viene de estos arreglos: «No encontrados» en el celular (11,3 s, 1,4 MB), la misma que da main en esta base;
+  la tiene la otra sesión. Revisión rápida de seguridad: sin hallazgos. En la misma tanda, el **área 6 de la
+  auditoría (descargas e informes)**: sin hallazgos (n.º 18 descartado).
 - **24 nov 2026** — Arreglo del hallazgo n.º 15 en la rama: el código de seguridad con un solo contador de intentos
   para todo lo que lo pide (5 malos, 15 minutos de espera en todos, y el 5.º al Historial). Punto 53.
 - **24 nov 2026** — Punto 70 (dirección sin placa) subido a main, con «súbelo a main». Antes se trajo main (el arreglo

@@ -1775,9 +1775,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         memoria de los informes cuentan en cada uno aparte.
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
         (24 nov), el n.º 19 y los n.º 20 y 21 (24 nov). **Pendientes de arreglar (fase 2):**
-        n.º 3 a 10 y 22 a 25; el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 los
-        propone arreglar la sesión de `claude/dreamy-mendel-nnvhaw` (tocan Pedagogía, `google-maps/`, `affiliates/` y
-        los avisos de transporte); se le preguntó al usuario.
+        n.º 3 a 10; el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario. **Los n.º 22 a 25 están
+        arreglados en la rama `claude/dreamy-mendel-nnvhaw`** (punto 72, con «dale, arregla los 4»), falta subirlos a
+        main. Tocan Pedagogía, `google-maps/`, `affiliates/`, `people/` y los avisos de transporte
+        (`transport-push.service.ts` y la prueba `[trp-avisos]`, que ahora usa una dirección de un servicio de avisos).
+      - **Piezas nuevas que hay que respetar al programar** (punto 72): los armados pesados que no se comparten van por
+        un turno (`shared/turns.ts`, como `SCOPED_REPORT_TURNS`); lo que gaste Google revisa el interruptor de la
+        campaña (`GoogleUsageService.campaign()`, aviso `GOOGLE_OFF_MESSAGE`); los avisos al celular solo van a
+        `isPushEndpoint()`.
       - **Pieza nueva que hay que respetar al programar** (n.º 15): todo lo que pida el código de seguridad de la
         campaña lo revisa con `SecurityCodeService.assert()` (`tenancy/security-code.service.ts`), nunca comparándolo
         a mano: así cuenta los intentos (5 malos, 15 minutos) y anota el 5.º en el Historial. Las rutas con el guardia
@@ -2949,6 +2954,39 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       3,1 s quieta al armar a los 58 mil la primera vez. Revisado que ordenar por las 8 opciones, los filtros y el
       Excel no leen nada que no llegue (en desarrollo eso es un error enseguida). Servidor 1.225 y pantallas 846 pruebas,
       lint y compilación bien; `[rep-noenc]` y `[inf-liviano]` bien.
+
+72. **Arreglos del área 8 (costos y abuso): n.º 22 a 25** — **Hecho, en la rama (24 nov 2026)**, con «dale, arregla los
+    4». Propuestos al terminar el área 8 (punto 53). Tocan Pedagogía, `google-maps/`, `affiliates/`, `people/` y los
+    avisos de transporte (`transport-push.service.ts`, de la otra sesión; su rama estaba igual a main, sin cambios
+    ahí); la QA de avisos de la otra sesión (`[trp-avisos]`) ahora usa una dirección de un servicio de avisos.
+    - **n.º 22 · Pedagogía respeta el Google apagado.** «Ubicar líderes» revisa el interruptor de la campaña antes de
+      arrancar y otra vez al empezar la corrida: apagado, responde 403 con el mismo aviso de Transporte
+      (`GOOGLE_OFF_MESSAGE`) y no toma cupo. La pantalla (Pedagogía › Mapa) lo dice y deja quieto el botón.
+    - **n.º 23 · Reintentar con tope.** La persona guarda cuántas veces seguidas Google no encontró la misma dirección
+      (`persons.geocodeMisses`, 0 al ubicarla, 1 si la dirección cambió). «Reintentar» solo vuelve a pedir las que se
+      intentaron hace más de un día y menos de 3 veces; la pantalla dice cuántas hay que corregir y cuántas se pueden
+      reintentar mañana. Los errores de Google (clave, cupo) siguen quedando pendientes, sin contar como intento. La
+      parte del cupo por campaña no se hizo (era opcional y no se escogió).
+    - **n.º 24 · Informes por coordinadores con turno.** Se arman de a 2 a la vez por servidor (`shared/turns.ts`); los
+      demás esperan su turno en orden. Si se piden todos los coordinadores de la campaña, sale lo de toda la campaña
+      (compartido). Máximo 100 coordinadores por pedido (lo que piden las pantallas).
+    - **n.º 25 · Avisos solo a los servicios de avisos.** Se aceptan solo direcciones de Google (Chrome y los que lo
+      usan), Mozilla (Firefox), Apple (Safari) y Microsoft (Edge); otra da «Este navegador no puede recibir los avisos
+      de EVE. Usa Chrome, Edge, Firefox o Safari.». Las guardadas antes con otra dirección se borran sin mandarles nada.
+    - **Medido en la copia de la base grande** (287 mil afiliados, 300 coordinadores; otro usuario pidiendo cada 50 ms):
+      antes, 8 pedidos de 300 coordinadores a la vez tardaban 16 s, los demás esperaban hasta 5,6 s y el servidor
+      llegaba a 2.056 MB. Ahora un pedido de 300 se rechaza; el mismo trabajo (24 pedidos de 100 a la vez) tarda 15,3 s,
+      los demás esperan como mucho 0,7 s y el servidor llega a 894 MB. Toda la campaña como la pide la pantalla (3 de
+      100): 2,4 s; 8 de 100 a la vez: 6,3 s. Lo compartido de toda la campaña, 8 a la vez: 4,2 s.
+    - **Pantalla de Pedagogía › Mapa** revisada en computador y celular (Pixel 7) en la copia, con 3.000 líderes: abre
+      en 1,7–2,3 s, sin errores; con Google apagado sale el aviso y el botón queda quieto; con 10 que Google no encontró
+      dice cuántas hay que corregir y cuántas mañana, y «Reintentar las otras 5». De paso: «direcciónes» → «direcciones»
+      y el plural de «Si las corriges…».
+    - **Al montar:** la columna nueva `persons."geocodeMisses"` la agrega el servidor solo al arrancar, en cada
+      campaña (con la base grande, el servidor arrancó en 6 s, como siempre). Ver `docs/por-checar-al-montar.md`.
+    - **Pruebas:** unitarias nuevas (`turns.spec.ts`, `geocode-retry.spec.ts`, avisos, report-data, `geocodeRetry.test.js`);
+      QA `[inf-turnos]` (y el máximo de 100 en `[inf-de-quien]`), `[ped-google-apagado]`, `[ped-reintentar]` y
+      `[trp-avisos-destino]` (`qa/escribe/e2e/72-costos.spec.mjs`).
 
 ## 10. Historial de entregas
 

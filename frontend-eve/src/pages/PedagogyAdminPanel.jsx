@@ -152,8 +152,9 @@ function PedagogyLocationsTab({ coordinators, onOpenLeader }) {
 
         {status && !status.running && failedInfo.failed > 0 && (
           <p className="text-sm text-amber-700 bg-amber-50 rounded p-2 mb-3">
-            {failedInfo.failed} dirección{failedInfo.failed !== 1 ? 'es' : ''} que Google no encontró. Si la corriges, se vuelve a intentar
-            sola al ubicar.
+            {failedInfo.failed === 1
+              ? '1 dirección que Google no encontró. Si la corriges, se vuelve a intentar sola al ubicar.'
+              : `${failedInfo.failed} direcciones que Google no encontró. Si las corriges, se vuelven a intentar solas al ubicar.`}
             {failedInfo.notes.map((note) => ` ${note}`).join('')}
             {failedInfo.retryable > 0 && !status.googleOff && (
               <>

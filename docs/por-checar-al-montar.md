@@ -1004,6 +1004,16 @@ Quedaron, en orden:
       el Mapa diga que no tiene el cruce; «Devolverle el censo» y ver que
       quede cruzada como antes.
 
+- [ ] **Arreglos del área 8** (punto 72, hallazgos n.º 22 a 25): al montar, el
+      servidor agrega solo la columna `persons."geocodeMisses"` en cada campaña
+      (todas empiezan en 0); no hay variables nuevas. Revisar: con Google
+      apagado para una campaña (Super Admin › Google Maps), Pedagogía › Mapa
+      lo dice y no deja ubicar; activar los avisos al celular desde Chrome
+      (o Edge, Firefox, Safari) sigue funcionando, y si un celular de antes
+      tenía otra dirección, deja de recibir y hay que activarlos otra vez.
+      Los informes por coordinadores se arman de a 2 a la vez en cada
+      servidor: con varios servidores, cada uno tiene sus 2.
+
 ## Funciones que quedaron para después
 
 - [x] **Datos personales en las tarjetas del Pedagogo de Afiliados**

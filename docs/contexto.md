@@ -1776,7 +1776,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
         (24 nov), el n.º 19, los n.º 20 y 21 (24 nov) y los n.º 22 a 25 (24 nov, punto 72, por la sesión de
         `claude/dreamy-mendel-nnvhaw`, con «dale, arregla los 4» y «súbelo a main»). **Pendientes de arreglar (fase 2):**
-        n.º 3, 4, 5, 8, 9 y 10 (el 6, el 7, el 26 y el 27, arreglados en la rama; el 11, resuelto con el 20). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
+        n.º 3, 4, 5, 8, 9 y 10 (el 6, el 7, el 26 y el 27, en main; el 11, resuelto con el 20). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
         Pedagogía, `google-maps/`, `affiliates/`, `people/` y los avisos de transporte (`transport-push.service.ts` y la
         prueba `[trp-avisos]`, que ahora usa una dirección de un servicio de avisos).
       - **Piezas nuevas que hay que respetar al programar** (punto 72): los armados pesados que no se comparten van por
@@ -1964,7 +1964,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           `utils/accountWatch.test.js` (6); QA `[ent-pestanas]`. Pantallas 856 pruebas. Dos pruebas de la QA abren otra
           pestaña en el mismo navegador: una con la misma cuenta (no cambia) y otra que después solo usa la nueva.
         - QA completa (con el n.º 26 ya en la rama): la que mira 5.533 bien y la que escribe 165 bien, 0 fallaron.
-          Esperan «súbelo a main» junto con el n.º 26.
+          **En main (24 nov 2026)**, junto con el n.º 26.
     - **Área 9, servidor y montaje (24 nov 2026, terminada)**: la misma sesión, con «mira los cambios y continua con
       la 9»; sin agentes, leyendo código y con un sondeo en una copia cuyo servidor arrancó sin `JWT_SECRET` (se
       borró); nada contra Railway ni Vercel. 1 confirmado, con su propuesta (falta el «dale»):
@@ -3071,6 +3071,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   sobre la copia local de la base grande con un Google de mentira: 4 confirmados, n.º 22 y 24 medios, n.º 23 y 25
   bajos (`docs/seguridad/hallazgos.md`, punto 53). Los informes completos quedaron fuera del repositorio. Ninguno se
   arregla sin el «dale» del usuario.
+- **24 nov 2026** — Arreglos de los hallazgos n.º 26, 7, 6 y 27 subidos a main, con «Si» (a «¿Subo a main, sigo con el
+  n.º 3, o las dos cosas?»). QA completa: la que mira 5.533 bien y la que escribe 165 bien, 0 fallaron. Chequeo de escala
+  con la base grande: 87 revisadas, la falla que ya está en main («No encontrados» en el celular, 11,3 s y ahora 842 KB;
+  de la otra sesión) y avisos: los de siempre y tres de las primeras pantallas medidas con el servidor recién arrancado
+  (Inicio, Organización › Afiliados y Digitadores en el computador), que repetidas dieron bien (1,1 s, 1,3 s y 1,6 s).
+  Revisión rápida de seguridad: sin hallazgos. Main no había cambiado.
 - **24 nov 2026** — Arreglo de los hallazgos n.º 6 y 27 en la rama, con «dale»: la memoria de 30 s de las listas se
   borra al entrar, al salir y al cambiar de rol; cada pestaña se actualiza si en otra se entra con otra cuenta, y va a la
   entrada si en otra se sale. Punto 53.

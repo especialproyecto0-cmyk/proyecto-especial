@@ -1754,19 +1754,30 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     (`claude/dreamy-mendel-nnvhaw`), con «dale, hazlo así» y «súbelo a main». **Fase 1, área 1 (aislamiento entre
     campañas) hecha (18–19 nov 2026), en la rama:** 8 confirmados, 1 por validar y 1 descartado (n.º 3 a 12 de
     `docs/seguridad/hallazgos.md`). **Áreas 4 y 2 hechas (23 nov 2026)** y **3, 6, 5 y 7 (24 nov 2026)** por la
-    sesión de la rama `claude/ecstatic-maxwell-ky0tyy`; faltan las áreas 8 y 9.
+    sesión de la rama `claude/ecstatic-maxwell-ky0tyy`. **Área 8 (costos y abuso) hecha (24 nov 2026)** por la sesión
+    de `claude/dreamy-mendel-nnvhaw`: n.º 22 a 25. Falta el área 9.
     - **Dónde quedamos (para la otra sesión; al día el 24 nov 2026).** Todo lo de la rama
       `claude/ecstatic-maxwell-ky0tyy` está en main.
       - **Auditoría:** área 1 (la otra sesión), área 4 (datos sensibles: n.º 13 alto y n.º 14 medio), área 2 (permisos
         por rol: sin hallazgos, 3.718 intentos de escribir con un rol sin permiso sobre una copia, todos 403), área 3
         (entrada y sesiones: n.º 15 medio, n.º 16 y 17 bajos), área 6 (descargas e informes: sin hallazgos, n.º 18
         descartado), área 5 (archivos: n.º 19 medio) y área 7 (pantallas: n.º 20 y 21, bajos). Faltan el área 9 y,
-        del área 1, el tema «varias pestañas del mismo navegador». **El área 8 (costos y abuso) la hace la otra sesión**
+        del área 1, el tema «varias pestañas del mismo navegador». **El área 8 (costos y abuso) la hizo la otra sesión**
         (la de `claude/dreamy-mendel-nnvhaw`; el usuario, 24 nov: «el área 8 se lo voy a dejar al otro»), con el skill
-        de seguridad y sus reglas; ver §4 de `docs/plan-seguridad.md`. Sus hallazgos, desde el n.º 22.
+        de seguridad y sus reglas, sin agentes y todo sobre la copia local de la base grande con un Google de mentira:
+        **n.º 22 (medio)** Pedagogía › ubicar líderes gasta Google aunque el Super Admin lo apagó para la campaña;
+        **n.º 23 (bajo)** reintentar las direcciones que fallan las vuelve a pagar y una campaña puede usar todo el cupo
+        del mes; **n.º 24 (medio)** los informes por coordinadores del punto 68 se arman cada vez y sin turno (8 a la vez:
+        16 s, los demás esperan 5,6 s, el servidor llega a 2 GB); **n.º 25 (bajo)** los avisos al celular se mandan a
+        cualquier dirección https que diga el equipo. Bien: el Excel del mapa (sale por partes), el tope de lo que llega,
+        los intentos de entrar, las páginas de las listas, los avisos en vivo, los trabajos largos, lo que piden las
+        pantallas solas y el límite del digitador. Para el área 9: con varios servidores, el límite del digitador y la
+        memoria de los informes cuentan en cada uno aparte.
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
         (24 nov), el n.º 19 y los n.º 20 y 21 (24 nov). **Pendientes de arreglar (fase 2):**
-        n.º 3 a 10; el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario.
+        n.º 3 a 10 y 22 a 25; el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 los
+        propone arreglar la sesión de `claude/dreamy-mendel-nnvhaw` (tocan Pedagogía, `google-maps/`, `affiliates/` y
+        los avisos de transporte); se le preguntó al usuario.
       - **Pieza nueva que hay que respetar al programar** (n.º 15): todo lo que pida el código de seguridad de la
         campaña lo revisa con `SecurityCodeService.assert()` (`tenancy/security-code.service.ts`), nunca comparándolo
         a mano: así cuenta los intentos (5 malos, 15 minutos) y anota el 5.º en el Historial. Las rutas con el guardia
@@ -2941,6 +2952,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Lo que pidió la otra sesión (su nota del 24 nov), en la rama `claude/dreamy-mendel-nnvhaw`:
+  (1) punto 71, «No encontrados» con muchos no encontrados: en la copia con 58.880, 1,33 → 0,97 MB y en el celular
+  9,0 → 6,4 s (ya no falla). (2) Área 8 de la auditoría (costos y abuso), con el skill de seguridad, sin agentes y
+  sobre la copia local de la base grande con un Google de mentira: 4 confirmados, n.º 22 y 24 medios, n.º 23 y 25
+  bajos (`docs/seguridad/hallazgos.md`, punto 53). Los informes completos quedaron fuera del repositorio. Ninguno se
+  arregla sin el «dale» del usuario.
 - **24 nov 2026** — Arreglo de los hallazgos n.º 20 y 21 subido a main, con «súbelo a main». QA completa: la que mira
   5.499 bien, 0 fallaron; la que escribe 160 bien y 1 falla del chequeo nuevo (la prueba, no la app), rehecho y las 11
   de transporte bien. Servidor 1.223 y pantallas 846 pruebas, lint y compilación bien. Chequeo de escala con la base

@@ -120,11 +120,11 @@ más delicado aquí, para que no busque a ciegas:
       §4) y la 9, y del área 1 el tema de varias pestañas.
       **Área 8 hecha (24 nov 2026) por la otra sesión** (n.º 22 a 25, arreglados y en `main`).
       **Área 9 (servidor y montaje) hecha (24 nov 2026)**, esta sesión, con «mira los cambios y continua con la 9»: 1
-      confirmado (n.º 26, alto) y observaciones de montaje; el sondeo, sobre una copia. Con esto la fase 1 queda
-      completa salvo, del área 1, el tema de varias pestañas.
+      confirmado (n.º 26, alto) y observaciones de montaje; el sondeo, sobre una copia. Y del área 1, varias pestañas
+      (24 nov): 1 confirmado (n.º 27, bajo). **Fase 1 completa.**
 - [ ] Fase 2: arreglos. Hechos y en `main`: n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov, con «dale» y «súbelo a
       main»), el guardia de roles (observación del área 2, «sí» del usuario) y los n.º 15, 16 y 17 (24 nov, «dale…
-      arregla el 15» y «dale hazlo sube a main y los arreglos»). El n.º 19, en `main` (24 nov, «dale, hazlo así» y «súbelo a main cuando pase la QA»). Los n.º 20 y 21, en `main` (24 nov, «dale, arregla el 20 y el 21» y «súbelo a main»). Hecho en la rama: el n.º 26 (24 nov, «si dale»). Pendientes: n.º 3 a 10; el n.º 11, por validar.
+      arregla el 15» y «dale hazlo sube a main y los arreglos»). El n.º 19, en `main` (24 nov, «dale, hazlo así» y «súbelo a main cuando pase la QA»). Los n.º 20 y 21, en `main` (24 nov, «dale, arregla el 20 y el 21» y «súbelo a main»). Hechos en la rama: el n.º 26 y con él el n.º 7 (24 nov, «si dale»); el n.º 11 era el mismo caso del 20. Pendientes: n.º 3 a 6, 8 a 10 y 27.
 - [x] Fase 3: en cada entrega — se hace desde el 18 nov antes de cada subida a `main` (las filas «quick» de
       `docs/seguridad/hallazgos.md`).
 - [ ] Fase 4: a fondo, antes de montar.

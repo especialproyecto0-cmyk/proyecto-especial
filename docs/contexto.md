@@ -1762,7 +1762,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         por rol: sin hallazgos, 3.718 intentos de escribir con un rol sin permiso sobre una copia, todos 403), área 3
         (entrada y sesiones: n.º 15 medio, n.º 16 y 17 bajos), área 6 (descargas e informes: sin hallazgos, n.º 18
         descartado), área 5 (archivos: n.º 19 medio), área 7 (pantallas: n.º 20 y 21, bajos) y área 9 (servidor y
-        montaje: n.º 26 alto). Falta, del área 1, el tema «varias pestañas del mismo navegador». **El área 8 (costos y abuso) la hizo la otra sesión**
+        montaje: n.º 26 alto); del área 1, varias pestañas (n.º 27, bajo). **La fase 1 queda completa.** **El área 8 (costos y abuso) la hizo la otra sesión**
         (la de `claude/dreamy-mendel-nnvhaw`; el usuario, 24 nov: «el área 8 se lo voy a dejar al otro»), con el skill
         de seguridad y sus reglas, sin agentes y todo sobre la copia local de la base grande con un Google de mentira:
         **n.º 22 (medio)** Pedagogía › ubicar líderes gasta Google aunque el Super Admin lo apagó para la campaña;
@@ -1776,7 +1776,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
         (24 nov), el n.º 19, los n.º 20 y 21 (24 nov) y los n.º 22 a 25 (24 nov, punto 72, por la sesión de
         `claude/dreamy-mendel-nnvhaw`, con «dale, arregla los 4» y «súbelo a main»). **Pendientes de arreglar (fase 2):**
-        n.º 3 a 10 (el 26, arreglado en la rama); el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
+        n.º 3 a 6, 8 a 10 y 27 (el 7 y el 26, arreglados en la rama; el 11, resuelto con el 20). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
         Pedagogía, `google-maps/`, `affiliates/`, `people/` y los avisos de transporte (`transport-push.service.ts` y la
         prueba `[trp-avisos]`, que ahora usa una dirección de un servicio de avisos).
       - **Piezas nuevas que hay que respetar al programar** (punto 72): los armados pesados que no se comparten van por
@@ -1940,6 +1940,19 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - Bien: el límite de 5 por usuario (no se salta con mayúsculas), los dos pasos (no se repite un código, intentos
         por cuenta aparte de la clave, el pase corto no sirve de sesión), cortar sesiones, el pase solo en el
         encabezado. Las variables de Railway (`JWT_SECRET`, la llave de los dos pasos), para el área 9.
+    - **Área 1, lo que había quedado: varias pestañas (24 nov 2026)**, con «ok, podemos seguir avanzando?», solo
+      leyendo código mientras corría la QA del n.º 26:
+      - **n.º 27, bajo:** con varias pestañas del mismo navegador, si en una se entra con otra cuenta, las demás siguen
+        mostrando lo de antes pero piden y guardan con el pase de la nueva (su campaña y su rol): el pase se lee del
+        navegador en cada petición (`api/axios.js`) y ninguna pestaña escucha que otra cambió de cuenta. **Propuesta:**
+        que cada pestaña se entere (el aviso `storage` del navegador) y, si cambió la cuenta, vuelva a cargar con «Entraste
+        con otra cuenta en otra pestaña».
+      - Estado de los pendientes del área 1 después de los arreglos de hoy: el **n.º 7** (soporte que seguía sirviendo
+        tras cerrar la sesión del Super Admin) queda arreglado con el n.º 26; el **n.º 11** (avisos después de salir) era
+        el mismo caso del n.º 20, ya en main; del **n.º 6** queda solo la memoria de 30 s de las listas
+        (`api/axios.js`), que no se borra al salir ni al entrar (la cola sin señal ya es de cada cuenta y campaña, y lo
+        guardado en el equipo se borra al salir). **Propuesta:** borrarla al salir y al entrar (una línea en cada uno),
+        junto con el n.º 27.
     - **Área 9, servidor y montaje (24 nov 2026, terminada)**: la misma sesión, con «mira los cambios y continua con
       la 9»; sin agentes, leyendo código y con un sondeo en una copia cuyo servidor arrancó sin `JWT_SECRET` (se
       borró); nada contra Railway ni Vercel. 1 confirmado, con su propuesta (falta el «dale»):
@@ -3044,6 +3057,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   sobre la copia local de la base grande con un Google de mentira: 4 confirmados, n.º 22 y 24 medios, n.º 23 y 25
   bajos (`docs/seguridad/hallazgos.md`, punto 53). Los informes completos quedaron fuera del repositorio. Ninguno se
   arregla sin el «dale» del usuario.
+- **24 nov 2026** — Lo que había quedado del área 1 (varias pestañas): 1 confirmado bajo (n.º 27); el n.º 7 queda
+  arreglado con el 26, el n.º 11 era el mismo caso del 20, y del n.º 6 queda la memoria de 30 s de las listas. Punto 53.
 - **24 nov 2026** — Arreglo del hallazgo n.º 26 en la rama, con «si dale»: en producción el servidor no arranca sin
   `JWT_SECRET` ni `SUPERADMIN_2FA_KEY`, y los pases de las cuentas que ven todo (y el de soporte) exigen su sesión
   abierta: ni con la llave se puede fabricar uno. Punto 53.

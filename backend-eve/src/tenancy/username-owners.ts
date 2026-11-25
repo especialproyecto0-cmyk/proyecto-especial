@@ -26,8 +26,10 @@ interface MainDb extends Db {
   transaction<T>(fn: (m: Db) => Promise<T>): Promise<T>;
 }
 
-// El mismo candado de las migraciones al arrancar: dos servidores que arrancan a la vez no chocan
-const REGISTRY_LOCK = 724_362;
+// Su propio candado: dos servidores que arrancan a la vez no chocan. Ojo: un número que no use nadie más. Con el
+// 724_362 (el del índice de búsqueda, que arma sus índices CONCURRENTLY con el candado tomado) se bloqueaban entre sí
+// al arrancar y el servidor no subía.
+const REGISTRY_LOCK = 724_393;
 const TRIGGER = 'eve_claim_username';
 const GUARDED_TABLES = ['users', 'removed_users'];
 

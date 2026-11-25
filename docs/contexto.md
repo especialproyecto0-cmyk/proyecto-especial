@@ -1901,6 +1901,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           fuerza en una campaña el usuario de otra; al borrar una campaña su Admin sigue apartado, otra campaña no lo
           recibe y al restaurarla vuelve (10 de 10 bien, sin bloqueos). Pruebas: `username-owners.spec.ts` (5) y el
           409 en `safe-exceptions.filter.spec.ts`; servidor 1.257.
+        - **Encontrado al arrancar con la base grande (25 nov) y arreglado:** el candado de la lista de usuarios usaba el
+          mismo número que el índice de búsqueda (724.362), que arma sus índices CONCURRENTLY con el candado tomado: se
+          esperaban el uno al otro y el servidor no subía. Ahora tiene su propio número (724.393). Ojo al poner un
+          candado nuevo: un número que no use nadie (el respaldo de cada noche y el índice de búsqueda comparten el
+          724.362 desde antes; los dos solo lo intentan y no esperan, así que no se bloquean).
         - Medido con la base grande (en una transacción que se deshizo): al arrancar, apartar las 898 cuentas de la
           campaña grande y poner sus triggers, 20 ms; ver si un usuario está tomado, menos de 1 ms; el trigger le suma
           24 ms a guardar 2.500 cuentas de una vez.

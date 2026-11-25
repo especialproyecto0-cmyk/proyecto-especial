@@ -1784,8 +1784,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         de mentira). La creó y después prefirió esperar: «no quiero que la base guarde toda esa info todavía porque me va
         a cobrar… probarlo ya en el railway oficial, déjalo apuntado». Mientras no haya datos reales no expone a nadie.
         Queda en `docs/por-checar-al-montar.md`: al montar, `CENSO_FULL=true` antes de cargar el censo real (y si el
-        disco no alcanza, el arreglo en el código). Se le sugirió quitar la variable del Railway de prueba para que una
-        carga de prueba no traiga los 2 millones. Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
+        disco no alcanza, el arreglo en el código). La variable se queda puesta en Railway y el censo no se vuelve a
+        cargar hasta el montaje («lo voy a dejar ahí, no voy a cargar censo, yo ya sé»). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
         Pedagogía, `google-maps/`, `affiliates/`, `people/` y los avisos de transporte (`transport-push.service.ts` y la
         prueba `[trp-avisos]`, que ahora usa una dirección de un servicio de avisos).
       - **Piezas nuevas que hay que respetar al programar** (punto 72): los armados pesados que no se comparten van por

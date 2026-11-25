@@ -916,6 +916,22 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       quedan dentro de lo gratis. Google pagado para toda la campaña, si se activa: ~US$3.900 una vez (con
       impuestos). Excel con fórmulas y supuestos editables: se le entregó al usuario, no está en el repositorio.
     Orden propuesto: alarmas y medición; después CloudFront y el versionado; en agosto, lo del día grande.
+    - **Actualizado el 25 nov 2026, progresivo** (pedido del usuario: «una simulación real desde enero a octubre
+      progresivo… 300 mil afiliados, 300 mil fotos… cuenta abrir la foto, cerrar… Vercel el plan de 20 dólares, Railway
+      el plan de 20 dólares… cuánto me podría gastar cada mes realista, algo fácil de entender… genérame un Excel»).
+      La gente y las fotos entran poco a poco (5 % de los afiliados en enero → 100 % en octubre; 40 personas
+      conectadas al día en enero → 300 desde agosto; 1.000 el día de elecciones), 6 horas de uso por persona, 26 días
+      al mes. Railway cobra lo que de verdad se usa (procesador y memoria por minuto), no lo asignado: memoria y
+      procesador sacados de lo medido (la base grande ocupa ~1,5 KB por afiliado; el servidor llegó a ~0,9 GB con 750 a
+      la vez). Fotos: 20 miniaturas y 3 fotos abiertas por hora de uso, más 5 miniaturas y 2 aperturas por cada foto
+      nueva (revisión y verificación); cerrar una foto no hace ninguna petición. **Resultado:** ~$177.000 a
+      ~$278.000 al mes (US$40 a US$64), ~$2,21 millones en los 10 meses; si el uso se duplica, hasta ~$494.000 en
+      octubre (~$3,46 millones en total). Railway pasa de los US$20 del plan desde abril (US$41 en octubre); Vercel,
+      US$20 fijos; Amazon, US$0,2 a US$3 (en octubre las fotos vistas, ~94 GB, quedan justo debajo de los 100 GB
+      gratis). Más bajo que el del 20 nov porque aquel suponía todo a capacidad completa desde enero y pagar el 25 %
+      de máquinas grandes todo el mes. Precios publicados a mediados de 2026 (desde la sesión no se pudieron abrir las
+      páginas de precios: confirmarlos). Excel con fórmulas y supuestos editables: se le entregó al usuario, no está en
+      el repositorio.
 
 36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; ADR 0006). **Contactos y «Del Visor»: hechos, en main** (10 nov 2026; con envío en bloque; ADR 0009; ver «Contactos» más abajo). **Lo que ve el Admin: hecho, en main** (9 nov 2026; ADR 0007; ajustes del 10 nov, en main). Feedback del jefe
     después de la presentación; primero los diseños, después el código con «dale»). Solo para el

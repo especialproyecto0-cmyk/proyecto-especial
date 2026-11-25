@@ -3143,6 +3143,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **25 nov 2026** — Arreglos de los hallazgos n.º 8, 9 y 10 en la rama, con «subelo a main y continua» y «dale continua
+  con los arreglos» (la segunda y la tercera de las 4 entregas, juntas en una QA): el usuario único de verdad entre
+  campañas (la base aparta cada usuario; sin `POST /users`), el puesto movido solo para la campaña que lo movió y la
+  verificación de otra campaña con su destino. Sondeos en copias: 10 de 10 (n.º 8) y 14 de 14 (n.º 9 y 10); servidor
+  1.261 y pantallas 856 pruebas; QA completa: la que mira 5.550 bien y la que escribe 165 bien, 0 fallaron (con
+  `[tra-puesto]` al día). Chequeo de escala con la base grande: 87 revisadas, 0 fallas y los mismos 7 avisos. Al
+  medir se encontró y arregló que el servidor no arrancaba con la base grande (el candado de la lista de usuarios
+  chocaba con el del índice de búsqueda); de paso, restaurar una campaña borrada ya no choca con su índice de búsqueda.
+  Revisión rápida de seguridad: sin hallazgos. Punto 53. Falta el «súbelo a main».
 - **24 nov 2026** — Arreglo de los hallazgos n.º 3 y 4 en la rama, con «Dale continúa con los arreglos» (la primera de
   4 entregas: 3 y 4; 8; 9 y 10; 5): el número de una campaña borrada no se vuelve a usar (el contador solo sube) y
   restaurar no confía en el archivo (de lo compartido solo puestos, censo a mano y barrios; sin fotos de otra

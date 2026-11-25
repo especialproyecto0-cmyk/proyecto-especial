@@ -1776,8 +1776,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
         (24 nov), el n.º 19, los n.º 20 y 21 (24 nov) y los n.º 22 a 25 (24 nov, punto 72, por la sesión de
         `claude/dreamy-mendel-nnvhaw`, con «dale, arregla los 4» y «súbelo a main»). **Pendientes de arreglar (fase 2):**
-        n.º 5, 9 y 10 (el 3, el 4, el 6, el 7, el 26 y el 27, en main; el 8, arreglado en la rama el 24 nov; el 11,
-        resuelto con el 20). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
+        n.º 5 (el 3, el 4, el 6, el 7, el 26 y el 27, en main; el 8, el 9 y el 10, arreglados en la rama el 24–25 nov;
+        el 11, resuelto con el 20). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
         Pedagogía, `google-maps/`, `affiliates/`, `people/` y los avisos de transporte (`transport-push.service.ts` y la
         prueba `[trp-avisos]`, que ahora usa una dirección de un servicio de avisos).
       - **Piezas nuevas que hay que respetar al programar** (punto 72): los armados pesados que no se comparten van por
@@ -1908,6 +1908,29 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         corregida por campaña (como «Cubierto», n.º 1) y nunca el nombre de otra campaña.
       - n.º 10 (baja): al pasar una verificación a otro destino quedan lecturas cruzadas. Propuesta: que el
         historial revise el enlace actual y que cada decisión guarde su destino.
+      - **Arreglo de los n.º 9 y 10, en la rama (25 nov 2026)** con «dale continua con los arreglos» (la tercera de
+        las 4 entregas):
+        - n.º 9 (`voting-places/campaign-places.ts`, `CAMPAIGN_PLACES_SQL`): el punto que el Admin pone a mano en
+          Transporte › Puestos queda en la tabla de su campaña (`voting_place_marks`: `lat`, `lng`, `placedBy`,
+          `placedAt`, columnas nuevas que la base agrega sola) y vale solo para ella; el mapa y Transporte leen los
+          puestos como los ve la campaña (ese punto encima del de la tabla de puestos). Lo que ubica Google sigue en la
+          tabla de todas (es un dato del puesto). Lo movido a mano antes para todas queda como punto de todas pero sin el
+          nombre de nadie («Puesto a mano por…» solo sale si lo puso la misma campaña). La pantalla al mover: «Solo
+          cambia para tu campaña». Las columnas son `real`, como en la tabla de puestos: así el punto sale igual y la
+          huella de la distancia a pie (`WALK_KEY_SQL`) no cambia para los puestos que nadie movió (si cambiara, se
+          volverían a pagar todas a Google; comprobado: 12 de 12 puestos y la huella de 60 afiliados, iguales).
+        - n.º 10: `campaign_verify_records."destinationId"` (columna nueva): para qué destino se decidió cada persona (y
+          a cuál entró, `markIntegrated`). Lo de antes se llena al arrancar con el destino que tiene hoy esa verificación
+          (`CampaignVerifyService.onApplicationBootstrap`). El historial del digitador («Lo que verificó» y «Ver los
+          N») solo lee las campañas que HOY se verifican para entrar a la suya, y de ellas solo lo decidido para ella; el
+          origen solo ve dónde quedó una persona en el destino si entró a ese mismo destino; el verificador nuevo no ve el
+          nombre de quien decidió o devolvió para el destino anterior.
+        - Probado en una copia (se borró), 14 de 14 bien: el Admin de una campaña mueve un puesto y la tabla de puestos
+          no cambia, el punto queda en su campaña y la otra campaña lo sigue viendo donde estaba; lo movido antes se ve
+          sin nombre; lo decidido de antes quedó con su destino al arrancar; con la verificación pasada a otro destino,
+          el digitador del viejo ya no ve a la gente del origen (ni en «Ver los N»), y al volver ve solo lo decidido
+          para él. Pruebas: `campaign-places.spec.ts` (3) y `activity-history.spec.ts` al día; servidor 1.261. QA
+          `[tra-puesto]` al día (el punto queda en la campaña y la tabla de todas no cambia).
       - n.º 11, por validar: los avisos de transporte siguen llegando al equipo después de cerrar sesión.
         Propuesta: borrar la suscripción al salir.
       - n.º 12, descartado: el contador de Google de toda la plataforma (es la decisión del punto 44).

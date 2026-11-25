@@ -932,6 +932,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       de máquinas grandes todo el mes. Precios publicados a mediados de 2026 (desde la sesión no se pudieron abrir las
       páginas de precios: confirmarlos). Excel con fórmulas y supuestos editables: se le entregó al usuario, no está en
       el repositorio.
+    - **Con Google Maps (25 nov 2026, «agrega 80 mil consultas de google maps»):** 80.000 consultas en la campaña, la
+      mitad para ubicar direcciones y la mitad para medir caminos a pie, de julio a octubre (15 %, 25 %, 35 %, 25 %).
+      Cada mes trae 10.000 gratis de cada una y después US$5 por cada 1.000 (lo mismo que lleva EVE en
+      `google-maps.rules.ts`). Solo septiembre pasa de lo gratis (~US$40, ~$175.000 con impuestos): total ~$2,39 millones
+      en los 10 meses (~$3,64 millones si el uso se duplica). Repartidas en más meses, cabrían todas en lo gratis.
 
 36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; ADR 0006). **Contactos y «Del Visor»: hechos, en main** (10 nov 2026; con envío en bloque; ADR 0009; ver «Contactos» más abajo). **Lo que ve el Admin: hecho, en main** (9 nov 2026; ADR 0007; ajustes del 10 nov, en main). Feedback del jefe
     después de la presentación; primero los diseños, después el código con «dale»). Solo para el

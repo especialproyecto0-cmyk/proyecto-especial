@@ -94,9 +94,11 @@ test('[tra-puesto] Puestos de votación: el puesto sin ubicar se pone en el mapa
   await Promise.all([saved(page, /\/transport\/walk\/places\//, 'PATCH'), sheet.getByRole('button', { name: 'Guardar el puesto' }).click()])
   expect(await closeNotice(page)).toContain('El puesto quedó en ese punto')
   await expect(page.getByText('Todos los puestos de la campaña están ubicados.')).toBeVisible()
-  const [precision, by] = sqlCopy(`SELECT precision || '|' || "placedBy" FROM public.voting_places WHERE key = '${MISSING}'`).split('|')
-  expect(precision, 'el puesto quedó puesto a mano').toBe('manual')
+  // Queda en la campaña, no en la tabla de puestos de todas (hallazgo n.º 9): las demás lo siguen viendo donde estaba
+  const [lat, by] = sqlCopy(`SELECT (lat IS NOT NULL) || '|' || "placedBy" FROM campaign_${S.C.id}.voting_place_marks WHERE "placeKey" = '${MISSING}'`).split('|')
+  expect(lat, 'el puesto quedó puesto a mano en la campaña').toBe('true')
   expect(by, 'dice quién lo puso').toMatch(/\(Admin\)$/)
+  expect(sqlCopy(`SELECT coalesce(precision, 'sin') FROM public.voting_places WHERE key = '${MISSING}'`), 'la tabla de puestos de todas no cambió').toBe('sin')
   expect((await summary()).counts, 'los dos afiliados ya se pueden medir').toMatchObject({ check: 0, no_place: 0, pending: 2 })
   await expectHealthy(page, w)
 })

@@ -10,8 +10,8 @@ import { searchUrl } from '../utils/walkDistance.js'
 
 // Transporte › Puestos de votación (docs/contexto.md, punto 44): dónde quedó cada puesto de
 // la campaña. Sin el puesto bien ubicado no se puede medir el camino a pie de sus afiliados.
-// «Buscar con Google» ubica los que faltan; el Admin puede mover uno en el mapa y entonces
-// sus afiliados se vuelven a medir con el próximo «Calcular».
+// «Buscar con Google» ubica los que faltan; el Admin puede mover uno en el mapa (solo para su
+// campaña, hallazgo n.º 9) y entonces sus afiliados se vuelven a medir con el próximo «Calcular».
 
 const MapPointSheet = lazy(() => import('./MapPointSheet.jsx'))
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
@@ -237,7 +237,7 @@ function PlacesPanel({ readOnly = false }) {
             start={moving.point}
             approximate={moving.status !== 'exact'}
             help="Busca el puesto en el mapa (acerca con + y arrastra) y toca justo la entrada."
-            note={`Al guardarlo se vuelve a medir el camino de ${moving.affiliates === 1 ? 'su afiliado' : `sus ${n(moving.affiliates)} afiliados`} con el próximo «Calcular». El puesto cambia también para las otras campañas que votan ahí.`}
+            note={`Al guardarlo se vuelve a medir el camino de ${moving.affiliates === 1 ? 'su afiliado' : `sus ${n(moving.affiliates)} afiliados`} con el próximo «Calcular». Solo cambia para tu campaña.`}
             saveLabel="Guardar el puesto"
             address={moving.address ? [moving.address, moving.municipality && titleCaseName(moving.municipality)].filter(Boolean).join(' · ') : null}
             noAddress={`Sin dirección: solo se sabe el nombre${moving.municipality ? ` y el municipio (${titleCaseName(moving.municipality)})` : ''}. Búscalo por el nombre.`}

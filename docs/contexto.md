@@ -1936,6 +1936,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           el digitador del viejo ya no ve a la gente del origen (ni en «Ver los N»), y al volver ve solo lo decidido
           para él. Pruebas: `campaign-places.spec.ts` (3) y `activity-history.spec.ts` al día; servidor 1.261. QA
           `[tra-puesto]` al día (el punto queda en la campaña y la tabla de todas no cambia).
+        - Chequeo de escala con la base grande (con los n.º 8, 9 y 10): 87 revisadas, 0 fallas y los mismos 7 avisos de
+          la entrega anterior (los 5 de siempre, «Consolidado» en el computador y «No encontrados» en el celular, por el
+          cruce con el censo). Mapa 1,1 s (celular 1,8 s), Transporte › Puestos 1,5 s, Distancia 1,4 s, verificador 1,6
+          s, Historial 0,8 s, Excel de afiliados del Mapa 7,8 s (antes 6,7 s; los demás esperaron 32 ms). En la base
+          grande ningún puesto tiene punto, así que la huella de la distancia a pie se comprobó en la base de prueba.
       - n.º 11, por validar: los avisos de transporte siguen llegando al equipo después de cerrar sesión.
         Propuesta: borrar la suscripción al salir.
       - n.º 12, descartado: el contador de Google de toda la plataforma (es la decisión del punto 44).

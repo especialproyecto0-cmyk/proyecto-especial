@@ -1756,6 +1756,28 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     `docs/seguridad/hallazgos.md`). **Áreas 4 y 2 hechas (23 nov 2026)** y **3, 6, 5 y 7 (24 nov 2026)** por la
     sesión de la rama `claude/ecstatic-maxwell-ky0tyy`. **Área 8 (costos y abuso) hecha (24 nov 2026)** por la sesión
     de `claude/dreamy-mendel-nnvhaw`: n.º 22 a 25. Falta el área 9.
+    - **Fase 4 (a fondo, antes de montar): la hace la otra sesión** (el usuario, 25 nov 2026: «le voy a decir la
+      otra sección que lo haga»). Nota para quien la haga:
+      - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
+        código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
+        fase 4). Busca sobre todo lo que no se ve área por área: caminos que juntan dos partes (soporte + descargas,
+        restaurar + integrar, verificar otra campaña + cambiar de destino, varias pestañas + sin señal…) y que los 26
+        arreglos no se puedan saltar por otro lado.
+      - **Cómo:** con los skills `eve-seguridad` (manda) y `security-audit`, y sus reglas: solo en local, lo que
+        escribe sobre una copia que se borra (patrón `copia-y-sondeo.sh`: copia de `evesim`, servidor en el puerto
+        3200, el sondeo con la QA), nada contra Railway ni datos reales, nunca claves ni cédulas a la vista, informes
+        completos fuera del repositorio y solo el resumen en `docs/seguridad/hallazgos.md`. La auditoría no arregla:
+        cada hallazgo se le explica al usuario con su propuesta y se arregla con su «dale».
+      - **Estado al empezar:** 27 hallazgos; los 26 que se podían arreglar en código, arreglados y en main (o
+        descartados: 12 y 18; el 11 era el mismo del 20); el n.º 5 se cierra al montar (`CENSO_FULL=true` antes de
+        cargar el censo real, ver `docs/por-checar-al-montar.md`). Los números nuevos siguen desde el n.º 28.
+      - **Piezas nuevas que hay que conocer** (de los arreglos de esta tanda): `tenancy/campaign-numbers.ts` (el número
+        de campaña no se repite), `backups/foreign-photos.ts` (restaurar sin fotos de otra campaña),
+        `tenancy/username-owners.ts` (usuario único: tabla `public.username_owners` y su trigger; candado 724.393),
+        `voting-places/campaign-places.ts` (los puestos como los ve cada campaña), `campaign_verify_records."destinationId"`
+        (cada decisión con su destino). Ojo con los candados de la base: un número que no use nadie.
+      - **Cuidado con la QA:** la que escribe compila el servidor desde lo que haya en el disco al arrancar; no cambiar
+        código mientras corre.
     - **Dónde quedamos (para la otra sesión; al día el 24 nov 2026).** Todo lo de la rama
       `claude/ecstatic-maxwell-ky0tyy` está en main.
       - **Auditoría:** área 1 (la otra sesión), área 4 (datos sensibles: n.º 13 alto y n.º 14 medio), área 2 (permisos

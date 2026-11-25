@@ -1600,7 +1600,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       opcional, el límite diario de Google Cloud (ver `docs/por-checar-al-montar.md`). La verificación en dos pasos
       del Super Admin ya está activa (lo confirmó el usuario el 14 nov).
 
-48. **Verificación en dos pasos para el Admin de campaña** — **Programado (17 nov 2026)**, con «dale hazlo así como
+48. **Verificación en dos pasos para el Admin de campaña** — **Hecho, en main** (programado el 17 nov 2026), con «dale hazlo así como
     recomiendas» (las tres propuestas de abajo, tal cual); subido a main con «cuando pase la QA lo subes a main». Pedido
     del usuario: «hagamos la doble verificación de los admin de campaña, pero que el Super Admin pueda quitarla cuando
     quiera». (El 1 nov se había dejado para después: ver §8.)

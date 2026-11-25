@@ -2339,7 +2339,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       líder, 1–3 ms. Las respuestas de Admin, supervisor, visor, coordinador y líder, con y sin filtros,
       salen iguales que antes (comparadas en la base local y, en la grande, consulta vieja contra nueva).
 
-57. **El Mapa de planeación con una ciudad grande** — **Propuesta (19 nov 2026)**; falta el «dale». El usuario:
+57. **El Mapa de planeación con una ciudad grande** — **Hecho, en main, dentro del punto 58** (su parte 6: la lista de puestos de a 100 con «Ver más»). Propuesto el 19 nov 2026. El usuario:
     «analiza cada sección si está diseñado a gran escala… también cómo se ve en la página». Medido con el código de
     hoy: en la base grande (287 mil afiliados; todo deshecho al final) y en el navegador con una ciudad inventada
     de 1.200 puestos con afiliados y 1.000 sin (sin tocar la base).

@@ -1752,7 +1752,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       un coordinador o un líder, 20 a 40 ms.
     - Pruebas: `mapRefresh.test.js` y en la QA que mira `[map-actualizar]` (`qa/e2e/mapa-actualizar.spec.mjs`).
 
-52. **Quitar los textos que explican la app de más** — **Primera ronda en main (18 nov 2026)**, con «dale hazlo así y lo subes a main» y «solo los muy obvios». El usuario,
+52. **Quitar los textos que explican la app de más** — **Cerrado (25 nov 2026): primera ronda en main (18 nov 2026)**, y lo demás se deja como está, con «dale hazlo así y lo subes a main» y «solo los muy obvios». El usuario,
     con una captura del aviso azul de Super Admin › Campañas: «dime los mensajes innecesarios, como si me estuvieras
     explicando la app, ejemplo «(perdió el celular)»… siento que es innecesario de más».
     - Hay unos 670 textos largos en las pantallas. Criterio propuesto: se quita lo que explica cómo funciona algo
@@ -1769,7 +1769,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       Respaldos, y en «Seguridad de tu cuenta» «La pidió el Super Admin…», «Dónde tienes tu sesión abierta…» y
       «Generar nuevos borra los de antes». Lo demás se dejó como estaba (las reglas de Integrar, lo de quitarle la
       verificación a un Admin, apagarla, eliminar una campaña, el modo discreto y los textos acortados).
-    - Falta: las pantallas del Admin y las de campo (se le pasa la lista al usuario antes de tocarlas).
+    - **Cerrado (25 nov 2026):** se le pasó la lista de las pantallas del Admin (33 textos muy obvios) y el usuario
+      decidió dejarlos: «olvida eso de los textos por ahora, ya está bien, si hay algo que cambiar yo te digo». No se
+      vuelve a proponer; si quiere cambiar un texto, lo dice.
 
 53. **Skill de seguridad** — **Fase 0 hecha y en main (18 nov 2026)**, por la sesión de seguridad
     (`claude/dreamy-mendel-nnvhaw`), con «dale, hazlo así» y «súbelo a main». **Fase 1, área 1 (aislamiento entre

@@ -1776,8 +1776,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
         (24 nov), el n.º 19, los n.º 20 y 21 (24 nov) y los n.º 22 a 25 (24 nov, punto 72, por la sesión de
         `claude/dreamy-mendel-nnvhaw`, con «dale, arregla los 4» y «súbelo a main»). **Pendientes de arreglar (fase 2):**
-        n.º 5 (el 3, el 4, el 6, el 7, el 26 y el 27, en main; el 8, el 9 y el 10, arreglados en la rama el 24–25 nov;
-        el 11, resuelto con el 20). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
+        n.º 5 (el 3, el 4, el 6, el 7, el 8, el 9, el 10, el 26 y el 27, en main; el 11, resuelto con el 20). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
         Pedagogía, `google-maps/`, `affiliates/`, `people/` y los avisos de transporte (`transport-push.service.ts` y la
         prueba `[trp-avisos]`, que ahora usa una dirección de un servicio de avisos).
       - **Piezas nuevas que hay que respetar al programar** (punto 72): los armados pesados que no se comparten van por
@@ -3151,7 +3150,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   `[tra-puesto]` al día). Chequeo de escala con la base grande: 87 revisadas, 0 fallas y los mismos 7 avisos. Al
   medir se encontró y arregló que el servidor no arrancaba con la base grande (el candado de la lista de usuarios
   chocaba con el del índice de búsqueda); de paso, restaurar una campaña borrada ya no choca con su índice de búsqueda.
-  Revisión rápida de seguridad: sin hallazgos. Punto 53. Falta el «súbelo a main».
+  Revisión rápida de seguridad: sin hallazgos. Punto 53. **Subido a main** con «súbelo a main y continúa» (main no
+  había cambiado; la QA y el chequeo de escala son de este mismo código).
 - **24 nov 2026** — Arreglo de los hallazgos n.º 3 y 4 en la rama, con «Dale continúa con los arreglos» (la primera de
   4 entregas: 3 y 4; 8; 9 y 10; 5): el número de una campaña borrada no se vuelve a usar (el contador solo sube) y
   restaurar no confía en el archivo (de lo compartido solo puestos, censo a mano y barrios; sin fotos de otra

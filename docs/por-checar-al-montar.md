@@ -90,6 +90,19 @@ reales. Se van tachando a medida que se hacen.
 
 ## Servidores y base de datos (Railway)
 
+- [ ] **Censo completo antes de cargar el censo real (hallazgo n.º 5, decidido el 25 nov 2026).** Con el censo
+      recortado (sin `CENSO_FULL`, como estaba), una campaña puede saber si una cédula es afiliada de otra, y los
+      «votantes registrados» del mapa son la suma de los afiliados de todas. Además, el que se digita después de cargar
+      el censo sale «No encontrado» hasta la próxima carga. Al montar, ANTES de cargar el censo real:
+      1. En Railway › Postgres › Volume (o Metrics): que haya unos **0,5 GB libres** (2 millones de registros ocupan
+         unos 200 MB, medido; mientras se vuelve a cargar puede llegar al doble).
+      2. Railway › backend › Variables › **+ New Variable**: `CENSO_FULL` = `true` (no es una clave) › Add › **Deploy**.
+      3. Super Admin › Censo: cargar el censo (si pide el archivo, subirlo otra vez) y después cruzar las campañas.
+      Si el disco no alcanza: pedir el arreglo en el código (con el censo recortado, cada registro guarda de qué
+      campañas era afiliado y cada campaña solo encuentra a los suyos; «votantes registrados» y el % de cobertura solo
+      con el censo completo). Mientras tanto, en el Railway de prueba la variable no va (una carga de prueba se
+      traería los 2 millones y cobraría).
+
 - [ ] **Usuario único entre campañas (hallazgo n.º 8), al subirlo:** al arrancar, la base arma sola la lista de
       usuarios de toda la plataforma (`public.username_owners`) con los de cada campaña y les pone el trigger que no
       deja repetirlos. Después, mirar en Deploy Logs si sale «Campaña N: … usuario(s) de sus cuentas ya eran de otra

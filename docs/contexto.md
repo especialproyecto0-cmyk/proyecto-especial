@@ -3194,9 +3194,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       QA `[inf-turnos]` (y el máximo de 100 en `[inf-de-quien]`), `[ped-google-apagado]`, `[ped-reintentar]` y
       `[trp-avisos-destino]` (`qa/escribe/e2e/72-costos.spec.mjs`).
 
-73. **Que en el Historial salga lo que hace el Super Admin** — **Propuesta (25 nov 2026)**, esperando el «dale». El
-    usuario, probando lo nuevo: «creo que sí es importante que en el historial salga lo que haga el super admin».
-    Cambia una decisión del 14 nov (ADR 0012: «al Admin no le sale nada de lo que hace el Super Admin»).
+73. **Que en el Historial salga lo que hace el Super Admin** — **Se deja como está (25 nov 2026).** El usuario, probando
+    lo nuevo: «creo que sí es importante que en el historial salga lo que haga el super admin». Al explicarle que lo
+    suyo ya queda en Super Admin › Seguridad › «Historial de las campañas»: «está bien déjalo así, no sabía que tenía
+    esa opción». Sigue la decisión del 14 nov (ADR 0012: al Admin no le sale nada del Super Admin). La propuesta queda
+    abajo por si se retoma (sobre todo anotar lo que hoy no queda en ninguna parte, como borrar un respaldo).
     - **Cómo está hoy:** lo que el Super Admin hace entrando como soporte queda como suyo (`bySuperAdmin`), pero solo
       lo ve él (Super Admin › Seguridad › «Historial de las campañas»); el Historial del Admin lo filtra, también
       cuando el Super Admin lo abre dando soporte. Desde su panel solo se anotan: eliminar una campaña, los dos pasos

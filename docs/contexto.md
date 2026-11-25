@@ -1756,8 +1756,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     `docs/seguridad/hallazgos.md`). **Áreas 4 y 2 hechas (23 nov 2026)** y **3, 6, 5 y 7 (24 nov 2026)** por la
     sesión de la rama `claude/ecstatic-maxwell-ky0tyy`. **Área 8 (costos y abuso) hecha (24 nov 2026)** por la sesión
     de `claude/dreamy-mendel-nnvhaw`: n.º 22 a 25. Falta el área 9.
-    - **Fase 4 (a fondo, antes de montar): la hace la otra sesión** (el usuario, 25 nov 2026: «le voy a decir la
-      otra sección que lo haga»). Nota para quien la haga:
+    - **Fase 4 (a fondo, antes de montar): en curso desde el 25 nov 2026 en la sesión de `claude/dreamy-mendel-nnvhaw`**
+      (el usuario: «le voy a decir la otra sección que lo haga»; a esa sesión: «haz la fase 4», con agentes: «Con agentes
+      (Recomendado)»). Dos pasadas `deep` (corridas 3 y 4, la segunda con agentes nuevos que no ven la primera); los
+      informes completos, fuera del repositorio. Mientras corre, esa sesión no cambia código de la app. Nota para quien
+      la haga:
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
         fase 4). Busca sobre todo lo que no se ve área por área: caminos que juntan dos partes (soporte + descargas,
@@ -2093,7 +2096,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         (`auth/jwt-secret.ts`). En la copia, un pase hecho con esa llave entró como **Super Admin** sin su clave ni su
         código de dos pasos (los pases de Super Admin sin «sid», de antes de las sesiones, no se revisan contra las
         sesiones abiertas); con otra llave, 401. En Railway la variable está (por validar que sea larga y al azar): el
-        riesgo queda para un montaje nuevo (otro cliente, `CLIENT_MODE`) o un error al pegarla. **Propuesta:** (1) en
+        riesgo queda para un montaje nuevo (otro cliente, `CLIENT_MODE`) o un error al pegarla. **Al desplegar el arreglo (24 nov 2026) se
+        vio que en Railway la variable estaba escrita `JWT_SECRE` (sin la T): el servidor nunca la leía y firmaba con la de
+        desarrollo. El usuario la renombró a `JWT_SECRET` y el servidor arrancó (todos volvieron a entrar una vez).** **Propuesta:** (1) en
         producción no arrancar sin `JWT_SECRET` de 32 o más caracteres ni sin `SUPERADMIN_2FA_KEY`, con un mensaje claro;
         (2) que los pases de Super Admin, Admin, Supervisor y Visor exijan su sesión abierta («sid»): los de antes ya
         vencieron, y así ni con la llave se puede fabricar uno.

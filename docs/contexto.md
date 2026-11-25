@@ -3194,6 +3194,28 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       QA `[inf-turnos]` (y el máximo de 100 en `[inf-de-quien]`), `[ped-google-apagado]`, `[ped-reintentar]` y
       `[trp-avisos-destino]` (`qa/escribe/e2e/72-costos.spec.mjs`).
 
+73. **Que en el Historial salga lo que hace el Super Admin** — **Propuesta (25 nov 2026)**, esperando el «dale». El
+    usuario, probando lo nuevo: «creo que sí es importante que en el historial salga lo que haga el super admin».
+    Cambia una decisión del 14 nov (ADR 0012: «al Admin no le sale nada de lo que hace el Super Admin»).
+    - **Cómo está hoy:** lo que el Super Admin hace entrando como soporte queda como suyo (`bySuperAdmin`), pero solo
+      lo ve él (Super Admin › Seguridad › «Historial de las campañas»); el Historial del Admin lo filtra, también
+      cuando el Super Admin lo abre dando soporte. Desde su panel solo se anotan: eliminar una campaña, los dos pasos
+      del Admin (prender, apagar, quitar), entrar como soporte y el censo por campaña. Restaurar, restaurar personas e
+      integrar van a Movimientos. **No quedan en ninguna parte:** crear una campaña; cambiarle el nombre o el tipo;
+      suspenderla o reactivarla; cambiar su código de seguridad; la contraseña nueva del responsable; Google por
+      campaña y el general; digitadores (aprobar o rechazar solicitudes, cupo, planillas, suspender, reactivar,
+      quitar); verificar otra campaña (prender, apagar, equipo, asignaciones, soltar); hacer, subir y borrar
+      respaldos; puntos de transporte, ciudades, barrios y modo discreto; cerrar sesiones.
+    - **Propuesta:**
+      1. Anotar todo eso, con lo de antes y lo de después donde aplique (sin el código de seguridad ni contraseñas).
+         Lo de una campaña, con su campaña; lo de toda la plataforma, como «Plataforma» (solo lo ve el Super Admin).
+      2. El Admin ve en su Historial lo que el Super Admin hizo en su campaña (también «Entró a la campaña como
+         soporte»), como **«Soporte de EVE»**, sin el usuario del Super Admin (es la mitad de lo que se necesita para
+         entrar como Super Admin). El Super Admin lo sigue viendo todo con su usuario.
+      3. En el filtro «Quién» del Admin, «Soporte de EVE». Las descargas del soporte también cuentan para el aviso de
+         descargas grandes del Inicio.
+    - Escala: unas pocas filas por semana; no cambia el peso del Historial. Al hacerlo: ADR 0012 al día, pruebas y QA.
+
 ## 10. Historial de entregas
 
 - **25 nov 2026** — Arreglos de los hallazgos n.º 8, 9 y 10 en la rama, con «subelo a main y continua» y «dale continua

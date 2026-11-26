@@ -90,6 +90,12 @@ reales. Se van tachando a medida que se hacen.
 
 ## Servidores y base de datos (Railway)
 
+- [ ] **El disco de la base (Railway › Postgres › volume) de 5 GB o más, con aviso al 80 %** (26 nov 2026). Con 287 mil
+      afiliados la base pesa unos **420 MB** (medido en la base grande de prueba), más el censo completo (~200 MB) y lo
+      que Postgres escribe en su diario mientras se restaura o se carga algo grande (puede pasar de 100 MB de una vez).
+      El Railway de prueba tiene un disco de **500 MB** y llegó al 97 % al restaurar una campaña (punto 2c de la lista
+      de pruebas). Con el disco lleno, Postgres deja de guardar y EVE falla.
+
 - [ ] **Censo completo antes de cargar el censo real (hallazgo n.º 5, decidido el 25 nov 2026).** Con el censo
       recortado (sin `CENSO_FULL`, como estaba), una campaña puede saber si una cédula es afiliada de otra, y los
       «votantes registrados» del mapa son la suma de los afiliados de todas. Además, el que se digita después de cargar

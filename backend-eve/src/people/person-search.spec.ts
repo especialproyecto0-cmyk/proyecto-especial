@@ -69,6 +69,7 @@ describe('Búsqueda rápida de personas', () => {
     expect(searchWords('1.045.685')).toEqual(['1045685']);
     expect(searchWords('300 123 4567')).toEqual(['3001234567']);
     expect(searchWords('ana 1.045')).toEqual(['ana', '1045']);
+    expect(searchWords('Punto QA 49-1')).toEqual(['punto', 'qa', '49-1']);
     expect(searchWords('maria de la cruz')).toEqual(['maria', 'cruz']);
     expect(searchWords('de la')).toEqual(['de', 'la']);
     expect(searchWords('  ')).toEqual([]);

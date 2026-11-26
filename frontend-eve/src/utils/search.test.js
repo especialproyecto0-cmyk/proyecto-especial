@@ -13,8 +13,11 @@ describe('searchWords', () => {
     expect(searchWords('300-123-4567')).toEqual(['3001234567'])
   })
 
-  it('un número con puntos junto a un nombre', () => {
+  it('un número con puntos junto a un nombre; con guion se busca como está (direcciones, nombres)', () => {
     expect(searchWords('ana 1.045')).toEqual(['ana', '1045'])
+    expect(searchWords('Calle 72-15')).toEqual(['calle', '72-15'])
+    expect(matchesWords('punto 49-1', 'Punto QA 49-1 X')).toBe(true)
+    expect(matchesWords('72-15 calle', 'Calle 68 # 72-15')).toBe(true)
   })
 
   it('«de», «la», «del»… no cuentan si hay otras palabras', () => {

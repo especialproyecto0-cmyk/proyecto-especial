@@ -93,8 +93,10 @@ export function searchWords(query: string | null | undefined): string[] {
   if (!q) return [];
   // Solo números (con puntos, guiones o espacios): una cédula o un celular, todo junto
   if (/\d/.test(q) && /^[\d\s.-]+$/.test(q)) return [q.replace(/[\s.-]/g, '')];
+  // Con letras al lado, solo se juntan los números con puntos («ana 1.045»); con guion se
+  // buscan como están (una dirección «72-15», un nombre «Punto 49-1»)
   const words = q
-    .replace(/(\d)[.-](?=\d)/g, '$1')
+    .replace(/(\d)\.(?=\d)/g, '$1')
     .split(/\s+/)
     .filter(Boolean);
   const meaningful = words.filter((w) => !CONNECTORS.has(w));

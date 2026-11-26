@@ -2,7 +2,8 @@
 // - palabra por palabra y en cualquier orden: «ana robles», «robles ana» y «patri rob» encuentran a
 //   «Ana Patricia Robles»;
 // - sin tildes ni mayúsculas, en los dos sentidos: «gomez» encuentra «Gómez» y «pena», «Peña»;
-// - la cédula o el celular con o sin puntos, guiones o espacios («1.045.685» = «1045685»), o un pedazo;
+// - la cédula o el celular con o sin puntos, guiones o espacios («1.045.685» = «1045685»), o un pedazo
+//   (con letras al lado, solo los puntos: «ana 1.045»; «calle 72-15» o «punto 49-1» se buscan con su guion);
 // - «de», «la», «del», «los»… no cuentan si hay otras palabras: «maria de la cruz» encuentra a
 //   «María de la Cruz» y a «María Cruz».
 // Cada palabra puede estar en cualquiera de los datos que se le pasan (nombre, cédula, usuario, barrio…).
@@ -19,8 +20,9 @@ const CONNECTORS = new Set(['de', 'del', 'la', 'las', 'los', 'y'])
 // Nadie busca con más; un texto pegado de cientos de palabras no se vuelve cientos de comparaciones
 export const MAX_WORDS = 8
 
-// Un número escrito con puntos o guiones («1.045.685», «300-123»), junto
-const joinDigits = (text) => text.replace(/(\d)[.-](?=\d)/g, '$1')
+// Un número escrito con puntos («1.045.685»), junto. Los guiones no: en una dirección o un nombre son parte
+// de lo escrito («72-15», «49-1»)
+const joinDigits = (text) => text.replace(/(\d)\.(?=\d)/g, '$1')
 
 // Las palabras que se buscan, ya sin tildes ni mayúsculas
 export function searchWords(query) {

@@ -3234,7 +3234,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       abierta, `index.html` puede poner EVE desde el principio (él siempre lo ve). Sin cambios en el servidor.
 
 75. **Buscadores que encuentren como busca la gente («ana robles») y buscador en «Coordinadores sin credenciales»** —
-    **Revisado y propuesto (26 nov 2026), esperando el «dale».** El usuario: «tengo una persona que se llama ana patricia
+    **Hecho, en la rama (26 nov 2026)**, con «dale hazlo» (antes: «pero si es mejor así verdad, o que sugieres?» y que
+    se podía hacer aunque la otra sesión hiciera la fase 4, sin que nadie perdiera trabajo). El usuario: «tengo una persona que se llama ana patricia
     robles, si pongo ana robles no la ubica, eso puede ser tedioso, también necesito un buscador en coordinadores, así
     como está en líderes sin credenciales, con la misma facilidad para buscar, verifica esos buscadores, creo que también
     aplica para el buscador general, verifícalos y me confirmas primero».
@@ -3257,8 +3258,56 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
          AND), y lo mismo en las otras búsquedas del servidor. Medir con la base grande (287 mil): Buscar, Afiliados y
          Llamadas, con «ana robles» y con palabras muy comunes.
       3. Credenciales › «Coordinadores sin credenciales» con su buscador, igual al de líderes.
+    - **Lo hecho:**
+      - **La regla, una sola:** `frontend-eve/src/utils/search.js` (`searchWords`, `matchesWords`, `searchMatcher`,
+        `filterBySearch`) y `backend-eve/src/people/person-search.ts` (`searchWords`, `personSearchCondition`,
+        `wordsCondition`, `personFieldCondition`, `wordPatterns`/`allWords`). Palabra por palabra en cualquier orden y en
+        cualquiera de los datos del cuadro, sin tildes en los dos sentidos, la cédula o el celular con o sin puntos y un
+        pedazo, «de», «la», «del», «las», «los», «y» no cuentan si hay otras palabras, y como mucho 8 palabras (un texto
+        pegado no se vuelve cientos de condiciones; salió de la revisión rápida de seguridad).
+      - **Pantallas:** los cerca de 90 cuadros con la regla (Credenciales, Organización, el panel del coordinador y del
+        líder, Pedagogía, informes, asignaciones, verificar otra campaña, transporte, barrios del Super Admin, la libreta,
+        el mapa…). Donde un cuadro busca en dos personas a la vez (el líder o su coordinador, un pedagogo o sus
+        asignados) cada una por aparte. El encargado de punto (sin señal): solo números desde 3 cifras y primero las
+        cédulas que empiezan así.
+      - **Servidor:** Buscar, Organización › Afiliados, Llamadas (llamador, admin e historial), Actividades, la Libreta
+        (notas, reuniones, contactos, sus líderes), devueltos sin corregir, el historial del digitador, buscar en lo
+        enviado (coordinador), planillas, verificar otra campaña, el Historial, cuentas eliminadas, Integrar (Super Admin),
+        pedagogía por barrio, Distancia a pie, puntos, coordinadores y carros de transporte, y el encargado de punto.
+        Lo buscado siempre como parámetro. Con el índice, cada palabra de 3 letras o más lo usa y las cortas solo se
+        revisan en lo que trae; sin el índice (recién arrancado, o solo palabras de 1 o 2 letras), como siempre en las
+        columnas. **Con dos palabras o más, primero la lista de personas que las tienen todas** (`= ANY(ARRAY(…))`): sin
+        eso la base calculaba ~1.250 para «carlos perez» (eran 26) y recorría a todos en orden de nombre.
+      - **Credenciales:** «Coordinadores sin credenciales» con buscador; vacía dice «Nadie con «…»» (y «Todos ya tienen
+        credenciales ✓» solo sin búsqueda ni filtro). «Generar credenciales» genera a todos los marcados aunque la
+        búsqueda o el filtro de coordinador ya no los muestren (el botón ya los contaba a todos; antes se quedaban afuera).
+    - **Medido con la base grande** (evecarga, 291 mil personas, servidor local; `$S/medir-busqueda.mjs`):
+      - Buscar: «carlos perez», «perez carlos», «car per» 22–41 ms; «jo», «ma ro», «de la» 17–25 ms.
+      - Organización › Afiliados: «carlos perez» y «perez carlos» 22–29 ms (con la primera versión, sin la lista de
+        personas primero: 1.437–1.848 ms; en la base, 1.508 ms → 8 ms). Una sola palabra muy común, como antes: «carlos»
+        (10.154) 539–702 ms, «afiliado» (16.500) 116–138 ms.
+      - Llamadas: llamador 11–14 ms; admin 14–16 ms (antes del arreglo 1,4 s); historial de llamadas 19–89 ms.
+      - 20 búsquedas de dos palabras a la vez en Afiliados: todas en 0,4 s (antes del arreglo, 16,6 s); otra petición
+        mientras tanto 20–125 ms (sola, 2–3 ms).
+      - Pantallas (escribir la búsqueda con la base grande; igual que main en las mismas pantallas, medido con main en
+        otro puerto): computador, Credenciales 0,7 s (main 0,6), lo más pegada 0,15 s; Organización › Líderes 0,6 s,
+        Coordinadores 0,2 s, Afiliados 1,0 s (main 0,7 sin resultados, porque «perez carlos» no encontraba a nadie);
+        celular con el procesador 4 veces más lento: Credenciales 4,2 s (main 4,0), lo más pegada 0,58 s (main 0,49);
+        coordinadores sin credenciales 4,7 s; Líderes 2,1 s (main 1,8); Coordinadores 0,9 s (main 0,8); Afiliados 7,2 s
+        (main 7,0), lo más pegada 0,91 s (main 0,96); Buscar 0,2 s. Lo lento en el celular ya estaba así.
+    - **Pruebas:** `utils/search.test.js` (15), `transport.test.js` al día; servidor: `person-search.spec.ts`,
+      `calling-page.spec.ts`, `calls-history.spec.ts`, `activity-history.spec.ts` al día (1.266). QA `[ent-palabras]`
+      (`qa/api/08-buscar-palabras.test.mjs`: Buscar, Afiliados y Llamadas con el apellido y el nombre al revés, la cédula
+      con puntos) y `[cre-buscar-coord]` (`qa/escribe/e2e/04-credenciales.spec.mjs`: un coordinador «ÁNGELA PATRICIA
+      RÓBLES» se encuentra con «robles … angela» y se genera aunque la búsqueda lo esconda); `[cre-generar]` busca en la
+      tarjeta de líderes (ahora hay dos cuadros iguales).
 
 ## 10. Historial de entregas
+
+- **26 nov 2026** — Punto 75 en la rama, con «dale hazlo»: todos los buscadores palabra por palabra, en cualquier orden y
+  sin tildes («ana robles» encuentra a Ana Patricia Robles), con la misma regla en las pantallas y en el servidor, y
+  buscador en Credenciales › «Coordinadores sin credenciales». Medido con la base grande (dos palabras en Afiliados
+  25 ms; 20 a la vez 0,4 s). Revisión rápida de seguridad: el tope de 8 palabras. QA completa: ver abajo.
 
 - **25 nov 2026** — Arreglos de los hallazgos n.º 8, 9 y 10 en la rama, con «subelo a main y continua» y «dale continua
   con los arreglos» (la segunda y la tercera de las 4 entregas, juntas en una QA): el usuario único de verdad entre

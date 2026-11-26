@@ -3233,6 +3233,31 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       internet), lo último que supo, como hoy. Con el modo prendido no cambia nada. Para el Super Admin con la sesión
       abierta, `index.html` puede poner EVE desde el principio (él siempre lo ve). Sin cambios en el servidor.
 
+75. **Buscadores que encuentren como busca la gente («ana robles») y buscador en «Coordinadores sin credenciales»** —
+    **Revisado y propuesto (26 nov 2026), esperando el «dale».** El usuario: «tengo una persona que se llama ana patricia
+    robles, si pongo ana robles no la ubica, eso puede ser tedioso, también necesito un buscador en coordinadores, así
+    como está en líderes sin credenciales, con la misma facilidad para buscar, verifica esos buscadores, creo que también
+    aplica para el buscador general, verifícalos y me confirmas primero».
+    - **Lo revisado (unos 90 cuadros de búsqueda en las pantallas y unas 16 búsquedas en el servidor):**
+      - Casi todos buscan lo escrito como una sola frase: «ana robles» no encuentra a «Ana Patricia Robles» ni «robles
+        ana» a «Ana Robles». Solo 3 buscan palabra por palabra: los afiliados del Pedagogo de Afiliados
+        (`matchesAffiliate`), la tabla de trabajo de verificar otra campaña (`filterCampaignRows`) y el cruce externo.
+      - Con las tildes, mitad y mitad: unos usan `foldText`/`fold`/`normalize` y otros solo `toLowerCase()` («gomez» no
+        encuentra «Gómez»). Credenciales (usuarios con acceso y líderes sin credenciales), Organización › Líderes, el
+        panel del coordinador y del líder, Pedagogía y varios informes, sin quitar tildes.
+      - El buscador general (Buscar), Organización › Afiliados, Llamadas, Actividades y la Libreta buscan en el servidor
+        (`personSearchCondition`, `people/person-search.ts`): sin tildes, pero la frase completa («%ana robles%»).
+      - Credenciales › «Coordinadores sin credenciales» no tiene buscador (`CandidateSection` sin `search`).
+    - **Propuesta:**
+      1. Una sola regla para todos los buscadores: cada palabra por separado y en cualquier orden («ana robles», «robles
+         ana», «patri rob»), sin tildes ni mayúsculas en los dos sentidos, la cédula con o sin puntos y un pedazo, y cada
+         palabra en cualquiera de los datos que dice el cuadro (nombre, cédula, usuario, celular, barrio…). Una función
+         común en las pantallas y todos los cuadros con ella.
+      2. En el servidor, `personSearchCondition` palabra por palabra (cada una con el índice de trigramas, juntas con
+         AND), y lo mismo en las otras búsquedas del servidor. Medir con la base grande (287 mil): Buscar, Afiliados y
+         Llamadas, con «ana robles» y con palabras muy comunes.
+      3. Credenciales › «Coordinadores sin credenciales» con su buscador, igual al de líderes.
+
 ## 10. Historial de entregas
 
 - **25 nov 2026** — Arreglos de los hallazgos n.º 8, 9 y 10 en la rama, con «subelo a main y continua» y «dale continua

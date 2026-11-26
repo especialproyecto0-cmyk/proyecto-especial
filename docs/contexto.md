@@ -146,6 +146,8 @@ campo no la tienen. No se guarda la IP.
   Las listas que pueden crecer van a la base por partes (`backend-eve/src/shared/in-parts.ts`).
 - `frontend-eve/`: React + Vite + Tailwind, se instala como app (funciona sin internet en partes).
 - `qa/`: pruebas de la API, del navegador (computador y celular) y de escala.
+- `vigia/`: el vigía, un servicio aparte de EVE que mira Railway, Postgres y que EVE responda, y avisa al celular
+  (punto 76, ADR 0019, `vigia/README.md`). No importa nada de EVE.
 - Fotos y respaldos en Amazon S3 (`S3_BUCKET_IMAGENES`, `S3_BUCKET_RESPALDOS`); producción en
   Railway (ver `docs/por-checar-al-montar.md`).
 - Variables del servidor (solo los nombres): `DATABASE_URL`, `JWT_SECRET`, `PORT`, `CORS_ORIGIN`,
@@ -3312,7 +3314,53 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       avisos de siempre (Consolidado, Cumpleaños, No encontrados y Gráficas en el celular, Configuración con 6.533
       elementos). Main no había cambiado. **Subido a main** con «apenas termine lo subes a main».
 
+76. **El vigía: avisos al celular antes de que algo falle (monitoreo de los servidores)** — **Hecho, en la rama (26 nov
+    2026)**, con el plan aprobado en modo plan. El usuario: «un agente de monitoreo para tener los datos de los
+    servidores de todos los que tenemos; el objetivo es identificar si hay cuello de botella, posible saturación o
+    alerta por llegar a los límites de uso, por lo cual pueda generar un comportamiento no esperado por parte de los
+    usuarios o alguna falla». Escogió: solo los servicios de afuera, avisos al celular, «un servicio aparte de EVE para
+    no tener dependencia» y sin vigía de afuera de Railway «por ahora». Salió de la caída del disco de la base de prueba
+    ese mismo día (lo llenó el diario de cambios de Postgres; ver `por-checar-al-montar.md`, «El disco de la base»).
+    - **Dos partes** (ADR 0019):
+      1. Los avisos de gasto que ya traen Railway, Amazon, Google Cloud y Vercel: una lista para configurarlos una vez
+         (`por-checar-al-montar.md`, «Avisos de los servicios y el vigía»).
+      2. **El vigía** (`vigia/`): un programa de Node aparte, con su `package.json`, que no importa nada de EVE. Va como
+         otro servicio del mismo proyecto de Railway (Root Directory `vigia`). Cada minuto mira:
+         - Railway (API con un token del proyecto): si un servicio se cayó, CPU y memoria frente a su límite, el disco
+           de cada volumen y en cuántos días se llena;
+         - Postgres (usuario `vigia` con `pg_monitor`, que no puede leer las tablas): conexiones frente al máximo,
+           consultas esperando un bloqueo, la consulta más larga, el diario de cambios frente al espacio libre y los
+           bloqueos mutuos;
+         - EVE desde afuera: que el servidor y las pantallas respondan y cuánto tardan.
+    - **Los avisos**: a la app ntfy (gratis), en un tema privado. ⚠ Aviso o 🚨 Crítico al pasar un límite, recuerda cada
+      2 horas si sigue igual, ✅ «Normal otra vez», un resumen cada día a las 7 a. m. y «👀 Vigía encendido» al
+      arrancar. Solo el servicio, el dato y el número; nunca datos de personas, claves ni direcciones internas. Los
+      límites de partida (disco 70/85 %, conexiones 70/85 %, memoria 75/90 %, CPU 80/95 % sostenido 5 minutos,
+      bloqueo 30/120 s, consulta 60/300 s, respuesta 2/5 s sostenido 3 minutos, caído 3 veces) se cambian con
+      variables (`vigia/README.md`).
+    - **Pruebas:** 27 con `node --test` (reglas, avisos, cada fuente con datos de mentira, que un motivo de falla no
+      lleve direcciones). En local, contra el Postgres local con el usuario `vigia` y un ntfy de mentira: el usuario no
+      pudo leer `campaign_1.persons` ni `public.campaigns` («permission denied»); con límites bajos a propósito, 20
+      conexiones y un bloqueo de 25 s dieron aviso de conexiones, de la consulta larga y del bloqueo (aviso y después
+      crítico), y «Normal otra vez» al soltarse; ningún aviso ni línea del registro llevaba la clave ni la dirección de
+      la base; con la clave mala, «🚨 Crítico: Postgres — no responde en las últimas 3 revisiones (la clave del usuario
+      del vigía no sirve)». Se encontró y arregló que no se apagaba al pedírselo (Railway lo pide al desplegar). La
+      base local quedó como estaba (el usuario y la base de prueba se borraron). Memoria del proceso: unos 67 MB.
+    - **Por validar al montar:** los nombres de la API de Railway (no se pudo llegar a su documentación ni a la API desde
+      aquí). La primera revisión queda en Deploy Logs, una línea por cosa, para compararla con Railway › Metrics.
+    - **EVE no cambió**: la QA completa y el chequeo de escala no aplican a esta entrega (se corren cuando suba a main
+      junto con otra). Revisión rápida de seguridad: sin hallazgos (`docs/seguridad/hallazgos.md`).
+    - **Lo que no entra ahora:** un agente de IA que lea los datos y escriba informes, una página del vigía con gráficas,
+      S3 por CloudWatch y un vigía de afuera de Railway.
+
 ## 10. Historial de entregas
+
+- **26 nov 2026** — Punto 76 en la rama, con el plan aprobado: **el vigía** (`vigia/`), un servicio aparte de EVE que
+  cada minuto mira Railway, Postgres y que EVE responda, y avisa al celular por ntfy (aviso, crítico, normal otra vez,
+  resumen diario). Usuario de Postgres solo de monitoreo (`pg_monitor`). 27 pruebas; probado en local con el Postgres
+  local y un ntfy de mentira (conexiones, bloqueo, consulta larga, clave mala). La lista de avisos de cada consola
+  (Railway, Amazon, Google, Vercel) y cómo montarlo, en `por-checar-al-montar.md`; ADR 0019. EVE no cambió. Por
+  validar al montar: los nombres de la API de Railway.
 
 - **26 nov 2026** — Punto 75 en la rama, con «dale hazlo»: todos los buscadores palabra por palabra, en cualquier orden y
   sin tildes («ana robles» encuentra a Ana Patricia Robles), con la misma regla en las pantallas y en el servidor, y

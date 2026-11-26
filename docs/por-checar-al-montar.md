@@ -624,6 +624,43 @@ reales. Se van tachando a medida que se hacen.
         `SUPERADMIN_2FA_KEY`, `SUPERADMIN_2FA_RESET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`,
         `MOVEMENTS_AUTO`, `WALK_NIGHTLY`, `LEGACY_PHOTO_CLEANUP`, `NOMINATIM_CONTACT`, `GOOGLE_ROUTES_PER_MINUTE`.
 
+## Avisos de los servicios y el vigía (punto 76, noviembre 2026)
+
+Para saber **antes** de que la gente note una falla (el 26 nov 2026 el disco de la base de prueba se llenó y nadie se
+enteró hasta que EVE dejó de funcionar). Dos partes: los avisos que ya traen las consolas (una vez, sin código) y el
+vigía (`vigia/`, un servicio aparte de EVE; ADR 0019). Hacerlo en el Railway de prueba y repetirlo en el oficial.
+
+**Parte 1: los avisos de cada consola** (cada uno manda un correo; poner el del responsable):
+
+- [ ] **Railway** › Workspace › Settings › **Usage**: «Usage Alerts» o «Spend Limit» con un tope del mes un poco
+      por encima de lo previsto (en Hobby, cuidar que el límite no apague los servicios en plena campaña: mejor el
+      aviso que el corte). Y en Account › Notifications, los correos de «Deploy crashed / failed».
+- [ ] **Amazon** › Billing › **Budgets**: un presupuesto del mes con aviso (ya pedido en el punto 35: aviso en US$10).
+- [ ] **Google Cloud** › Billing › **Budgets & alerts**: un presupuesto del mes con avisos al 50, 80 y 100 %; y en APIs
+      › Quotas, un tope diario de las consultas de Maps (EVE ya se frena sola con su tope del mes; esto es por si
+      acaso).
+- [ ] **Vercel** › Settings › Billing › **Spend Management** (en Pro): aviso al acercarse al límite. En Hobby no hay
+      gasto: solo los límites del plan (el aviso llega por correo).
+
+**Parte 2: el vigía** (los pasos con detalle en `vigia/README.md`, «Montarlo en Railway»):
+
+- [ ] En el celular, la app **ntfy** suscrita a un tema con un nombre largo al azar (es como una clave).
+- [ ] En Postgres, el usuario `vigia` con `pg_monitor` (dos líneas de SQL; la clave, larga y al azar, solo en Railway).
+- [ ] Un token **del proyecto** de Railway (Settings › Tokens).
+- [ ] Un servicio nuevo del mismo repositorio con Root Directory `vigia`, Watch Paths `/vigia/**`, sin dominio y con
+      sus variables: `NTFY_TEMA`, `RAILWAY_TOKEN`, `VIGIA_DATABASE_URL` (por la red interna), `EVE_API_URL` y
+      `EVE_WEB_URL`.
+- [ ] Revisar Deploy Logs: la primera revisión sale una línea por cosa. **Validar la parte de Railway** (los nombres de
+      su API no se pudieron probar desde aquí): que salgan los servicios, la CPU, la memoria y el disco del volumen de
+      Postgres, y que las cifras cuadren con Railway › Metrics (el disco de 1 GB). Si sale «✗ Railway: no responde
+      (Railway: …)», pasar ese mensaje (no lleva claves) para ajustar `vigia/src/fuentes/railway.mjs`.
+- [ ] Ver llegar un aviso: `DISCO_AVISO` = `1`, desplegar, esperar «⚠ Aviso: Disco de Postgres» en el celular; quitar
+      la variable. Al otro día, el resumen de las 7 a. m.
+- [ ] Una semana corriendo: lo que cuesta (Railway › vigía › Metrics; se espera cerca de US$1 al mes) y que no lleguen
+      avisos de más. Si sobran, subir el límite con su variable (`vigia/README.md`, «Las variables»).
+- [ ] Si los servicios de EVE en Railway no tienen Watch Paths, cada cambio del vigía los vuelve a desplegar (y al
+      revés): ponerles `/backend-eve/**` y lo que corresponda.
+
 ## Del análisis a gran escala (octubre 2026)
 
 Medido con una campaña de 100.000 afiliados, 1.000 líderes y 50

@@ -22,6 +22,10 @@ describe('searchWords', () => {
     expect(searchWords('de la')).toEqual(['de', 'la'])
   })
 
+  it('como mucho 8 palabras', () => {
+    expect(searchWords('a1 b2 c3 d4 e5 f6 g7 h8 i9 j10')).toEqual(['a1', 'b2', 'c3', 'd4', 'e5', 'f6', 'g7', 'h8'])
+  })
+
   it('vacío', () => {
     expect(searchWords('   ')).toEqual([])
     expect(searchWords(null)).toEqual([])

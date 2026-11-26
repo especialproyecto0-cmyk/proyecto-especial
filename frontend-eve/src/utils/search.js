@@ -16,6 +16,8 @@ export function foldText(value) {
 }
 
 const CONNECTORS = new Set(['de', 'del', 'la', 'las', 'los', 'y'])
+// Nadie busca con más; un texto pegado de cientos de palabras no se vuelve cientos de comparaciones
+export const MAX_WORDS = 8
 
 // Un número escrito con puntos o guiones («1.045.685», «300-123»), junto
 const joinDigits = (text) => text.replace(/(\d)[.-](?=\d)/g, '$1')
@@ -28,7 +30,7 @@ export function searchWords(query) {
   if (/\d/.test(q) && /^[\d\s.-]+$/.test(q)) return [q.replace(/[\s.-]/g, '')]
   const words = joinDigits(q).split(/\s+/).filter(Boolean)
   const meaningful = words.filter((w) => !CONNECTORS.has(w))
-  return meaningful.length > 0 ? meaningful : words
+  return (meaningful.length > 0 ? meaningful : words).slice(0, MAX_WORDS)
 }
 
 // El texto donde se busca: los datos juntos, sin tildes ni mayúsculas y los números con puntos, juntos

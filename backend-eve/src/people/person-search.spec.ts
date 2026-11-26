@@ -72,6 +72,8 @@ describe('Búsqueda rápida de personas', () => {
     expect(searchWords('maria de la cruz')).toEqual(['maria', 'cruz']);
     expect(searchWords('de la')).toEqual(['de', 'la']);
     expect(searchWords('  ')).toEqual([]);
+    // Como mucho 8: un texto pegado no se vuelve cientos de condiciones
+    expect(searchWords(Array.from({ length: 300 }, (_, i) => `palabra${i}`).join(' '))).toHaveLength(8);
   });
 
   it('con el índice: todos los datos juntos, sin tildes, palabra por palabra; las cortas solo se revisan', () => {

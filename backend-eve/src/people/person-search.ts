@@ -83,6 +83,9 @@ const fold = (value: unknown): string =>
     .toLowerCase();
 
 const CONNECTORS = new Set(['de', 'del', 'la', 'las', 'los', 'y']);
+// Nadie busca con más; un texto pegado de cientos de palabras no se vuelve
+// cientos de condiciones (lo mismo en las pantallas)
+export const MAX_WORDS = 8;
 
 // Las palabras que se buscan, ya sin tildes ni mayúsculas
 export function searchWords(query: string | null | undefined): string[] {
@@ -95,7 +98,7 @@ export function searchWords(query: string | null | undefined): string[] {
     .split(/\s+/)
     .filter(Boolean);
   const meaningful = words.filter((w) => !CONNECTORS.has(w));
-  return meaningful.length > 0 ? meaningful : words;
+  return (meaningful.length > 0 ? meaningful : words).slice(0, MAX_WORDS);
 }
 
 // "%palabra%", con %, _ y \ tomados como letras

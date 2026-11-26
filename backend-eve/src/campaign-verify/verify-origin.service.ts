@@ -5,6 +5,7 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import { approvedIn, CampaignVerifyService, fullName, photoAfter, text } from './campaign-verify.service.js';
 import { personPhotos } from './verify-photos.js';
 import { canAskReview, recordsWhere, REJECT_REASONS, rejectText, ROLE_LABELS, schemaOf, statusesSql } from './verify-rules.js';
+import { normText, numberedParams, wordsCondition } from '../people/person-search.js';
 
 // La campaña de origen: «Verificación» (la otra campaña la está verificando
 // antes de integrarla). Todo lo que pasó con su gente: el resumen, por
@@ -93,11 +94,9 @@ export class VerifyOriginService {
       params.push(coordinator);
       where.push(`s.coord = $${params.length}`);
     }
-    const q = text(query.q).toLowerCase();
-    if (q) {
-      params.push(/^\d+$/.test(q) ? `${q}%` : `%${q}%`);
-      where.push(/^\d+$/.test(q) ? `s.cedula LIKE $${params.length}` : `lower(coalesce(p."firstName", '') || ' ' || coalesce(p."lastName", '')) LIKE $${params.length}`);
-    }
+    // Palabra por palabra, por nombre o cédula (ver person-search.ts)
+    const search = wordsCondition(normText('p."firstName"', 'p."lastName"', 's.cedula'), text(query.q), numberedParams(params));
+    if (search) where.push(search);
     return where;
   }
 

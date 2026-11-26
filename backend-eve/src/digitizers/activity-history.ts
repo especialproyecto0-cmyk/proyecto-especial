@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { FROM_SHEET, REGISTERED_INSTANT } from './digitizer-activity.js';
+import { normText, numberedParams, wordsCondition } from '../people/person-search.js';
 
 // El «Historial» de la actividad de un coordinador o de un digitador (junto al calendario, ver
 // coordinator-activity.ts y digitizer-activity.ts): todo lo que digitó (y el digitador, lo que
@@ -44,16 +45,10 @@ export function cleanHistoryFilters(input: Record<string, unknown> = {}): Histor
   };
 }
 
-// La búsqueda por cédula (si son números) o por nombre. Agrega su parámetro a params.
+// La búsqueda por nombre o cédula, palabra por palabra y sin tildes (ver
+// person-search.ts). Agrega sus parámetros a params.
 export function searchSql(q: string, params: unknown[], cedula: string, first: string, last: string): string | null {
-  if (!q) return null;
-  const digits = q.replace(/\D/g, '');
-  if (digits && digits.length === q.replace(/[\s.]/g, '').length) {
-    params.push(`${digits}%`);
-    return `${cedula} LIKE $${params.length}`;
-  }
-  params.push(`%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
-  return `(coalesce(${first}, '') || ' ' || coalesce(${last}, '')) ILIKE $${params.length}`;
+  return wordsCondition(normText(first, last, cedula), q, numberedParams(params));
 }
 
 // Desde / hasta (días de Colombia, incluidos los dos)

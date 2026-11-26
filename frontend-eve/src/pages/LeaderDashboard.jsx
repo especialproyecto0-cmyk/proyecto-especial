@@ -11,6 +11,7 @@ import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import { uploadAffiliatePhoto } from '../utils/photoUpload.js'
 import AuthenticatedPhoto from './AuthenticatedPhoto.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
+import { matchesWords } from '../utils/search.js'
 
 function LeaderDashboard({ user, onLogout, onSwitchRole }) {
   useHeartbeat()
@@ -75,9 +76,7 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
   // los afiliados (no solo los filtrados), así el Líder ve su avance real aunque
   // esté buscando a alguien puntual
   const searchedAffiliates = affiliates.filter((a) => {
-    if (search === '') return true
-    const fullName = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
-    return fullName.includes(search.toLowerCase()) || a.personCedula.includes(search)
+    return matchesWords(search, `${a.person.firstName} ${a.person.lastName}`, a.personCedula)
   })
   // Filtros por estado de la foto ("¿a quién le falta?") y la lista de a 20
   // con "Ver más", para no bajar por 50+ tarjetas.

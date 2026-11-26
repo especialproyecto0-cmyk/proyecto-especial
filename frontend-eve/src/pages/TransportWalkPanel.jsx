@@ -24,6 +24,7 @@ import {
   walkText,
   WALK_STATES,
 } from '../utils/walkDistance.js'
+import { searchMatcher } from '../utils/search.js'
 
 // Transporte › Distancia al puesto, a pie como en Google Maps (docs/contexto.md, punto 44;
 // backend transport-walk.service.ts). Para toda la campaña o unos coordinadores: ubica cada
@@ -73,9 +74,9 @@ function Segmented({ label, options, value, onChange, even = false }) {
 function CoordinatorPicker({ coordinators, chosen, onChange }) {
   const [query, setQuery] = useState('')
   const picked = chosen.map((c) => coordinators?.find((x) => x.cedula === c) ?? { cedula: c, name: c, affiliates: 0 })
-  const q = query.trim().toLowerCase()
-  const matches =
-    q.length >= 2 ? (coordinators ?? []).filter((c) => !chosen.includes(c.cedula) && c.name.toLowerCase().includes(q)).slice(0, 8) : []
+  const q = query.trim()
+  const match = q.length >= 2 ? searchMatcher(q) : null
+  const matches = match ? (coordinators ?? []).filter((c) => !chosen.includes(c.cedula) && match(c.name, c.cedula)).slice(0, 8) : []
   const total = picked.reduce((s, c) => s + (c.affiliates ?? 0), 0)
   return (
     <div className="space-y-2">

@@ -4,6 +4,7 @@
 import { isOnline } from './accountStatus.js'
 import { SOON_MS, deadlineSentence, remainingText, timeText, untilPhrase } from './accessDeadline.js'
 import { whenText } from './digitizers.js'
+import { searchMatcher } from './search.js'
 
 const plural = (n, one, many) => `${n.toLocaleString('es-CO')} ${n === 1 ? one : many}`
 
@@ -121,21 +122,10 @@ export function matchesAccessFilter(row, filter, now = new Date()) {
   return true
 }
 
-const fold = (text) =>
-  String(text ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-
 // Con «⚠ Con alertas», primero el que más tiene
 export function filterAccess(rows, filter, query, now = new Date()) {
-  const q = fold(query).trim()
-  const digits = q.replace(/[\s.]/g, '')
-  const shown = rows.filter(
-    (r) =>
-      matchesAccessFilter(r, filter, now) &&
-      (!q || fold(`${r.name} ${r.groupName ?? ''}`).includes(q) || (/^\d+$/.test(digits) && r.cedula.includes(digits))),
-  )
+  const match = searchMatcher(query)
+  const shown = rows.filter((r) => matchesAccessFilter(r, filter, now) && (!match || match(r.name, r.groupName, r.cedula)))
   return filter === 'alerts' ? shown.sort((a, b) => b.alerts.withAlerts - a.alerts.withAlerts) : shown
 }
 

@@ -8,6 +8,7 @@ import useReportSort, { SORT_PARAMS } from '../hooks/useReportSort.js'
 import useShowMore from '../hooks/useShowMore.js'
 import useUrlTab from '../hooks/useUrlTab.js'
 import { describeSort, lastNameFirst, personFields, personName, sortRows } from '../utils/reportSort.js'
+import { searchMatcher } from '../utils/search.js'
 
 // Directorio: la lista simple de Coordinadores o de Líderes — cédula, nombre,
 // teléfono, grupo y cuánta gente tiene cada uno — ordenable de la A a la Z,
@@ -115,8 +116,8 @@ function DirectoryReport() {
           found: countByLeader.get(l.personCedula)?.found ?? 0,
         }))
     }
-    const q = search.trim().toLowerCase()
-    if (q) list = list.filter((r) => personName(r.person).toLowerCase().includes(q) || r.cedula.includes(q))
+    const match = searchMatcher(search)
+    if (match) list = list.filter((r) => match(personName(r.person), r.cedula))
     return sortRows(list, specs, fields, (r) => r.cedula)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- specs se arma de sort.values en cada render
   }, [kind, coordinators, leaders, counts, groupNames, groupCode, coordinatorFilter, search, sort.values.orden, sort.values.orden2])

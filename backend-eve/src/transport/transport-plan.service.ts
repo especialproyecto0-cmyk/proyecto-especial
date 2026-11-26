@@ -31,6 +31,7 @@ import { seal, unseal } from '../auth/secret-box.js';
 import { helperPassword } from '../digitizers/coordinator-helpers.rules.js';
 import { BULK_MAX, cleanCedulas } from '../shared/id-list.js';
 import { findInParts, inParts, ROWS_PER_INSERT } from '../shared/in-parts.js';
+import { allWords, normText, wordPatterns } from '../people/person-search.js';
 
 // La planeación de Transporte (ver docs/adr/0002 y 0017): el admin escoge los
 // puntos de la campaña, pone a cada coordinador en su punto con su número fijo
@@ -368,7 +369,8 @@ export class TransportPlanService {
   // ---- El admin: carros por coordinador ----
 
   async coordinatorsPage(query: { q?: unknown; filter?: unknown; offset?: unknown }) {
-    const q = typeof query.q === 'string' ? query.q.trim() : '';
+    // $1: las palabras buscadas (ver allWords)
+    const q = wordPatterns(typeof query.q === 'string' ? query.q : '');
     const filter = ['withCars', 'noPoint', 'noCars'].includes(String(query.filter)) ? String(query.filter) : 'all';
     const offset = Math.max(0, Number(query.offset) || 0);
     const base = `
@@ -381,7 +383,7 @@ export class TransportPlanService {
             SELECT "coordinatorCedula", sum(cars) AS cars, bool_or("pointId" IS NULL) AS "noPoint"
               FROM transport_coordinator_cars GROUP BY 1
           ) t ON t."coordinatorCedula" = co."personCedula"
-         WHERE ($1::text = '' OR public.eve_norm(p."firstName" || ' ' || p."lastName") LIKE '%' || public.eve_norm($1::text) || '%' OR co."personCedula" LIKE $1::text || '%')
+         WHERE ${allWords(normText('p."firstName"', 'p."lastName"', 'co."personCedula"'), '$1')}
       )`;
     const where = { all: 'true', withCars: 'cars > 0', noPoint: '"noPoint"', noCars: 'cars = 0' }[filter];
     const [rows, [counts]] = await Promise.all([
@@ -489,7 +491,8 @@ export class TransportPlanService {
   }
 
   private recommendersQuery(query: { q?: unknown; filter?: unknown }) {
-    const q = typeof query.q === 'string' ? query.q.trim() : '';
+    // $1: las palabras buscadas (ver allWords)
+    const q = wordPatterns(typeof query.q === 'string' ? query.q : '');
     const filter = ['chosen', 'withCars'].includes(String(query.filter)) ? String(query.filter) : 'all';
     const base = `
       WITH c AS (
@@ -503,7 +506,7 @@ export class TransportPlanService {
           LEFT JOIN (SELECT "coordinatorCedula", sum(cars) AS cars FROM transport_coordinator_cars GROUP BY 1) t ON t."coordinatorCedula" = co."personCedula"
           LEFT JOIN transport_recommenders r ON r."coordinatorCedula" = co."personCedula"
           LEFT JOIN (SELECT "coordinatorCedula", count(*) AS n FROM transport_trusted_cars GROUP BY 1) tr ON tr."coordinatorCedula" = co."personCedula"
-         WHERE ($1::text = '' OR public.eve_norm(p."firstName" || ' ' || p."lastName") LIKE '%' || public.eve_norm($1::text) || '%' OR co."personCedula" LIKE $1::text || '%')
+         WHERE ${allWords(normText('p."firstName"', 'p."lastName"', 'co."personCedula"'), '$1')}
       )`;
     const where = { all: 'true', chosen: 'chosen', withCars: 'cars > 0' }[filter];
     return { base, where, q };
@@ -548,15 +551,14 @@ export class TransportPlanService {
     const offset = Math.max(0, Number(query.offset) || 0);
     const from = `FROM transport_trusted_cars t LEFT JOIN persons p ON p.cedula = t."coordinatorCedula"`;
     const where = `
-      WHERE ($1::text = ''
+      WHERE (cardinality($1::text[]) = 0
              OR (length($2::text) > 0 AND t.plate LIKE '%' || $2::text || '%')
              OR (length($3::text) > 0 AND t."driverCedula" LIKE $3::text || '%')
-             OR public.eve_norm(t."driverName") LIKE '%' || public.eve_norm($1::text) || '%'
-             OR public.eve_norm(coalesce(p."firstName" || ' ' || p."lastName", '')) LIKE '%' || public.eve_norm($1::text) || '%')
+             OR ${allWords(normText('t."driverName"', 'p."firstName"', 'p."lastName"'), '$1')})
         AND ($4::text = '' OR t."coordinatorCedula" = $4::text)
         AND (NOT $5::boolean OR t.plate IN (SELECT plate FROM transport_trusted_cars GROUP BY plate HAVING count(*) > 1))
         AND (NOT $6::boolean OR t."driverCedula" IS NULL)`;
-    const params = [q, plateQ, digitsQ, coordinator, onlyDup, onlyMissing];
+    const params = [wordPatterns(q), plateQ, digitsQ, coordinator, onlyDup, onlyMissing];
     const [rows, [count], dups, counts] = await Promise.all([
       this.trustedRepo.query(`SELECT t.*, p."firstName", p."lastName" ${from} ${where} ORDER BY t.plate, t."createdAt", t.id LIMIT ${PAGE} OFFSET $7`, [...params, offset]) as Promise<RecommendedRow[]>,
       this.trustedRepo.query(`SELECT count(*)::int AS total, count(DISTINCT t."coordinatorCedula")::int AS coordinators ${from} ${where}`, params) as Promise<

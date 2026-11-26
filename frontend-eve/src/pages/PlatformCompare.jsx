@@ -5,6 +5,7 @@ import { ShowMoreButton } from './ListControls.jsx'
 import { ResponsibleUser, SearchPick } from './platformShared.jsx'
 import { ROLE_LABEL, campaignOptionLabel, compareBlocker, coordinatorItems, leaderItems } from '../utils/platformItems.js'
 import PlatformListCross from './PlatformListCross.jsx'
+import { searchMatcher } from '../utils/search.js'
 
 const pct = (part, total) => (total > 0 ? Math.round((part / total) * 1000) / 10 : 0)
 const fmt = (n) => n.toLocaleString('es-CO')
@@ -126,15 +127,13 @@ function PlatformCompare() {
     exportToExcel(rows, 'Coincidencias', filename)
   }
 
-  const q = search.trim().toLowerCase()
+  const match = searchMatcher(search)
   const filtered = !result
     ? []
-    : q
-      ? result.rows.filter(
-          (r) => r.cedula.includes(q) || (r.nameA ?? '').toLowerCase().includes(q) || (r.nameB ?? '').toLowerCase().includes(q),
-        )
+    : match
+      ? result.rows.filter((r) => match(r.nameA, r.cedula) || match(r.nameB, r.cedula))
       : result.rows
-  const resultKey = result ? `${result.a.id}|${result.a.scope.cedula}|${result.b.id}|${result.b.scope.cedula}|${q}` : ''
+  const resultKey = result ? `${result.a.id}|${result.a.scope.cedula}|${result.b.id}|${result.b.scope.cedula}|${search.trim()}` : ''
   const { visible, remaining, showMore } = useShowMore(filtered, resultKey, 30)
 
   const campaigns = matrix?.campaigns ?? []

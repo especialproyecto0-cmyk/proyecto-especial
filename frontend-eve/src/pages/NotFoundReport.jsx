@@ -21,6 +21,7 @@ import {
   notFoundRows,
   notFoundGroups,
 } from '../utils/notFoundReport.js'
+import { searchMatcher } from '../utils/search.js'
 
 // Todos están "no encontrados", así que no hay orden por estado en censo
 const FIELDS = affiliateSortFields({ photos: false }).filter((f) => f.id !== 'censo')
@@ -77,13 +78,9 @@ function NotFoundReport() {
   // Se ordena solo cuando cambia un filtro o el orden (punto 71): antes, con cada vez que la pantalla se volvía a
   // pintar; con 58 mil no encontrados, el celular quedaba quieto varios segundos
   const filtered = useMemo(() => {
-    const q = search.toLowerCase()
+    const match = searchMatcher(search)
     return sortRows(
-      filterByPeople(ofCoordinator, '', leader).filter((a) => {
-        if (search === '') return true
-        const fullName = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
-        return fullName.includes(q) || a.personCedula.includes(search)
-      }),
+      filterByPeople(ofCoordinator, '', leader).filter((a) => !match || match(a.person.firstName, a.person.lastName, a.personCedula)),
       specs,
       FIELDS,
       (a) => a.personCedula,

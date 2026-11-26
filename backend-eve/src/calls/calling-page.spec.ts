@@ -23,19 +23,21 @@ describe('callingWhere', () => {
     expect(callingWhere(base)).toEqual({ sql: '', params: [] });
   });
 
-  it('busca en nombre, cédula, celular y barrio con UN parámetro (sin texto pegado al SQL)', () => {
+  it('sin el índice: palabra por palabra en nombre, cédula, celular y barrio, un parámetro por palabra (sin texto pegado al SQL)', () => {
     const w = callingWhere({ ...base, search: "o'neil 50%" });
-    expect(w.params).toEqual(["%o'neil 50\\%%"]);
-    for (const field of ['"firstName"', '"personCedula"', 'p.phone', 'p.neighborhood']) expect(w.sql).toContain(field);
+    expect(w.params).toEqual(["%o'neil%", '%50\\%%']);
+    for (const field of ['p."firstName"', 'p."cedula"', 'p."phone"', 'p."neighborhood"']) expect(w.sql).toContain(field);
+    expect(w.sql).toContain('ILIKE $1 AND ');
     expect(w.sql).not.toContain("o'neil");
   });
 
-  it('con el índice de búsqueda: todos los datos juntos, sin tildes, con UN parámetro', () => {
-    const w = callingWhere({ ...base, search: "martínez o'neil 50%" }, null, true);
-    expect(w.params).toEqual(["%martínez o'neil 50\\%%"]);
-    expect(w.sql).toBe(
-      'WHERE public.eve_search_text(p."cedula", p."firstName", p."lastName", p."phone", p."phone2", p."email", p."address", p."neighborhood") LIKE public.eve_norm($1)',
-    );
+  it('con el índice: todos los datos juntos, sin tildes, palabra por palabra (las cortas se revisan aparte)', () => {
+    const w = callingWhere({ ...base, search: "Martínez o'neil 50%" }, null, true);
+    expect(w.params).toEqual(['%martinez%', "%o'neil%", '%50\\%%']);
+    expect(w.sql).toBe(`WHERE p.cedula = ANY(ARRAY(SELECT ps.cedula FROM persons ps WHERE (public.eve_search_text(ps."cedula", ps."firstName", ps."lastName", ps."phone", ps."phone2", ps."email", ps."address", ps."neighborhood") LIKE $1 AND public.eve_search_text(ps."cedula", ps."firstName", ps."lastName", ps."phone", ps."phone2", ps."email", ps."address", ps."neighborhood") LIKE $2 AND public.eve_search_text(ps."cedula", ps."firstName", ps."lastName", ps."phone", ps."phone2", ps."email", ps."address", ps."neighborhood") LIKE $3)))`);
+    const short = callingWhere({ ...base, search: 'ana ro' }, null, true);
+    expect(short.params).toEqual(['%ana%', 'ro']);
+    expect(short.sql).toBe(`WHERE p.cedula = ANY(ARRAY(SELECT ps.cedula FROM persons ps WHERE (public.eve_search_text(ps."cedula", ps."firstName", ps."lastName", ps."phone", ps."phone2", ps."email", ps."address", ps."neighborhood") LIKE $1 AND strpos(public.eve_search_text(ps."cedula", ps."firstName", ps."lastName", ps."phone", ps."phone2", ps."email", ps."address", ps."neighborhood"), $2) > 0)))`);
   });
 
   it('"sin llamar" = sin última llamada; un resultado = la última llamada fue esa', () => {

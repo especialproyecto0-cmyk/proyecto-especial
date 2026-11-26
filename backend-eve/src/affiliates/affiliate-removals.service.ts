@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Repository } from 'typeorm';
 import { AffiliateRemoval, type RemovalReason, type RemovalSource, type ReturnVia } from './affiliate-removal.entity.js';
 import { ROWS_PER_INSERT, findInParts, inParts, sumInParts } from '../shared/in-parts.js';
-import { likePattern } from '../people/person-search.js';
+import { likePattern, normText, numberedParams, wordsCondition } from '../people/person-search.js';
 
 // El rastro de los afiliados eliminados a propósito (ver affiliate-removal.entity.ts y ADR 0008).
 
@@ -189,10 +189,9 @@ export class AffiliateRemovalsService {
     const search = typeof query.search === 'string' ? query.search.trim().slice(0, 100) : '';
     const params: unknown[] = [];
     let where = `r."returnedVia" = 'digitado' AND r."reviewedAt" IS NULL`;
-    if (search) {
-      params.push(likePattern(search));
-      where += ` AND (r."personCedula" ILIKE $1 OR r.name ILIKE $1 OR r."leaderName" ILIKE $1 OR r."returnedByName" ILIKE $1)`;
-    }
+    // Palabra por palabra y sin tildes (ver person-search.ts)
+    const words = wordsCondition(normText('r."personCedula"', 'r.name', 'r."leaderName"', 'r."returnedByName"'), search, numberedParams(params));
+    if (words) where += ` AND ${words}`;
     const [rows, [{ total }]] = await Promise.all([
       this.repo.query(
         `SELECT r.*, a."leaderCedula" AS "nowLeaderCedula",

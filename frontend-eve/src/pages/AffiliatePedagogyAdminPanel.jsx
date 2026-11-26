@@ -15,6 +15,7 @@ import AffiliateSuggestedTab from './AffiliateSuggestedTab.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
 import { fileTooBig } from '../utils/uploadLimit.js'
+import { matchesWords } from '../utils/search.js'
 
 const TABS = [
   { id: 'rounds', label: 'Rondas' },
@@ -489,7 +490,7 @@ export function ProgressTab() {
     return built
       .map((g) => ({
         ...g,
-        leaders: g.leaders.filter((l) => l.leaderName.toLowerCase().includes(trimmed) || l.leaderCedula.includes(trimmed) || g.label.toLowerCase().includes(trimmed)),
+        leaders: g.leaders.filter((l) => matchesWords(trimmed, l.leaderName, l.leaderCedula) || matchesWords(trimmed, g.label)),
       }))
       .filter((g) => g.leaders.length > 0)
   }, [rows, groupBy, trimmed])

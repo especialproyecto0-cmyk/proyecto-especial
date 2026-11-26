@@ -7,7 +7,7 @@ import { deletePhoto, isS3Key } from '../storage/photo-storage.js';
 import { reconnectAffiliatePhotos } from './affiliate-photo-reconnect.js';
 import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
-import { canUseSearchIndex, likePattern, personSearchCondition } from '../people/person-search.js';
+import { namedParams, personSearchCondition } from '../people/person-search.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { AffiliateClaimAttempt } from './affiliate-claim-attempt.entity.js';
 import { AffiliatePhotoReview } from './affiliate-photo-review.entity.js';
@@ -249,13 +249,11 @@ export class AffiliatesService {
       .leftJoin('a.leader', 'l')
       .leftJoin('l.person', 'lp');
 
-    if (query.search) {
-      // Con 3 letras o más, el índice: también por celular, correo, dirección
-      // o barrio, y sin tildes (ver person-search.ts). Con menos, como siempre.
-      const like = likePattern(query.search);
-      if (canUseSearchIndex(query.search)) qb.andWhere(personSearchCondition('p', ':like'), { like });
-      else qb.andWhere(`((p."firstName" || ' ' || p."lastName") ILIKE :like OR a."personCedula" ILIKE :like)`, { like });
-    }
+    // Palabra por palabra, también por celular, correo, dirección o barrio, y
+    // con el índice sin tildes (ver person-search.ts)
+    const { add, params } = namedParams();
+    const search = personSearchCondition('p', query.search, add);
+    if (search) qb.andWhere(search, params);
     if (query.leaderCedula) qb.andWhere('a."leaderCedula" = :leaderCedula', { leaderCedula: query.leaderCedula });
     if (query.photoStatus) qb.andWhere('a."photoStatus" = :photoStatus', { photoStatus: query.photoStatus });
 

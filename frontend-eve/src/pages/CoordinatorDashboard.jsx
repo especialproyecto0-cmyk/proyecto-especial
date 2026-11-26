@@ -7,6 +7,7 @@ import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import useShowMore from '../hooks/useShowMore.js'
 import { chipOptions, applyChip } from '../utils/showMore.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
+import { matchesWords } from '../utils/search.js'
 
 // switcher: para pasar a «Digitar» o «Lo que no entró», si el Admin se lo habilitó (ver CoordinatorHome)
 function CoordinatorDashboard({ user, onLogout, onSwitchRole, switcher = null }) {
@@ -75,9 +76,7 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole, switcher = null })
   // Filtro por nombre o cédula — el resumen de arriba (líderes a cargo, afiliados
   // totales, progreso general) sigue siendo sobre TODOS, no solo los filtrados
   const searchedLeaders = leaders.filter((leader) => {
-    if (search === '') return true
-    const fullName = `${leader.person.firstName} ${leader.person.lastName}`.toLowerCase()
-    return fullName.includes(search.toLowerCase()) || leader.personCedula.includes(search)
+    return matchesWords(search, `${leader.person.firstName} ${leader.person.lastName}`, leader.personCedula)
   })
   // Filtros rápidos por avance (con 100 líderes, encontrar a los que van
   // atrasados sin bajar por toda la lista), y la lista de a 20 con "Ver más".

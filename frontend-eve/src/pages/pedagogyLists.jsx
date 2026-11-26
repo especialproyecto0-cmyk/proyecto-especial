@@ -5,13 +5,15 @@ import useShowMore from '../hooks/useShowMore.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import { StatusBadge } from './pedagogyShared.jsx'
 import PersonLink from './PersonLink.jsx'
+import { matchesWords } from '../utils/search.js'
 
 // Listas largas de Pedagogía (Admin, Supervisor y Visor), con buscador,
 // filtros rápidos y "Ver más". Con 120 Pedagogos y cientos de líderes
 // marcados, antes eran listas completas de 15 a 60 pantallas de alto en el
 // celular.
 
-const matchesText = (text, query) => text.toLowerCase().includes(query.toLowerCase())
+// Cada texto por aparte (una persona, su usuario…), palabra por palabra y sin tildes (utils/search.js)
+const matchesText = (text, query) => matchesWords(query, text)
 
 function SearchBox({ value, onChange, placeholder }) {
   return (
@@ -143,8 +145,7 @@ export function LeaderList({ leaders, onOpen, emptyMessage, tone = 'plain', show
       ? leaders
       : leaders.filter(
           (l) =>
-            matchesText(fullName(l.person), search) ||
-            l.personCedula.includes(search.trim()) ||
+            matchesWords(search, fullName(l.person), l.personCedula) ||
             (showCoordinator && matchesText(fullName(l.coordinator?.person), search)),
         )
   const chipDefs = withStatus ? PEDAGOGY_STATUS_CHIPS : []
@@ -194,7 +195,7 @@ export function CoordinatorPickList({ coordinators, onPick }) {
   const filtered =
     search.trim() === ''
       ? coordinators
-      : coordinators.filter((c) => matchesText(fullName(c.person), search) || c.personCedula.includes(search.trim()))
+      : coordinators.filter((c) => matchesWords(search, fullName(c.person), c.personCedula))
   const { visible, remaining, showMore } = useShowMore(filtered, search)
 
   return (

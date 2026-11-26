@@ -3,6 +3,7 @@
 // muestra y se baja del resultado (ver backend-eve/src/platform/list-cross.ts).
 
 import { ROLE_LABEL } from './platformItems.js'
+import { searchMatcher } from './search.js'
 
 export const LIST_MAX = 300_000
 
@@ -82,13 +83,12 @@ export function roleLine(entry) {
 
 // Personas del resultado según los filtros: texto (cédula o nombre), una campaña, solo las de varias campañas
 export function filterPeople(people, { q = '', campaignId = null, multi = false } = {}) {
-  const text = q.trim().toLowerCase()
-  const digits = text.replace(/\D/g, '')
+  const match = searchMatcher(q)
   return people.filter(
     (p) =>
       (!multi || p.campaigns.length > 1) &&
       (campaignId == null || p.campaigns.some((c) => c.id === campaignId)) &&
-      (!text || (digits && p.cedula.includes(digits)) || (p.name ?? '').toLowerCase().includes(text)),
+      (!match || match(p.name, p.cedula)),
   )
 }
 

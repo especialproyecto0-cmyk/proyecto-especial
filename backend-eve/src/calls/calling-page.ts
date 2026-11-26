@@ -4,7 +4,7 @@
 //
 // Funciones puras (sin base de datos) para poder probar las reglas solas.
 import { CALL_RESULTS } from './call-log.entity.js';
-import { canUseSearchIndex, likePattern, personSearchCondition } from '../people/person-search.js';
+import { canUseSearchIndex, personSearchCondition } from '../people/person-search.js';
 
 export interface CallingPageQuery {
   search: string;
@@ -65,14 +65,9 @@ export function callingWhere(
     params.push(value);
     return `$${params.length}`;
   };
-  if (q.search) {
-    const like = add(likePattern(q.search));
-    conditions.push(
-      indexed
-        ? personSearchCondition('p', like)
-        : `((p."firstName" || ' ' || p."lastName") ILIKE ${like} OR a."personCedula" ILIKE ${like} OR coalesce(p.phone, '') ILIKE ${like} OR coalesce(p.neighborhood, '') ILIKE ${like})`,
-    );
-  }
+  // Palabra por palabra (ver person-search.ts)
+  const search = personSearchCondition('p', q.search, add, indexed);
+  if (search) conditions.push(search);
   if (q.status === 'sin_llamar') conditions.push('lc.result IS NULL');
   else if (q.status) conditions.push(`lc.result = ${add(q.status)}`);
   if (q.coordinatorCedula) conditions.push(`l."coordinatorCedula" = ${add(q.coordinatorCedula)}`);

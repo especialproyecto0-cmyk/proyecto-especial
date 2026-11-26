@@ -1,5 +1,6 @@
 import { cleanLocality } from './mapEncoding.js'
 import { sinceText } from './sinceText.js'
+import { hasWords, searchMatcher, searchText, searchWords } from './search.js'
 
 // Mapa de planeación (punto 55): buscar un colegio, filtrar y ordenar la lista, el texto
 // de «Cubierto» y el Excel de puestos. Todo con los puestos que ya llegaron al mapa: los
@@ -32,6 +33,7 @@ export function searchPlaces(places, term, limit = 8) {
   const q = normalize(term)
   if (!q) return []
   const typed = q.split(' ')
+  const asked = searchWords(term)
   const ranked = []
   for (const place of places) {
     const name = normalize(place.name)
@@ -39,8 +41,8 @@ export function searchPlaces(places, term, limit = 8) {
     let rank
     if (name.startsWith(q)) rank = 0
     else if (typed.every((t) => words.some((word) => word.startsWith(t)))) rank = 1
-    else if (name.includes(q)) rank = 2
-    else if (normalize(place.address).includes(q)) rank = 3
+    else if (hasWords(asked, searchText(place.name))) rank = 2
+    else if (hasWords(asked, searchText(place.name, place.address))) rank = 3
     else continue
     ranked.push({ place, rank })
   }
@@ -55,12 +57,12 @@ export function searchPlaces(places, term, limit = 8) {
 
 // Los filtros de la lista y del mapa: cubierto o no, localidad, y lo que se escribió
 export function filterPlaces(places, { cover = 'all', locality = '', search = '' } = {}) {
-  const q = normalize(search)
+  const match = searchMatcher(search)
   return places.filter((p) => {
     if (cover === 'covered' && !p.covered) return false
     if (cover === 'uncovered' && p.covered) return false
     if (locality && localityOf(p) !== locality) return false
-    if (q && !normalize(p.name).includes(q) && !normalize(p.address).includes(q) && !normalize(p.municipality).includes(q)) return false
+    if (match && !match(p.name, p.address, p.municipality)) return false
     return true
   })
 }
@@ -163,13 +165,9 @@ export async function downloadPlacesExcel(places, { photos = true } = {}) {
 // ficha: nombre del afiliado o del líder, o la mesa.
 export function groupAffiliates(affiliates, term = '') {
   const q = normalize(term)
-  const shown = q
-    ? affiliates.filter(
-        (a) =>
-          normalize(`${a.firstName} ${a.lastName}`).includes(q) ||
-          normalize(a.leader?.name).includes(q) ||
-          String(a.mesa ?? '') === q.replace(/^mesa /, ''),
-      )
+  const match = searchMatcher(term)
+  const shown = match
+    ? affiliates.filter((a) => match(a.firstName, a.lastName, a.leader?.name) || String(a.mesa ?? '') === q.replace(/^mesa /, ''))
     : affiliates
   const coordinators = new Map()
   for (const a of shown) {

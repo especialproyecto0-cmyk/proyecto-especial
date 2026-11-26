@@ -62,12 +62,13 @@ describe('callsHistoryWhere', () => {
     expect(params).toEqual(['buzon', '7001', '1001', '2001']);
   });
 
-  it('lo buscado: con el índice o, sin él, nombre o cédula; % y _ cuentan como letras', () => {
-    const indexed = callsHistoryWhere(parseCallsHistoryQuery({ search: 'pérez' }), true);
-    expect(indexed.sql).toContain('public.eve_search_text(sp.');
-    expect(indexed.params).toEqual(['%pérez%']);
+  it('lo buscado: palabra por palabra, con el índice o sin él; % y _ cuentan como letras', () => {
+    const indexed = callsHistoryWhere(parseCallsHistoryQuery({ search: 'Pérez ana' }), true);
+    expect(indexed.sql).toContain('sp.cedula = ANY(ARRAY(SELECT ps.cedula FROM persons ps WHERE (public.eve_search_text(ps.');
+    expect(indexed.params).toEqual(['%perez%', '%ana%']);
     const plain = callsHistoryWhere(parseCallsHistoryQuery({ search: '10_0' }), false);
-    expect(plain.sql).toContain(`(sp."firstName" || ' ' || sp."lastName") ILIKE $1 OR sp.cedula ILIKE $1`);
+    expect(plain.sql).toContain(`concat_ws(' ', sp."cedula", sp."firstName", sp."lastName"`);
+    expect(plain.sql).toContain('ILIKE $1');
     expect(plain.params).toEqual(['%10\\_0%']);
   });
 

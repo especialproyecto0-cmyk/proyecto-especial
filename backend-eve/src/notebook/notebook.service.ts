@@ -12,7 +12,7 @@ import {
   isPersonKey,
   pageOf,
 } from './notebook.rules.js';
-import { likePattern } from '../people/person-search.js';
+import { likePattern, normText, numberedParams, wordsCondition } from '../people/person-search.js';
 import { authorOf, notesWhere, ownerOfNotes, type NotebookActor, type NotesOf } from './notebook-actor.js';
 import { photoThumbUrl, photoViewUrl } from '../storage/photo-storage.js';
 
@@ -81,10 +81,9 @@ function noteFilters(scope: NotesOf, query: Record<string, unknown>, now: Date) 
     params.push(Number(query.by));
     parts.push(`n."authorUserId" = $${params.length}`);
   }
-  if (search) {
-    params.push(likePattern(search));
-    parts.push(`(n.text ILIKE $${params.length} OR n."personName" ILIKE $${params.length} OR n."personCedula" ILIKE $${params.length})`);
-  }
+  // Palabra por palabra y sin tildes (ver person-search.ts)
+  const words = wordsCondition(normText('n.text', 'n."personName"', 'n."personCedula"'), search, numberedParams(params));
+  if (words) parts.push(words);
   if (isPersonKey(query.coordinator)) {
     params.push(query.coordinator);
     parts.push(PEOPLE_OF_COORDINATOR_SQL('n."personCedula"', `$${params.length}`));
@@ -469,11 +468,8 @@ export class NotebookService {
   async personLeaders(ownerUserId: number, cedula: string, query: Record<string, unknown>, now = new Date()) {
     const { search, limit, offset } = pageOf({ ...query, search: query.q ?? query.search });
     const params: unknown[] = [ownerUserId, cedula, now];
-    let match = '';
-    if (search) {
-      params.push(likePattern(search));
-      match = ` AND (s.cedula ILIKE $4 OR (coalesce(s."firstName", '') || ' ' || coalesce(s."lastName", '')) ILIKE $4)`;
-    }
+    const words = wordsCondition(normText('s.cedula', 's."firstName"', 's."lastName"'), search, numberedParams(params));
+    const match = words ? ` AND ${words}` : '';
     const filter = String(query.filter);
     const where = (LEADER_FILTERS[filter] ?? 'TRUE') + match;
     const order = filter === 'top' ? `s.went DESC, s.invited, s."firstName", s."lastName"` : `s."firstName", s."lastName", s.cedula`;
@@ -528,10 +524,8 @@ export class NotebookService {
     const { search, limit, offset } = pageOf({ limit: 20, ...query });
     const params: unknown[] = [ownerOfNotes(scope), cedula];
     let where = `${notesWhere(scope, 'n.', params)} AND n."personCedula" = $2`;
-    if (search) {
-      params.push(likePattern(search));
-      where += ` AND n.text ILIKE $${params.length}`;
-    }
+    const words = wordsCondition(normText('n.text'), search, numberedParams(params));
+    if (words) where += ` AND ${words}`;
     const [rows, [{ total }]] = await Promise.all([
       this.notesRepository.query(
         `SELECT ${NOTE_COLUMNS} FROM notebook_notes n WHERE ${where} ORDER BY n."createdAt" DESC, n.id DESC LIMIT ${limit} OFFSET ${offset}`,

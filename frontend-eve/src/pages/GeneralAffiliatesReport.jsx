@@ -14,6 +14,7 @@ import SortControls from './SortControls.jsx'
 import useReportSort from '../hooks/useReportSort.js'
 import { lastNameFirst, personName, sortRows } from '../utils/reportSort.js'
 import { affiliateSortFields, groupSortFields, orderLine } from '../utils/reportSortFields.js'
+import { searchMatcher } from '../utils/search.js'
 
 const CROSS_FILTERS = { all: 'Todos', found: 'Encontrados en el censo', not_found: 'No encontrados en el censo', not_crossed: 'Sin cruzar todavía' }
 const PHOTO_FILTERS = { all: 'Todas', approved: 'Aprobadas', uploaded: 'Por validar', rejected: 'Rechazadas', pending: 'Sin foto' }
@@ -56,9 +57,9 @@ function GeneralAffiliatesReport() {
   const countByCoordinator = useMemo(() => countsByCoordinator(leaders, leaderCounts), [leaders, leaderCounts])
   const coordinators = useMemo(() => scopeByGroup({ coordinators: allCoordinators }, groupCode).coordinators, [allCoordinators, groupCode])
   const pickable = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return coordinators
-    return coordinators.filter((c) => `${c.person.firstName} ${c.person.lastName}`.toLowerCase().includes(q) || c.personCedula.includes(q))
+    const match = searchMatcher(search)
+    if (!match) return coordinators
+    return coordinators.filter((c) => match(c.person.firstName, c.person.lastName, c.personCedula))
   }, [coordinators, search])
 
   // Antes de traer mucho, la ventana de la app (más de 50 mil afiliados)

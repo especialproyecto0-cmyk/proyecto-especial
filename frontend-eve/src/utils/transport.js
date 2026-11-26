@@ -1,3 +1,4 @@
+import { hasWords, searchText, searchWords } from './search.js'
 // Transporte del día de elecciones (ver docs/adr/0002 a 0005): lo que comparten
 // las pantallas del Super Admin, el admin, el coordinador y el encargado del punto.
 
@@ -127,21 +128,24 @@ export function newClientId() {
   return `t${Date.now().toString(36)}${rand}`
 }
 
-// Busca líderes guardados en el celular ([cédula, nombre, coordinador]) por nombre o cédula
+// Busca líderes guardados en el celular ([cédula, nombre, coordinador]) por nombre o cédula, como
+// todos los buscadores (utils/search.js). Solo con números: desde 3 cifras, y primero las cédulas
+// que empiezan así (lo que escribe el encargado con la cédula en la mano).
 export function searchLeaders(leaders, query, limit = 20) {
-  const q = fold(query).trim()
-  if (!q) return []
-  const digits = q.replace(/\D/g, '')
-  const words = q.split(/\s+/).filter(Boolean)
-  const out = []
+  const words = searchWords(query)
+  if (words.length === 0) return []
+  const digits = words.length === 1 && /^\d+$/.test(words[0]) ? words[0] : null
+  if (digits && digits.length < 3) return []
+  const first = []
+  const rest = []
   for (const row of leaders ?? []) {
     const [cedula, name] = row
-    const hit =
-      digits.length >= 3 && digits === q.replace(/\s/g, '') ? String(cedula).startsWith(digits) : words.every((w) => fold(name).includes(w))
-    if (hit) out.push(row)
-    if (out.length >= limit) break
+    if (!hasWords(words, searchText(name, cedula))) continue
+    if (digits && !String(cedula).startsWith(digits)) rest.push(row)
+    else first.push(row)
+    if (first.length >= limit) break
   }
-  return out
+  return [...first, ...rest].slice(0, limit)
 }
 
 // La cédula sin mostrarla entera: «termina en 418»

@@ -1,3 +1,4 @@
+import { searchMatcher } from './search.js'
 // Quitar fotos de una ronda de Pedagogía de Afiliados (Admin): qué está
 // marcado y cuántas fotos se quitarían.
 //
@@ -120,9 +121,9 @@ export const pedagogosText = (pedagogos) => pedagogos.map((p) => `${p.name} ${p.
 // a todos sus líderes; si no, solo los líderes que coinciden (por su nombre
 // o por quién les subió fotos).
 export function filterGroups(groups, query) {
-  const q = query.trim().toLowerCase()
-  if (!q) return groups
-  const hit = (name, cedula) => name.toLowerCase().includes(q) || (cedula ?? '').includes(q)
+  const match = searchMatcher(query)
+  if (!match) return groups
+  const hit = (name, cedula) => match(name, cedula)
   return groups
     .map((g) =>
       hit(g.coordinatorName, g.coordinatorCedula)

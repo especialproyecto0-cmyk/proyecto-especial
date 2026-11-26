@@ -19,6 +19,7 @@ import { cleanCedulas, cleanIds } from '../shared/id-list.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 import { InMemoryJobs, Jobs, PlatformJobs } from '../jobs/platform-jobs.service.js';
 import { tenantStorage } from '../tenancy/tenant-context.js';
+import { normText, numberedParams, wordsCondition } from '../people/person-search.js';
 
 export type PedagogyPhotoType = 'leader' | 'house';
 
@@ -443,6 +444,8 @@ export class PedagogyService {
   async leadersByNeighborhood(query: string): Promise<{ leaders: LeaderByNeighborhood[]; more: boolean }> {
     const q = query.trim();
     if (!q) return { leaders: [], more: false };
+    // Palabra por palabra y sin tildes (ver person-search.ts)
+    const params: string[] = [];
 
     const rows: Array<{
       leaderCedula: string;
@@ -461,10 +464,10 @@ export class PedagogyService {
          FROM leaders l
          JOIN persons p ON p.cedula = l."personCedula"
          LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
-        WHERE p.neighborhood ILIKE $1
+        WHERE ${wordsCondition(normText('p.neighborhood'), q, numberedParams(params))}
         ORDER BY p.neighborhood, p."firstName", p."lastName"
         LIMIT ${NEIGHBORHOOD_LIMIT + 1}`,
-      [`%${q.replace(/[\\%_]/g, '\\$&')}%`],
+      params,
     );
     const more = rows.length > NEIGHBORHOOD_LIMIT;
     const shown = rows.slice(0, NEIGHBORHOOD_LIMIT);

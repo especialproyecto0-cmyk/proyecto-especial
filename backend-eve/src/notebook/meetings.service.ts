@@ -24,7 +24,7 @@ import {
   type Candidate,
   type ListGroups,
 } from './notebook.rules.js';
-import { canUseSearchIndex, likePattern, personNameOrder, personSearchCondition } from '../people/person-search.js';
+import { canUseSearchIndex, likePattern, normText, numberedParams, personNameOrder, personSearchCondition, wordsCondition } from '../people/person-search.js';
 import { NOT_YOURS, authorOf, byLabel, canChange, type NotebookActor } from './notebook-actor.js';
 import { ROWS_PER_INSERT, inParts } from '../shared/in-parts.js';
 import {
@@ -111,12 +111,12 @@ export class MeetingsService {
     const { from: todayStart, to: tomorrowStart } = colombiaDayRange(colombiaToday(now));
     const params: unknown[] = [ownerUserId, now, todayStart, tomorrowStart];
     const parts = [`m."ownerUserId" = $1`, `$2::timestamptz IS NOT NULL AND $3::timestamptz IS NOT NULL AND $4::timestamptz IS NOT NULL`];
-    if (search) {
-      params.push(likePattern(search));
-      const p = `$${params.length}`;
-      parts.push(`(m.name ILIKE ${p} OR m.place ILIKE ${p} OR EXISTS (
-        SELECT 1 FROM meeting_attendees a WHERE a."meetingId" = m.id AND (a.name ILIKE ${p} OR a."personCedula" ILIKE ${p})))`);
-    }
+    // Palabra por palabra y sin tildes: en la reunión (nombre y lugar) o en una persona de la lista (ver person-search.ts)
+    const add = numberedParams(params);
+    const inMeeting = wordsCondition(normText('m.name', 'm.place'), search, add);
+    const inList = wordsCondition(normText('a.name', 'a."personCedula"'), search, add);
+    if (inMeeting && inList)
+      parts.push(`(${inMeeting} OR EXISTS (SELECT 1 FROM meeting_attendees a WHERE a."meetingId" = m.id AND ${inList}))`);
     if (isPersonKey(query.coordinator)) {
       params.push(query.coordinator);
       const p = `$${params.length}`;
@@ -611,13 +611,8 @@ export class MeetingsService {
     const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : '';
     const kind = query.kind === 'coordinator' || query.kind === 'leader' ? query.kind : 'person';
     const params: unknown[] = [];
-    let match = '';
-    if (q) {
-      params.push(likePattern(q));
-      match = canUseSearchIndex(q)
-        ? personSearchCondition('p', '$1')
-        : `(p.cedula ILIKE $1 OR p."firstName" ILIKE $1 OR p."lastName" ILIKE $1 OR (p."firstName" || ' ' || p."lastName") ILIKE $1)`;
-    }
+    // Palabra por palabra, con el índice (ver person-search.ts)
+    const match = personSearchCondition('p', q, numberedParams(params)) ?? '';
     if (kind === 'coordinator') {
       const [rows, [{ total }]] = await Promise.all([
         this.meetingsRepository.query(

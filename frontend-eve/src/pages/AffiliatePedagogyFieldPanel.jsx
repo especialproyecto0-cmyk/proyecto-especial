@@ -9,6 +9,7 @@ import { matchesAffiliate, photoProgress } from '../utils/affiliateSearch.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
 import AffiliatePedagogyCard from './AffiliatePedagogyCard.jsx'
+import { matchesWords } from '../utils/search.js'
 
 // Filtros de los afiliados de un líder: a quién le falta la foto en esta ronda.
 const AFFILIATE_CHIPS = [
@@ -265,13 +266,7 @@ function AffiliatePedagogyFieldPanel() {
   }
 
   const filteredLeaders = leaders.filter((l) => {
-    if (search === '') return true
-    const q = search.toLowerCase()
-    const leaderName = fullName(l.person).toLowerCase()
-    const coordinatorName = fullName(l.coordinator?.person).toLowerCase()
-    return (
-      leaderName.includes(q) || l.personCedula.includes(search) || coordinatorName.includes(q) || l.coordinatorCedula.includes(search)
-    )
+    return matchesWords(search, fullName(l.person), l.personCedula) || matchesWords(search, fullName(l.coordinator?.person), l.coordinatorCedula)
   })
 
   // Agrupados por Coordinador — ya vienen ordenados así desde el backend

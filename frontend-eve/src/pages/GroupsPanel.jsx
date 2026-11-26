@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
 import { StatCard } from './tableShared.jsx'
+import { matchesWords } from '../utils/search.js'
 
 function GroupsPanel({ readOnly = false }) {
   const [groups, setGroups] = useState([])
@@ -30,9 +31,7 @@ function GroupsPanel({ readOnly = false }) {
     return counts
   }, [coordinators])
 
-  const filtered = groups.filter(
-    (g) => search === '' || g.name.toLowerCase().includes(search.toLowerCase()) || g.code.includes(search),
-  )
+  const filtered = groups.filter((g) => matchesWords(search, g.name, g.code))
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 

@@ -7,6 +7,7 @@ import { showError } from '../utils/notice.js'
 import { plural } from '../utils/plural.js'
 import { removalBody } from '../utils/removalReasons.js'
 import RemovalReasonPicker from './RemovalReasonPicker.jsx'
+import { matchesWords } from '../utils/search.js'
 
 // El <select> nativo con cientos de líderes es difícil de buscar (el
 // "buscador" del navegador solo salta al que empieza igual que lo tecleado,
@@ -37,9 +38,7 @@ function LeaderSearchSelect({ leaders, value, onChange }) {
   }
 
   const filtered = leaders.filter((l) => {
-    if (search === '') return true
-    const name = `${l.person.firstName} ${l.person.lastName}`.toLowerCase()
-    return name.includes(search.toLowerCase()) || l.personCedula.includes(search)
+    return matchesWords(search, `${l.person.firstName} ${l.person.lastName}`, l.personCedula)
   })
 
   return (

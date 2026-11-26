@@ -29,6 +29,7 @@ import {
   summaryTable,
   turning,
 } from '../utils/birthdays.js'
+import { matchesWords } from '../utils/search.js'
 
 // Cumpleaños y Edades (ver utils/birthdays.js): quién cumple hoy, esta semana o
 // en el mes que se elija, y cuántos hay de cada edad. La vista, quiénes y el
@@ -98,7 +99,7 @@ function BirthdayReport() {
         (!groupCode || p.groupCode === groupCode) &&
         (!coordinatorFilter || p.coordCedula === coordinatorFilter) &&
         (!sex || p.sex === sex) &&
-        (!q || personName(p.person).toLowerCase().includes(q) || p.cedula.includes(q)),
+        matchesWords(q, personName(p.person), p.cedula),
     )
   }, [people, who, groupCode, coordinatorFilter, sex, search])
 

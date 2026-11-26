@@ -28,6 +28,12 @@
     "tag": null
    },
    {
+    "id": "ent-palabras",
+    "what": "Busca a alguien con un nombre y un apellido en otro orden y sin tildes (ej. «robles ana» para Ana Patricia Robles), o su cédula con puntos.",
+    "expect": "La encuentra. Todos los buscadores de la app buscan así: Buscar, Organización, Afiliados, Llamadas, Credenciales, la Libreta…",
+    "tag": null
+   },
+   {
     "id": "ent-atras",
     "what": "Pasa por varias pantallas y usa Atrás del navegador.",
     "expect": "Vuelve a la pantalla anterior sin salir de la app.",
@@ -1333,6 +1339,12 @@
     "id": "cre-filtros",
     "what": "Filtra por rol (también «Ayudante de coordinador» y «Digitador») y por coordinador.",
     "expect": "La lista y lo que se exporta respetan el filtro. Cada ayudante dice de qué coordinador es («de …»).",
+    "tag": null
+   },
+   {
+    "id": "cre-buscar-coord",
+    "what": "En «Coordinadores sin credenciales», escribe un nombre y un apellido.",
+    "expect": "La lista se filtra como la de líderes («Nadie con …» si no hay). «Generar credenciales» incluye a todos los marcados, aunque la búsqueda los esconda.",
     "tag": null
    },
    {

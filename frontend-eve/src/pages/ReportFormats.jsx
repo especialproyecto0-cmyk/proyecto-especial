@@ -1,15 +1,10 @@
 import { useState } from 'react'
 import api from '../api/axios.js'
 import { SUGGESTED_FORMATS, captureFormat, currentUser } from '../utils/reportFormats.js'
+import { searchMatcher } from '../utils/search.js'
 
 // Formatos guardados de Informes (ver utils/reportFormats.js): la fila de
 // formatos para abrir con un clic, y la barra para guardar el informe abierto como formato.
-
-const normalize = (text) =>
-  String(text ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
 
 function FormatChip({ format, reportLabel, onOpen, onDelete }) {
   return (
@@ -45,15 +40,15 @@ function FormatChip({ format, reportLabel, onOpen, onDelete }) {
 export function FormatsBar({ formats, reportsBySlug, search, onOpen, onDelete }) {
   const user = currentUser()
   const all = [...formats, ...SUGGESTED_FORMATS].filter((f) => reportsBySlug[f.reportSlug])
-  const q = normalize(search.trim())
-  const shown = q ? all.filter((f) => normalize(f.name).includes(q) || normalize(reportsBySlug[f.reportSlug].label).includes(q)) : all
+  const match = searchMatcher(search)
+  const shown = match ? all.filter((f) => match(f.name, reportsBySlug[f.reportSlug].label)) : all
   if (shown.length === 0) return null
   const deletable = (f) => f.id && (user?.role === 'admin' || (user?.role === 'supervisor' && f.createdBy === user?.username))
 
   return (
     <div className="mb-4">
       <p className="text-xs font-medium text-gray-500 mb-1.5">
-        {q ? 'Formatos que coinciden' : 'Formatos — el informe ya ordenado y armado, con un clic'}
+        {match ? 'Formatos que coinciden' : 'Formatos — el informe ya ordenado y armado, con un clic'}
       </p>
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 sm:flex-wrap">
         {shown.map((f) => (

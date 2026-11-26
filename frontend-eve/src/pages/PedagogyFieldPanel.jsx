@@ -11,6 +11,7 @@ import PhotoViewer from './PhotoViewer.jsx'
 import AddressInput from './AddressInput.jsx'
 import NeighborhoodField from './NeighborhoodField.jsx'
 import { cellphoneProblem, cleanPhone } from '../utils/addressFormat.js'
+import { matchesWords } from '../utils/search.js'
 
 // Panel de campo del Pedagogo: lista los Líderes de sus Coordinadores
 // asignados, y por cada uno deja ver el historial de visitas y agregar una
@@ -321,9 +322,7 @@ function PedagogyFieldPanel() {
   }
 
   const searchedLeaders = leaders.filter((l) => {
-    if (search === '') return true
-    const name = fullName(l.person).toLowerCase()
-    return name.includes(search.toLowerCase()) || l.personCedula.includes(search)
+    return matchesWords(search, fullName(l.person), l.personCedula)
   })
   // Filtros por estado (ej. "Sin visitar") y la lista de a 20 con "Ver más":
   // con 100 líderes ya no hay que bajar 11 pantallas para encontrar a alguien.

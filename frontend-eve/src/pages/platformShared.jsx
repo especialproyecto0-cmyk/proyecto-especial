@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { searchMatcher } from '../utils/search.js'
 
 // Piezas que comparten las pestañas del Super Admin (Campañas, Cruzar, Integrar).
 
@@ -34,8 +35,9 @@ export function SearchPick({ items, value, onChange, placeholder, ariaLabel, onl
     )
   }
 
-  const q = search.trim().toLowerCase()
-  const matches = (q ? items.filter((i) => i.label.toLowerCase().includes(q) || i.value.toLowerCase().includes(q)) : items).slice(0, 50)
+  const q = search.trim()
+  const match = searchMatcher(search)
+  const matches = (match ? items.filter((i) => match(i.label, i.value)) : items).slice(0, 50)
   const showList = !onlyWhenTyping || q.length > 0
   return (
     <div>

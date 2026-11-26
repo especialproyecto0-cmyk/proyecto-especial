@@ -29,6 +29,7 @@ import {
 import { titleCaseName } from '../utils/homeSummary.js'
 import { isUnreachable, ownerOf, pendingText } from '../utils/offlineQueue.js'
 import { getKept } from '../utils/offlineData.js'
+import { searchMatcher } from '../utils/search.js'
 
 // La pantalla del Digitador (ver backend-eve/src/digitizers): solo sus
 // planillas — los líderes (o coordinadores) que el Admin le asignó — y el
@@ -576,7 +577,8 @@ function CoordinatorPicker({ filters, recent, value, onChange }) {
 
   const q = foldText(query.trim())
   const [all, ...coordinators] = filters
-  const matching = q ? coordinators.filter((f) => foldText(f.label).includes(q)) : coordinators
+  const match = searchMatcher(query)
+  const matching = match ? coordinators.filter((f) => match(f.label)) : coordinators
   const recentOnes = q ? [] : coordinators.filter((f) => recent.has(f.key)).sort((a, b) => [...recent].indexOf(a.key) - [...recent].indexOf(b.key))
   // En el computador, el buscador recibe el cursor; en el celular no (abriría el teclado tapando la lista)
   const focusSearch = typeof window !== 'undefined' && window.matchMedia?.('(min-width: 640px)').matches

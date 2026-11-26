@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TransportPoint } from './transport.entities.js';
 import { cleanPointInput, isErr } from './transport.rules.js';
+import { namedParams, normText, wordsCondition } from '../people/person-search.js';
 
 // Los puntos de transporte de toda la plataforma (ver docs/adr/0005): los
 // crea y edita el Super Admin. Las campañas solo los escogen.
@@ -46,11 +47,10 @@ export class TransportPointsService {
     if (city) qb.andWhere('p.city = :city', { city });
     if (query.active === 'true') qb.andWhere('p.active = true');
     if (query.active === 'false') qb.andWhere('p.active = false');
-    if (q) {
-      qb.andWhere(`(public.eve_norm(p.name) LIKE public.eve_norm(:q) OR public.eve_norm(p.address) LIKE public.eve_norm(:q) OR public.eve_norm(coalesce(p.zone, '')) LIKE public.eve_norm(:q))`, {
-        q: `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`,
-      });
-    }
+    // Palabra por palabra y sin tildes, en el nombre, la dirección o la localidad (ver person-search.ts)
+    const { add, params } = namedParams();
+    const search = wordsCondition(normText('p.name', 'p.address', 'p.zone'), q, add);
+    if (search) qb.andWhere(search, params);
     return qb.orderBy('p.city').addOrderBy('p.name');
   }
 

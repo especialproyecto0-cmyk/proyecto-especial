@@ -3218,8 +3218,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
          descargas grandes del Inicio.
     - Escala: unas pocas filas por semana; no cambia el peso del Historial. Al hacerlo: ADR 0012 al día, pruebas y QA.
 
-74. **Al abrir el enlace, sale el modo discreto un instante y luego se quita** — **Anotado (26 nov 2026), propuesta
-    esperando el «dale».** El usuario, probando en Railway: «cada vez que busco la página o sea pongo el link en el
+74. **Al abrir el enlace, sale el modo discreto un instante y luego se quita** — **Se deja como está (26 nov 2026).**
+    Al explicarle por qué pasa, el usuario: «déjalo así, no pasa nada». La propuesta queda abajo por si se retoma. El usuario, probando en Railway: «cada vez que busco la página o sea pongo el link en el
     navegador, sale por un momento el modo discreto y después se quita enseguida, para verificar ese tema porque pasa».
     - **Por qué pasa (es a propósito, ADR 0015, «Consecuencias»):** la app no muestra EVE hasta que el servidor dice que
       el modo discreto está apagado (`GET /look`, cada vez que abre), para que con el modo prendido nunca se asome EVE.

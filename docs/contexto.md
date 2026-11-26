@@ -3218,6 +3218,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
          descargas grandes del Inicio.
     - Escala: unas pocas filas por semana; no cambia el peso del Historial. Al hacerlo: ADR 0012 al día, pruebas y QA.
 
+74. **Al abrir el enlace, sale el modo discreto un instante y luego se quita** — **Anotado (26 nov 2026), propuesta
+    esperando el «dale».** El usuario, probando en Railway: «cada vez que busco la página o sea pongo el link en el
+    navegador, sale por un momento el modo discreto y después se quita enseguida, para verificar ese tema porque pasa».
+    - **Por qué pasa (es a propósito, ADR 0015, «Consecuencias»):** la app no muestra EVE hasta que el servidor dice que
+      el modo discreto está apagado (`GET /look`, cada vez que abre), para que con el modo prendido nunca se asome EVE.
+      Mientras pregunta, la entrada sale neutra (el ícono sin letras y «Ingresa», `Login.jsx` con `UNNAMED_LOOK` de
+      `utils/look.js`) y la pestaña con «Ingresar» y el ícono neutro (`index.html`); al llegar la respuesta cambia a
+      «EVE». Lo mismo en el menú de quien ya está adentro (menos el Super Admin, que ve EVE desde el principio dentro de
+      la app, pero la pestaña arranca neutra mientras carga).
+    - **Propuesta:** mientras se pregunta, no mostrar ni lo neutro ni EVE: en la entrada y en el menú, el espacio del
+      nombre y el logo vacío (del mismo alto, para que nada salte), y la pestaña con un ícono en blanco; cuando el
+      servidor responde, sale EVE o el nombre neutro, sin cambiar de uno a otro. Si el servidor no responde (sin
+      internet), lo último que supo, como hoy. Con el modo prendido no cambia nada. Para el Super Admin con la sesión
+      abierta, `index.html` puede poner EVE desde el principio (él siempre lo ve). Sin cambios en el servidor.
+
 ## 10. Historial de entregas
 
 - **25 nov 2026** — Arreglos de los hallazgos n.º 8, 9 y 10 en la rama, con «subelo a main y continua» y «dale continua

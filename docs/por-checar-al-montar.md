@@ -91,10 +91,14 @@ reales. Se van tachando a medida que se hacen.
 ## Servidores y base de datos (Railway)
 
 - [ ] **El disco de la base (Railway › Postgres › volume) de 5 GB o más, con aviso al 80 %** (26 nov 2026). Con 287 mil
-      afiliados la base pesa unos **420 MB** (medido en la base grande de prueba), más el censo completo (~200 MB) y lo
-      que Postgres escribe en su diario mientras se restaura o se carga algo grande (puede pasar de 100 MB de una vez).
-      El Railway de prueba tiene un disco de **500 MB** y llegó al 97 % al restaurar una campaña (punto 2c de la lista
-      de pruebas). Con el disco lleno, Postgres deja de guardar y EVE falla.
+      afiliados la base pesa unos **420 MB** (medido en la base grande de prueba), más el censo completo (~200 MB), más
+      el **diario de cambios de Postgres (WAL)**, que con la configuración de siempre (`max_wal_size` = 1 GB) puede llegar
+      a 1 GB después de una restauración o una carga grande y se va soltando solo. Regla: el disco con al menos los datos
+      ×2 + 1 GB libres. Pasó en el Railway de prueba (Hobby, disco de **500 MB**): al restaurar una campaña (punto 2c de
+      la lista de pruebas) el disco llegó al 97 % y Postgres se cayó y no podía terminar de arrancar (con el disco lleno
+      no completa su recuperación). Tenía **182 MB de datos y 224 MB de diario**; sin réplicas ni archivo del diario. Se
+      arregló agrandando el disco (a 1 GB): arrancó solo con los datos. Con el disco lleno, Postgres deja de guardar y EVE
+      falla; por eso el aviso al 80 %.
 
 - [ ] **Censo completo antes de cargar el censo real (hallazgo n.º 5, decidido el 25 nov 2026).** Con el censo
       recortado (sin `CENSO_FULL`, como estaba), una campaña puede saber si una cédula es afiliada de otra, y los

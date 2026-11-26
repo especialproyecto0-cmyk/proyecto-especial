@@ -34,6 +34,7 @@ import { RemovedAccountsList } from './RemovedAccounts.jsx'
 import useRemovedTotal from '../hooks/useRemovedTotal.js'
 import { deleteNote } from '../utils/removedAccounts.js'
 import { currentUser } from '../utils/reportFormats.js'
+import { matchesWords } from '../utils/search.js'
 
 // «Tú» junto al nombre de quien está mirando la lista (punto 50)
 function MeBadge() {
@@ -65,6 +66,8 @@ function CredentialsPanel() {
 
   // Filtros compartidos entre las secciones de Líderes y de Usuarios con acceso
   const [leaderSearch, setLeaderSearch] = useState('')
+  // El buscador de «Coordinadores sin credenciales» (punto 75)
+  const [coordinatorCandidateSearch, setCoordinatorCandidateSearch] = useState('')
   const [coordinatorFilterForLeaders, setCoordinatorFilterForLeaders] = useState('todos')
   const [coordinatorSearch, setCoordinatorSearch] = useState('')
   // Filtro por rol de "Usuarios con acceso" — para ubicar rápido, por ejemplo,
@@ -158,26 +161,20 @@ function CredentialsPanel() {
     return map
   }, [leaders])
 
-  const coordinatorCandidates = coordinators.filter((c) => !cedulasWithUser.has(c.personCedula))
+  const coordinatorCandidates = coordinators.filter(
+    (c) => !cedulasWithUser.has(c.personCedula) && matchesWords(coordinatorCandidateSearch, `${c.person.firstName} ${c.person.lastName}`, c.personCedula),
+  )
 
   const leaderCandidates = leaders
     .filter((l) => !cedulasWithUser.has(l.personCedula))
     .filter((l) => coordinatorFilterForLeaders === 'todos' || l.coordinatorCedula === coordinatorFilterForLeaders)
-    .filter((l) => {
-      if (leaderSearch === '') return true
-      const fullName = `${l.person.firstName} ${l.person.lastName}`.toLowerCase()
-      return fullName.includes(leaderSearch.toLowerCase()) || l.personCedula.includes(leaderSearch)
-    })
+    .filter((l) => matchesWords(leaderSearch, `${l.person.firstName} ${l.person.lastName}`, l.personCedula))
 
   // Filtro de "Usuarios con acceso": por nombre/cédula/usuario + por coordinador
   // (solo aplica a filas de Líder) + por rol; y encima Todos/Activos/Suspendidos
   // (las cifras de esos tres botones salen de lo filtrado hasta aquí).
   const usersBeforeStatus = users.filter((u) => {
-    const matchesSearch =
-      coordinatorSearch === '' ||
-      `${u.person?.firstName} ${u.person?.lastName}`.toLowerCase().includes(coordinatorSearch.toLowerCase()) ||
-      u.personCedula.includes(coordinatorSearch) ||
-      u.username.toLowerCase().includes(coordinatorSearch.toLowerCase())
+    const matchesSearch = matchesWords(coordinatorSearch, u.person?.firstName, u.person?.lastName, u.personCedula, u.username)
 
     const matchesRole = roleFilter === 'todos' || u.role === roleFilter
 
@@ -238,12 +235,15 @@ function CredentialsPanel() {
   }
 
   async function handleGenerate() {
+    // Todos los marcados, también los que la búsqueda o el filtro de coordinador ya no muestran
+    // (el botón los cuenta a todos)
     const candidates = []
-    coordinatorCandidates.forEach((c) => {
-      if (selectedCedulas.has(c.personCedula)) candidates.push({ personCedula: c.personCedula, role: 'coordinator' })
+    coordinators.forEach((c) => {
+      if (!cedulasWithUser.has(c.personCedula) && selectedCedulas.has(c.personCedula))
+        candidates.push({ personCedula: c.personCedula, role: 'coordinator' })
     })
-    leaderCandidates.forEach((l) => {
-      if (selectedCedulas.has(l.personCedula)) candidates.push({ personCedula: l.personCedula, role: 'leader' })
+    leaders.forEach((l) => {
+      if (!cedulasWithUser.has(l.personCedula) && selectedCedulas.has(l.personCedula)) candidates.push({ personCedula: l.personCedula, role: 'leader' })
     })
 
     if (candidates.length === 0) return
@@ -828,6 +828,8 @@ function CredentialsPanel() {
         selectedCedulas={selectedCedulas}
         onToggle={toggleSelection}
         onToggleAll={() => toggleSelectAll(coordinatorCandidates)}
+        search={coordinatorCandidateSearch}
+        onSearchChange={setCoordinatorCandidateSearch}
       />
 
       <CandidateSection
@@ -838,6 +840,7 @@ function CredentialsPanel() {
         onToggleAll={() => toggleSelectAll(leaderCandidates)}
         search={leaderSearch}
         onSearchChange={setLeaderSearch}
+        filtered={coordinatorFilterForLeaders !== 'todos'}
       />
 
       <button
@@ -1346,7 +1349,7 @@ function CredentialsPanel() {
 const CANDIDATES_STEP = 50
 const DESK_PAGE_SIZE = 100
 
-function CandidateSection({ title, candidates, selectedCedulas, onToggle, onToggleAll, search, onSearchChange }) {
+function CandidateSection({ title, candidates, selectedCedulas, onToggle, onToggleAll, search, onSearchChange, filtered = false }) {
   const hasSearch = onSearchChange !== undefined
   // De a 50 (con 2.500 líderes sin cuenta la página se ponía lenta, sobre todo en el celular; punto 58).
   // «Seleccionar todos» marca a todos los de la lista, también a los que no se ven todavía.
@@ -1377,7 +1380,9 @@ function CandidateSection({ title, candidates, selectedCedulas, onToggle, onTogg
       )}
 
       {candidates.length === 0 ? (
-        <p className="text-xs text-gray-400">{hasSearch ? 'Nadie coincide con ese filtro' : 'Todos ya tienen credenciales ✓'}</p>
+        <p className="text-xs text-gray-400">
+          {search?.trim() ? `Nadie con «${search.trim()}»` : filtered ? 'Nadie con ese filtro' : 'Todos ya tienen credenciales ✓'}
+        </p>
       ) : (
         <div className="max-h-48 overflow-y-auto space-y-1">
           {visible.map((c) => (

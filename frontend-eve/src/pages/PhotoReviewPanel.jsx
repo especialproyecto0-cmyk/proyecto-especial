@@ -6,6 +6,7 @@ import useShowMore from '../hooks/useShowMore.js'
 import { chipOptions, applyChip } from '../utils/showMore.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import { showError } from '../utils/notice.js'
+import { matchesWords } from '../utils/search.js'
 
 // Filtro rápido de coordinadores: los que tienen fotos esperando revisión.
 const COORDINATOR_CHIPS = [
@@ -92,7 +93,7 @@ function PhotoReviewPanel({ onCountChange }) {
   // tiene ninguna lógica para buscar a alguien puntual.
   for (const data of Object.values(groupedByCoordinator)) data.stats = sumStats(Object.values(data.leaders).map((l) => l.stats))
   const searchedEntries = Object.entries(groupedByCoordinator)
-    .filter(([, data]) => search === '' || data.name.toLowerCase().includes(search.toLowerCase()))
+    .filter(([, data]) => matchesWords(search, data.name))
     .sort(([, a], [, b]) => a.name.localeCompare(b.name, 'es'))
   // Con cientos de coordinadores: filtro "con fotos por validar" y de a 20.
   const chips = chipOptions(searchedEntries, COORDINATOR_CHIPS, chip)
@@ -309,7 +310,7 @@ function CoordinatorGroup({ cedula, name, leaders, decisions, refreshTick, onDec
   }))
 
   const visibleLeaders = leaderEntries
-    .filter((l) => leaderSearch === '' || l.name.toLowerCase().includes(leaderSearch.toLowerCase()))
+    .filter((l) => matchesWords(leaderSearch, l.name))
     .sort((a, b) => {
       if (leaderSort === 'approved_desc') return b.stats.approved - a.stats.approved
       if (leaderSort === 'rejected_desc') return b.stats.rejected - a.stats.rejected

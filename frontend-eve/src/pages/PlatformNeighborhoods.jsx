@@ -5,6 +5,7 @@ import { TriCheckbox } from './ListControls.jsx'
 import useIsPhone from '../hooks/useIsPhone.js'
 import { neighborhoodKey, similarNeighborhood } from '../utils/neighborhoods.js'
 import { whenText } from '../utils/digitizers.js'
+import { matchesWords } from '../utils/search.js'
 
 // Super Admin › Barrios: la lista con la que se escoge el barrio al digitar
 // (una para todas las campañas). Arriba lo que escribieron y no estaba («Por
@@ -238,8 +239,7 @@ function PendingView({ pending, listed, busy, onApprove, onDialog, onDone, onNot
     form: (i) => i.source === 'form',
     existing: (i) => i.source === 'existing',
   }
-  const q = neighborhoodKey(query)
-  const searched = q ? pending.filter((i) => neighborhoodKey(i.name).includes(q)) : pending
+  const searched = pending.filter((i) => matchesWords(query, i.name))
   const counts = Object.fromEntries(FILTERS.map(([id]) => [id, searched.filter(test[id]).length]))
   const order = {
     people: (a, b) => b.people - a.people || b.createdAt.localeCompare(a.createdAt),
@@ -248,7 +248,7 @@ function PendingView({ pending, listed, busy, onApprove, onDialog, onDone, onNot
   }
   const shown = searched.filter(test[filter]).sort(order[sort])
 
-  const key = `${filter}|${q}`
+  const key = `${filter}|${query.trim()}`
   const marked = marks.key === key ? marks.ids : NO_MARKS
   const setMarked = (fn) => setMarks((m) => ({ key, ids: fn(m.key === key ? m.ids : NO_MARKS) }))
   const toggle = (id) =>
@@ -562,14 +562,13 @@ function ListView({ listed, onDialog }) {
   const [sheet, setSheet] = useState(null) // 'filters' | 'actions' (celular)
 
   const test = { all: () => true, empty: (i) => i.people === 0, used: (i) => i.people > 0 }
-  const q = neighborhoodKey(query)
-  const searched = q ? listed.filter((i) => neighborhoodKey(i.name).includes(q) || i.aliases.some((a) => neighborhoodKey(a).includes(q))) : listed
+  const searched = listed.filter((i) => matchesWords(query, i.name) || i.aliases.some((a) => matchesWords(query, a)))
   const counts = Object.fromEntries(LIST_FILTERS.map(([id]) => [id, searched.filter(test[id]).length]))
   const byName = (a, b) => a.name.localeCompare(b.name, 'es', { numeric: true })
   const order = { name: byName, people: (a, b) => b.people - a.people || byName(a, b), few: (a, b) => a.people - b.people || byName(a, b) }
   const shown = searched.filter(test[filter]).sort(order[sort])
 
-  const key = `${filter}|${q}`
+  const key = `${filter}|${query.trim()}`
   const marked = marks.key === key ? marks.ids : NO_MARKS
   const setMarked = (fn) => setMarks((m) => ({ key, ids: fn(m.key === key ? m.ids : NO_MARKS) }))
   const toggle = (id) =>
@@ -897,9 +896,8 @@ function BulkMergeDialog({ items, options, onClose, onDone }) {
   const [into, setInto] = useState(null)
   const [query, setQuery] = useState('')
   const { saving, error, run } = useSubmit(onDone)
-  const q = neighborhoodKey(query)
   const ids = new Set(items.map((i) => i.id))
-  const choices = options.filter((o) => !ids.has(o.id) && (!q || neighborhoodKey(o.name).includes(q))).slice(0, 8)
+  const choices = options.filter((o) => !ids.has(o.id) && matchesWords(query, o.name)).slice(0, 8)
   const total = items.reduce((sum, i) => sum + i.people, 0)
   return (
     <Sheet
@@ -1189,8 +1187,7 @@ function MergeDialog({ item, into: initial, options, onClose, onDone }) {
   const [into, setInto] = useState(initial ?? null)
   const [query, setQuery] = useState('')
   const { saving, error, run } = useSubmit(onDone)
-  const q = neighborhoodKey(query)
-  const choices = options.filter((o) => o.id !== item.id && (!q || neighborhoodKey(o.name).includes(q))).slice(0, 8)
+  const choices = options.filter((o) => o.id !== item.id && matchesWords(query, o.name)).slice(0, 8)
   return (
     <Sheet title={into ? `¿Unir «${item.name}» con «${into.name}»?` : `Unir «${item.name}» con…`} onClose={onClose}>
       <form

@@ -29,6 +29,7 @@ import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
 import { useCensusOn } from '../hooks/campaignContext.js'
 import NoCensusNotice from './NoCensusNotice.jsx'
+import { searchMatcher } from '../utils/search.js'
 
 // Los informes que solo son del cruce con el censo (puesto, localidad, no encontrados): sin censo
 // (punto 67) no tienen nada que mostrar
@@ -117,13 +118,6 @@ const CATEGORIES = REPORT_CATALOG.map((cat) => ({
   Icon: CATEGORY_ICONS[cat.id],
   reports: cat.reports.map((r) => ({ ...r, Component: REPORT_COMPONENTS[r.id] })),
 }))
-
-function normalize(text) {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-}
 
 function loadRecent() {
   try {
@@ -275,11 +269,9 @@ function ReportsPanel({ hideReportIds = [] }) {
   // Con texto en el buscador, se busca en TODOS los informes sin importar
   // categoría — así no hay que saber de antemano en qué categoría vive.
   const searchResults = useMemo(() => {
-    const q = normalize(search.trim())
-    if (!q) return null
-    return allReports.filter(
-      (r) => normalize(r.label).includes(q) || normalize(r.description).includes(q) || normalize(r.categoryLabel).includes(q),
-    )
+    const match = searchMatcher(search)
+    if (!match) return null
+    return allReports.filter((r) => match(r.label, r.description, r.categoryLabel))
   }, [search, allReports])
 
   const recentReports = useMemo(() => recentIds.map((id) => allReports.find((r) => r.id === id)).filter(Boolean), [recentIds, allReports])

@@ -8,6 +8,7 @@ import SortControls from './SortControls.jsx'
 import useReportSort from '../hooks/useReportSort.js'
 import { sortRows } from '../utils/reportSort.js'
 import { countSortFields, orderLine } from '../utils/reportSortFields.js'
+import { matchesWords } from '../utils/search.js'
 
 const PLURALS = { place: 'puestos', municipality: 'municipios', zone: 'zonas', locality: 'localidades' }
 
@@ -49,7 +50,7 @@ function DistributionReport() {
   const specs = [sort.values.orden, sort.values.orden2]
 
   const filtered = sortRows(
-    distribution.filter((d) => search === '' || d.name.toLowerCase().includes(search.toLowerCase())),
+    distribution.filter((d) => matchesWords(search, d.name)),
     specs,
     fields,
   )

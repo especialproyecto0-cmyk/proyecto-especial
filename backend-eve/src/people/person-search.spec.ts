@@ -2,11 +2,19 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { DataSource } from 'typeorm';
 import { tenantStorage } from '../tenancy/tenant-context.js';
 import {
+  allWords,
   canUseSearchIndex,
   ensureSearchIndex,
   likePattern,
   markSearchIndexReady,
+  namedParams,
+  normText,
+  numberedParams,
+  personFieldCondition,
   personSearchCondition,
+  searchWords,
+  wordPatterns,
+  wordsCondition,
 } from './person-search.js';
 
 // Corre fn como si fuera una petición de esa campaña
@@ -52,13 +60,72 @@ afterEach(() => {
 
 describe('Búsqueda rápida de personas', () => {
   it('el patrón toma %, _ y \\ como letras', () => {
-    expect(likePattern('  50%_x\\ ')).toBe('%50\\%\\_x\\\\%');
+    expect(likePattern('50%_x\\')).toBe('%50\\%\\_x\\\\%');
   });
 
-  it('la condición busca en todos los datos juntos, sin tildes ni mayúsculas', () => {
-    expect(personSearchCondition('p', ':like')).toBe(
-      'public.eve_search_text(p."cedula", p."firstName", p."lastName", p."phone", p."phone2", p."email", p."address", p."neighborhood") LIKE public.eve_norm(:like)',
+  it('las palabras: sin tildes, en cualquier orden, la cédula con puntos junta, sin «de», «la»…', () => {
+    expect(searchWords('  Ana  ROBLES ')).toEqual(['ana', 'robles']);
+    expect(searchWords('Gómez Peña')).toEqual(['gomez', 'pena']);
+    expect(searchWords('1.045.685')).toEqual(['1045685']);
+    expect(searchWords('300 123 4567')).toEqual(['3001234567']);
+    expect(searchWords('ana 1.045')).toEqual(['ana', '1045']);
+    expect(searchWords('Punto QA 49-1')).toEqual(['punto', 'qa', '49-1']);
+    expect(searchWords('maria de la cruz')).toEqual(['maria', 'cruz']);
+    expect(searchWords('de la')).toEqual(['de', 'la']);
+    expect(searchWords('  ')).toEqual([]);
+    // Como mucho 8: un texto pegado no se vuelve cientos de condiciones
+    expect(searchWords(Array.from({ length: 300 }, (_, i) => `palabra${i}`).join(' '))).toHaveLength(8);
+  });
+
+  it('con el índice: todos los datos juntos, sin tildes, palabra por palabra; las cortas solo se revisan', () => {
+    const T = (a: string) =>
+      `public.eve_search_text(${a}."cedula", ${a}."firstName", ${a}."lastName", ${a}."phone", ${a}."phone2", ${a}."email", ${a}."address", ${a}."neighborhood")`;
+    // Una palabra: directo
+    const one: unknown[] = ['x'];
+    expect(personSearchCondition('p', 'Robles', numberedParams(one), true)).toBe(`(${T('p')} LIKE $2)`);
+    expect(one).toEqual(['x', '%robles%']);
+    // Varias: primero la lista de las que las tienen todas (la base no se equivoca de camino)
+    const params: unknown[] = ['x'];
+    expect(personSearchCondition('p', 'Ana Robles', numberedParams(params), true)).toBe(
+      `p.cedula = ANY(ARRAY(SELECT ps.cedula FROM persons ps WHERE (${T('ps')} LIKE $2 AND ${T('ps')} LIKE $3)))`,
     );
+    expect(params).toEqual(['x', '%ana%', '%robles%']);
+    const named = namedParams();
+    expect(personSearchCondition('p', 'ana ro', named.add, true, '"campaign_9".persons')).toBe(
+      `p.cedula = ANY(ARRAY(SELECT ps.cedula FROM "campaign_9".persons ps WHERE (${T('ps')} LIKE :w0 AND strpos(${T('ps')}, :w1) > 0)))`,
+    );
+    expect(named.params).toEqual({ w0: '%ana%', w1: 'ro' });
+    expect(personSearchCondition('p', '  ', named.add, true)).toBeNull();
+  });
+
+  it('sin el índice (o solo palabras cortas): como siempre en las columnas, palabra por palabra', () => {
+    const plain = `concat_ws(' ', p."cedula", p."firstName", p."lastName", p."phone", p."phone2", p."email", p."address", p."neighborhood")`;
+    const params: unknown[] = [];
+    expect(personSearchCondition('p', 'ana robles', numberedParams(params), false)).toBe(`(${plain} ILIKE $1 AND ${plain} ILIKE $2)`);
+    const short: unknown[] = [];
+    expect(personSearchCondition('p', 'jo', numberedParams(short), true)).toBe(`(${plain} ILIKE $1)`);
+    expect(short).toEqual(['%jo%']);
+  });
+
+  it('un dato de la persona (el barrio): el índice trae y después se revisa ese dato', () => {
+    const params: unknown[] = [];
+    const sql = personFieldCondition('p', 'p.neighborhood', 'las delicias', numberedParams(params), true);
+    expect(sql).toContain('public.eve_search_text(p.');
+    expect(sql).toContain(`public.eve_norm(concat_ws(' ', p.neighborhood)) LIKE $2`);
+    expect(params).toEqual(['%delicias%', '%delicias%']);
+    const plain: unknown[] = [];
+    expect(personFieldCondition('p', 'p.neighborhood', 'delicias', numberedParams(plain), false)).toBe('(p.neighborhood ILIKE $1)');
+  });
+
+  it('otros textos: palabra por palabra sin tildes, con un parámetro por palabra o todas en uno', () => {
+    const params: unknown[] = [];
+    expect(wordsCondition(normText('n.text', 'n."personName"'), 'reunión robles', numberedParams(params))).toBe(
+      `(public.eve_norm(concat_ws(' ', n.text, n."personName")) LIKE $1 AND public.eve_norm(concat_ws(' ', n.text, n."personName")) LIKE $2)`,
+    );
+    expect(params).toEqual(['%reunion%', '%robles%']);
+    expect(wordsCondition('t', '', numberedParams([]))).toBeNull();
+    expect(wordPatterns('Ana  50%')).toEqual(['%ana%', '%50\\%%']);
+    expect(allWords('t', '$1')).toBe('NOT EXISTS (SELECT 1 FROM unnest($1::text[]) AS w(pattern) WHERE t NOT LIKE w.pattern)');
   });
 
   it('usa el índice solo con 3 letras o más y con el índice de esa campaña listo', () => {
@@ -66,6 +133,8 @@ describe('Búsqueda rápida de personas', () => {
     expect(canUseSearchIndex('mar')).toBe(false); // sin campaña
     expect(inCampaign(91, () => canUseSearchIndex('mar'))).toBe(true);
     expect(inCampaign(91, () => canUseSearchIndex(' ma '))).toBe(false);
+    expect(inCampaign(91, () => canUseSearchIndex('ma ro'))).toBe(false); // solo palabras cortas
+    expect(inCampaign(91, () => canUseSearchIndex('ana ro'))).toBe(true);
     expect(inCampaign(92, () => canUseSearchIndex('martinez'))).toBe(false);
   });
 });

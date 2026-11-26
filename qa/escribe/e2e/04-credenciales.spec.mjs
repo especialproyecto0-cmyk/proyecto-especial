@@ -24,6 +24,9 @@ async function generatedRows(page) {
   )
 }
 
+// La tarjeta de «Coordinadores sin credenciales» o «Líderes sin credenciales» (cada una con su buscador)
+const candidates = (page, title) => page.locator('div.bg-white', { has: page.getByText(title) }).last()
+
 // Entra con la cuenta nueva y revisa su rol; un rol que no es Admin no puede crear grupos
 async function expectAccount(row, role) {
   expect(row.username, `${row.name}: usuario`).not.toBe('—')
@@ -43,7 +46,7 @@ test('[cre-generar] Genera credenciales de coordinadores y líderes', async ({ p
   await page.goto('/#/credenciales')
   await settle(page)
   await page.getByLabel(new RegExp(`${fullName(coordinator)}.*CC ${coordinator.cedula}`)).check()
-  await page.getByPlaceholder('Buscar por nombre o cédula...').fill(leader.cedula)
+  await candidates(page, 'Líderes sin credenciales').getByPlaceholder('Buscar por nombre o cédula...').fill(leader.cedula)
   await page.getByLabel(new RegExp(`${fullName(leader)}.*CC ${leader.cedula}`)).check()
   await page.getByRole('button', { name: 'Generar credenciales (2 seleccionados)' }).click()
   const rows = await generatedRows(page)
@@ -58,6 +61,30 @@ test('[cre-generar] Genera credenciales de coordinadores y líderes', async ({ p
   )
   // Ya no salen entre los que no tienen credenciales
   await expect(page.getByLabel(new RegExp(`CC ${coordinator.cedula}`))).toBeHidden()
+  await expectHealthy(page, w)
+})
+
+test('[cre-buscar-coord] [ent-palabras] «Coordinadores sin credenciales» busca palabra por palabra y genera a todos los marcados', async ({
+  page,
+}) => {
+  // Un coordinador con dos nombres y tildes: se busca con el apellido y el primer nombre, al revés y sin tildes
+  const coordinator = await makeCoordinator(14, 3, { firstName: 'ÁNGELA PATRICIA', lastName: `RÓBLES ${RUN}` })
+  const w = await enterAs(page, 'admin')
+  await page.goto('/#/credenciales')
+  await settle(page)
+  const card = candidates(page, 'Coordinadores sin credenciales')
+  const search = card.getByPlaceholder('Buscar por nombre o cédula...')
+  await search.fill(`robles ${RUN} angela`)
+  await expect(card.getByLabel(new RegExp(`CC ${coordinator.cedula}`))).toBeVisible()
+  await expect(card.getByText(/^Coordinadores sin credenciales \(1\)/)).toBeVisible()
+  await card.getByLabel(new RegExp(`CC ${coordinator.cedula}`)).check()
+  // Con otra búsqueda ya no se ve, pero sigue marcado y se genera igual
+  await search.fill('zzqxw')
+  await expect(card.getByText('Nadie con «zzqxw»')).toBeVisible()
+  await page.getByRole('button', { name: 'Generar credenciales (1 seleccionados)' }).click()
+  const rows = await generatedRows(page)
+  expect(rows.map((r) => r.name)).toEqual([fullName(coordinator)])
+  await expectAccount(rows[0], 'coordinator')
   await expectHealthy(page, w)
 })
 

@@ -14,6 +14,7 @@ import { User, PublicUser, publicUser } from '../users/user.entity.js';
 import { AffiliateRemovalsService } from '../affiliates/affiliate-removals.service.js';
 import { cleanIds } from '../shared/id-list.js';
 import { inParts, ROWS_PER_INSERT, sumInParts } from '../shared/in-parts.js';
+import { namedParams, numberedParams, personFieldCondition, personSearchCondition } from '../people/person-search.js';
 
 const FLAG_REASONS: PedagogyFlagReason[] = ['fallecio', 'no_vive_aqui', 'otro_compromiso', 'no_ubicado', 'otro'];
 
@@ -884,11 +885,12 @@ export class AffiliatePedagogyService implements OnModuleInit {
     const q = query.trim();
     if (!q) return [];
 
+    // Palabra por palabra, con el índice (ver person-search.ts)
+    const { add, params } = namedParams();
     const rows = await this.affiliatesRepository
       .createQueryBuilder('a')
       .innerJoinAndSelect('a.person', 'p')
-      .where('a."personCedula" ILIKE :q', { q: `%${q}%` })
-      .orWhere(`(p."firstName" || ' ' || p."lastName") ILIKE :q`, { q: `%${q}%` })
+      .where(personSearchCondition('p', q, add) ?? 'false', params)
       .orderBy('p."firstName"', 'ASC')
       .limit(SEARCH_LIMIT)
       .getMany();
@@ -1002,6 +1004,7 @@ export class AffiliatePedagogyService implements OnModuleInit {
   ): Promise<{ leaders: NeighborhoodSuggestion[]; more: boolean }> {
     const q = query.trim();
     if (!q) return { leaders: [], more: false };
+    const params: string[] = [];
 
     // Por líder: cuántos de sus afiliados viven en un barrio que coincide,
     // en cuál de esos barrios tiene más, y cuántos afiliados tiene en total.
@@ -1011,7 +1014,7 @@ export class AffiliatePedagogyService implements OnModuleInit {
            SELECT a."leaderCedula", p.neighborhood, COUNT(*) AS n
              FROM affiliates a
              JOIN persons p ON p.cedula = a."personCedula"
-            WHERE p.neighborhood ILIKE $1
+            WHERE ${personFieldCondition('p', 'p.neighborhood', q, numberedParams(params))}
             GROUP BY a."leaderCedula", p.neighborhood
          ), t AS (
            SELECT "leaderCedula", SUM(n) AS matching,
@@ -1024,7 +1027,7 @@ export class AffiliatePedagogyService implements OnModuleInit {
            FROM t
           ORDER BY t.matching DESC, t."leaderCedula"
           LIMIT ${SUGGESTION_LIMIT + 1}`,
-        [`%${q.replace(/[\\%_]/g, '\\$&')}%`],
+        params,
       );
     const more = rows.length > SUGGESTION_LIMIT;
     const shown = rows.slice(0, SUGGESTION_LIMIT);

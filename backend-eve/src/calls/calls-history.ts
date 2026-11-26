@@ -5,7 +5,7 @@
 //
 // Funciones puras (sin base de datos) para poder probar las reglas solas.
 import { CALL_RESULTS, CALL_RESULT_LABELS, type CallResult } from './call-log.entity.js';
-import { likePattern, personSearchCondition } from '../people/person-search.js';
+import { personSearchCondition } from '../people/person-search.js';
 
 export interface CallsHistoryQuery {
   search: string;
@@ -67,14 +67,9 @@ export function callsHistoryWhere(q: CallsHistoryQuery, indexed: boolean, firstP
     params.push(value);
     return `$${firstParam + params.length - 1}`;
   };
-  if (q.search) {
-    const like = add(likePattern(q.search));
-    conditions.push(
-      `c."personCedula" IN (SELECT sp.cedula FROM persons sp WHERE ${
-        indexed ? personSearchCondition('sp', like) : `((sp."firstName" || ' ' || sp."lastName") ILIKE ${like} OR sp.cedula ILIKE ${like})`
-      })`,
-    );
-  }
+  // Palabra por palabra (ver person-search.ts)
+  const search = personSearchCondition('sp', q.search, add, indexed);
+  if (search) conditions.push(`c."personCedula" IN (SELECT sp.cedula FROM persons sp WHERE ${search})`);
   if (q.result) conditions.push(`c.result = ${add(q.result)}`);
   if (q.callerCedula) conditions.push(`c."callerCedula" = ${add(q.callerCedula)}`);
   if (q.coordinatorCedula)

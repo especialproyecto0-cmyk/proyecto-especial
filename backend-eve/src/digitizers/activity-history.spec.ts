@@ -17,13 +17,15 @@ describe('el historial de la actividad', () => {
     expect(cleanHistoryFilters({ q: 'x'.repeat(100) }).q).toHaveLength(60);
   });
 
-  it('busca por cédula si son números, y si no por nombre (sin que % o _ cuenten como comodín)', () => {
+  it('busca por nombre o cédula, palabra por palabra y sin tildes (sin que % o _ cuenten como comodín)', () => {
     const params: unknown[] = ['u'];
-    expect(searchSql('1.032.457', params, 'c', 'f', 'l')).toBe('c LIKE $2');
-    expect(params[1]).toBe('1032457%');
+    expect(searchSql('1.032.457', params, 'c', 'f', 'l')).toBe(`(public.eve_norm(concat_ws(' ', f, l, c)) LIKE $2)`);
+    expect(params[1]).toBe('%1032457%');
     const p2: unknown[] = [];
-    expect(searchSql('ana_50%', p2, 'c', 'f', 'l')).toBe(`(coalesce(f, '') || ' ' || coalesce(l, '')) ILIKE $1`);
-    expect(p2[0]).toBe('%ana\\_50\\%%');
+    expect(searchSql('Robles ana_50%', p2, 'c', 'f', 'l')).toBe(
+      `(public.eve_norm(concat_ws(' ', f, l, c)) LIKE $1 AND public.eve_norm(concat_ws(' ', f, l, c)) LIKE $2)`,
+    );
+    expect(p2).toEqual(['%robles%', '%ana\\_50\\%%']);
     expect(searchSql('', [], 'c', 'f', 'l')).toBeNull();
   });
 

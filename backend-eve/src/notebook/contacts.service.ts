@@ -18,7 +18,7 @@ import {
 } from './contacts.rules.js';
 import { pageOf } from './notebook.rules.js';
 import { NOT_YOURS, authorOf, byLabel, canChange, type NotebookActor } from './notebook-actor.js';
-import { likePattern } from '../people/person-search.js';
+import { likePattern, normText, numberedParams, wordsCondition } from '../people/person-search.js';
 import { findInParts, inParts } from '../shared/in-parts.js';
 import { contactPhotoKey, deletePhoto, isContactPhotoKey, photoThumbUrl, photoUploadTicket, photoViewUrl, thumbKeyOf } from '../storage/photo-storage.js';
 import { AffiliatesService } from '../affiliates/affiliates.service.js';
@@ -112,12 +112,9 @@ export class ContactsService {
       params.push(meetingId);
       where += ` AND k."meetingId" = $${params.length}`;
     }
-    if (search) {
-      params.push(likePattern(search));
-      const p = `$${params.length}`;
-      where += ` AND (k."firstName" ILIKE ${p} OR k."lastName" ILIKE ${p} OR (k."firstName" || ' ' || k."lastName") ILIKE ${p}
-                 OR k.phone ILIKE ${p} OR k.cedula ILIKE ${p} OR k.note ILIKE ${p} OR k.place ILIKE ${p})`;
-    }
+    // Palabra por palabra y sin tildes (ver person-search.ts)
+    const words = wordsCondition(normText('k."firstName"', 'k."lastName"', 'k.phone', 'k.cedula', 'k.note', 'k.place'), search, numberedParams(params));
+    if (words) where += ` AND ${words}`;
     const [rows, [counts]] = await Promise.all([
       this.repo.query(
         `SELECT ${CONTACT_COLUMNS} ${CONTACT_FROM} WHERE ${where} AND ${STATE_SQL[state]}
@@ -361,11 +358,8 @@ export class ContactsService {
       params.push(visor);
       where += ` AND k."ownerUserId" = $${params.length}`;
     }
-    if (search) {
-      params.push(likePattern(search));
-      const p = `$${params.length}`;
-      where += ` AND (k."firstName" ILIKE ${p} OR k."lastName" ILIKE ${p} OR (k."firstName" || ' ' || k."lastName") ILIKE ${p} OR k.cedula ILIKE ${p} OR k.phone ILIKE ${p})`;
-    }
+    const words = wordsCondition(normText('k."firstName"', 'k."lastName"', 'k.cedula', 'k.phone'), search, numberedParams(params));
+    if (words) where += ` AND ${words}`;
     const [rows, [{ total }], visors] = await Promise.all([
       this.repo.query(
         `SELECT ${CONTACT_COLUMNS}, u.username AS "visorUsername", nullif(trim(concat_ws(' ', up."firstName", up."lastName")), '') AS "visorName",

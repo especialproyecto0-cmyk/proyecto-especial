@@ -14,6 +14,7 @@ import { GOOGLE_OFF_MESSAGE, GoogleUsageService } from '../google-maps/google-us
 import { chunks, dayOf, hourOf, inColombia, PRECISION_TEXT, WALK_KEY_SQL, type HousePrecision } from '../google-maps/google-maps.rules.js';
 import { titleCase } from './transport.rules.js';
 import { CAMPAIGN_PLACES_SQL } from '../voting-places/campaign-places.js';
+import { numberedParams, personSearchCondition } from '../people/person-search.js';
 
 // Transporte › Distancia al puesto, a pie como en Google Maps (docs/contexto.md,
 // punto 44). Para toda la campaña o unos coordinadores:
@@ -184,8 +185,9 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
     }
     const search = text(query.q).slice(0, 60);
     if (search.replace(/[^0-9A-Za-zÁÉÍÓÚÑáéíóúñ]/g, '').length >= 2) {
-      params.push(`%${search}%`);
-      where.push(`(p.cedula LIKE $${params.length} OR (p."firstName" || ' ' || p."lastName") ILIKE $${params.length} OR p.address ILIKE $${params.length})`);
+      // Palabra por palabra, con el índice (ver person-search.ts)
+      const condition = personSearchCondition('p', search, numberedParams(params));
+      if (condition) where.push(condition);
     }
     const page = Math.max(1, Math.min(10_000, Math.floor(Number(query.page) || 1)));
     const [{ total }] = await this.q<{ total: number }>(`SELECT count(*)::int AS total ${FROM_SQL} WHERE ${where.join(' AND ')}`, params);

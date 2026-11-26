@@ -122,7 +122,7 @@ más delicado aquí, para que no busque a ciegas:
       **Área 9 (servidor y montaje) hecha (24 nov 2026)**, esta sesión, con «mira los cambios y continua con la 9»: 1
       confirmado (n.º 26, alto) y observaciones de montaje; el sondeo, sobre una copia. Y del área 1, varias pestañas
       (24 nov): 1 confirmado (n.º 27, bajo). **Fase 1 completa.**
-- [ ] Fase 2: arreglos. Hechos y en `main`: n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov, con «dale» y «súbelo a
+- [x] Fase 2: arreglos (completa el 25 nov 2026, salvo el n.º 5, que se cierra al montar). Hechos y en `main`: n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov, con «dale» y «súbelo a
       main»), el guardia de roles (observación del área 2, «sí» del usuario) y los n.º 15, 16 y 17 (24 nov, «dale…
       arregla el 15» y «dale hazlo sube a main y los arreglos»). El n.º 19, en `main` (24 nov, «dale, hazlo así» y «súbelo a main cuando pase la QA»). Los n.º 20 y 21, en `main` (24 nov, «dale, arregla el 20 y el 21» y «súbelo a main»). En `main`: el n.º 26 y con él el n.º 7, y los n.º 6 y 27 (24 nov); el n.º 11 era el mismo caso del 20. Los n.º 3 y 4, en `main` (24 nov, «Dale continúa con los arreglos» y «subelo a main y continua»). Los n.º 8, 9 y 10, en `main` (25 nov, «subelo a main y continua», «dale continua con los arreglos» y «súbelo a main y continúa»). El n.º 5 se cierra al montar (25 nov): `CENSO_FULL` no estaba en Railway y el usuario prefiere no guardar el censo completo hasta el montaje oficial (sin datos reales no expone a nadie); queda en `docs/por-checar-al-montar.md`.
 - [x] Fase 3: en cada entrega — se hace desde el 18 nov antes de cada subida a `main` (las filas «quick» de

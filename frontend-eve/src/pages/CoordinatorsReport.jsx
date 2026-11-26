@@ -11,6 +11,7 @@ import SortControls from './SortControls.jsx'
 import useReportSort from '../hooks/useReportSort.js'
 import { lastNameFirst, personFields, personName, sortRows } from '../utils/reportSort.js'
 import { groupSortFields, orderLine } from '../utils/reportSortFields.js'
+import { matchesWords } from '../utils/search.js'
 
 // Orden: los coordinadores elegidos, y sus líderes
 const COORD_FIELDS = groupSortFields()
@@ -71,9 +72,7 @@ function CoordinatorsReport() {
     }, [])
 
     const filteredCoordinators = coordinators.filter((c) => {
-        if (search === '') return true
-        const fullName = `${c.person.firstName} ${c.person.lastName}`.toLowerCase()
-        return fullName.includes(search.toLowerCase()) || c.personCedula.includes(search)
+        return matchesWords(search, `${c.person.firstName} ${c.person.lastName}`, c.personCedula)
     })
 
 

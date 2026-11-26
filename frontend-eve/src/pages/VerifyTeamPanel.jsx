@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { titleCaseName } from '../utils/homeSummary.js'
-import { foldText } from '../utils/affiliateSearch.js'
 import { whenText } from '../utils/digitizers.js'
 import { Segmented, control } from './assignmentsUi.jsx'
 import Sheet from './Sheet.jsx'
+import { matchesWords } from '../utils/search.js'
 
 // Verificar otra campaña en equipo (ver backend campaign-verify/verify-rules.ts, «En equipo»): cómo va, quiénes
 // verifican, cómo se reparte y los coordinadores fijos. Lo usan el admin de la campaña destino (Validación ›
@@ -344,8 +344,7 @@ function PinSheet({ data, onClose, onSave }) {
   const [marked, setMarked] = useState(() => new Set())
   const [username, setUsername] = useState('')
   const [saving, setSaving] = useState(false)
-  const q = foldText(query).trim()
-  const list = data.coordinators.filter((c) => !q || foldText(c.name).includes(q) || c.cedula.includes(q)).slice(0, 100)
+  const list = data.coordinators.filter((c) => matchesWords(query, c.name, c.cedula)).slice(0, 100)
   const toggle = (cedula) =>
     setMarked((prev) => {
       const next = new Set(prev)
@@ -422,8 +421,7 @@ function PinSheet({ data, onClose, onSave }) {
 function ByCoordinator({ data }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const q = foldText(query).trim()
-  const list = data.coordinators.filter((c) => !q || foldText(c.name).includes(q) || c.cedula.includes(q))
+  const list = data.coordinators.filter((c) => matchesWords(query, c.name, c.cedula))
   return (
     <section aria-label="El avance por coordinador" className={card}>
       <button

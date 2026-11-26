@@ -1,6 +1,6 @@
-import { foldText } from './affiliateSearch.js'
 import { titleCaseName } from './homeSummary.js'
 import { REJECT_OPTIONS } from './coordinatorDigit.js'
+import { searchMatcher } from './search.js'
 
 // Verificar una campaña entera antes de integrarla (ver pages/CampaignVerify.jsx
 // y backend campaign-verify/verify-rules.ts). Lo que falta llega de arriba
@@ -80,22 +80,12 @@ export function progressLine(p) {
 // La tabla: por nombre, cédula o celular (sin importar tildes), por grupo, con aviso o saltados.
 // keyOf: la clave de cada fila en «saltados» (la cédula; en lo de los coordinadores, el número de registro)
 export function filterCampaignRows(rows, { query = '', group = '', chip = 'all', skipped = new Set(), keyOf = (r) => r.cedula } = {}) {
-  const q = foldText(query).trim()
-  const digits = q.replace(/[.\s-]/g, '')
+  const match = searchMatcher(query)
   return rows.filter((r) => {
     if (group && r.group !== group) return false
     if (chip === 'alerts' && !(r.alerts?.length > 0)) return false
     if (chip === 'skipped' && !skipped.has(keyOf(r))) return false
-    if (!q) return true
-    const name = foldText(`${r.firstName ?? ''} ${r.lastName ?? ''}`)
-    if (q.split(/\s+/).every((word) => name.includes(word))) return true
-    return (
-      digits !== '' &&
-      (String(r.cedula).includes(digits) ||
-        String(r.phone ?? '')
-          .replace(/\D/g, '')
-          .includes(digits))
-    )
+    return !match || match(r.firstName, r.lastName, r.cedula, String(r.phone ?? '').replace(/\D/g, ''))
   })
 }
 

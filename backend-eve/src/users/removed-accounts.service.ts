@@ -23,6 +23,7 @@ import {
   splitSaved,
 } from './removed-accounts.rules.js';
 import { User } from './user.entity.js';
+import { normText, numberedParams, wordsCondition } from '../people/person-search.js';
 
 // «Eliminados» (punto 49, ver docs/adr/0013): eliminar una cuenta de staff la
 // guarda aquí en vez de borrarla, y «Recuperar» la devuelve con su mismo
@@ -149,16 +150,13 @@ export class RemovedAccountsService {
     const limit = Math.min(Math.max(Math.trunc(Number(query.limit ?? 50)) || 0, 0), PAGE_MAX);
     const offset = Math.max(Math.trunc(Number(query.offset ?? 0)) || 0, 0);
     const raw = typeof query.search === 'string' ? query.search.trim().slice(0, 80) : '';
-    const search = nameKey(raw, '');
     // Un solo rol (el filtro de la pantalla), o todos los del grupo
     const role = typeof query.role === 'string' && rolesOf(group).includes(query.role as User['role']) ? query.role : null;
     const params: unknown[] = [role ? [role] : [...rolesOf(group)]];
     let where = `role = ANY($1)`;
-    if (search) {
-      // Por nombre (sin tildes) o por usuario («maria.pedagogo»)
-      params.push(`%${search}%`, `%${raw.toUpperCase().replace(/[%_\\]/g, '')}%`);
-      where += ` AND (translate(upper(concat_ws(' ', "firstName", "lastName")), 'ÁÉÍÓÚÜ', 'AEIOUU') LIKE $2 OR upper(username) LIKE $3)`;
-    }
+    // Por nombre o por usuario («maria.pedagogo»), palabra por palabra y sin tildes (ver person-search.ts)
+    const search = wordsCondition(normText('"firstName"', '"lastName"', 'username'), raw, numberedParams(params));
+    if (search) where += ` AND ${search}`;
     const [rows, total] = await Promise.all([
       limit > 0
         ? (this.removed.manager.query(

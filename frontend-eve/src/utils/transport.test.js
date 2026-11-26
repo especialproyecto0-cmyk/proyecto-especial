@@ -97,9 +97,14 @@ describe('buscar líderes guardados en el celular', () => {
     expect(searchLeaders(leaders, 'suarez ana').map((l) => l[0])).toEqual(['52123418'])
     expect(searchLeaders(leaders, 'maria').map((l) => l[0])).toEqual(['52999000'])
   })
-  it('por cédula, desde el comienzo', () => {
+  it('por cédula: desde 3 cifras, primero las que empiezan así', () => {
     expect(searchLeaders(leaders, '521').map((l) => l[0])).toEqual(['52123418'])
     expect(searchLeaders(leaders, '5').length).toBe(0)
+    expect(searchLeaders(leaders, '2.12').map((l) => l[0])).toEqual(['52123418'])
+    expect(searchLeaders([...leaders, ['10521000', 'LUIS PEÑA', '2']], '521').map((l) => l[0])).toEqual(['52123418', '10521000'])
+  })
+  it('nombre y apellido salteados', () => {
+    expect(searchLeaders(leaders, 'ana suarez').map((l) => l[0])).toEqual(['52123418'])
   })
   it('nada si no escribe', () => {
     expect(searchLeaders(leaders, '  ')).toEqual([])

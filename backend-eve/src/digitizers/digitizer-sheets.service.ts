@@ -25,6 +25,7 @@ import {
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 import { recordActivity } from './coordinator-activity.js';
 import { deletePhoto, draftPhotoKey, photoUploadTicket } from '../storage/photo-storage.js';
+import { likePattern, searchWords } from '../people/person-search.js';
 
 // Modo planilla. Con él, los afiliados que digitan los Digitadores no entran
 // directo a la base: quedan en planillas (una por digitador, líder y día) que
@@ -379,7 +380,8 @@ export class DigitizerSheetsService {
     if (f.source === 'digitizers') where.push(`s."fromCoordinator" IS NULL`);
     if (f.q) {
       const names = FOLD(`concat_ws(' ', lp."firstName", lp."lastName", cp."firstName", cp."lastName", s."enteredByName")`);
-      const conds = [`${names} LIKE ${add(`%${foldSearch(f.q)}%`)}`];
+      // Palabra por palabra (ver person-search.ts)
+      const conds = [`(${searchWords(f.q).map((w) => `${names} LIKE ${add(likePattern(w))}`).join(' AND ') || 'true'})`];
       // Una cédula: la del líder, o la de un afiliado que está en la planilla
       const cedula = cedulaSearch(f.q);
       if (cedula) {

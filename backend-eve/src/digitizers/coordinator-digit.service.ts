@@ -81,6 +81,7 @@ import {
   workbook,
   type HistoryFilters,
 } from './activity-history.js';
+import { normText, numberedParams, wordsCondition } from '../people/person-search.js';
 import { helperLabel, helperShortName } from './coordinator-helpers.rules.js';
 import { correctedByOf, teamScope, typedByOf, typistRows } from './coordinator-team.rules.js';
 
@@ -841,11 +842,13 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     const words = q.split(' ').filter(Boolean).slice(0, 4);
     const scope = teamScope(me, c.personCedula, 1);
     const params: unknown[] = [scope.value];
-    const byName = words.map((w) => {
-      params.push(`%${w}%`);
-      return `(coalesce(d."typedFirstName", d."firstName") || ' ' || coalesce(d."typedLastName", d."lastName")) ILIKE $${params.length}`;
-    });
-    const conditions = [`(${byName.join(' AND ')})`];
+    // Palabra por palabra y sin tildes (ver person-search.ts)
+    const byName = wordsCondition(
+      normText('coalesce(d."typedFirstName", d."firstName")', 'coalesce(d."typedLastName", d."lastName")'),
+      words.join(' '),
+      numberedParams(params),
+    );
+    const conditions = byName ? [byName] : [];
     if (/^\d{3,}$/.test(digits)) {
       params.push(`${digits}%`);
       conditions.push(`d."personCedula" LIKE $${params.length}`);

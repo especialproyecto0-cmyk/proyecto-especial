@@ -6,6 +6,7 @@ import { foldText } from '../utils/affiliateSearch.js'
 import { Segmented, control } from './assignmentsUi.jsx'
 import VerifyReturnsPanel from './VerifyReturnsPanel.jsx'
 import ReplacePersonPhoto from './ReplacePersonPhoto.jsx'
+import { matchesWords } from '../utils/search.js'
 
 // «Verificación» (Admin de la campaña de origen): otra campaña la está verificando antes de integrarla. Todo lo que pasó con
 // su gente: el resumen (cuántos entraron, esperan, por corregir, no entraron y por verificar; por coordinador y por qué no
@@ -140,7 +141,7 @@ function Summary({ summary, destination, onGo }) {
     ['pending', 'Por verificar', t.pending, 'todavía no los revisan', 'bg-hairline', null],
   ]
   const q = foldText(query).trim()
-  const coords = summary.coordinators.filter((c) => !q || foldText(c.name).includes(q) || c.cedula.includes(q))
+  const coords = summary.coordinators.filter((c) => matchesWords(query, c.name, c.cedula))
   const shownCoords = allCoords || q ? coords.slice(0, 300) : coords.slice(0, 8)
   const maxReason = Math.max(1, ...summary.reasons.map((r) => r.n))
   const open = (key) => {

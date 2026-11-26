@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import { whenText } from '../utils/digitizers.js'
 import { foldText } from '../utils/affiliateSearch.js'
 import CampaignDigitizationRow from './PlatformCampaignDigitizers.jsx'
+import { matchesWords } from '../utils/search.js'
 
 // Super Admin › Digitación: todo lo de usuarios de digitación en un lugar.
 // Arriba lo que espera respuesta (los Admins solicitan usuarios; se aprueban
@@ -84,7 +85,7 @@ function CampaignsSection({ campaigns, focusCampaignId, onChanged }) {
   const scrolled = useRef(false)
 
   const q = foldText(query)
-  const list = (filter === 'with' ? withUsers : campaigns).filter((c) => !q || foldText(c.name).includes(q))
+  const list = (filter === 'with' ? withUsers : campaigns).filter((c) => matchesWords(query, c.name))
   const toggle = (id) =>
     setOpen((prev) => {
       const next = new Set(prev)

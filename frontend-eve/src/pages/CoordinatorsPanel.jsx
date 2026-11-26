@@ -8,6 +8,7 @@ import useIsPhone from '../hooks/useIsPhone.js'
 import PersonLink from './PersonLink.jsx'
 import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
 import { cedulaSortKey } from '../utils/cedulaOrder.js'
+import { matchesWords } from '../utils/search.js'
 
 // Mismo criterio que Afiliados/Líderes: se muestran de a PAGE_SIZE.
 const PAGE_SIZE = pageSizeForScreen(200)
@@ -93,8 +94,7 @@ function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
 
   // Aplicamos búsqueda + filtro de grupo
   const filteredCoordinators = coordinators.filter((c) => {
-    const fullName = `${c.person.firstName} ${c.person.lastName}`.toLowerCase()
-    const matchesSearch = search === '' || fullName.includes(search.toLowerCase()) || c.personCedula.includes(search)
+    const matchesSearch = matchesWords(search, c.person.firstName, c.person.lastName, c.personCedula)
     const matchesGroup = groupFilter === 'todos' || c.groupCode === groupFilter
     return matchesSearch && matchesGroup
   })

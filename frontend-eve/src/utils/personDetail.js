@@ -1,6 +1,7 @@
 // Helpers puros de la ficha de consulta (PersonDetailPanel) — separados del
 // componente para poder probarlos sin navegador.
 import { titleCaseName } from './homeSummary.js'
+import { matchesWords } from './search.js'
 
 export const CROSS_STATUS = {
   found: { label: 'En censo', className: 'bg-green-100 text-green-700' },
@@ -61,16 +62,7 @@ export function enteredByText(enteredBy) {
 }
 
 // Filtro de las listas en cascada (líderes del coordinador, afiliados del
-// líder): por nombre o cédula, sin importar tildes ni mayúsculas.
-function normalize(text) {
-  return String(text ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-}
-
+// líder): por nombre o cédula, como todos los buscadores (utils/search.js).
 export function matchesSearch(item, search) {
-  const q = normalize(search.trim())
-  if (!q) return true
-  return normalize(item.name).includes(q) || String(item.cedula).includes(q)
+  return matchesWords(search, item.name, item.cedula)
 }

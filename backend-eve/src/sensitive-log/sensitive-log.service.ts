@@ -20,6 +20,7 @@ import {
   type SensitiveInput,
   type SensitiveKind,
 } from './sensitive-rules.js';
+import { likePattern, searchWords } from '../people/person-search.js';
 
 const HOUR = 3_600_000;
 const PAGE = 50;
@@ -309,14 +310,9 @@ export class SensitiveLogService implements OnApplicationBootstrap, OnApplicatio
     if (f.who) add(`"actorUsername" = ?`, f.who);
     if (f.from) add(`at >= (?::date::timestamp AT TIME ZONE 'America/Bogota')`, f.from);
     if (f.to) add(`at < ((?::date + 1)::timestamp AT TIME ZONE 'America/Bogota')`, f.to);
-    if (f.q)
-      add(
-        `(title ILIKE ? ESCAPE '\\' OR "actorName" ILIKE ? ESCAPE '\\' OR "fileName" ILIKE ? ESCAPE '\\' OR tags::text ILIKE ? ESCAPE '\\')`,
-        likeText(f.q),
-        likeText(f.q),
-        likeText(f.q),
-        likeText(f.q),
-      );
+    // Palabra por palabra, sin tildes, en el título, quién, el archivo y las marcas (ver person-search.ts)
+    for (const word of searchWords(f.q))
+      add(`public.eve_norm(concat_ws(' ', title, "actorName", "fileName", tags::text)) LIKE ?`, likePattern(word));
     if (f.before) add(`id < ?`, f.before);
     return parts.length ? `WHERE ${parts.join(' AND ')}` : '';
   }

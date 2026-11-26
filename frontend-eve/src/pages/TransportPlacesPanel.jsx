@@ -7,6 +7,7 @@ import { Badge, Kpi, inputClass, primaryButton, secondaryButton } from './transp
 import { showError, showSuccess } from '../utils/notice.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 import { searchUrl } from '../utils/walkDistance.js'
+import { searchMatcher } from '../utils/search.js'
 
 // Transporte › Puestos de votación (docs/contexto.md, punto 44): dónde quedó cada puesto de
 // la campaña. Sin el puesto bien ubicado no se puede medir el camino a pie de sus afiliados.
@@ -95,10 +96,8 @@ function PlacesPanel({ readOnly = false }) {
   }, [load])
 
   const list = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return (data?.places ?? []).filter(
-      (p) => (!status || p.status === status) && (!q || `${p.name} ${p.municipality ?? ''} ${p.address ?? ''}`.toLowerCase().includes(q)),
-    )
+    const match = searchMatcher(query)
+    return (data?.places ?? []).filter((p) => (!status || p.status === status) && (!match || match(p.name, p.municipality, p.address)))
   }, [data, status, query])
 
   const counts = data?.counts ?? { exact: 0, street: 0, none: 0 }

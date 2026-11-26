@@ -1,41 +1,22 @@
 import { fullName } from './pedagogyUtils.js'
 import { bogotaDateInput, timeText } from './accessDeadline.js'
+import { foldText, matchesWords, searchWords } from './search.js'
 
-// Buscador de afiliados del Pedagogo de Afiliados (ver AffiliatePedagogyFieldPanel):
-// por nombre, apellido o cédula, completos o un pedazo, sin importar tildes ni
-// mayúsculas ("gomez" encuentra "GÓMEZ").
+// Buscador de afiliados del Pedagogo de Afiliados (ver AffiliatePedagogyFieldPanel): por nombre,
+// apellido o cédula, como todos los buscadores (utils/search.js).
 
-export function foldText(value) {
-  return String(value ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-}
+export { foldText }
 
-// Las palabras buscadas (y, si hay espacios o puntos, también todo junto: "1.045 685" → "1045685")
-function searchTerms(query) {
-  const q = foldText(query).trim()
-  if (!q) return []
-  const words = q.split(/\s+/)
-  const compact = q.replace(/[.\s-]/g, '')
-  return compact && !words.includes(compact) ? [...words, compact] : words
-}
-
-// Todas las palabras están en el nombre (en cualquier orden), o la cédula contiene lo buscado.
+// Todas las palabras están en el nombre o la cédula, en cualquier orden y sin tildes
 export function matchesAffiliate(affiliate, query) {
-  const q = foldText(query).trim()
-  if (!q) return true
-  const name = foldText(fullName(affiliate.person))
-  if (q.split(/\s+/).every((word) => name.includes(word))) return true
-  const compact = q.replace(/[.\s-]/g, '')
-  return compact !== '' && String(affiliate.personCedula).toLowerCase().includes(compact)
+  return matchesWords(query, fullName(affiliate.person), affiliate.personCedula)
 }
 
 // El texto partido en pedazos, marcando lo que coincide con la búsqueda:
 // [{ text, hit }]. Respeta las tildes del original ("GÓMEZ" queda igual).
 export function highlightParts(text, query) {
   const original = String(text ?? '')
-  const terms = searchTerms(query)
+  const terms = searchWords(query)
   if (!original || terms.length === 0) return [{ text: original, hit: false }]
 
   // Versión sin tildes, letra por letra, sabiendo de qué letra del original sale cada una

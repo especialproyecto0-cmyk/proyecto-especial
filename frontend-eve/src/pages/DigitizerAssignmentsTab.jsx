@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import api from '../api/axios.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import useOpenGroups from '../hooks/useOpenGroups.js'
-import { foldText } from '../utils/affiliateSearch.js'
 import { byName } from '../utils/assignmentsList.js'
 import { splitQuestion } from '../utils/confirmText.js'
 import { keysState, toggleKeys, toggleLeader, leadersText } from '../utils/leaderSelection.js'
@@ -19,6 +18,7 @@ import {
   removedText,
 } from '../utils/digitizerAssignments.js'
 import { AssignedGroup, Notice, PickerGroup, SearchBox, Segmented, SelectionBar, Stat, control } from './assignmentsUi.jsx'
+import { searchMatcher } from '../utils/search.js'
 
 const fmt = (n) => Number(n ?? 0).toLocaleString('es-CO')
 const NONE = []
@@ -97,14 +97,13 @@ function DigitizerAssignmentsTab({ digitizers, initialDigitizer = '', onChanged 
   const searchingPick = pickQuery.trim() !== ''
   const pickGroups = useMemo(() => {
     if (!options) return []
-    const q = foldText(pickQuery.trim())
-    const digits = pickQuery.replace(/\D/g, '')
-    const leaderMatches = (l) => foldText(l.name).includes(q) || (digits.length > 2 && l.personCedula.includes(digits))
+    const match = searchMatcher(pickQuery)
+    const leaderMatches = (l) => !match || match(l.name, l.personCedula)
     const groups = []
     for (const c of coordinators) {
       const all = leadersByCoordinator.get(c.cedula) ?? []
       const complete = completeNames.get(c.cedula) ?? []
-      const coordinatorMatches = !q || foldText(c.name).includes(q) || (digits.length > 2 && c.cedula.includes(digits))
+      const coordinatorMatches = !match || match(c.name, c.cedula)
       const whole = wholeOnly || all.length === 0
       if (whole) {
         if (!coordinatorMatches && !all.some(leaderMatches)) continue
@@ -178,8 +177,8 @@ function DigitizerAssignmentsTab({ digitizers, initialDigitizer = '', onChanged 
   const searchingList = listQuery.trim() !== ''
 
   const assignedGroups = useMemo(() => {
-    const q = foldText(listQuery.trim())
-    const match = (r) => !q || [r.digitizerName, r.coordinatorName, r.leaderName].some((t) => foldText(t).includes(q))
+    const matchText = searchMatcher(listQuery)
+    const match = (r) => !matchText || [r.digitizerName, r.coordinatorName, r.leaderName].some((t) => matchText(t))
     const sortName = (r) => (r.kind === 'c' ? (byDigitizer ? r.coordinatorName : r.digitizerName) : r.leaderName)
     const sortItems = (items) => [...items].sort((a, b) => a.kind.localeCompare(b.kind) || byName(sortName(a), sortName(b)))
     const groups = []

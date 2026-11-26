@@ -23,6 +23,7 @@ import {
   splitActivities,
   whenText,
 } from '../utils/activities.js'
+import { searchMatcher } from '../utils/search.js'
 
 // Campo › Actividades (docs/contexto.md, punto 64): entregas con los líderes, con foto. El Admin
 // las crea, las abre y las cierra; las entregan los coordinadores y los pedagogos de líderes desde
@@ -234,8 +235,8 @@ function ActivityFormSheet({ initial = null, onClose, onSaved }) {
   }, [scope, coordinators])
 
   const matches = useMemo(() => {
-    const q = fold(search)
-    return (coordinators ?? []).filter((c) => !q || fold(c.name).includes(q) || c.cedula.includes(q))
+    const match = searchMatcher(search)
+    return (coordinators ?? []).filter((c) => !match || match(c.name, c.cedula))
   }, [coordinators, search])
 
   async function save() {

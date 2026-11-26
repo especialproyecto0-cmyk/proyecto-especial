@@ -1,5 +1,5 @@
-import { foldText } from './affiliateSearch.js'
 import { titleCaseName } from './homeSummary.js'
+import { matchesWords } from './search.js'
 
 // Digitadores (ver backend-eve/src/digitizers): lo que muestran Cargas ›
 // Digitadores, la tarjeta de Manual, el Super Admin y la pantalla del digitador.
@@ -168,9 +168,7 @@ export function correctionPayload(data, omit = []) {
 
 // Buscar por nombre (sin tildes) o por cédula
 export function matchesPerson(item, query) {
-  const q = foldText(query)
-  if (!q) return true
-  return foldText(item.name).includes(q) || String(item.cedula ?? '').includes(q.replace(/\D/g, '') || '\u0000')
+  return matchesWords(query, item.name, item.cedula)
 }
 
 // Lo que se dice al escribir la cédula. null = nada (es nueva).

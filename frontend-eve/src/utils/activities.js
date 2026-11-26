@@ -1,4 +1,5 @@
 import { titleCaseName } from './homeSummary.js'
+import { searchMatcher } from './search.js'
 
 // «Actividades» con los líderes (docs/contexto.md, punto 64): los textos y las cuentas de las
 // pantallas del Admin y del celular. Funciones puras (las pantallas están en
@@ -104,13 +105,12 @@ export function chipCounts(rows, pendingLeaders) {
 
 // La lista según el botón y lo que se busca (nombre, barrio o cédula)
 export function filterLeaders(rows, { chip = 'missing', search = '' } = {}, pendingLeaders) {
-  const q = fold(search)
+  const match = searchMatcher(search)
   return rows.filter((r) => {
     const state = leaderState(r, pendingLeaders)
     if (chip === 'missing' && state !== 'missing') return false
     if (chip === 'delivered' && state === 'missing') return false
-    if (!q) return true
-    return fold(r.name).includes(q) || fold(r.neighborhood).includes(q) || String(r.cedula ?? '').includes(q)
+    return !match || match(r.name, r.neighborhood, r.cedula)
   })
 }
 

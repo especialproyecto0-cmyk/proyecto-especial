@@ -35,7 +35,7 @@ import {
   photoUploadTicket,
   photoViewUrl,
 } from '../storage/photo-storage.js';
-import { likePattern, personSearchCondition } from '../people/person-search.js';
+import { normText, numberedParams, personSearchCondition, wordsCondition } from '../people/person-search.js';
 import { readInParts } from '../shared/in-parts.js';
 import type { XlsxSheet } from '../shared/xlsx-stream.js';
 
@@ -214,11 +214,8 @@ export class ActivitiesService {
     const a = await this.find(id);
     const params: unknown[] = [a.id];
     const scope = this.scope(a, params);
-    let where = '';
-    if (q.search) {
-      params.push(likePattern(q.search));
-      where = `WHERE ${personSearchCondition('p', `$${params.length}`)}`;
-    }
+    const search = personSearchCondition('p', q.search, numberedParams(params));
+    const where = search ? `WHERE ${search}` : '';
     const byName = `lower(${NAME('p')}) NULLS LAST, g.cedula`;
     const order =
       q.order === 'name'
@@ -256,11 +253,8 @@ export class ActivitiesService {
   async deliverers(id: number, q: DeliverersQuery) {
     const a = await this.find(id);
     const params: unknown[] = [a.id];
-    let where = '';
-    if (q.search) {
-      params.push(likePattern(q.search));
-      where = `AND public.eve_norm(COALESCE(d."deliveredByName", '')) LIKE public.eve_norm($${params.length})`;
-    }
+    const search = wordsCondition(normText('d."deliveredByName"'), q.search, numberedParams(params));
+    const where = search ? `AND ${search}` : '';
     params.push(q.limit, q.offset);
     const rows = await this.q(
       `SELECT d."deliveredByCedula" AS cedula, max(d."deliveredByName") AS name, max(d."deliveredByRole") AS role,
@@ -302,11 +296,11 @@ export class ActivitiesService {
       params.push(q.to);
       parts.push(`d."deliveredAt" < ((($${params.length})::date + 1)::timestamp AT TIME ZONE 'America/Bogota')`);
     }
-    if (q.search) {
-      params.push(likePattern(q.search));
-      const p = `$${params.length}`;
-      parts.push(`(${personSearchCondition('p', p)} OR public.eve_norm(COALESCE(d."leaderName", '') || ' ' || d."leaderCedula") LIKE public.eve_norm(${p}))`);
-    }
+    // El líder como está hoy, o como quedó en la entrega (si ya no existe)
+    const add = numberedParams(params);
+    const person = personSearchCondition('p', q.search, add);
+    const saved = wordsCondition(normText('d."leaderName"', 'd."leaderCedula"'), q.search, add);
+    if (person && saved) parts.push(`(${person} OR ${saved})`);
     return parts.map((s) => ` AND ${s}`).join('');
   }
 
@@ -319,10 +313,8 @@ export class ActivitiesService {
         params.push(q.coordinator);
         parts.push(`l."coordinatorCedula" = $${params.length}`);
       }
-      if (q.search) {
-        params.push(likePattern(q.search));
-        parts.push(personSearchCondition('p', `$${params.length}`));
-      }
+      const search = personSearchCondition('p', q.search, numberedParams(params));
+      if (search) parts.push(search);
       return `SELECT NULL::int AS id, l."personCedula" AS "leaderCedula", ${NAME('p')} AS "leaderName", p.neighborhood,
                      l."coordinatorCedula", ${NAME('cp')} AS "coordinatorName", 'missing'::text AS state,
                      NULL::text AS "deliveredByRole", NULL::text AS "deliveredByName", NULL::text AS "deliveredByCedula",

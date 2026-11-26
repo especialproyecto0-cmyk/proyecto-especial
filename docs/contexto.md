@@ -916,6 +916,27 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       quedan dentro de lo gratis. Google pagado para toda la campaña, si se activa: ~US$3.900 una vez (con
       impuestos). Excel con fórmulas y supuestos editables: se le entregó al usuario, no está en el repositorio.
     Orden propuesto: alarmas y medición; después CloudFront y el versionado; en agosto, lo del día grande.
+    - **Actualizado el 25 nov 2026, progresivo** (pedido del usuario: «una simulación real desde enero a octubre
+      progresivo… 300 mil afiliados, 300 mil fotos… cuenta abrir la foto, cerrar… Vercel el plan de 20 dólares, Railway
+      el plan de 20 dólares… cuánto me podría gastar cada mes realista, algo fácil de entender… genérame un Excel»).
+      La gente y las fotos entran poco a poco (5 % de los afiliados en enero → 100 % en octubre; 40 personas
+      conectadas al día en enero → 300 desde agosto; 1.000 el día de elecciones), 6 horas de uso por persona, 26 días
+      al mes. Railway cobra lo que de verdad se usa (procesador y memoria por minuto), no lo asignado: memoria y
+      procesador sacados de lo medido (la base grande ocupa ~1,5 KB por afiliado; el servidor llegó a ~0,9 GB con 750 a
+      la vez). Fotos: 20 miniaturas y 3 fotos abiertas por hora de uso, más 5 miniaturas y 2 aperturas por cada foto
+      nueva (revisión y verificación); cerrar una foto no hace ninguna petición. **Resultado:** ~$177.000 a
+      ~$278.000 al mes (US$40 a US$64), ~$2,21 millones en los 10 meses; si el uso se duplica, hasta ~$494.000 en
+      octubre (~$3,46 millones en total). Railway pasa de los US$20 del plan desde abril (US$41 en octubre); Vercel,
+      US$20 fijos; Amazon, US$0,2 a US$3 (en octubre las fotos vistas, ~94 GB, quedan justo debajo de los 100 GB
+      gratis). Más bajo que el del 20 nov porque aquel suponía todo a capacidad completa desde enero y pagar el 25 %
+      de máquinas grandes todo el mes. Precios publicados a mediados de 2026 (desde la sesión no se pudieron abrir las
+      páginas de precios: confirmarlos). Excel con fórmulas y supuestos editables: se le entregó al usuario, no está en
+      el repositorio.
+    - **Con Google Maps (25 nov 2026, «agrega 80 mil consultas de google maps»):** 80.000 consultas en la campaña, la
+      mitad para ubicar direcciones y la mitad para medir caminos a pie, de julio a octubre (15 %, 25 %, 35 %, 25 %).
+      Cada mes trae 10.000 gratis de cada una y después US$5 por cada 1.000 (lo mismo que lleva EVE en
+      `google-maps.rules.ts`). Solo septiembre pasa de lo gratis (~US$40, ~$175.000 con impuestos): total ~$2,39 millones
+      en los 10 meses (~$3,64 millones si el uso se duplica). Repartidas en más meses, cabrían todas en lo gratis.
 
 36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; ADR 0006). **Contactos y «Del Visor»: hechos, en main** (10 nov 2026; con envío en bloque; ADR 0009; ver «Contactos» más abajo). **Lo que ve el Admin: hecho, en main** (9 nov 2026; ADR 0007; ajustes del 10 nov, en main). Feedback del jefe
     después de la presentación; primero los diseños, después el código con «dale»). Solo para el
@@ -1579,7 +1600,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       opcional, el límite diario de Google Cloud (ver `docs/por-checar-al-montar.md`). La verificación en dos pasos
       del Super Admin ya está activa (lo confirmó el usuario el 14 nov).
 
-48. **Verificación en dos pasos para el Admin de campaña** — **Programado (17 nov 2026)**, con «dale hazlo así como
+48. **Verificación en dos pasos para el Admin de campaña** — **Hecho, en main** (programado el 17 nov 2026), con «dale hazlo así como
     recomiendas» (las tres propuestas de abajo, tal cual); subido a main con «cuando pase la QA lo subes a main». Pedido
     del usuario: «hagamos la doble verificación de los admin de campaña, pero que el Super Admin pueda quitarla cuando
     quiera». (El 1 nov se había dejado para después: ver §8.)
@@ -1731,7 +1752,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       un coordinador o un líder, 20 a 40 ms.
     - Pruebas: `mapRefresh.test.js` y en la QA que mira `[map-actualizar]` (`qa/e2e/mapa-actualizar.spec.mjs`).
 
-52. **Quitar los textos que explican la app de más** — **Primera ronda en main (18 nov 2026)**, con «dale hazlo así y lo subes a main» y «solo los muy obvios». El usuario,
+52. **Quitar los textos que explican la app de más** — **Cerrado (25 nov 2026): primera ronda en main (18 nov 2026)**, y lo demás se deja como está, con «dale hazlo así y lo subes a main» y «solo los muy obvios». El usuario,
     con una captura del aviso azul de Super Admin › Campañas: «dime los mensajes innecesarios, como si me estuvieras
     explicando la app, ejemplo «(perdió el celular)»… siento que es innecesario de más».
     - Hay unos 670 textos largos en las pantallas. Criterio propuesto: se quita lo que explica cómo funciona algo
@@ -1748,7 +1769,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       Respaldos, y en «Seguridad de tu cuenta» «La pidió el Super Admin…», «Dónde tienes tu sesión abierta…» y
       «Generar nuevos borra los de antes». Lo demás se dejó como estaba (las reglas de Integrar, lo de quitarle la
       verificación a un Admin, apagarla, eliminar una campaña, el modo discreto y los textos acortados).
-    - Falta: las pantallas del Admin y las de campo (se le pasa la lista al usuario antes de tocarlas).
+    - **Cerrado (25 nov 2026):** se le pasó la lista de las pantallas del Admin (33 textos muy obvios) y el usuario
+      decidió dejarlos: «olvida eso de los textos por ahora, ya está bien, si hay algo que cambiar yo te digo». No se
+      vuelve a proponer; si quiere cambiar un texto, lo dice.
 
 53. **Skill de seguridad** — **Fase 0 hecha y en main (18 nov 2026)**, por la sesión de seguridad
     (`claude/dreamy-mendel-nnvhaw`), con «dale, hazlo así» y «súbelo a main». **Fase 1, área 1 (aislamiento entre
@@ -2344,7 +2367,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       líder, 1–3 ms. Las respuestas de Admin, supervisor, visor, coordinador y líder, con y sin filtros,
       salen iguales que antes (comparadas en la base local y, en la grande, consulta vieja contra nueva).
 
-57. **El Mapa de planeación con una ciudad grande** — **Propuesta (19 nov 2026)**; falta el «dale». El usuario:
+57. **El Mapa de planeación con una ciudad grande** — **Hecho, en main, dentro del punto 58** (su parte 6: la lista de puestos de a 100 con «Ver más»). Propuesto el 19 nov 2026. El usuario:
     «analiza cada sección si está diseñado a gran escala… también cómo se ve en la página». Medido con el código de
     hoy: en la base grande (287 mil afiliados; todo deshecho al final) y en el navegador con una ciudad inventada
     de 1.200 puestos con afiliados y 1.000 sin (sin tocar la base).
@@ -3176,7 +3199,132 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       QA `[inf-turnos]` (y el máximo de 100 en `[inf-de-quien]`), `[ped-google-apagado]`, `[ped-reintentar]` y
       `[trp-avisos-destino]` (`qa/escribe/e2e/72-costos.spec.mjs`).
 
+73. **Que en el Historial salga lo que hace el Super Admin** — **Se deja como está (25 nov 2026).** El usuario, probando
+    lo nuevo: «creo que sí es importante que en el historial salga lo que haga el super admin». Al explicarle que lo
+    suyo ya queda en Super Admin › Seguridad › «Historial de las campañas»: «está bien déjalo así, no sabía que tenía
+    esa opción». Sigue la decisión del 14 nov (ADR 0012: al Admin no le sale nada del Super Admin). La propuesta queda
+    abajo por si se retoma (sobre todo anotar lo que hoy no queda en ninguna parte, como borrar un respaldo).
+    - **Cómo está hoy:** lo que el Super Admin hace entrando como soporte queda como suyo (`bySuperAdmin`), pero solo
+      lo ve él (Super Admin › Seguridad › «Historial de las campañas»); el Historial del Admin lo filtra, también
+      cuando el Super Admin lo abre dando soporte. Desde su panel solo se anotan: eliminar una campaña, los dos pasos
+      del Admin (prender, apagar, quitar), entrar como soporte y el censo por campaña. Restaurar, restaurar personas e
+      integrar van a Movimientos. **No quedan en ninguna parte:** crear una campaña; cambiarle el nombre o el tipo;
+      suspenderla o reactivarla; cambiar su código de seguridad; la contraseña nueva del responsable; Google por
+      campaña y el general; digitadores (aprobar o rechazar solicitudes, cupo, planillas, suspender, reactivar,
+      quitar); verificar otra campaña (prender, apagar, equipo, asignaciones, soltar); hacer, subir y borrar
+      respaldos; puntos de transporte, ciudades, barrios y modo discreto; cerrar sesiones.
+    - **Propuesta:**
+      1. Anotar todo eso, con lo de antes y lo de después donde aplique (sin el código de seguridad ni contraseñas).
+         Lo de una campaña, con su campaña; lo de toda la plataforma, como «Plataforma» (solo lo ve el Super Admin).
+      2. El Admin ve en su Historial lo que el Super Admin hizo en su campaña (también «Entró a la campaña como
+         soporte»), como **«Soporte de EVE»**, sin el usuario del Super Admin (es la mitad de lo que se necesita para
+         entrar como Super Admin). El Super Admin lo sigue viendo todo con su usuario.
+      3. En el filtro «Quién» del Admin, «Soporte de EVE». Las descargas del soporte también cuentan para el aviso de
+         descargas grandes del Inicio.
+    - Escala: unas pocas filas por semana; no cambia el peso del Historial. Al hacerlo: ADR 0012 al día, pruebas y QA.
+
+74. **Al abrir el enlace, sale el modo discreto un instante y luego se quita** — **Se deja como está (26 nov 2026).**
+    Al explicarle por qué pasa, el usuario: «déjalo así, no pasa nada». La propuesta queda abajo por si se retoma. El usuario, probando en Railway: «cada vez que busco la página o sea pongo el link en el
+    navegador, sale por un momento el modo discreto y después se quita enseguida, para verificar ese tema porque pasa».
+    - **Por qué pasa (es a propósito, ADR 0015, «Consecuencias»):** la app no muestra EVE hasta que el servidor dice que
+      el modo discreto está apagado (`GET /look`, cada vez que abre), para que con el modo prendido nunca se asome EVE.
+      Mientras pregunta, la entrada sale neutra (el ícono sin letras y «Ingresa», `Login.jsx` con `UNNAMED_LOOK` de
+      `utils/look.js`) y la pestaña con «Ingresar» y el ícono neutro (`index.html`); al llegar la respuesta cambia a
+      «EVE». Lo mismo en el menú de quien ya está adentro (menos el Super Admin, que ve EVE desde el principio dentro de
+      la app, pero la pestaña arranca neutra mientras carga).
+    - **Propuesta:** mientras se pregunta, no mostrar ni lo neutro ni EVE: en la entrada y en el menú, el espacio del
+      nombre y el logo vacío (del mismo alto, para que nada salte), y la pestaña con un ícono en blanco; cuando el
+      servidor responde, sale EVE o el nombre neutro, sin cambiar de uno a otro. Si el servidor no responde (sin
+      internet), lo último que supo, como hoy. Con el modo prendido no cambia nada. Para el Super Admin con la sesión
+      abierta, `index.html` puede poner EVE desde el principio (él siempre lo ve). Sin cambios en el servidor.
+
+75. **Buscadores que encuentren como busca la gente («ana robles») y buscador en «Coordinadores sin credenciales»** —
+    **Hecho, en main (26 nov 2026)**, con «dale hazlo» y «apenas termine lo subes a main» (antes: «pero si es mejor así verdad, o que sugieres?» y que
+    se podía hacer aunque la otra sesión hiciera la fase 4, sin que nadie perdiera trabajo). El usuario: «tengo una persona que se llama ana patricia
+    robles, si pongo ana robles no la ubica, eso puede ser tedioso, también necesito un buscador en coordinadores, así
+    como está en líderes sin credenciales, con la misma facilidad para buscar, verifica esos buscadores, creo que también
+    aplica para el buscador general, verifícalos y me confirmas primero».
+    - **Lo revisado (unos 90 cuadros de búsqueda en las pantallas y unas 16 búsquedas en el servidor):**
+      - Casi todos buscan lo escrito como una sola frase: «ana robles» no encuentra a «Ana Patricia Robles» ni «robles
+        ana» a «Ana Robles». Solo 3 buscan palabra por palabra: los afiliados del Pedagogo de Afiliados
+        (`matchesAffiliate`), la tabla de trabajo de verificar otra campaña (`filterCampaignRows`) y el cruce externo.
+      - Con las tildes, mitad y mitad: unos usan `foldText`/`fold`/`normalize` y otros solo `toLowerCase()` («gomez» no
+        encuentra «Gómez»). Credenciales (usuarios con acceso y líderes sin credenciales), Organización › Líderes, el
+        panel del coordinador y del líder, Pedagogía y varios informes, sin quitar tildes.
+      - El buscador general (Buscar), Organización › Afiliados, Llamadas, Actividades y la Libreta buscan en el servidor
+        (`personSearchCondition`, `people/person-search.ts`): sin tildes, pero la frase completa («%ana robles%»).
+      - Credenciales › «Coordinadores sin credenciales» no tiene buscador (`CandidateSection` sin `search`).
+    - **Propuesta:**
+      1. Una sola regla para todos los buscadores: cada palabra por separado y en cualquier orden («ana robles», «robles
+         ana», «patri rob»), sin tildes ni mayúsculas en los dos sentidos, la cédula con o sin puntos y un pedazo, y cada
+         palabra en cualquiera de los datos que dice el cuadro (nombre, cédula, usuario, celular, barrio…). Una función
+         común en las pantallas y todos los cuadros con ella.
+      2. En el servidor, `personSearchCondition` palabra por palabra (cada una con el índice de trigramas, juntas con
+         AND), y lo mismo en las otras búsquedas del servidor. Medir con la base grande (287 mil): Buscar, Afiliados y
+         Llamadas, con «ana robles» y con palabras muy comunes.
+      3. Credenciales › «Coordinadores sin credenciales» con su buscador, igual al de líderes.
+    - **Lo hecho:**
+      - **La regla, una sola:** `frontend-eve/src/utils/search.js` (`searchWords`, `matchesWords`, `searchMatcher`,
+        `filterBySearch`) y `backend-eve/src/people/person-search.ts` (`searchWords`, `personSearchCondition`,
+        `wordsCondition`, `personFieldCondition`, `wordPatterns`/`allWords`). Palabra por palabra en cualquier orden y en
+        cualquiera de los datos del cuadro, sin tildes en los dos sentidos, la cédula o el celular con o sin puntos y un
+        pedazo, «de», «la», «del», «las», «los», «y» no cuentan si hay otras palabras, y como mucho 8 palabras (un texto
+        pegado no se vuelve cientos de condiciones; salió de la revisión rápida de seguridad). Solo número (una cédula
+        o un celular, con puntos, guiones o espacios) se junta entero; con letras al lado, solo se juntan los números
+        con puntos («ana 1.045»): «calle 72-15» o «Punto QA 49-1» se buscan con su guion (lo encontró la QA que escribe,
+        `[trp-dia]`, en la segunda vuelta).
+      - **Pantallas:** los cerca de 90 cuadros con la regla (Credenciales, Organización, el panel del coordinador y del
+        líder, Pedagogía, informes, asignaciones, verificar otra campaña, transporte, barrios del Super Admin, la libreta,
+        el mapa…). Donde un cuadro busca en dos personas a la vez (el líder o su coordinador, un pedagogo o sus
+        asignados) cada una por aparte. El encargado de punto (sin señal): solo números desde 3 cifras y primero las
+        cédulas que empiezan así.
+      - **Servidor:** Buscar, Organización › Afiliados, Llamadas (llamador, admin e historial), Actividades, la Libreta
+        (notas, reuniones, contactos, sus líderes), devueltos sin corregir, el historial del digitador, buscar en lo
+        enviado (coordinador), planillas, verificar otra campaña, el Historial, cuentas eliminadas, Integrar (Super Admin),
+        pedagogía por barrio, Distancia a pie, puntos, coordinadores y carros de transporte, y el encargado de punto.
+        Lo buscado siempre como parámetro. Con el índice, cada palabra de 3 letras o más lo usa y las cortas solo se
+        revisan en lo que trae; sin el índice (recién arrancado, o solo palabras de 1 o 2 letras), como siempre en las
+        columnas. **Con dos palabras o más, primero la lista de personas que las tienen todas** (`= ANY(ARRAY(…))`): sin
+        eso la base calculaba ~1.250 para «carlos perez» (eran 26) y recorría a todos en orden de nombre.
+      - **Credenciales:** «Coordinadores sin credenciales» con buscador; vacía dice «Nadie con «…»» (y «Todos ya tienen
+        credenciales ✓» solo sin búsqueda ni filtro). «Generar credenciales» genera a todos los marcados aunque la
+        búsqueda o el filtro de coordinador ya no los muestren (el botón ya los contaba a todos; antes se quedaban afuera).
+    - **Medido con la base grande** (evecarga, 291 mil personas, servidor local; `$S/medir-busqueda.mjs`):
+      - Buscar: «carlos perez», «perez carlos», «car per» 22–41 ms; «jo», «ma ro», «de la» 17–25 ms.
+      - Organización › Afiliados: «carlos perez» y «perez carlos» 22–29 ms (con la primera versión, sin la lista de
+        personas primero: 1.437–1.848 ms; en la base, 1.508 ms → 8 ms). Una sola palabra muy común, como antes: «carlos»
+        (10.154) 539–702 ms, «afiliado» (16.500) 116–138 ms.
+      - Llamadas: llamador 11–14 ms; admin 14–16 ms (antes del arreglo 1,4 s); historial de llamadas 19–89 ms.
+      - 20 búsquedas de dos palabras a la vez en Afiliados: todas en 0,4 s (antes del arreglo, 16,6 s); otra petición
+        mientras tanto 20–125 ms (sola, 2–3 ms).
+      - Pantallas (escribir la búsqueda con la base grande; igual que main en las mismas pantallas, medido con main en
+        otro puerto): computador, Credenciales 0,7 s (main 0,6), lo más pegada 0,15 s; Organización › Líderes 0,6 s,
+        Coordinadores 0,2 s, Afiliados 1,0 s (main 0,7 sin resultados, porque «perez carlos» no encontraba a nadie);
+        celular con el procesador 4 veces más lento: Credenciales 4,2 s (main 4,0), lo más pegada 0,58 s (main 0,49);
+        coordinadores sin credenciales 4,7 s; Líderes 2,1 s (main 1,8); Coordinadores 0,9 s (main 0,8); Afiliados 7,2 s
+        (main 7,0), lo más pegada 0,91 s (main 0,96); Buscar 0,2 s. Lo lento en el celular ya estaba así.
+    - **Pruebas:** `utils/search.test.js` (15), `transport.test.js` al día; servidor: `person-search.spec.ts`,
+      `calling-page.spec.ts`, `calls-history.spec.ts`, `activity-history.spec.ts` al día (1.266). QA `[ent-palabras]`
+      (`qa/api/08-buscar-palabras.test.mjs`: Buscar, Afiliados y Llamadas con el apellido y el nombre al revés, la cédula
+      con puntos) y `[cre-buscar-coord]` (`qa/escribe/e2e/04-credenciales.spec.mjs`: un coordinador «ÁNGELA PATRICIA
+      RÓBLES» se encuentra con «robles … angela» y se genera aunque la búsqueda lo esconda); `[cre-generar]` busca en la
+      tarjeta de líderes (ahora hay dos cuadros iguales).
+    - **QA completa** (tercera vuelta, con el arreglo de los guiones): la que mira 5.573 bien, la que escribe 166 bien,
+      0 fallaron (unitarias: pantallas 872, servidor 1.265). La primera vuelta falló por el ambiente: el caché de Vite
+      quedó con dos React al levantar main en otro puerto con la misma carpeta de módulos (12 fallas, todas de pantallas
+      con mapa; se arregla con `vite --force`), y al reiniciarse el contenedor no se habían creado los lugares de fotos
+      del simulador (`moto-buckets.cjs`). Chequeo de escala con la base grande: 87 revisadas, 0 fallas y los mismos 7
+      avisos de siempre (Consolidado, Cumpleaños, No encontrados y Gráficas en el celular, Configuración con 6.533
+      elementos). Main no había cambiado. **Subido a main** con «apenas termine lo subes a main».
+
 ## 10. Historial de entregas
+
+- **26 nov 2026** — Punto 75 en la rama, con «dale hazlo»: todos los buscadores palabra por palabra, en cualquier orden y
+  sin tildes («ana robles» encuentra a Ana Patricia Robles), con la misma regla en las pantallas y en el servidor, y
+  buscador en Credenciales › «Coordinadores sin credenciales». Medido con la base grande (dos palabras en Afiliados
+  25 ms; 20 a la vez 0,4 s). Revisión rápida de seguridad: el tope de 8 palabras. QA completa 5.573 + 166 bien (la
+  que escribe encontró que «49-1» se juntaba como cédula: arreglado), escala 0 fallas y los 7 avisos de siempre.
+  **Subido a main**, con las notas de los puntos 48 y 52 que esperaban en la rama.
 
 - **25 nov 2026** — Arreglos de los hallazgos n.º 8, 9 y 10 en la rama, con «subelo a main y continua» y «dale continua
   con los arreglos» (la segunda y la tercera de las 4 entregas, juntas en una QA): el usuario único de verdad entre

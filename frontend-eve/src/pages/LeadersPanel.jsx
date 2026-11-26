@@ -8,6 +8,7 @@ import useIsPhone from '../hooks/useIsPhone.js'
 import PersonLink from './PersonLink.jsx'
 import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
 import { cedulaSortKey } from '../utils/cedulaOrder.js'
+import { matchesWords } from '../utils/search.js'
 
 // Igual que en Afiliados: con muchos líderes, pintarlos todos de una cuelga
 // el navegador un rato — se muestran de a PAGE_SIZE con un botón "Ver más".
@@ -83,8 +84,7 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = f
   }, [leaders, coordinatorsByCedula])
 
   const filteredLeaders = leaders.filter((l) => {
-    const fullName = `${l.person.firstName} ${l.person.lastName}`.toLowerCase()
-    const matchesSearch = search === '' || fullName.includes(search.toLowerCase()) || l.personCedula.includes(search)
+    const matchesSearch = matchesWords(search, l.person.firstName, l.person.lastName, l.personCedula)
     const matchesCoordinator = coordinatorFilter === 'todos' || l.coordinatorCedula === coordinatorFilter
     return matchesSearch && matchesCoordinator
   })

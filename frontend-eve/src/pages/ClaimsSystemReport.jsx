@@ -7,6 +7,7 @@ import SortControls from './SortControls.jsx'
 import useReportSort from '../hooks/useReportSort.js'
 import { sortRows } from '../utils/reportSort.js'
 import { groupSortFields, orderLine } from '../utils/reportSortFields.js'
+import { matchesWords } from '../utils/search.js'
 
 // Orden de los cruces, y de los coordinadores cuando va uno por hoja
 const CLAIM_FIELDS = [
@@ -70,9 +71,7 @@ function ClaimsSystemReport() {
   }, [])
 
   const filteredCoordinators = coordinators.filter((c) => {
-    if (search === '') return true
-    const fullName = `${c.person.firstName} ${c.person.lastName}`.toLowerCase()
-    return fullName.includes(search.toLowerCase()) || c.personCedula.includes(search)
+    return matchesWords(search, `${c.person.firstName} ${c.person.lastName}`, c.personCedula)
   })
 
 

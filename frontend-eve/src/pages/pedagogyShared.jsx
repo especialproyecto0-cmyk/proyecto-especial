@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import { STATUS_LABELS, STATUS_BADGE_CLASSES, fullName, formatDate } from '../utils/pedagogyUtils.js'
 import { shortDate } from '../utils/personPhotos.js'
 import PhotoViewer from './PhotoViewer.jsx'
+import { matchesWords, searchMatcher } from '../utils/search.js'
 
 export function StatusBadge({ status }) {
   if (!status) {
@@ -27,7 +28,7 @@ export function CoordinatorFilter({ options, selected, onToggle, onClear }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
 
-  const filtered = options.filter((o) => search === '' || o.name.toLowerCase().includes(search.toLowerCase()))
+  const filtered = options.filter((o) => matchesWords(search, o.name))
 
   const summary =
     selected.length === 0
@@ -98,8 +99,9 @@ export function CoordinatorFilter({ options, selected, onToggle, onClear }) {
 // el Admin no necesita, escribe un nombre y elige de los que coincidan.
 export function PersonSearchList({ items, selectedCedula, onSelect, placeholder = 'Buscar por nombre...' }) {
   const [search, setSearch] = useState('')
-  const trimmed = search.trim().toLowerCase()
-  const matches = trimmed === '' ? [] : items.filter((it) => it.name.toLowerCase().includes(trimmed)).slice(0, 20)
+  const trimmed = search.trim()
+  const match = searchMatcher(search)
+  const matches = !match ? [] : items.filter((it) => match(it.name, it.cedula)).slice(0, 20)
 
   return (
     <div>

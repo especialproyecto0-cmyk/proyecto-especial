@@ -2,7 +2,8 @@ import { Logger } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { tenantStorage } from '../tenancy/tenant-context.js';
 
-// Búsqueda rápida de personas (Buscar, Organización › Afiliados, Llamadas).
+// Búsqueda rápida de personas (Buscar, Organización › Afiliados, Llamadas,
+// Actividades, la Libreta), palabra por palabra (ver searchWords, abajo).
 //
 // Sin esto, cada búsqueda "contiene" lee a todas las personas una por una:
 // con 100 mil, ~0,3 s sola y 4–8 s con 50 buscando a la vez. Con un índice de
@@ -69,23 +70,155 @@ export function personSearchText(alias: string): string {
   return `public.eve_search_text(${cols.map(col).join(', ')})`;
 }
 
-// "Contiene" lo buscado, sin tildes ni mayúsculas. param: el parámetro con el
-// patrón de likePattern (':like' en TypeORM, '$1' en SQL a mano).
-export function personSearchCondition(alias: string, param: string): string {
-  return `${personSearchText(alias)} LIKE public.eve_norm(${param})`;
+// ── Palabra por palabra (docs/contexto.md, punto 75) ─────────────────────────
+// Como buscan las pantallas (frontend-eve/src/utils/search.js): cada palabra por
+// separado y en cualquier orden («ana robles» encuentra a «Ana Patricia
+// Robles»), sin tildes ni mayúsculas, la cédula o el celular con o sin puntos
+// («1.045.685»), y «de», «la», «del»… no cuentan si hay otras palabras.
+
+const fold = (value: unknown): string =>
+  String(value ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase();
+
+const CONNECTORS = new Set(['de', 'del', 'la', 'las', 'los', 'y']);
+// Nadie busca con más; un texto pegado de cientos de palabras no se vuelve
+// cientos de condiciones (lo mismo en las pantallas)
+export const MAX_WORDS = 8;
+
+// Las palabras que se buscan, ya sin tildes ni mayúsculas
+export function searchWords(query: string | null | undefined): string[] {
+  const q = fold(query).trim();
+  if (!q) return [];
+  // Solo números (con puntos, guiones o espacios): una cédula o un celular, todo junto
+  if (/\d/.test(q) && /^[\d\s.-]+$/.test(q)) return [q.replace(/[\s.-]/g, '')];
+  // Con letras al lado, solo se juntan los números con puntos («ana 1.045»); con guion se
+  // buscan como están (una dirección «72-15», un nombre «Punto 49-1»)
+  const words = q
+    .replace(/(\d)\.(?=\d)/g, '$1')
+    .split(/\s+/)
+    .filter(Boolean);
+  const meaningful = words.filter((w) => !CONNECTORS.has(w));
+  return (meaningful.length > 0 ? meaningful : words).slice(0, MAX_WORDS);
 }
 
-// "%lo buscado%", con %, _ y \ tomados como letras
-export function likePattern(query: string): string {
-  return `%${query.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+// "%palabra%", con %, _ y \ tomados como letras
+export function likePattern(word: string): string {
+  return `%${word.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
-// ¿Esta búsqueda puede usar el índice? (3 letras o más, y el índice de la
-// campaña de la petición ya listo)
+// add(valor): agrega un parámetro y dice cómo nombrarlo en el SQL ('$3' en SQL
+// a mano, ':w0' en TypeORM). Lo buscado nunca va pegado al SQL.
+export type AddParam = (value: string) => string;
+
+// Parámetros con nombre para TypeORM: qb.andWhere(sql, params)
+export function namedParams(prefix = 'w'): { add: AddParam; params: Record<string, string> } {
+  const params: Record<string, string> = {};
+  const add: AddParam = (value) => {
+    const key = `${prefix}${Object.keys(params).length}`;
+    params[key] = value;
+    return `:${key}`;
+  };
+  return { add, params };
+}
+
+// Parámetros por número para SQL a mano, siguiendo los que ya hay en la lista
+export const numberedParams =
+  (params: unknown[]): AddParam =>
+  (value) => {
+    params.push(value);
+    return `$${params.length}`;
+  };
+
+// Las palabras como patrones del LIKE en un solo parámetro (text[]), para SQL
+// que ya tiene sus $1, $2… fijos: allWords(texto, '$1')
+export const wordPatterns = (query: string | null | undefined): string[] => searchWords(query).map(likePattern);
+
+// Todas las palabras de ese parámetro en el texto (sin tildes ni mayúsculas,
+// normText); sin palabras, todas las filas
+export const allWords = (text: string, param: string): string =>
+  `NOT EXISTS (SELECT 1 FROM unnest(${param}::text[]) AS w(pattern) WHERE ${text} NOT LIKE w.pattern)`;
+
+// El texto de unas columnas, juntas, sin tildes ni mayúsculas (para wordsCondition)
+export const normText = (...columns: string[]): string => `public.eve_norm(concat_ws(' ', ${columns.join(', ')}))`;
+
+// Todas las palabras en un texto que ya viene sin tildes ni mayúsculas (normText).
+// null si no hay nada que buscar.
+export function wordsCondition(text: string, query: string | null | undefined, add: AddParam): string | null {
+  const words = searchWords(query);
+  if (words.length === 0) return null;
+  return `(${words.map((w) => `${text} LIKE ${add(likePattern(w))}`).join(' AND ')})`;
+}
+
+// Las mismas columnas que el índice, juntas y sin quitar tildes: como siempre,
+// cuando no se puede usar el índice
+function personPlainText(alias: string): string {
+  const cols = ['cedula', 'firstName', 'lastName', 'phone', 'phone2', 'email', 'address', 'neighborhood'];
+  return `concat_ws(' ', ${cols.map((name) => `${alias}."${name}"`).join(', ')})`;
+}
+
+// Todas las palabras en los datos de la persona (alias: la tabla persons). Con
+// el índice de la campaña listo y alguna palabra de 3 letras o más, el índice
+// trae las que tienen esas palabras y las cortas solo se revisan en esas. Si
+// no (recién arrancado el servidor, o solo palabras de 1 o 2 letras), se busca
+// como siempre en las columnas. null si no hay nada que buscar. indexed: si el
+// índice de la campaña está listo (lo dice canUseSearchIndex; las pruebas lo fijan).
+//
+// Con dos palabras o más, primero la lista de las personas que las tienen todas
+// (el índice) y después se compara contra esa lista. Así no: la base cree que
+// «carlos perez» encuentra a 1.250 (son 26) y, para la lista por nombre de a 50,
+// recorre a todas en orden revisando cada una (con 287 mil: 1,5 s → 8 ms).
+// table: la tabla de personas de esa consulta (la de otra campaña, desde el Super Admin).
+export function personSearchCondition(
+  alias: string,
+  query: string | null | undefined,
+  add: AddParam,
+  indexed = canUseSearchIndex(query),
+  table = 'persons',
+): string | null {
+  const words = searchWords(query);
+  if (words.length === 0) return null;
+  if (!indexed || !words.some((w) => w.length >= SEARCH_MIN_LENGTH)) {
+    const plain = personPlainText(alias);
+    return `(${words.map((w) => `${plain} ILIKE ${add(likePattern(w))}`).join(' AND ')})`;
+  }
+  const on = words.length > 1 ? 'ps' : alias;
+  const text = personSearchText(on);
+  const parts = words.map((w) =>
+    w.length >= SEARCH_MIN_LENGTH ? `${text} LIKE ${add(likePattern(w))}` : `strpos(${text}, ${add(w)}) > 0`,
+  );
+  const all = `(${parts.join(' AND ')})`;
+  return words.length > 1 ? `${alias}.cedula = ANY(ARRAY(SELECT ps.cedula FROM ${table} ps WHERE ${all}))` : all;
+}
+
+// Todas las palabras en un dato de la persona (el barrio): con el índice listo,
+// él trae las que tienen esas palabras en algún dato y después se revisa ese
+// dato. Si no, como siempre en esa columna. null si no hay nada que buscar.
+export function personFieldCondition(
+  alias: string,
+  column: string,
+  query: string | null | undefined,
+  add: AddParam,
+  indexed = canUseSearchIndex(query),
+): string | null {
+  const words = searchWords(query);
+  if (words.length === 0) return null;
+  if (!indexed || !words.some((w) => w.length >= SEARCH_MIN_LENGTH))
+    return `(${words.map((w) => `${column} ILIKE ${add(likePattern(w))}`).join(' AND ')})`;
+  return `(${personSearchCondition(alias, query, add, true)} AND ${wordsCondition(normText(column), query, add)})`;
+}
+
+// ¿Ya está listo el índice de búsqueda de esa campaña? (para buscar en otra
+// campaña desde el Super Admin)
+export const searchIndexReady = (campaignId: number): boolean => readyCampaigns.has(campaignId);
+
+// ¿Esta búsqueda puede usar el índice? (alguna palabra de 3 letras o más, y el
+// índice de la campaña de la petición ya listo)
 export function canUseSearchIndex(query: string | null | undefined): boolean {
   const campaignId = tenantStorage.getStore()?.campaignId;
   return (
-    (query ?? '').trim().length >= SEARCH_MIN_LENGTH &&
+    searchWords(query).some((w) => w.length >= SEARCH_MIN_LENGTH) &&
     campaignId !== undefined &&
     readyCampaigns.has(campaignId)
   );

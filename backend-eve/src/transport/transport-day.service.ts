@@ -25,6 +25,7 @@ import {
 import { Leader } from '../leaders/leader.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { deletePhoto, isTransportPhotoKey, photoThumbUrl, photoUploadTicket, photoViewUrl, thumbKeyOf, transportPhotoKey } from '../storage/photo-storage.js';
+import { normText, numberedParams, wordsCondition } from '../people/person-search.js';
 
 // El día de elecciones (ver docs/adr/0002 a 0004). El encargado del punto (y
 // quien esté con él, con el mismo usuario en otro celular) anota los carros que
@@ -229,12 +230,14 @@ export class TransportDayService {
     await this.ctx(user, now);
     const q = typeof qInput === 'string' ? qInput.trim() : '';
     if (q.length < 3) return { leaders: [] };
+    // Palabra por palabra y sin tildes (ver person-search.ts)
+    const params: string[] = [];
     const rows: Array<{ cedula: string; firstName: string; lastName: string; coordinator: string }> = await this.leaders.query(
       `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", l."coordinatorCedula" AS coordinator
          FROM leaders l JOIN persons p ON p.cedula = l."personCedula"
-        WHERE l."personCedula" LIKE $1 || '%' OR public.eve_norm(p."firstName" || ' ' || p."lastName") LIKE '%' || public.eve_norm($1) || '%'
+        WHERE ${wordsCondition(normText('p."firstName"', 'p."lastName"', 'l."personCedula"'), q, numberedParams(params))}
         ORDER BY p."firstName", p."lastName" LIMIT 20`,
-      [q],
+      params,
     );
     const names = await this.namesOf(rows.map((r) => r.coordinator));
     return { leaders: rows.map((r) => ({ cedula: r.cedula, name: fullName(r), coordinatorCedula: r.coordinator, coordinatorName: names.get(r.coordinator) ?? null })) };

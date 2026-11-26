@@ -1,3 +1,4 @@
+import { searchMatcher } from './search.js'
 // Visitas de los Pedagogos a los Líderes (GET /pedagogy/visits): filtros,
 // conteos y el Excel con toda la relación. Funciones puras, sin React, para
 // probarlas solas (la pantalla está en pages/LeaderVisits.jsx).
@@ -23,15 +24,9 @@ function localDateTime(value) {
   return `${localDay(value)} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-const normalize = (text) =>
-  String(text ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-
 // filters: { status, pedagogo, group, coordinator, from, to, q } — vacío = sin filtro.
 export function filterVisits(visits, filters = {}) {
-  const q = normalize(filters.q).trim()
+  const match = searchMatcher(filters.q)
   return visits.filter((v) => {
     if (filters.status && v.status !== filters.status) return false
     if (filters.pedagogo && v.pedagogoCedula !== filters.pedagogo) return false
@@ -39,7 +34,7 @@ export function filterVisits(visits, filters = {}) {
     if (filters.coordinator && v.coordinatorCedula !== filters.coordinator) return false
     if (filters.from && localDay(v.createdAt) < filters.from) return false
     if (filters.to && localDay(v.createdAt) > filters.to) return false
-    if (q && !(v.leaderCedula.includes(q) || normalize(leaderName(v)).includes(q) || normalize(v.notes).includes(q))) return false
+    if (match && !match(v.leaderCedula, leaderName(v), v.notes)) return false
     return true
   })
 }

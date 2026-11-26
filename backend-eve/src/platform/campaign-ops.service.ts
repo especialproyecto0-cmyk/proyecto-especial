@@ -28,6 +28,7 @@ import { PlatformJobs } from '../jobs/platform-jobs.service.js';
 import { inParts } from '../shared/in-parts.js';
 import { errorText } from '../backups/backup-format.js';
 import { clearCrossIfCensusOff } from '../census/census-switch.js';
+import { numberedParams, personSearchCondition, searchIndexReady } from '../people/person-search.js';
 
 // Integrar como trabajo del servidor (ver startIntegration): los pasos, en orden
 export const INTEGRATE_STEPS = ['backup', 'plan', 'persons', 'structure', 'affiliates', 'photos'] as const;
@@ -147,6 +148,8 @@ export class CampaignOpsService {
     const q = (query ?? '').trim();
     if (q.length < 2) return [];
     const s = `"${schemaFor(campaign.id)}"`;
+    // Palabra por palabra, con el índice de esa campaña si ya está listo (ver person-search.ts)
+    const params: string[] = [];
     const rows: Array<{
       cedula: string;
       name: string | null;
@@ -168,10 +171,10 @@ export class CampaignOpsService {
            LEFT JOIN ${s}.leaders al ON al."personCedula" = af."leaderCedula"
            LEFT JOIN ${s}.persons lp ON lp.cedula = af."leaderCedula"
           WHERE (co."personCedula" IS NOT NULL OR le."personCedula" IS NOT NULL OR af."personCedula" IS NOT NULL)
-            AND (p.cedula LIKE $1 || '%' OR ${fullName('p')} ILIKE '%' || $1 || '%')
+            AND ${personSearchCondition('p', q, numberedParams(params), searchIndexReady(campaign.id), `${s}.persons`)}
           ORDER BY name NULLS LAST, p.cedula
           LIMIT 20`,
-        [q.replace(/[%_\\]/g, '')],
+        params,
       );
     return rows.map((r) => ({
       cedula: r.cedula,

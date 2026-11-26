@@ -14,6 +14,7 @@ import { lastNameFirst, personName, sortRows } from '../utils/reportSort.js'
 import { affiliateSortFields, groupSortFields, orderLine } from '../utils/reportSortFields.js'
 import useShowMore from '../hooks/useShowMore.js'
 import { ShowMoreButton } from './ListControls.jsx'
+import { matchesWords } from '../utils/search.js'
 
 const SHOW_STEP = 50
 
@@ -89,9 +90,7 @@ function DetailedRosterReport() {
   }, [])
 
   const filteredCoordinators = coordinators.filter((c) => {
-    if (coordinatorSearch === '') return true
-    const name = fullName(c.person).toLowerCase()
-    return name.includes(coordinatorSearch.toLowerCase()) || c.personCedula.includes(coordinatorSearch)
+    return matchesWords(coordinatorSearch, fullName(c.person), c.personCedula)
   })
 
   // El Líder solo puede elegirse entre los que pertenecen a los Coordinadores
@@ -102,9 +101,7 @@ function DetailedRosterReport() {
   }, [leaders, selectedCoordinators])
 
   const filteredLeaderOptions = leaderOptions.filter((l) => {
-    if (leaderSearch === '') return true
-    const name = fullName(l.person).toLowerCase()
-    return name.includes(leaderSearch.toLowerCase()) || l.personCedula.includes(leaderSearch)
+    return matchesWords(leaderSearch, fullName(l.person), l.personCedula)
   })
 
   // En pantalla, de a 50 con «Ver más» (punto 68): con 3.000 líderes eran 17 mil elementos y la

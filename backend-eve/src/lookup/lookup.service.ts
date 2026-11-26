@@ -5,7 +5,7 @@ import { Person } from '../people/person.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
-import { canUseSearchIndex, likePattern, personSearchCondition } from '../people/person-search.js';
+import { namedParams, personSearchCondition } from '../people/person-search.js';
 
 function fullName(person: { firstName: string; lastName: string } | null | undefined): string {
   return person ? `${person.firstName} ${person.lastName}` : 'Sin asignar';
@@ -38,21 +38,12 @@ export class LookupService {
     const query = rawQuery?.trim();
     if (!query) return [];
 
-    const like = likePattern(query);
-    const qb = this.peopleRepository.createQueryBuilder('person');
-    // Con 3 letras o más, el índice (ver person-search.ts): rápido, sin
-    // tildes, y nombre y apellido juntos. Con menos, como siempre.
-    if (canUseSearchIndex(query)) qb.where(personSearchCondition('person', ':like'), { like });
-    else
-      qb.where('person.cedula ILIKE :like', { like })
-        .orWhere('person.firstName ILIKE :like', { like })
-        .orWhere('person.lastName ILIKE :like', { like })
-        .orWhere('person.phone ILIKE :like', { like })
-        .orWhere('person.phone2 ILIKE :like', { like })
-        .orWhere('person.email ILIKE :like', { like })
-        .orWhere('person.address ILIKE :like', { like })
-        .orWhere('person.neighborhood ILIKE :like', { like });
-    const people = await qb.take(25).getMany();
+    // Palabra por palabra, en todos los datos de la persona: con el índice,
+    // rápido y sin tildes (ver person-search.ts)
+    const { add, params } = namedParams();
+    const condition = personSearchCondition('person', query, add);
+    if (!condition) return [];
+    const people = await this.peopleRepository.createQueryBuilder('person').where(condition, params).take(25).getMany();
 
     if (people.length === 0) return [];
     const cedulas = people.map((p) => p.cedula);

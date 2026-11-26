@@ -1,3 +1,4 @@
+import { searchMatcher } from './search.js'
 // «Mi libreta» del Visor (ver pages/NotebookPanel.jsx): lo que no es pantalla.
 // Fechas de Colombia, «¿Te lo recuerdo?», cómo se ve la lista al pasar lista
 // (por coordinador, por rol, Faltan/Llegaron) y lo que queda en el celular
@@ -171,7 +172,7 @@ export function attendanceView(attendees, { group = 'all', tab = 'all', query = 
     a.key === '' ? 1 : b.key === '' ? -1 : (a.name ?? '').localeCompare(b.name ?? '', 'es'),
   )
   const single = ordered.length <= 1
-  const q = normalize(query)
+  const match = searchMatcher(query)
   const inGroup = group === 'all' ? attendees : attendees.filter((a) => (a.groupCedula ?? '') === group)
   const groupHere = inGroup.filter((a) => a.arrivedAt).length
 
@@ -180,7 +181,7 @@ export function attendanceView(attendees, { group = 'all', tab = 'all', query = 
     if (group !== 'all' && g.key !== group) continue
     const rows = g.people
       .filter((a) => (tab === 'missing' ? !a.arrivedAt : tab === 'here' ? !!a.arrivedAt : true))
-      .filter((a) => !q || normalize(a.name).includes(q) || String(a.cedula).includes(q))
+      .filter((a) => !match || match(a.name, a.cedula))
       .sort((a, b) => (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9) || a.name.localeCompare(b.name, 'es'))
     if (rows.length) sections.push({ key: g.key, title: single ? 'En la lista' : groupTitle(g.name), here: g.here, total: g.total, rows })
   }

@@ -3234,7 +3234,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       abierta, `index.html` puede poner EVE desde el principio (él siempre lo ve). Sin cambios en el servidor.
 
 75. **Buscadores que encuentren como busca la gente («ana robles») y buscador en «Coordinadores sin credenciales»** —
-    **Hecho, en la rama (26 nov 2026)**, con «dale hazlo» (antes: «pero si es mejor así verdad, o que sugieres?» y que
+    **Hecho, en main (26 nov 2026)**, con «dale hazlo» y «apenas termine lo subes a main» (antes: «pero si es mejor así verdad, o que sugieres?» y que
     se podía hacer aunque la otra sesión hiciera la fase 4, sin que nadie perdiera trabajo). El usuario: «tengo una persona que se llama ana patricia
     robles, si pongo ana robles no la ubica, eso puede ser tedioso, también necesito un buscador en coordinadores, así
     como está en líderes sin credenciales, con la misma facilidad para buscar, verifica esos buscadores, creo que también
@@ -3264,7 +3264,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         `wordsCondition`, `personFieldCondition`, `wordPatterns`/`allWords`). Palabra por palabra en cualquier orden y en
         cualquiera de los datos del cuadro, sin tildes en los dos sentidos, la cédula o el celular con o sin puntos y un
         pedazo, «de», «la», «del», «las», «los», «y» no cuentan si hay otras palabras, y como mucho 8 palabras (un texto
-        pegado no se vuelve cientos de condiciones; salió de la revisión rápida de seguridad).
+        pegado no se vuelve cientos de condiciones; salió de la revisión rápida de seguridad). Solo número (una cédula
+        o un celular, con puntos, guiones o espacios) se junta entero; con letras al lado, solo se juntan los números
+        con puntos («ana 1.045»): «calle 72-15» o «Punto QA 49-1» se buscan con su guion (lo encontró la QA que escribe,
+        `[trp-dia]`, en la segunda vuelta).
       - **Pantallas:** los cerca de 90 cuadros con la regla (Credenciales, Organización, el panel del coordinador y del
         líder, Pedagogía, informes, asignaciones, verificar otra campaña, transporte, barrios del Super Admin, la libreta,
         el mapa…). Donde un cuadro busca en dos personas a la vez (el líder o su coordinador, un pedagogo o sus
@@ -3301,13 +3304,22 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       con puntos) y `[cre-buscar-coord]` (`qa/escribe/e2e/04-credenciales.spec.mjs`: un coordinador «ÁNGELA PATRICIA
       RÓBLES» se encuentra con «robles … angela» y se genera aunque la búsqueda lo esconda); `[cre-generar]` busca en la
       tarjeta de líderes (ahora hay dos cuadros iguales).
+    - **QA completa** (tercera vuelta, con el arreglo de los guiones): la que mira 5.573 bien, la que escribe 166 bien,
+      0 fallaron (unitarias: pantallas 872, servidor 1.265). La primera vuelta falló por el ambiente: el caché de Vite
+      quedó con dos React al levantar main en otro puerto con la misma carpeta de módulos (12 fallas, todas de pantallas
+      con mapa; se arregla con `vite --force`), y al reiniciarse el contenedor no se habían creado los lugares de fotos
+      del simulador (`moto-buckets.cjs`). Chequeo de escala con la base grande: 87 revisadas, 0 fallas y los mismos 7
+      avisos de siempre (Consolidado, Cumpleaños, No encontrados y Gráficas en el celular, Configuración con 6.533
+      elementos). Main no había cambiado. **Subido a main** con «apenas termine lo subes a main».
 
 ## 10. Historial de entregas
 
 - **26 nov 2026** — Punto 75 en la rama, con «dale hazlo»: todos los buscadores palabra por palabra, en cualquier orden y
   sin tildes («ana robles» encuentra a Ana Patricia Robles), con la misma regla en las pantallas y en el servidor, y
   buscador en Credenciales › «Coordinadores sin credenciales». Medido con la base grande (dos palabras en Afiliados
-  25 ms; 20 a la vez 0,4 s). Revisión rápida de seguridad: el tope de 8 palabras. QA completa: ver abajo.
+  25 ms; 20 a la vez 0,4 s). Revisión rápida de seguridad: el tope de 8 palabras. QA completa 5.573 + 166 bien (la
+  que escribe encontró que «49-1» se juntaba como cédula: arreglado), escala 0 fallas y los 7 avisos de siempre.
+  **Subido a main**, con las notas de los puntos 48 y 52 que esperaban en la rama.
 
 - **25 nov 2026** — Arreglos de los hallazgos n.º 8, 9 y 10 en la rama, con «subelo a main y continua» y «dale continua
   con los arreglos» (la segunda y la tercera de las 4 entregas, juntas en una QA): el usuario único de verdad entre

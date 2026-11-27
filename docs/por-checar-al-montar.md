@@ -632,6 +632,11 @@ reales. Se van tachando a medida que se hacen.
 - [ ] Si alguna campaña tiene más de un Admin, desde la campaña ya no se pueden eliminar entre ellos: si uno ya no
       debe entrar, el Super Admin le cambia la contraseña (Super Admin › Campañas).
 
+## Código y respaldos (tanda 3 de la fase 4 de seguridad, hallazgos n.º 40, 41 y 44, noviembre 2026)
+
+- [ ] Los respaldos «antes de…» ahora se guardan hasta 60 por campaña (antes, 60 entre todas) y 30 días: revisar en
+      Amazon (S3, el bucket de respaldos) cuánto ocupan después de la primera semana con campañas reales.
+
 ## Datos de más (tanda 2 de la fase 4 de seguridad, hallazgos n.º 34 a 39, noviembre 2026)
 
 - [ ] Con una campaña en modo discreto con nombre propio: instalar la app en un Android (Chrome) y en un iPhone

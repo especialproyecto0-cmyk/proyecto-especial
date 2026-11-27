@@ -65,12 +65,11 @@ export class BackupBeforeInterceptor implements NestInterceptor {
           ).pipe(map(() => res)),
         ),
       );
-    // Con el código de seguridad equivocado la acción igual se rechaza: no
-    // vale la pena guardar un respaldo para nada.
-    const code = req.body?.specialCode;
-    if (code !== undefined && code !== this.tenancy.currentSecurityCode())
-      return run();
-
+    // El código de seguridad ya lo revisó @RequireSecurityCode (con su contador
+    // de intentos), que corre antes: sin el código no se llega aquí y no se
+    // guarda un respaldo para nada (hallazgo n.º 41). Si se llega, la acción va
+    // a correr y el respaldo se guarda siempre (antes se saltaba si el código
+    // venía escrito distinto, por ejemplo con espacios; hallazgo n.º 40).
     const user = req.user;
     const by = user?.impersonatedBy
       ? `${user.impersonatedBy} (como ${user.username})`

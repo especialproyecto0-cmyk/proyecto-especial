@@ -38,6 +38,7 @@ import {
   backupExpiry,
   TableHeader,
   backupsToPrune,
+  photosGoneWith,
   controlLine,
   errorText,
   inspectBackup,
@@ -559,9 +560,11 @@ export class BackupsService
     const { meta, store } = await this.find(id);
     await store.remove(meta);
     this.logger.log(`Respaldo borrado a mano: ${meta.id} (por ${by ?? '?'})`);
-    const deleted = meta.deletedCampaignId;
-    if (deleted && !this.tenancy.findCampaign(deleted)) {
-      await deleteCampaignPhotos(deleted);
+    // Las fotos, solo si ya no queda ningún respaldo guardado con esa campaña
+    // (una copia subida no es la última; hallazgo n.º 44)
+    const gone = photosGoneWith(meta, await (await this.store()).list());
+    if (gone && !this.tenancy.findCampaign(gone)) {
+      await deleteCampaignPhotos(gone);
     }
     return { id: meta.id, deleted: true };
   }
@@ -1074,12 +1077,15 @@ export class BackupsService
   private async pruneOnce(now: Date): Promise<void> {
     try {
       const store = await this.store();
-      for (const meta of backupsToPrune(await store.list(), now)) {
+      const all = await store.list();
+      const doomed = backupsToPrune(all, now);
+      const remaining = all.filter((b) => !doomed.includes(b));
+      for (const meta of doomed) {
         await store.remove(meta);
         this.logger.log(`Respaldo vencido, borrado: ${meta.id}`);
-        const deleted = meta.deletedCampaignId;
-        if (deleted && !this.tenancy.findCampaign(deleted))
-          await deleteCampaignPhotos(deleted);
+        const gone = photosGoneWith(meta, remaining);
+        if (gone && !this.tenancy.findCampaign(gone))
+          await deleteCampaignPhotos(gone);
       }
     } catch (err) {
       this.logger.warn(

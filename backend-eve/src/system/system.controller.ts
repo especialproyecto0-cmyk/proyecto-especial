@@ -17,6 +17,7 @@ export class SystemController {
   // DELETE /system/wipe-all   body: { specialCode: "189220" }
   @Delete('wipe-all')
   @Roles('admin')
+  @RequireSecurityCode()
   @BackupBefore('Borrar TODO')
   wipeAll(@Body('specialCode') specialCode: string) {
     return this.systemService.wipeAll(specialCode);
@@ -32,6 +33,7 @@ export class SystemController {
   // DELETE /system/wipe-coordinator/:cedula   body: { specialCode: "189220" }
   @Delete('wipe-coordinator/:cedula')
   @Roles('admin')
+  @RequireSecurityCode()
   @BackupBefore('Borrar un coordinador con su estructura')
   wipeCoordinator(@Param('cedula') cedula: string, @Body('specialCode') specialCode: string) {
     return this.systemService.wipeCoordinator(cedula, specialCode);
@@ -47,6 +49,7 @@ export class SystemController {
   // DELETE /system/wipe-leader/:cedula   body: { specialCode: "189220" }
   @Delete('wipe-leader/:cedula')
   @Roles('admin')
+  @RequireSecurityCode()
   @BackupBefore('Borrar un líder con sus afiliados')
   wipeLeader(@Param('cedula') cedula: string, @Body('specialCode') specialCode: string) {
     return this.systemService.wipeLeader(cedula, specialCode);
@@ -62,6 +65,7 @@ export class SystemController {
   // DELETE /system/wipe-affiliates-by-cedulas   body: { cedulas: [...], specialCode: "189220" }
   @Delete('wipe-affiliates-by-cedulas')
   @Roles('admin')
+  @RequireSecurityCode()
   @BackupBefore('Borrar afiliados por lista de cédulas')
   // body: { cedulas, specialCode, reason?, note? } — el motivo (opcional) queda en el rastro de eliminados
   async wipeAffiliatesByCedulas(@Body() body: { cedulas: string[]; specialCode: string; reason?: unknown; note?: unknown }, @Req() req?: any) {
@@ -81,6 +85,7 @@ export class SystemController {
   // DELETE /system/wipe-leaders-by-cedulas   body: { cedulas: [...], specialCode: "189220" }
   @Delete('wipe-leaders-by-cedulas')
   @Roles('admin')
+  @RequireSecurityCode()
   @BackupBefore('Borrar líderes por lista de cédulas')
   wipeLeadersByCedulas(@Body() body: { cedulas: string[]; specialCode: string }) {
     return this.systemService.wipeLeadersByCedulas(body.cedulas ?? [], body.specialCode);

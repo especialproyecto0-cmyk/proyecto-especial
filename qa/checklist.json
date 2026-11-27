@@ -146,6 +146,24 @@
     "what": "Con la dirección neutra puesta, pide el archivo para instalar la app sin decir desde dónde; después instala la app discreta con su nombre en el celular.",
     "expect": "Sin decir desde qué dirección de la app se pide, no sale (ni cuenta la dirección neutra); la app discreta se instala igual que antes (hallazgo n.º 39).",
     "tag": "cel"
+   },
+   {
+    "id": "res-codigo-espacios",
+    "what": "Borra un líder (o cualquier borrado grande) escribiendo el código de seguridad con un espacio antes o después, como al pegarlo.",
+    "expect": "Se borra y en Super Admin › Respaldos queda el respaldo de antes de borrar (hallazgo n.º 40).",
+    "tag": "datos"
+   },
+   {
+    "id": "res-sin-codigo",
+    "what": "Intenta un borrado grande (Borrar TODO, un coordinador, por lista de cédulas, llamadas en bloque) sin el código o con uno malo.",
+    "expect": "No se borra nada, dice cuántos intentos quedan y no se guarda ningún respaldo; los respaldos de una campaña no empujan fuera los de otra (hallazgo n.º 41).",
+    "tag": "datos"
+   },
+   {
+    "id": "res-copia-subida",
+    "what": "Como Super Admin, elimina una campaña con fotos, baja su respaldo, súbelo para revisarlo y borra esa copia subida.",
+    "expect": "Las fotos siguen mientras esté el respaldo guardado (se puede traer de vuelta); se van solo cuando ya no queda ningún respaldo con ella (hallazgo n.º 44).",
+    "tag": "datos"
    }
   ]
  },

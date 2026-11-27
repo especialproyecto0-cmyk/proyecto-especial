@@ -16,6 +16,7 @@ import {
   Optional,
   Logger,
 } from '@nestjs/common';
+import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
 import type { Response } from 'express';
 import { parseCallsHistoryQuery } from './calls-history.js';
 import { sendXlsx } from '../shared/xlsx-stream.js';
@@ -195,6 +196,7 @@ export class CallsController {
   // Con el filtro, expected es cuántas veía: si ya no son esas, no se borra nada.
   @Post('bulk-delete')
   @Roles('admin')
+  @RequireSecurityCode()
   @BackupBefore('Borrar llamadas en bloque')
   removeMany(@Body() body: { ids?: number[]; filter?: Record<string, unknown>; expected?: number; specialCode: string }) {
     const code = String(body?.specialCode ?? '');

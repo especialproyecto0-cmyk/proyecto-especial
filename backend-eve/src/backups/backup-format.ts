@@ -208,14 +208,50 @@ export function backupsToPrune(
   // El de antes de eliminar una campaña no cuenta para el tope de 60: aunque
   // haya muchos «antes de…», se guarda sus 30 días (es la única forma de
   // traerla de vuelta, y al vencer se llevan sus fotos).
+  // El tope de 60 es por dueño: los «antes de…» de una campaña cuentan solo
+  // contra los de esa campaña, así una campaña no puede empujar fuera los de
+  // otra (hallazgo n.º 41); los del Super Admin, entre ellos.
+  const seen = new Map<string, number>();
+  const overCap = new Set(
+    other.filter((b) => {
+      const owner = capOwner(b);
+      const position = seen.get(owner) ?? 0;
+      seen.set(owner, position + 1);
+      return position >= KEEP_OTHER_MAX && !b.deletedCampaignId;
+    }),
+  );
   return [
     ...auto.slice(KEEP_AUTO).filter((b) => b !== lastWithData),
     ...other.filter(
-      (b, i) =>
-        (i >= KEEP_OTHER_MAX && !b.deletedCampaignId) ||
-        new Date(b.createdAt).getTime() < limit,
+      (b) => overCap.has(b) || new Date(b.createdAt).getTime() < limit,
     ),
   ];
+}
+
+// De quién es un respaldo para el tope: el «antes de…» de una sola campaña es
+// de esa campaña; los demás (a mano, de todas), del Super Admin.
+export function capOwner(b: BackupMeta): string {
+  return b.kind === 'before' && b.campaigns.length === 1
+    ? `campaña ${b.campaigns[0].id}`
+    : 'plataforma';
+}
+
+// Al quitar un respaldo (vencido o a mano): si era la última forma de traer de
+// vuelta una campaña eliminada, sus fotos se van con él (devuelve cuál). Una
+// copia subida no cuenta (el guardado sigue), ni uno mientras quede otro
+// respaldo con esa campaña adentro (hallazgo n.º 44).
+export function photosGoneWith(
+  removed: BackupMeta,
+  remaining: BackupMeta[],
+): number | null {
+  const id = removed.deletedCampaignId;
+  if (!id || isUploadedBackupId(removed.id)) return null;
+  const stillThere = remaining.some(
+    (b) =>
+      b.id !== removed.id &&
+      (b.deletedCampaignId === id || b.campaigns.some((c) => c.id === id)),
+  );
+  return stillThere ? null : id;
 }
 
 // Hasta cuándo queda cada uno (para mostrarlo en la lista), con las mismas

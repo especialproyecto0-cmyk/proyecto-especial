@@ -1835,6 +1835,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         `[dat-soporte-eliminado]`, `[dat-soporte-restaurado]`, `[dat-foto-ajena]`, `[dat-manifiesto]`): las 6 fallaban
         antes, cada una en su hallazgo, y pasan después. Servidor 1.290 y pantallas 875 pruebas; compilan; lint sin
         avisos nuevos. QA completa: la que mira 5.615 bien y la que escribe 178 bien, 0 fallaron.
+      - **Tanda 3 hecha, en la rama (27 nov 2026)**, con «dale, sigue con la tanda 3» (n.º 40, 41 y 44, código y
+        respaldos): el respaldo de antes de borrar ya no se salta si el código viene escrito distinto (con espacios);
+        los borrados de Configuración (Borrar TODO, un coordinador, un líder, por lista de cédulas) y de Llamadas en
+        bloque revisan el código con el guardia antes del respaldo, así sin el código no se guarda un respaldo para nada;
+        el tope de 60 respaldos «antes de…» es por campaña (`capOwner`); las fotos de una campaña eliminada se van solo
+        cuando ya no queda ningún respaldo guardado con ella (`photosGoneWith`; una copia subida no cuenta). QA nueva
+        `qa/escribe/e2e/75-respaldos.spec.mjs` (`[res-codigo-espacios]`, `[res-sin-codigo]`, `[res-copia-subida]`): las
+        3 fallaban antes, cada una en su hallazgo, y pasan después, con los borrados de Configuración y Llamadas de
+        siempre. Servidor 1.290 pruebas (más las del tope por campaña y las fotos), compila.
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
         fase 4). Busca sobre todo lo que no se ve área por área: caminos que juntan dos partes (soporte + descargas,
@@ -3513,6 +3522,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   pasar a directo pide el código. Medido con la base grande (40 mil eliminados sembrados y borrados): listas 60–200 ms,
   Excel 0,6 s, pantalla 0,9 s en computador y 1,5 s en celular 4×. QA completa: 5.606 + 165 bien
   (la única falla era de la prueba, arreglada). ADR 0020.
+- **27 nov 2026** — Tanda 3 de los arreglos de la fase 4 (punto 53; hallazgos n.º 40, 41 y 44, código y respaldos), en
+  la rama, con «dale, sigue con la tanda 3»: el respaldo de antes de borrar va siempre, sin el código no se guarda
+  ninguno, el tope de respaldos es por campaña y borrar una copia subida no se lleva las fotos de una campaña
+  eliminada. Cada arreglo con su prueba en la copia (fallaba antes, pasa después).
 - **27 nov 2026** — Tanda 2 de los arreglos de la fase 4 (punto 53; hallazgos n.º 34 a 39, datos de más), en la rama,
   con «dale, sigue con la tanda 2»: el mapa de los pedagogos ya no trae la cuenta; «Ver los N» solo de la gente que se
   verifica; «Soporte de EVE» en el rastro de eliminados y en «Restaurado por»; el líder no puede saber si un afiliado

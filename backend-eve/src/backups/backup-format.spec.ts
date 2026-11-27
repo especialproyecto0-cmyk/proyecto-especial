@@ -15,6 +15,7 @@ import {
   isUploadedBackupId,
   nightlyDue,
   orderByDependencies,
+  photosGoneWith,
 } from './backup-format.js';
 
 const header = (over: Partial<BackupHeader> = {}): BackupHeader => ({
@@ -252,6 +253,41 @@ describe('cuáles respaldos se borran', () => {
     expect(backupsToPrune([...many, extra], now).map((b) => b.id)).toEqual([
       'b61',
     ]);
+  });
+
+  // Hallazgo n.º 41: el tope de 60 es por campaña
+  it('una campaña con muchos «antes de…» no empuja fuera los de otra', () => {
+    const of = (id: string, campaign: number, minute: number): BackupMeta => ({
+      ...meta(id, 'before', new Date(Date.UTC(2026, 9, 30, 0, minute)).toISOString()),
+      scope: 'campaigns',
+      campaigns: [{ id: campaign, name: `C${campaign}`, affiliates: 1 }],
+    });
+    const otra = of('otra', 2, 0); // el más viejo de todos
+    const spam = Array.from({ length: 61 }, (_, i) => of(`s${i}`, 1, 100 - i));
+    expect(backupsToPrune([otra, ...spam], now).map((b) => b.id)).toEqual(['s60']);
+  });
+});
+
+describe('las fotos de una campaña eliminada (hallazgo n.º 44)', () => {
+  const deletion: BackupMeta = {
+    ...meta('2026-10-01_08-00-00_antes-de-cambio_campana-x_ab12', 'before', '2026-10-01T08:00:00Z'),
+    scope: 'campaigns',
+    campaigns: [{ id: 7, name: 'X', affiliates: 3 }],
+    deletedCampaignId: 7,
+  };
+  it('se van con el último respaldo que podía traerla', () => {
+    expect(photosGoneWith(deletion, [])).toBe(7);
+    expect(photosGoneWith(deletion, [deletion])).toBe(7);
+  });
+  it('no con una copia subida, ni mientras quede otro respaldo con esa campaña adentro', () => {
+    const uploaded = { ...deletion, id: '2026-10-02_09-00-00_subido_campana-x_cd34' };
+    expect(isUploadedBackupId(uploaded.id)).toBe(true);
+    expect(photosGoneWith(uploaded, [deletion])).toBeNull();
+    expect(photosGoneWith(uploaded, [])).toBeNull();
+    const nightly: BackupMeta = { ...meta('noche', 'auto', '2026-10-01T07:00:00Z'), campaigns: [{ id: 7, name: 'X', affiliates: 3 }] };
+    expect(photosGoneWith(deletion, [nightly])).toBeNull();
+    const { deletedCampaignId: _d, ...plain } = deletion;
+    expect(photosGoneWith(plain, [])).toBeNull();
   });
 });
 

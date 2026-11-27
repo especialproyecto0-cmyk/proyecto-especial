@@ -35,11 +35,12 @@ export class RemovedAccountsController {
     return this.removed.preview('credentials', id);
   }
 
-  // POST /users/removed/:id/recover   body: { accessUntil? } — mismo usuario y contraseña nueva
+  // POST /users/removed/:id/recover   body: { accessUntil?, specialCode? } — mismo usuario y contraseña nueva
+  // (el Visor, con el código de seguridad)
   @Post(':id/recover')
   @Roles('admin')
   @Sensitive(RECOVER_ACCOUNT)
-  recover(@Param('id', ParseIntPipe) id: number, @Body() body: { accessUntil?: unknown }) {
+  recover(@Param('id', ParseIntPipe) id: number, @Body() body: { accessUntil?: unknown; specialCode?: unknown }) {
     return this.removed.recover('credentials', id, body ?? {});
   }
 }

@@ -167,6 +167,22 @@ describe('Eliminados · qué impide recuperar', () => {
     );
   });
 
+  it('recuperar un Visor pide el código de seguridad (con su contraseña nueva se leen sus notas)', async () => {
+    const visor = row({ role: 'viewer', personCedula: 'VIS-1', assignments: null, username: 'vera.visor' });
+    const pre = await inCampaign(() => make(visor).preview('credentials', 9));
+    expect(pre.needsCode).toBe(true);
+    // Sin el servicio del código no se recupera nunca
+    await expect(inCampaign(() => make(visor).recover('credentials', 9, {}))).rejects.toThrow('Falta el código de seguridad');
+    const codes = { assert: vi.fn().mockRejectedValue(new Error('Código de seguridad incorrecto')) };
+    const service = make(visor);
+    (service as unknown as { securityCodes: unknown }).securityCodes = codes;
+    await expect(inCampaign(() => service.recover('credentials', 9, { specialCode: 'malo' }))).rejects.toThrow('Código de seguridad incorrecto');
+    expect(codes.assert).toHaveBeenCalledWith('malo');
+    // Las demás no lo piden
+    const other = await inCampaign(() => make(row({ role: 'pedagogo', assignments: null })).preview('credentials', 9));
+    expect(other.needsCode).toBe(false);
+  });
+
   it('una que ya no está en Eliminados avisa claro', async () => {
     await expect(inCampaign(() => make(null as never).preview('credentials', 9))).rejects.toThrow('ya no está en Eliminados');
     await expect(inCampaign(() => make(null as never).preview('credentials', 'x'))).rejects.toThrow('ya no está en Eliminados');

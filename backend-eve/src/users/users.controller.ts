@@ -144,7 +144,7 @@ export class UsersController {
     return this.usersService.deleteAllAccess();
   }
 
-  // POST /users/bulk-reset-password   body: { cedulas: [] } — contraseña nueva a varios (nunca a un Admin)
+  // POST /users/bulk-reset-password   body: { cedulas: [] } — contraseña nueva a varios (nunca a un Admin ni a un Visor: van de a una, con el código)
   // Suspender / reactivar (uno o varios): body { cedulas }
   @Post('suspend')
   @Roles('admin')

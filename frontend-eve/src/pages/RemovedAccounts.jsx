@@ -196,6 +196,9 @@ export function RecoverFlow({ base, account, onClose, onRecovered }) {
   const [plazo, setPlazo] = useState('')
   const [customDate, setCustomDate] = useState(() => bogotaDateInput())
   const [customTime, setCustomTime] = useState('18:00')
+  // El Visor vuelve con el código de seguridad: con su contraseña nueva se leen sus notas, que son privadas
+  const [code, setCode] = useState('')
+  const needsCode = !!preview?.needsCode
   const until = plazo ? deadlineFor(plazo, new Date(), { date: customDate, time: customTime }) : null
   const plazoProblem = plazo ? deadlineProblem(until) : ''
 
@@ -211,11 +214,12 @@ export function RecoverFlow({ base, account, onClose, onRecovered }) {
   }, [base, account.id])
 
   async function recover() {
-    if (saving || plazoProblem) return
+    if (saving || plazoProblem || (needsCode && !code.trim())) return
     setSaving(true)
     setError('')
     try {
-      const res = await api.post(`/${base}/removed/${account.id}/recover`, until ? { accessUntil: until.toISOString() } : {})
+      const body = { ...(until ? { accessUntil: until.toISOString() } : {}), ...(needsCode ? { specialCode: code.trim() } : {}) }
+      const res = await api.post(`/${base}/removed/${account.id}/recover`, body)
       setDone(res.data)
       onRecovered?.(res.data)
     } catch (err) {
@@ -326,6 +330,24 @@ export function RecoverFlow({ base, account, onClose, onRecovered }) {
               {plazoProblem || `Podrá entrar ${untilPhrase(until)}`}
             </p>
           )}
+          {needsCode && (
+            <label className="block mt-3 text-[13px] text-ink-2">
+              Código de seguridad de la campaña
+              <input
+                type="password"
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value)
+                  setError('')
+                }}
+                autoComplete="off"
+                disabled={saving}
+                aria-invalid={!!error}
+                className={`${control} mt-1 w-full tracking-widest`}
+              />
+              <span className="block mt-1">Lo pide porque con su contraseña nueva se leen sus notas, que son privadas.</span>
+            </label>
+          )}
         </div>
       )}
       {error && (
@@ -338,7 +360,12 @@ export function RecoverFlow({ base, account, onClose, onRecovered }) {
           {preview?.blocked ? 'Cerrar' : 'Cancelar'}
         </button>
         {preview && !preview.blocked && (
-          <button type="button" className={`${primary} sm:flex-[2]`} onClick={recover} disabled={saving || !!plazoProblem}>
+          <button
+            type="button"
+            className={`${primary} sm:flex-[2]`}
+            onClick={recover}
+            disabled={saving || !!plazoProblem || (needsCode && !code.trim())}
+          >
             {saving ? 'Recuperando…' : 'Recuperar y darle contraseña'}
           </button>
         )}

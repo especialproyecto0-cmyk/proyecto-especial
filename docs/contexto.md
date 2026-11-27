@@ -3546,6 +3546,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   pasar a directo pide el código. Medido con la base grande (40 mil eliminados sembrados y borrados): listas 60–200 ms,
   Excel 0,6 s, pantalla 0,9 s en computador y 1,5 s en celular 4×. QA completa: 5.606 + 165 bien
   (la única falla era de la prueba, arreglada). ADR 0020.
+- **27 nov 2026** — **Subido a main** con «Sube a main» (main no había avanzado): el punto 76 (el vigía), el punto 77
+  (los eliminados al integrar, Validación › Afiliados eliminados y el modo planilla por defecto), «Afiliados
+  eliminados» en el menú, la placa de la dirección con el ejemplo «10» y las cinco tandas de arreglos de la fase 4 de
+  seguridad (los 20 hallazgos de la pasada 1, n.º 28 a 47). QA completa sobre este mismo código: la que mira 5.622 bien
+  y la que escribe 187 bien, 0 fallaron. Chequeo de escala con la base grande: 90 revisadas, 0 fallas y 7 avisos, los
+  de siempre (Consolidado y Cumpleaños en computador y celular, «No encontrados» y Gráficas en el celular, y
+  Configuración por sus elementos); la pantalla nueva, Afiliados eliminados, 1,0 s en computador y 1,5 s en celular.
 - **27 nov 2026** — Tanda 5 de los arreglos de la fase 4 (punto 53; hallazgos n.º 45, 46 y 47, avisos al celular), en
   la rama, con «dale, sigue con la tanda 5»: el filtro de destinos de los avisos ya no se salta; en un navegador
   compartido los avisos son de quien los activó último; «Cerrar las otras» corta también los equipos con la sesión

@@ -105,12 +105,18 @@ export class LoginSessions {
     return id;
   }
 
-  // En cada petición con sid: que siga abierta. De paso, anota que se usó.
-  async assertOpen(id: unknown, role: string, now = new Date()): Promise<void> {
+  // En cada petición con sid: que siga abierta, que sea de esa misma cuenta y campaña (un pase no sirve con la sesión
+  // de otro; hallazgo n.º 33) y que no haya vencido (el de soporte la del Super Admin; hallazgo n.º 32). De paso,
+  // anota que se usó.
+  async assertOpen(id: unknown, role: string, owner: SessionOwner, now = new Date()): Promise<void> {
     if (!isSessionId(id)) throw new UnauthorizedException(SESSION_ENDED);
-    const [row] = await this.main.query(`SELECT "closedAt", "closedHow", "lastSeenAt" FROM public.login_sessions WHERE id = $1`, [id]);
-    if (!row) throw new UnauthorizedException(SESSION_ENDED);
+    const [row] = await this.main.query(
+      `SELECT username, "campaignId", "closedAt", "closedHow", "lastSeenAt", "expiresAt" FROM public.login_sessions WHERE id = $1`,
+      [id],
+    );
+    if (!row || !sameOwner(row, owner)) throw new UnauthorizedException(SESSION_ENDED);
     if (row.closedAt) throw new UnauthorizedException(row.closedHow === 'other' ? sessionClosedMessage(role) : SESSION_ENDED);
+    if (new Date(row.expiresAt).getTime() <= now.getTime()) throw new UnauthorizedException(SESSION_ENDED);
     if (now.getTime() - new Date(row.lastSeenAt).getTime() >= TOUCH_EVERY_MS) {
       this.main
         .query(`UPDATE public.login_sessions SET "lastSeenAt" = $2 WHERE id = $1`, [id, now])
@@ -173,6 +179,12 @@ export class LoginSessions {
       [id, sv, now, addHours(now, SESSION_HOURS)],
     );
   }
+}
+
+// La sesión es de esa cuenta: el mismo usuario y la misma campaña (null: el Super Admin)
+export function sameOwner(row: { username: unknown; campaignId: unknown }, owner: SessionOwner): boolean {
+  const campaign = (value: unknown) => (value === null || value === undefined ? null : Number(value));
+  return row.username === owner.username && campaign(row.campaignId) === campaign(owner.campaignId);
 }
 
 // UPDATE con query(): [filas, cuántas cambió]

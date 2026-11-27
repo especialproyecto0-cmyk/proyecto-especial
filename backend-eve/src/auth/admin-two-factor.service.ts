@@ -207,7 +207,7 @@ export class AdminTwoFactorService {
 
   // El código de la app o uno de respaldo. Cuenta como intento, aparte de la contraseña.
   private check(t: AdminTicket, row: Row, input: unknown, from?: Connection): Promise<{ usedRecovery: boolean }> {
-    return this.attempts.guard(
+    return this.attempts.guardCode(
       `2fa:${t.username}`,
       async () => {
         const code = cleanCode(input);
@@ -227,7 +227,7 @@ export class AdminTwoFactorService {
   }
 
   private checkPending(t: AdminTicket, row: Row | null, input: unknown, from?: Connection): Promise<number> {
-    return this.attempts.guard(
+    return this.attempts.guardCode(
       `2fa:${t.username}`,
       async () => {
         const secret = unseal(row?.totpPendingSecret);

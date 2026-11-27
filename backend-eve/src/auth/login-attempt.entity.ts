@@ -6,10 +6,11 @@ import { Column, Entity, PrimaryColumn } from 'typeorm';
 // sola (si no, cada servidor daría sus propios 5 intentos).
 @Entity({ name: 'login_attempts', schema: 'public' })
 export class LoginAttempt {
-  // El usuario tal como lo escribieron, en minúsculas (ver loginKey). También
-  // los que no existen: así la pantalla responde igual y no deja averiguar
-  // qué usuarios son de verdad. Las de "ip:…" son conexiones de internet (la
-  // marca, nunca la IP: ver clientConnection).
+  // "u:" y el usuario tal como lo escribieron, en minúsculas (ver loginKey).
+  // También los que no existen: así la pantalla responde igual y no deja
+  // averiguar qué usuarios son de verdad. Las de "ip:…" son conexiones de
+  // internet (la marca, nunca la IP: ver clientConnection) y las de
+  // "codigo-seguridad:…", el código de seguridad de cada cuenta.
   @PrimaryColumn({ type: 'varchar', length: 120 })
   key: string;
 

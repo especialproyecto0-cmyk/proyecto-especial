@@ -624,6 +624,14 @@ reales. Se van tachando a medida que se hacen.
         `SUPERADMIN_2FA_KEY`, `SUPERADMIN_2FA_RESET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`,
         `MOVEMENTS_AUTO`, `WALK_NIGHTLY`, `LEGACY_PHOTO_CLEANUP`, `NOMINATIM_CONTACT`, `GOOGLE_ROUTES_PER_MINUTE`.
 
+## Cuentas y entrada (tanda 1 de la fase 4 de seguridad, hallazgos n.º 28 a 33, noviembre 2026)
+
+- [ ] Al subirlo nadie tiene que volver a entrar: los pases de hoy ya llevan el número de su cuenta y su sesión.
+- [ ] Las pausas por intentos fallidos que estén corriendo en ese momento se reinician (los contadores tienen llaves
+      nuevas): quien estaba en espera puede volver a intentar enseguida.
+- [ ] Si alguna campaña tiene más de un Admin, desde la campaña ya no se pueden eliminar entre ellos: si uno ya no
+      debe entrar, el Super Admin le cambia la contraseña (Super Admin › Campañas).
+
 ## Eliminados al integrar y modo planilla (punto 77, noviembre 2026)
 
 - [ ] Al subirlo, la base le pone a `affiliate_removals` (de cada campaña) la columna `returnedHow`, sola al arrancar.

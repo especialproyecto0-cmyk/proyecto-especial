@@ -15,6 +15,9 @@ import type { TenancyService } from '../tenancy/tenancy.service.js';
 
 const SID = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
 const OTHER = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+// De quién es la sesión (y hasta cuándo dura)
+const ANA = { username: 'ana.admin', campaignId: 1 };
+const LATER = new Date('2999-01-01T00:00:00Z');
 
 // La base, de mentiras: responde la fila de la sesión y anota cada consulta
 function sessions(row: Record<string, unknown> | undefined) {
@@ -99,26 +102,52 @@ describe('Sesiones abiertas: el equipo que se cerró', () => {
   });
 
   it('cerrada desde otro equipo: afuera, con ese aviso', async () => {
-    const { service } = sessions({ closedAt: new Date(), closedHow: 'other', lastSeenAt: new Date() });
-    await expect(service.assertOpen(SID, 'admin')).rejects.toThrow(sessionClosedMessage('admin'));
+    const { service } = sessions({ ...ANA, closedAt: new Date(), closedHow: 'other', lastSeenAt: new Date(), expiresAt: LATER });
+    await expect(service.assertOpen(SID, 'admin', ANA)).rejects.toThrow(sessionClosedMessage('admin'));
   });
 
   it('salió con «Cerrar sesión», o ya no está: el aviso de siempre', async () => {
-    await expect(sessions({ closedAt: new Date(), closedHow: 'logout', lastSeenAt: new Date() }).service.assertOpen(SID, 'admin')).rejects.toThrow(
+    await expect(
+      sessions({ ...ANA, closedAt: new Date(), closedHow: 'logout', lastSeenAt: new Date(), expiresAt: LATER }).service.assertOpen(SID, 'admin', ANA),
+    ).rejects.toThrow(SESSION_ENDED);
+    await expect(sessions(undefined).service.assertOpen(SID, 'viewer', ANA)).rejects.toThrow(SESSION_ENDED);
+    await expect(sessions(undefined).service.assertOpen('no-es-un-id', 'viewer', ANA)).rejects.toThrow(SESSION_ENDED);
+  });
+
+  it('de otra cuenta o de otra campaña: no sirve (hallazgo n.º 33)', async () => {
+    const open = { closedAt: null, closedHow: null, lastSeenAt: new Date(), expiresAt: LATER };
+    await expect(sessions({ ...open, ...ANA }).service.assertOpen(SID, 'admin', { username: 'otra.admin', campaignId: 1 })).rejects.toThrow(
       SESSION_ENDED,
     );
-    await expect(sessions(undefined).service.assertOpen(SID, 'viewer')).rejects.toThrow(SESSION_ENDED);
-    await expect(sessions(undefined).service.assertOpen('no-es-un-id', 'viewer')).rejects.toThrow(SESSION_ENDED);
+    await expect(sessions({ ...open, ...ANA }).service.assertOpen(SID, 'admin', { username: 'ana.admin', campaignId: 2 })).rejects.toThrow(
+      SESSION_ENDED,
+    );
+    // La del Super Admin (sin campaña) no sirve para una cuenta de campaña, ni al revés
+    await expect(sessions({ ...open, username: 'ana.admin', campaignId: null }).service.assertOpen(SID, 'admin', ANA)).rejects.toThrow(SESSION_ENDED);
+    await expect(
+      sessions({ ...open, ...ANA }).service.assertOpen(SID, 'superadmin', { username: 'ana.admin', campaignId: null }),
+    ).rejects.toThrow(SESSION_ENDED);
+    // La misma cuenta y campaña (la base devuelve el número de la campaña): sí
+    await expect(sessions({ ...open, username: 'ana.admin', campaignId: '1' }).service.assertOpen(SID, 'admin', ANA)).resolves.toBeUndefined();
+  });
+
+  it('vencida (pasaron sus 8 horas), aunque no se haya cerrado: no sirve (hallazgo n.º 32)', async () => {
+    const now = new Date('2026-11-02T15:00:00Z');
+    const row = { ...ANA, closedAt: null, closedHow: null, lastSeenAt: now };
+    await expect(sessions({ ...row, expiresAt: now }).service.assertOpen(SID, 'admin', ANA, now)).rejects.toThrow(SESSION_ENDED);
+    await expect(
+      sessions({ ...row, expiresAt: new Date(now.getTime() + 1000) }).service.assertOpen(SID, 'admin', ANA, now),
+    ).resolves.toBeUndefined();
   });
 
   it('abierta: sigue, y anota el uso como mucho una vez por minuto', async () => {
     const now = new Date('2026-11-02T15:00:00Z');
-    const fresh = sessions({ closedAt: null, closedHow: null, lastSeenAt: new Date(now.getTime() - 30_000) });
-    await fresh.service.assertOpen(SID, 'admin', now);
+    const fresh = sessions({ ...ANA, closedAt: null, closedHow: null, lastSeenAt: new Date(now.getTime() - 30_000), expiresAt: LATER });
+    await fresh.service.assertOpen(SID, 'admin', ANA, now);
     expect(fresh.query).toHaveBeenCalledTimes(1);
 
-    const stale = sessions({ closedAt: null, closedHow: null, lastSeenAt: new Date(now.getTime() - 61_000) });
-    await stale.service.assertOpen(SID, 'admin', now);
+    const stale = sessions({ ...ANA, closedAt: null, closedHow: null, lastSeenAt: new Date(now.getTime() - 61_000), expiresAt: LATER });
+    await stale.service.assertOpen(SID, 'admin', ANA, now);
     expect(stale.query).toHaveBeenCalledTimes(2);
     expect(stale.query.mock.calls[1][0]).toMatch(/^UPDATE public.login_sessions SET "lastSeenAt"/);
   });
@@ -156,9 +185,9 @@ describe('Sesiones abiertas: cerrar', () => {
 });
 
 describe('Sesiones abiertas: en cada petición', () => {
-  function strategy(assertOpen: (id: unknown, role: string) => Promise<void>) {
+  function strategy(assertOpen: (id: unknown, role: string, owner: unknown) => Promise<void>) {
     const usersService = {
-      sessionState: vi.fn().mockResolvedValue({ suspendedAt: null, sessionVersion: 2 }),
+      sessionState: vi.fn().mockResolvedValue({ id: 1, suspendedAt: null, sessionVersion: 2 }),
     } as unknown as UsersService;
     const tenancy = {
       currentCampaignId: () => 1,
@@ -174,7 +203,7 @@ describe('Sesiones abiertas: en cada petición', () => {
   it('el pase con sid: si la cerraron desde otro equipo, afuera', async () => {
     const closed = vi.fn().mockRejectedValue(new Error(sessionClosedMessage('admin')));
     await expect(strategy(closed).validate({ ...admin, sid: SID })).rejects.toThrow(sessionClosedMessage('admin'));
-    expect(closed).toHaveBeenCalledWith(SID, 'admin');
+    expect(closed).toHaveBeenCalledWith(SID, 'admin', { username: 'ana.admin', campaignId: 1 });
   });
 
   it('abierta: entra y sabe cuál es su sesión', async () => {
@@ -189,7 +218,7 @@ describe('Sesiones abiertas: en cada petición', () => {
     await expect(strategy(open).validate(admin)).rejects.toThrow(SESSION_ENDED_MESSAGE);
     await expect(strategy(open).validate({ ...admin, imp: 'jorge.super', isv: 4 })).rejects.toThrow(SUPERADMIN_SESSION_CLOSED);
     await expect(strategy(open).validate({ ...admin, imp: 'jorge.super', isv: 4, isid: SID })).resolves.toMatchObject({ sessionId: null });
-    expect(open).toHaveBeenCalledWith(SID, 'superadmin');
+    expect(open).toHaveBeenCalledWith(SID, 'superadmin', { username: 'jorge.super', campaignId: null });
     const closed = vi.fn().mockRejectedValue(new Error(sessionClosedMessage('superadmin')));
     await expect(strategy(closed).validate({ ...admin, imp: 'jorge.super', isv: 4, isid: SID })).rejects.toThrow(/cambia tu contraseña en Railway/);
     // Los roles de campo no tienen sesión en la lista: sus pases siguen sin sid

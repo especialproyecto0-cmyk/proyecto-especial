@@ -50,7 +50,7 @@ export class SecurityCodeService {
     const expected = this.tenancy?.currentSecurityCode() ?? LEGACY_SECURITY_CODE;
     const { key, campaignId, username } = this.who();
     try {
-      await this.attempts.guard(
+      await this.attempts.guardCode(
         key,
         async () => {
           const text = typeof given === 'string' || typeof given === 'number' ? String(given).trim() : '';

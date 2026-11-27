@@ -19,13 +19,16 @@ function strategy(
     sessionVersion: number;
     accessUntil?: Date | null;
   } | null,
-  platform: { username: string; sessionVersion: number } | null = {
+  platform: { id?: number; username: string; sessionVersion: number } | null = {
+    id: 1,
     username: 'jorge.super',
     sessionVersion: 4,
   },
+  accountId = 7,
 ) {
+  // La cuenta de la base: con su número (el del pase es sub)
   const usersService = {
-    sessionState: vi.fn().mockResolvedValue(account),
+    sessionState: vi.fn().mockResolvedValue(account && { id: accountId, ...account }),
   } as unknown as UsersService;
   const tenancy = {
     currentCampaignId: () => 1,
@@ -167,5 +170,25 @@ describe('JwtStrategy.validate', () => {
     ).resolves.toMatchObject({
       accessUntil: future,
     });
+  });
+});
+
+// Hallazgo n.º 30: el pase se reconoce por la cuenta (su número), no solo por el usuario
+describe('JwtStrategy.validate: la misma cuenta', () => {
+  it('si la cuenta se eliminó y hay otra con el mismo usuario, el pase de la vieja no sirve', async () => {
+    const otherAccount = strategy({ suspendedAt: null, sessionVersion: 0 }, undefined, 8);
+    await expect(otherAccount.validate({ ...payload, sv: 0 })).rejects.toThrow('Tu acceso fue revocado');
+    // La misma cuenta, sí (aunque el número venga como texto)
+    await expect(strategy({ suspendedAt: null, sessionVersion: 0 }).validate({ ...payload, sub: '7', sv: 0 })).resolves.toMatchObject({
+      username: 'bladimir',
+    });
+    // Un pase sin número de cuenta no sirve
+    const { sub: _sub, ...noSub } = payload;
+    await expect(strategy({ suspendedAt: null, sessionVersion: 0 }).validate({ ...noSub, sv: 0 })).rejects.toThrow('Tu acceso fue revocado');
+  });
+
+  it('el del Super Admin: también por su número', async () => {
+    const superadmin = { sub: 2, username: 'jorge.super', role: 'superadmin', mfa: true, sv: 4, sid: 'sesion' };
+    await expect(strategy(null).validate(superadmin)).rejects.toThrow('Tu acceso fue revocado');
   });
 });

@@ -196,7 +196,7 @@ export class NotebookAdminService {
     const expected = this.tenancy?.currentSecurityCode() ?? LEGACY_SECURITY_CODE;
     const key = `libreta-notas:${this.tenancy?.currentCampaignId() ?? 0}:${admin.userId}`;
     try {
-      await this.attempts.guard(
+      await this.attempts.guardCode(
         key,
         async () => {
           if (typeof code !== 'string' || code.trim() !== expected) throw new UnauthorizedException(WRONG_CODE);

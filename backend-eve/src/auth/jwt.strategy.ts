@@ -18,6 +18,11 @@ export const EXPIRED_MESSAGE = 'Tu plazo de acceso terminó.';
 export const SUPERADMIN_SESSION_CLOSED = 'Tu sesión se cerró. Vuelve a entrar con tu código de verificación.';
 export const SESSION_ENDED_MESSAGE = 'Tu sesión terminó. Vuelve a iniciar sesión.';
 
+// El pase es de esta cuenta (sub: su número)
+export function sameAccount(id: unknown, sub: unknown): boolean {
+    return id !== null && id !== undefined && sub !== null && sub !== undefined && Number(id) === Number(sub);
+}
+
 // Se le venció el plazo de acceso (Credenciales › Plazo)
 export function accessExpired(account: { accessUntil?: Date | null }, now = Date.now()): boolean {
     return !!account.accessUntil && new Date(account.accessUntil).getTime() <= now;
@@ -58,9 +63,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         // pases, no podría fabricar uno: le haría falta una sesión abierta de verdad (hallazgo n.º 26). Los pases sin
         // sesión eran de antes de las sesiones y vencieron hace mucho (duran 8 horas).
         if (payload.role === 'superadmin') {
-            await this.assertSuperadminSession(payload.username, payload.mfa ? payload.sv : undefined);
+            await this.assertSuperadminSession(payload.username, payload.mfa ? payload.sv : undefined, payload.sub);
             if (!payload.sid) throw new UnauthorizedException(SUPERADMIN_SESSION_CLOSED);
-            await this.sessions?.assertOpen(payload.sid, 'superadmin');
+            await this.sessions?.assertOpen(payload.sid, 'superadmin', { username: payload.username, campaignId: null });
             return {
                 userId: payload.sub,
                 username: payload.username,
@@ -77,7 +82,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         if (payload.imp) {
             await this.assertSuperadminSession(payload.imp, payload.isv);
             if (!payload.isid) throw new UnauthorizedException(SUPERADMIN_SESSION_CLOSED);
-            await this.sessions?.assertOpen(payload.isid, 'superadmin');
+            await this.sessions?.assertOpen(payload.isid, 'superadmin', { username: payload.imp, campaignId: null });
         }
 
         // Una campaña suspendida deja afuera a todos los suyos, al instante
@@ -90,7 +95,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
         const account = await this.usersService.sessionState(payload.username);
 
-        if (!account) {
+        // La misma cuenta del pase, no solo el mismo usuario: si se eliminó y después se creó otra con ese usuario,
+        // el pase de la vieja no sirve para la nueva (hallazgo n.º 30)
+        if (!account || !sameAccount(account.id, payload.sub)) {
             throw new UnauthorizedException('Tu acceso fue revocado');
         }
         // El Super Admin dando soporte (imp) entra igual, como con la campaña suspendida.
@@ -101,7 +108,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             if ((payload.sv ?? 0) !== account.sessionVersion) throw new UnauthorizedException(PASSWORD_CHANGED_MESSAGE);
             // La cerró desde otro equipo (ver LoginSessions). Las cuentas que ven todo, siempre con su sesión.
             if (tracksSessions(payload.role) && !payload.sid) throw new UnauthorizedException(SESSION_ENDED_MESSAGE);
-            if (payload.sid) await this.sessions?.assertOpen(payload.sid, payload.role);
+            if (payload.sid) await this.sessions?.assertOpen(payload.sid, payload.role, { username: payload.username, campaignId: campaignId! });
         }
 
         // El coordinador: qué le dejó ver el Admin (ver coordinatorRouteAllowed en RolesGuard)
@@ -133,11 +140,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         };
     }
 
-    private async assertSuperadminSession(username: string, sessionVersion: number | undefined) {
+    // account: el número de la cuenta que dice el pase (el de soporte no lo trae: lleva el del Admin)
+    private async assertSuperadminSession(username: string, sessionVersion: number | undefined, account?: unknown) {
         const admin = await this.dataSource
             .getRepository(PlatformAdmin)
             .findOne({ where: { username }, select: { id: true, sessionVersion: true } });
-        if (!admin) throw new UnauthorizedException('Tu acceso fue revocado');
+        if (!admin || (account !== undefined && !sameAccount(admin.id, account))) throw new UnauthorizedException('Tu acceso fue revocado');
         if (sessionVersion === undefined || sessionVersion !== admin.sessionVersion)
             throw new UnauthorizedException(SUPERADMIN_SESSION_CLOSED);
     }

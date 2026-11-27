@@ -123,7 +123,22 @@ describe('Límite de intentos al entrar', () => {
     expect(
       (await bodyOf(attempts.guard('otro', wrong)))?.['attemptsLeft'],
     ).toBe(4);
-    expect(loginKey('  Ana.Perez ')).toBe('ana.perez');
+    expect(loginKey('  Ana.Perez ')).toBe('u:ana.perez');
+    expect(loginKey('   ')).toBe('');
+  });
+
+  it('lo que se escribe al entrar nunca cae en el contador de un código (hallazgo n.º 31)', async () => {
+    const attempts = new InMemoryLoginAttempts();
+    // Alguien escribe como usuario la llave del código de seguridad o de la verificación en dos pasos de un Admin
+    for (const typed of ['codigo-seguridad:7:jorge.admin', '2fa:jorge.admin']) {
+      for (let i = 0; i < 6; i++) await bodyOf(attempts.guard(typed, wrong));
+      // El código de esa cuenta sigue con sus 5 intentos
+      expect((await bodyOf(attempts.guardCode(typed, wrong)))?.['attemptsLeft'], typed).toBe(4);
+    }
+    expect([...(await attempts.paused()).keys()].sort()).toEqual(['u:2fa:jorge.admin', 'u:codigo-seguridad:7:jorge.admin']);
+    // Un código nunca usa la llave de un usuario
+    expect(() => attempts.guardCode('u:ana', wrong)).toThrow();
+    expect(() => attempts.guardCode('', wrong)).toThrow();
   });
 
   it('una cuenta suspendida (403) es que la contraseña era la buena: no cuenta', async () => {
@@ -190,9 +205,9 @@ describe('Límite de intentos al entrar', () => {
     const attempts = new InMemoryLoginAttempts(t.now);
     for (let i = 0; i < 5; i++) await bodyOf(attempts.guard('lider23', wrong));
     expect(await attempts.paused()).toEqual(
-      new Map([['lider23', new Date(t.now() + 15 * 60_000)]]),
+      new Map([['u:lider23', new Date(t.now() + 15 * 60_000)]]),
     );
-    expect(await attempts.clear(['lider23', 'nadie'])).toBe(1);
+    expect(await attempts.clear([loginKey('lider23'), loginKey('nadie')])).toBe(1);
     expect(await attempts.paused()).toEqual(new Map());
     await expect(attempts.guard('lider23', right)).resolves.toBe('adentro');
   });

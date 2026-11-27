@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
-import { UnauthorizedException } from '@nestjs/common';
-import { UsersService } from './users.service.js';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { NOT_A_COORDINATOR, NOT_A_LEADER, ONLY_FIELD_ACCOUNTS, UsersService } from './users.service.js';
+import { Coordinator } from '../coordinators/coordinator.entity.js';
+import { Leader } from '../leaders/leader.entity.js';
 import { mockRepository } from '../../test/mock-repository.js';
 import { User } from './user.entity.js';
 import { Person } from '../people/person.entity.js';
@@ -59,6 +61,50 @@ describe('UsersService', () => {
       // Una sola fila (antes salía dos veces con el mismo usuario y contraseña), con sus dos roles
       expect(result).toHaveLength(1);
       expect(result[0]).toMatchObject({ personCedula: '44154202', success: true, roles: ['coordinator', 'leader'] });
+    });
+
+    // Hallazgo n.º 29: aquí solo la gente de campo, y solo quien lo es en la campaña
+    it('solo crea cuentas de Coordinador y de Líder, y solo para quien lo es', async () => {
+      const usersRepo = mockRepository<User>();
+      const peopleRepo = mockRepository<Person>();
+      const coordinators = mockRepository<Coordinator>();
+      const leaders = mockRepository<Leader>();
+      vi.mocked(peopleRepo.find).mockResolvedValue([
+        { cedula: '1', firstName: 'Ana', lastName: 'Coordinadora' },
+        { cedula: '2', firstName: 'Beto', lastName: 'Lider' },
+      ] as Person[]);
+      vi.mocked(usersRepo.find).mockResolvedValue([]);
+      vi.mocked(coordinators.find).mockResolvedValue([{ personCedula: '1' }] as Coordinator[]);
+      vi.mocked(leaders.find).mockResolvedValue([{ personCedula: '2' }] as Leader[]);
+      vi.mocked(usersRepo.create).mockImplementation((data) => data as User);
+      vi.mocked(usersRepo.save).mockResolvedValue(undefined as never);
+      const service = new UsersService(usersRepo, peopleRepo, undefined, undefined, undefined, undefined, coordinators, leaders);
+
+      const one = async (personCedula: string, role: string) =>
+        (await service.bulkGenerateCredentials([{ personCedula, role: role as User['role'] }]))[0];
+      for (const role of ['admin', 'supervisor', 'viewer', 'reviewer', 'pedagogo', 'llamador']) {
+        expect(await one('1', role), role).toMatchObject({ success: false, message: ONLY_FIELD_ACCOUNTS });
+      }
+      expect(await one('1', 'leader')).toMatchObject({ success: false, message: NOT_A_LEADER });
+      expect(await one('2', 'coordinator')).toMatchObject({ success: false, message: NOT_A_COORDINATOR });
+      expect(usersRepo.save).not.toHaveBeenCalled();
+      expect(await one('1', 'coordinator')).toMatchObject({ success: true, role: 'coordinator' });
+      expect(await one('2', 'leader')).toMatchObject({ success: true, role: 'leader' });
+    });
+  });
+
+  // Hallazgo n.º 28: las cuentas de Admin no se eliminan desde la campaña
+  describe('deleteByPersonCedula', () => {
+    it('una cuenta de Admin no se elimina; las demás sí', async () => {
+      const usersRepo = mockRepository<User>();
+      const remove = vi.fn().mockResolvedValue(undefined);
+      Object.assign(usersRepo, { remove });
+      const service = new UsersService(usersRepo, mockRepository<Person>());
+      vi.mocked(usersRepo.findOneBy).mockResolvedValueOnce({ id: 1, personCedula: 'ADM-1', role: 'admin' } as User);
+      await expect(service.deleteByPersonCedula('ADM-1')).rejects.toThrow(ForbiddenException);
+      expect(remove).not.toHaveBeenCalled();
+      vi.mocked(usersRepo.findOneBy).mockResolvedValueOnce({ id: 2, personCedula: '2', role: 'leader' } as User);
+      await expect(service.deleteByPersonCedula('2')).resolves.toMatchObject({ deleted: true, recoverable: false });
     });
   });
 

@@ -1810,7 +1810,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         crea Coordinador y Líder, y solo para quien lo es en la campaña; (30) el pase se reconoce por la cuenta, no solo por
         el usuario; (31) los intentos del código de seguridad se cuentan aparte de los de entrar; (32) la sesión del Super
         Admin y la de soporte se revisan también por su vencimiento; (33) la sesión del pase tiene que ser de esa misma
-        cuenta y campaña. Cada uno con su prueba en la copia antes y después del arreglo. Espera su «dale».
+        cuenta y campaña. Cada uno con su prueba en la copia antes y después del arreglo.
+      - **Tanda 1 hecha, en la rama (27 nov 2026)**, con «dale, hazlo así con la tanda 1». Los 6, solo en el servidor
+        (`users.service.ts`, `jwt.strategy.ts`, `login-sessions.service.ts`, `login-attempts.service.ts` y quienes cuentan
+        códigos: `security-code.service.ts`, `two-factor.service.ts`, `admin-two-factor.service.ts`,
+        `notebook-admin.service.ts`). Al arreglar el n.º 31 salió que el mismo cruce también dejaba sin su código de dos
+        pasos al Super Admin o a un Admin (escribiendo «2fa:usuario» en la entrada): ahora lo que se escribe al entrar se
+        cuenta con «u:» adelante y cada código con su propia llave (`guardCode`). QA nueva
+        `qa/escribe/e2e/73-cuentas-entrada.spec.mjs` (`[ent-generar-campo]`, `[ent-admin-cuentas]`, `[ent-pase-cuenta]`,
+        `[ent-codigo-aparte]`, `[ent-sesion-vence]`): las 5 fallaban antes del arreglo, cada una justo en el hallazgo, y
+        pasan después; el n.º 33 (necesita la llave de los pases) y lo demás, en las pruebas del servidor
+        (`jwt.strategy.spec.ts`, `login-sessions.service.spec.ts`, `login-attempts.service.spec.ts`,
+        `users.service.spec.ts`). Servidor 1.288 pruebas, compila, lint sin avisos nuevos. Al subir nadie tiene que volver
+        a entrar; las pausas por intentos que estén corriendo se reinician. Sigue la tanda 2 (n.º 34 a 39, datos de más),
+        con su propuesta y su «dale».
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
         fase 4). Busca sobre todo lo que no se ve área por área: caminos que juntan dos partes (soporte + descargas,
@@ -3489,6 +3502,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   pasar a directo pide el código. Medido con la base grande (40 mil eliminados sembrados y borrados): listas 60–200 ms,
   Excel 0,6 s, pantalla 0,9 s en computador y 1,5 s en celular 4×. QA completa: 5.606 + 165 bien
   (la única falla era de la prueba, arreglada). ADR 0020.
+- **27 nov 2026** — Tanda 1 de los arreglos de la fase 4 (punto 53; hallazgos n.º 28 a 33, cuentas y entrada), en la
+  rama, con «dale, hazlo así con la tanda 1»: las cuentas de Admin no se eliminan desde la campaña; «Generar
+  credenciales» solo crea Coordinador y Líder, y solo para quien lo es; el pase se reconoce por el número de la cuenta;
+  lo que se escribe al entrar ya no puede dejar sin su código (de seguridad o de dos pasos) a nadie; la sesión vencida o
+  de otra cuenta no sirve, tampoco para el soporte. Cada arreglo con su prueba en la copia (fallaba antes, pasa
+  después). Antes, en la misma rama: «Afiliados eliminados» en el menú y la placa de la dirección con el ejemplo «10».
 - **27 nov 2026** — Fase 4 de seguridad, pasada 1 (punto 53), por la sesión de `claude/dreamy-mendel-nnvhaw`: 20
   hallazgos confirmados en una copia local, anotados en `docs/seguridad/hallazgos.md` (n.º 28 a 47, sin datos ni pasos;
   gravedad provisional) con la corrida y lo que queda por validar. Sin cambios de código. El usuario decidió corregir

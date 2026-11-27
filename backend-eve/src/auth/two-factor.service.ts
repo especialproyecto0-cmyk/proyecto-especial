@@ -263,7 +263,7 @@ export class TwoFactorService {
     input: unknown,
     from?: Connection,
   ): Promise<{ usedRecovery: boolean }> {
-    return this.attempts.guard(
+    return this.attempts.guardCode(
       `2fa:${admin.username}`,
       async () => {
         const code = cleanCode(input);
@@ -292,7 +292,7 @@ export class TwoFactorService {
     input: unknown,
     from?: Connection,
   ): Promise<number> {
-    return this.attempts.guard(
+    return this.attempts.guardCode(
       `2fa:${admin.username}`,
       async () => {
         const secret = unseal(admin.totpPendingSecret);

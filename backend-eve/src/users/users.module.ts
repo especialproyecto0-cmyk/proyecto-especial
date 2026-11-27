@@ -8,10 +8,12 @@ import { AuthModule } from '../auth/auth.module.js';
 import { RemovedAccount } from './removed-account.entity.js';
 import { RemovedAccountsService } from './removed-accounts.service.js';
 import { RemovedAccountsController } from './removed-accounts.controller.js';
+import { Coordinator } from '../coordinators/coordinator.entity.js';
+import { Leader } from '../leaders/leader.entity.js';
 
 @Module({
   imports: [
-    TenantDbModule.forFeature([User, Person, RemovedAccount]),
+    TenantDbModule.forFeature([User, Person, RemovedAccount, Coordinator, Leader]),
     forwardRef(() => AuthModule),
   ],
   controllers: [RemovedAccountsController, UsersController],

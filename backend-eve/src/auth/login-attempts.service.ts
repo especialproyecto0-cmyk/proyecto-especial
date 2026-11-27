@@ -53,12 +53,16 @@ const MODE_TEXT: Record<ConnectionLimitMode, string> = {
   on: `activo: ${MAX_CONNECTION_FAILURES} fallos en ${LOGIN_PAUSE_MINUTES} minutos desde una conexión y queda en pausa`,
 };
 
-// El usuario tal como lo escribieron, sin espacios a los lados y en minúsculas
+// El usuario tal como lo escribieron, sin espacios a los lados y en minúsculas, con «u:» adelante. En la misma tabla
+// van otros contadores («ip:…» de las conexiones, «codigo-seguridad:…» del código de seguridad): con la marca, lo que
+// alguien escriba al entrar nunca cae en uno de esos (hallazgo n.º 31). Vacío: no hay cuenta que contar.
+export const LOGIN_KEY_PREFIX = 'u:';
 export function loginKey(username: unknown): string {
-  return (typeof username === 'string' ? username : '')
+  const name = (typeof username === 'string' ? username : '')
     .trim()
     .toLowerCase()
-    .slice(0, 120);
+    .slice(0, 120 - LOGIN_KEY_PREFIX.length);
+  return name ? LOGIN_KEY_PREFIX + name : '';
 }
 
 // 429 con los segundos que faltan: la pantalla de entrada cuenta hacia atrás.
@@ -133,7 +137,32 @@ export abstract class LoginAttemptsBase {
   ): Promise<T> {
     // Sin usuario (vacío o solo espacios) no hay cuenta que poner en pausa:
     // responde el fallo de siempre y no cuenta por usuario; por conexión, sí.
-    const key = loginKey(username);
+    return this.counted(loginKey(username), check, from, wrongText);
+  }
+
+  // Los códigos (el de la verificación en dos pasos, el de seguridad, el de
+  // las notas de la libreta): cada uno con su contador, con una llave de
+  // adentro tal cual («2fa:…», «codigo-seguridad:…»). Lo que alguien escribe
+  // como usuario lleva «u:» adelante, así nunca cae en uno de estos y no
+  // puede dejar a otro sin su código (hallazgo n.º 31).
+  guardCode<T>(
+    key: string,
+    check: () => Promise<T>,
+    from?: Connection,
+    wrongText = BAD_CREDENTIALS,
+  ): Promise<T> {
+    if (!key || key.startsWith(LOGIN_KEY_PREFIX)) {
+      throw new Error('La llave de un código no puede ser la de un usuario');
+    }
+    return this.counted(key.slice(0, 120), check, from, wrongText);
+  }
+
+  private counted<T>(
+    key: string,
+    check: () => Promise<T>,
+    from: Connection | undefined,
+    wrongText: string,
+  ): Promise<T> {
     const byUser = () =>
       key === '' ? check() : this.queued(key, check, wrongText);
     const mode = this.connectionMode();

@@ -80,6 +80,36 @@
     "what": "Entra con el mismo usuario en otro equipo y, desde el primero, toca «Cerrar» en ese otro (o «Cerrar las otras»).",
     "expect": "«Cerrar las otras» pregunta antes y dice cuáles. El otro equipo, al siguiente clic, sale a la entrada con «Tu sesión en este equipo se cerró desde otro equipo». «Cerrar sesión» saca ese equipo de la lista.",
     "tag": "datos"
+   },
+   {
+    "id": "ent-generar-campo",
+    "what": "En Credenciales, genera cuentas a coordinadores y líderes (y, por la API, intenta pedir otra clase de cuenta o la de líder para quien no lo es).",
+    "expect": "Solo se crean cuentas de Coordinador y de Líder, y solo para quien lo es en la campaña; lo demás dice «Aquí solo se generan cuentas de Coordinador y de Líder.» (hallazgo n.º 29).",
+    "tag": null
+   },
+   {
+    "id": "ent-admin-cuentas",
+    "what": "Como Admin, busca en Credenciales la cuenta de un Admin (la tuya u otra) e intenta eliminarla o darle una contraseña nueva.",
+    "expect": "Las cuentas de Admin no tienen «Eliminar» y el servidor tampoco lo deja («Las cuentas de Admin no se eliminan desde la campaña.»); la contraseña nueva de otro Admin pide el código de seguridad (hallazgo n.º 28).",
+    "tag": null
+   },
+   {
+    "id": "ent-pase-cuenta",
+    "what": "Entra con la cuenta de un líder, elimínasela desde otro equipo y vuelve a generarle la cuenta (sale el mismo usuario).",
+    "expect": "El equipo donde estaba la cuenta vieja sale a la entrada y no vuelve a entrar con su pase; solo con la contraseña nueva (hallazgo n.º 30).",
+    "tag": "datos"
+   },
+   {
+    "id": "ent-codigo-aparte",
+    "what": "Desde la entrada, escribe varias veces un usuario raro con una contraseña mala; después, como Admin, usa el código de seguridad.",
+    "expect": "Lo que se escribe en la entrada no toca el código de seguridad ni el de la verificación en dos pasos de nadie: el Admin sigue con sus 5 intentos (hallazgo n.º 31).",
+    "tag": null
+   },
+   {
+    "id": "ent-sesion-vence",
+    "what": "Como Super Admin, entra a una campaña con «Entrar como soporte» y deja pasar las 8 horas de tu sesión.",
+    "expect": "Pasadas las 8 horas ni tu pase ni el de soporte sirven, aunque no hayas cerrado la sesión: los dos te mandan a la entrada (hallazgo n.º 32).",
+    "tag": null
    }
   ]
  },

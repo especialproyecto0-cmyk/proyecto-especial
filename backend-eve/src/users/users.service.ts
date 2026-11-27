@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -6,6 +6,8 @@ import { hashMany } from '../auth/password-hash.js';
 import { cleanCedulas } from '../shared/id-list.js';
 import { User, UserRole, PublicUser, publicUser } from './user.entity.js';
 import { Person } from '../people/person.entity.js';
+import { Coordinator } from '../coordinators/coordinator.entity.js';
+import { Leader } from '../leaders/leader.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
 import { LoginAttempts, loginKey } from '../auth/login-attempts.service.js';
@@ -65,6 +67,15 @@ const STAFF_ID_PREFIX: Partial<Record<UserRole, string>> = {
 // Un Digitador solo se crea desde Digitadores, dentro del cupo
 // (ver DigitizersService) — nunca por Credenciales ni por la API de usuarios.
 const DIGITIZER_ONLY_FROM_TEAM = 'Los digitadores se crean en Digitadores';
+// «Generar credenciales» (Credenciales) es para la gente de campo: las demás cuentas se crean en su pantalla, y las de
+// Admin solo las crea el Super Admin (hallazgo n.º 29)
+export const FIELD_ACCOUNT_ROLES: readonly UserRole[] = ['coordinator', 'leader'];
+export const ONLY_FIELD_ACCOUNTS = 'Aquí solo se generan cuentas de Coordinador y de Líder.';
+export const NOT_A_COORDINATOR = 'No es coordinador de esta campaña.';
+export const NOT_A_LEADER = 'No es líder de esta campaña.';
+// Las cuentas de Admin no se eliminan desde la campaña (la pantalla tampoco lo ofrece): un Admin no puede quitarle la
+// cuenta a otro y volver a crearla con una clave que él sepa (hallazgo n.º 28)
+export const ADMIN_NOT_REMOVABLE = 'Las cuentas de Admin no se eliminan desde la campaña.';
 
 // Cuentas por pedido al generar, restablecer o crear de a varias (punto 58): la pantalla las
 // manda de a partes y muestra el avance. Así ningún pedido tarda minutos, ni se pierden las
@@ -97,6 +108,9 @@ export class UsersService {
     @Optional() private readonly removed?: RemovedAccountsService,
     // Un solo contador de intentos del código de seguridad (hallazgo n.º 15)
     @Optional() private readonly securityCodes?: SecurityCodeService,
+    // Para «Generar credenciales»: que sea coordinador o líder de verdad (hallazgo n.º 29)
+    @Optional() @InjectRepository(Coordinator) private readonly coordinatorsRepository?: Repository<Coordinator>,
+    @Optional() @InjectRepository(Leader) private readonly leadersRepository?: Repository<Leader>,
   ) {}
 
   // loginPausedUntil: en pausa por intentos fallidos al entrar, hasta esa hora
@@ -136,7 +150,7 @@ export class UsersService {
   // quitaron el acceso, lo suspendieron o le cambiaron la contraseña, así que
   // debe ser lo más rápida posible. null = ya no tiene cuenta.
   // helperOf: el coordinador de un Ayudante (ver CoordinatorHelpersService)
-  sessionState(username: string): Promise<Pick<User, 'suspendedAt' | 'sessionVersion' | 'accessUntil' | 'helperOf' | 'transportPointId'> | null> {
+  sessionState(username: string): Promise<Pick<User, 'id' | 'suspendedAt' | 'sessionVersion' | 'accessUntil' | 'helperOf' | 'transportPointId'> | null> {
     return this.usersRepository.findOne({ where: { username }, select: ['id', 'suspendedAt', 'sessionVersion', 'accessUntil', 'helperOf', 'transportPointId'] });
   }
 
@@ -407,11 +421,18 @@ export class UsersService {
     assertBulkSize(candidates);
     const cedulas = candidates.map((c) => c.personCedula);
 
-    const [people, existingUsers, allUsers] = await Promise.all([
+    const [people, existingUsers, allUsers, coordinators, leaders] = await Promise.all([
       this.peopleRepository.find({ where: { cedula: In(cedulas) } }),
       this.usersRepository.find({ where: { personCedula: In(cedulas) } }),
       this.usersRepository.find({ select: ['username'] }),
+      this.coordinatorsRepository?.find({ where: { personCedula: In(cedulas) }, select: ['personCedula'] }),
+      this.leadersRepository?.find({ where: { personCedula: In(cedulas) }, select: ['personCedula'] }),
     ]);
+    // Quién es qué en esta campaña (sin las tablas, en las pruebas que arman el servicio a mano, no se revisa)
+    const isRole: Partial<Record<UserRole, Set<string> | undefined>> = {
+      coordinator: coordinators && new Set(coordinators.map((c) => c.personCedula)),
+      leader: leaders && new Set(leaders.map((l) => l.personCedula)),
+    };
     const peopleByCedula = new Map(people.map((p) => [p.cedula, p]));
     const alreadyHasAccount = new Set(existingUsers.map((u) => u.personCedula));
     const takenUsernames = new Set(allUsers.map((u) => u.username));
@@ -442,6 +463,16 @@ export class UsersService {
     for (const candidate of candidates) {
       if (candidate.role === 'digitador') {
         outcomes.set(candidate.personCedula, { personCedula: candidate.personCedula, success: false, message: DIGITIZER_ONLY_FROM_TEAM });
+        continue;
+      }
+      if (!FIELD_ACCOUNT_ROLES.includes(candidate.role)) {
+        outcomes.set(candidate.personCedula, { personCedula: candidate.personCedula, success: false, message: ONLY_FIELD_ACCOUNTS });
+        continue;
+      }
+      const members = isRole[candidate.role];
+      if (members && !members.has(candidate.personCedula)) {
+        const message = candidate.role === 'leader' ? NOT_A_LEADER : NOT_A_COORDINATOR;
+        outcomes.set(candidate.personCedula, { personCedula: candidate.personCedula, success: false, message });
         continue;
       }
       const person = peopleByCedula.get(candidate.personCedula);
@@ -508,6 +539,7 @@ export class UsersService {
     if (!user) {
       throw new Error('Esta persona no tiene credenciales');
     }
+    if (user.role === 'admin') throw new ForbiddenException(ADMIN_NOT_REMOVABLE);
     if (this.removed && isRecoverable(user.role)) {
       await this.removed.archive(user);
       return { deleted: true, personCedula, recoverable: true };

@@ -1781,8 +1781,28 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     `docs/seguridad/hallazgos.md`). **Áreas 4 y 2 hechas (23 nov 2026)** y **3, 6, 5 y 7 (24 nov 2026)** por la
     sesión de la rama `claude/ecstatic-maxwell-ky0tyy`. **Área 8 (costos y abuso) hecha (24 nov 2026)** por la sesión
     de `claude/dreamy-mendel-nnvhaw`: n.º 22 a 25. Falta el área 9.
-    - **Fase 4 (a fondo, antes de montar): la hace la otra sesión** (el usuario, 25 nov 2026: «le voy a decir la
-      otra sección que lo haga»). Nota para quien la haga:
+    - **Fase 4 (a fondo, antes de montar): en curso desde el 25 nov 2026 en la sesión de `claude/dreamy-mendel-nnvhaw`**
+      (el usuario: «le voy a decir la otra sección que lo haga»; a esa sesión: «haz la fase 4», con agentes: «Con agentes
+      (Recomendado)»). Dos pasadas `deep` (corridas 3 y 4, la segunda con agentes nuevos que no ven la primera); los
+      informes completos, fuera del repositorio. Mientras corre, esa sesión no cambia código de la app. Nota para quien
+      la haga:
+      - **Dónde va (27 nov 2026).** Pasada 1 (corrida 3) cerrada como parcial: 27 buscadores en tres vueltas, dos críticos
+        de cobertura y pruebas acotadas en una copia local. El último crítico propuso 3 temas que **pasan obligatorios a la
+        pasada 2** (lo que el servidor hace antes de pedir la sesión, lo que se acumula para todas las campañas con el uso
+        diario, el doble clic engañoso desde otra ventana); la lista de lo que quedó por validar está en la fila de la
+        corrida en `docs/seguridad/hallazgos.md`. **20 confirmados en la copia, n.º 28 a 47** de `docs/seguridad/hallazgos.md`
+        (gravedad provisional: 1 alta, 9 medias y 10 bajas; dos saltan arreglos anteriores: el n.º 45 el del 25 y el 47
+        el del 20), 12 más por validar sin probar todavía y una observación para el montaje (las campañas sin código de
+        seguridad propio usan uno escrito en el programa). **Decisión del usuario (26–27 nov 2026):** no hacer la
+        verificación independiente uno por uno de la pasada 1 (los verificadores se agrupan de a 3 si se hacen; «Agrupar
+        (Recomendado)») y, con «Dale haz como tú me recomiendas»: terminar los buscadores que faltan y el crítico de
+        cobertura, **corregir ya en tandas por área** (cuentas y entrada primero: n.º 28 a 33; datos de más: 34 a 39;
+        código y respaldos: 40, 41 y 44; fotos: 42 y 43; avisos: 45 a 47), cada tanda explicada y con su «dale», y
+        **dejar la pasada 2 (corrida 4) para cuando la app esté casi terminada**, antes de montar con datos reales. Al
+        corregir, esta sesión sí cambia código de la app: antes de cada tanda junta main, vuelve a correr en la copia
+        la prueba de cada hallazgo de esa tanda y no toca archivos que la otra sesión esté cambiando (el n.º 36, el
+        rastro de eliminados, espera a que el punto 77 llegue a main). Los guiones de prueba y los informes completos
+        quedan fuera del repositorio, en la carpeta temporal de la sesión.
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
         fase 4). Busca sobre todo lo que no se ve área por área: caminos que juntan dos partes (soporte + descargas,
@@ -2118,7 +2138,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         (`auth/jwt-secret.ts`). En la copia, un pase hecho con esa llave entró como **Super Admin** sin su clave ni su
         código de dos pasos (los pases de Super Admin sin «sid», de antes de las sesiones, no se revisan contra las
         sesiones abiertas); con otra llave, 401. En Railway la variable está (por validar que sea larga y al azar): el
-        riesgo queda para un montaje nuevo (otro cliente, `CLIENT_MODE`) o un error al pegarla. **Propuesta:** (1) en
+        riesgo queda para un montaje nuevo (otro cliente, `CLIENT_MODE`) o un error al pegarla. **Al desplegar el arreglo (24 nov 2026) se
+        vio que en Railway la variable estaba escrita `JWT_SECRE` (sin la T): el servidor nunca la leía y firmaba con la de
+        desarrollo. El usuario la renombró a `JWT_SECRET` y el servidor arrancó (todos volvieron a entrar una vez).** **Propuesta:** (1) en
         producción no arrancar sin `JWT_SECRET` de 32 o más caracteres ni sin `SUPERADMIN_2FA_KEY`, con un mensaje claro;
         (2) que los pases de Super Admin, Admin, Supervisor y Visor exijan su sesión abierta («sid»): los de antes ya
         vencieron, y así ni con la llave se puede fabricar uno.
@@ -3453,14 +3475,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   pasar a directo pide el código. Medido con la base grande (40 mil eliminados sembrados y borrados): listas 60–200 ms,
   Excel 0,6 s, pantalla 0,9 s en computador y 1,5 s en celular 4×. QA completa: 5.606 + 165 bien
   (la única falla era de la prueba, arreglada). ADR 0020.
-
+- **27 nov 2026** — Fase 4 de seguridad, pasada 1 (punto 53), por la sesión de `claude/dreamy-mendel-nnvhaw`: 20
+  hallazgos confirmados en una copia local, anotados en `docs/seguridad/hallazgos.md` (n.º 28 a 47, sin datos ni pasos;
+  gravedad provisional) con la corrida y lo que queda por validar. Sin cambios de código. El usuario decidió corregir
+  ya, en tandas con su «dale», y dejar la pasada 2 para cuando la app esté casi terminada. Subido a main con «subelo a
+  main», después de la QA completa sobre main `d92a373` más estos documentos: la que mira, 5.569 bien y 0 fallas (22
+  saltadas); la que escribe, 166 bien y 0 fallas (su copia se borró y `evesim` quedó como estaba); escala con la base
+  grande, 87 revisadas, 0 fallas y 6 avisos, los de siempre (Consolidado y Cumpleaños en computador y celular,
+  Gráficas en el celular y Configuración por sus elementos).
 - **26 nov 2026** — Punto 76 en la rama, con el plan aprobado: **el vigía** (`vigia/`), un servicio aparte de EVE que
   cada minuto mira Railway, Postgres y que EVE responda, y avisa al celular por ntfy (aviso, crítico, normal otra vez,
   resumen diario). Usuario de Postgres solo de monitoreo (`pg_monitor`). 27 pruebas; probado en local con el Postgres
   local y un ntfy de mentira (conexiones, bloqueo, consulta larga, clave mala). La lista de avisos de cada consola
   (Railway, Amazon, Google, Vercel) y cómo montarlo, en `por-checar-al-montar.md`; ADR 0019. EVE no cambió. Por
   validar al montar: los nombres de la API de Railway.
-
 - **26 nov 2026** — Punto 75 en la rama, con «dale hazlo»: todos los buscadores palabra por palabra, en cualquier orden y
   sin tildes («ana robles» encuentra a Ana Patricia Robles), con la misma regla en las pantallas y en el servidor, y
   buscador en Credenciales › «Coordinadores sin credenciales». Medido con la base grande (dos palabras en Afiliados

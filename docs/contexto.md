@@ -3429,7 +3429,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         en la de un coordinador, lo que aprobó el mismo Admin entra. El Admin ve el porqué en «Ver» y en «⬇ No
         entraron»; el digitador, el coordinador y el verificador ven solo «Lo dejó por fuera el Admin». El verificador
         ya no puede «Deshacer» uno que el Admin dejó por fuera. Movimientos cuenta «dejados por fuera».
-      - **Validación › Eliminados** (`RemovedAffiliatesPanel.jsx`, `utils/removedAffiliates.js`; rutas
+      - **Validación › Afiliados eliminados** (`RemovedAffiliatesPanel.jsx`, `utils/removedAffiliates.js`; rutas
         `GET /affiliate-removals/list` y `export.xlsx`, `POST /affiliate-removals/remove-again`; reglas en
         `affiliate-removals.rules.ts`): siempre en el menú del Admin (también en la Edil), con el número de «Por
         revisar»; «Volvieron a entrar» (`#/volvieron-a-entrar`) lleva aquí. Pestañas con cuántos hay; una persona sale una
@@ -3465,12 +3465,18 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       prueba busca el botón de Credenciales › Eliminados dentro de la pantalla. QA completa: la que mira 5.606 bien
       (0 fallaron, 18 saltadas) y la que escribe 165 bien y 1 falla, la de `[rec-pantalla]` (arreglada; las 7 de
       cuentas eliminadas otra vez, bien).
+    - **Ajustes del 27 nov 2026** (el usuario: «dale, cámbialo a «Afiliados eliminados»» y, de la dirección, «pusiste SI
+      hay, eso puede confundir, deja el número y ya, lo importante es la regla»): la opción del menú, su título, el
+      buscador, la dirección (`#/afiliados-eliminados`) y el nombre del Excel dicen «Afiliados eliminados», para no
+      confundirla con el «Eliminados» de las cuentas en Credenciales y Digitadores. En la dirección por partes, la placa
+      muestra el ejemplo «10» como los demás números (antes decía «Si hay»); la regla no cambia: se puede dejar vacía
+      (una esquina, punto 70).
 
 ## 10. Historial de entregas
 
 - **27 nov 2026** — Punto 77 en la rama, con «dale, hazlo así» sobre la maqueta: al integrar, los que ya se habían
   eliminado no entran salvo que el Admin marque «Que entre igual» (lo que él mismo aprobó al verificar entra);
-  Validación › Eliminados siempre a la vista, con «Por revisar», «Volvieron a entrar» y «Siguen eliminados», filtros,
+  Validación › Afiliados eliminados siempre a la vista, con «Por revisar», «Volvieron a entrar» y «Siguen eliminados», filtros,
   Excel y «Eliminar otra vez» a varios con el código de seguridad; el modo planilla queda al prenderlo el Super Admin y
   pasar a directo pide el código. Medido con la base grande (40 mil eliminados sembrados y borrados): listas 60–200 ms,
   Excel 0,6 s, pantalla 0,9 s en computador y 1,5 s en celular 4×. QA completa: 5.606 + 165 bien

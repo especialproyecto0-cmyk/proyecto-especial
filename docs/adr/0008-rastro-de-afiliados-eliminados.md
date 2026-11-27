@@ -1,7 +1,7 @@
 # 0008. El rastro de los afiliados eliminados (y la alerta si vuelven a entrar)
 
 - Estado: Aceptado (10 nov 2026). Ver `docs/contexto.md`, punto 37. Ampliado por el ADR 0020 (punto 77): al integrar no entran salvo que el Admin
-  los marque, y «Volvieron a entrar» pasó a ser Validación › Eliminados.
+  los marque, y «Volvieron a entrar» pasó a ser Validación › Afiliados eliminados.
 
 ## Contexto
 

@@ -41,7 +41,7 @@ const CHIP = {
 const SELECT =
   'h-11 rounded-full border border-hairline bg-surface px-3 text-[14px] text-ink min-w-0 w-full sm:w-auto focus:outline-none focus:ring-2 focus:ring-accent/40'
 
-// Validación › Eliminados (punto 77; antes «Volvieron a entrar», ADR 0008): los afiliados que se
+// Validación › Afiliados eliminados (punto 77; antes «Volvieron a entrar», ADR 0008): los afiliados que se
 // eliminaron uno por uno, en tres pestañas: por revisar (entraron directo sin que nadie los viera),
 // volvieron a entrar (por cualquier camino) y siguen eliminados. Con buscador, filtros, el Excel de lo
 // que se ve y «Eliminar otra vez» a varios (con el código de seguridad y un respaldo antes).
@@ -358,7 +358,7 @@ export default function RemovedAffiliatesPanel({ onCountChange }) {
     <div className="min-w-0 space-y-4 pb-24 sm:pb-6 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex-1 min-w-[240px]">
-          <h2 className="font-display text-[28px] sm:text-[34px] leading-tight font-bold tracking-title text-ink">Eliminados</h2>
+          <h2 className="font-display text-[28px] sm:text-[34px] leading-tight font-bold tracking-title text-ink">Afiliados eliminados</h2>
           <p className="text-[15px] text-ink-2 mt-1 max-w-3xl">
             Los afiliados que se eliminaron uno por uno (Pedagogía, su ficha o una lista de cédulas). Los que se fueron al borrar a su líder
             o a su coordinador no salen aquí.
@@ -376,7 +376,7 @@ export default function RemovedAffiliatesPanel({ onCountChange }) {
 
       {tab && (
         <Segmented
-          label="Eliminados"
+          label="Afiliados eliminados"
           value={tab}
           onChange={changeTab}
           options={REMOVED_TABS.map((t) => [t.id, counts ? `${t.label} (${n(counts[t.id])})` : t.label])}
@@ -391,7 +391,7 @@ export default function RemovedAffiliatesPanel({ onCountChange }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar por nombre, cédula, líder o quién lo digitó"
-            aria-label="Buscar en Eliminados"
+            aria-label="Buscar en Afiliados eliminados"
             className="flex-1 min-w-[200px] h-11 rounded-full bg-field px-4 text-[15px] text-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
           />
           {isPhone && (

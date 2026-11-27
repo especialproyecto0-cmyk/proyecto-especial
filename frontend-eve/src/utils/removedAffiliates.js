@@ -2,7 +2,7 @@ import { shortDate } from './personPhotos.js'
 import { titleCaseName } from './homeSummary.js'
 import { REMOVAL_REASON_OPTIONS } from './removalReasons.js'
 
-// Validación › Eliminados (punto 77; antes «Volvieron a entrar», ADR 0008): los afiliados que se
+// Validación › Afiliados eliminados (punto 77; antes «Volvieron a entrar», ADR 0008): los afiliados que se
 // eliminaron uno por uno, en tres pestañas. Ver backend affiliate-removals.rules.ts.
 
 export const REMOVED_PAGE = 30
@@ -92,7 +92,7 @@ export function rowChip(r, tab) {
 // «⬇ Excel»: el nombre del archivo, como el del servidor
 export function excelFileName(tab, now = new Date()) {
   const slug = { revisar: 'por-revisar', volvieron: 'volvieron', siguen: 'siguen' }[tab] ?? tab
-  return `eliminados_${slug}_${now.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })}.xlsx`
+  return `afiliados-eliminados_${slug}_${now.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })}.xlsx`
 }
 
 // La ventana de «Eliminar otra vez»: los primeros nombres y cuántos más

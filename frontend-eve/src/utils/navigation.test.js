@@ -4,7 +4,7 @@ import { menuFor } from './navigation.js'
 const ids = (items) => items.map((i) => i.id)
 
 describe('menuFor', () => {
-  it('Admin ve 20 opciones: las 15 de antes + Inicio, con las dos Pedagogías juntas en una, Digitadores aparte, la Libreta del Visor, el Historial, Actividades y Eliminados', () => {
+  it('Admin ve 20 opciones: las 15 de antes + Inicio, con las dos Pedagogías juntas en una, Digitadores aparte, la Libreta del Visor, el Historial, Actividades y Afiliados eliminados', () => {
     expect(ids(menuFor('admin')).sort()).toEqual(
       [
         'home', 'review', 'organization', 'search', 'credentials', 'reports', 'graphs', 'census', 'externalCross', 'affiliateReturns',
@@ -83,10 +83,10 @@ describe('menuFor', () => {
     expect(menuFor('supervisor', { when: { verifyReturns: true } }).some((i) => i.id === 'verifyReturns')).toBe(false)
   })
 
-  it('«Eliminados» (punto 77): siempre para el Admin, con cuántos hay por revisar; nadie más', () => {
-    expect(menuFor('admin').find((i) => i.id === 'affiliateReturns')).toMatchObject({ label: 'Eliminados', section: 'Validación' })
+  it('«Afiliados eliminados» (punto 77): siempre para el Admin, con cuántos hay por revisar; nadie más', () => {
+    expect(menuFor('admin').find((i) => i.id === 'affiliateReturns')).toMatchObject({ label: 'Afiliados eliminados', section: 'Validación' })
     const menu = menuFor('admin', { badges: { affiliateReturns: 3 } })
-    expect(menu.find((i) => i.id === 'affiliateReturns')).toMatchObject({ label: 'Eliminados', badge: 3 })
+    expect(menu.find((i) => i.id === 'affiliateReturns')).toMatchObject({ label: 'Afiliados eliminados', badge: 3 })
     expect(menuFor('admin', { campaignType: 'edil' }).some((i) => i.id === 'affiliateReturns')).toBe(true)
     expect(menuFor('supervisor').some((i) => i.id === 'affiliateReturns')).toBe(false)
   })

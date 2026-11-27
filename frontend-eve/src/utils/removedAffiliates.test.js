@@ -42,7 +42,7 @@ describe('la verificación de lo que digitan los coordinadores', () => {
   })
 })
 
-describe('Validación › Eliminados', () => {
+describe('Validación › Afiliados eliminados', () => {
   const row = {
     cedula: '123',
     name: 'LUIS GÓMEZ',
@@ -93,7 +93,7 @@ describe('Validación › Eliminados', () => {
   })
 
   it('el Excel y la ventana de eliminar otra vez', () => {
-    expect(excelFileName('revisar', new Date('2026-11-27T03:00:00Z'))).toBe('eliminados_por-revisar_2026-11-26.xlsx')
+    expect(excelFileName('revisar', new Date('2026-11-27T03:00:00Z'))).toBe('afiliados-eliminados_por-revisar_2026-11-26.xlsx')
     const many = Array.from({ length: 8 }, (_, i) => ({ cedula: String(i), name: `PERSONA ${i}` }))
     expect(namesPreview(many)).toBe('Persona 0, Persona 1, Persona 2, Persona 3, Persona 4, Persona 5 y 2 más')
     expect(namesPreview(many.slice(0, 2))).toBe('Persona 0, Persona 1')

@@ -27,10 +27,10 @@ import {
 // - se elimina uno desde su ficha (con motivo), con una lista de cédulas y en Pedagogía de Afiliados; borrar a un líder
 //   con su gente no deja rastro;
 // - si otro lo vuelve a digitar, quien digita (coordinador o digitador) no ve nada; el verificador y el Admin, sí;
-// - lo que entra sin verificación le sale al Admin en Validación › Eliminados › «Por revisar»; lo que vuelve a subir el
+// - lo que entra sin verificación le sale al Admin en Validación › Afiliados eliminados › «Por revisar»; lo que vuelve a subir el
 //   Admin, no;
 // - al integrar, los que ya se habían eliminado no entran salvo que el Admin los marque (punto 77); Validación ›
-//   Eliminados con sus pestañas, su Excel y «Eliminar otra vez» a varios; el modo planilla queda al prenderlo y pasar a
+//   Afiliados eliminados con sus pestañas, su Excel y «Eliminar otra vez» a varios; el modo planilla queda al prenderlo y pasar a
 //   directo pide el código;
 // - «Borrar TODO» lo vacía.
 // Usa el código de seguridad de la campaña: sin capturas, ni videos, ni trazas.
@@ -218,11 +218,11 @@ test('[eli-volvieron] [eli-planillas] [eli-ficha] Un digitador lo vuelve a meter
   expect((await ok('GET', '/affiliate-removals/count', C.admin)).pending).toBe(1)
   expect((await asDigitizer('GET', '/affiliate-removals/count')).status, 'solo el Admin').toBe(403)
 
-  // El Admin: Validación › «Eliminados · 1», abre en «Por revisar»; «Eliminar otra vez» con el mismo motivo
+  // El Admin: Validación › «Afiliados eliminados · 1», abre en «Por revisar»; «Eliminar otra vez» con el mismo motivo
   const w = await enterWith(page, C.admin.token, C.admin.user)
   await page.goto('/')
   await settle(page, 800)
-  await page.getByRole('button', { name: /^Eliminados\s*1$/ }).first().click()
+  await page.getByRole('button', { name: /^Afiliados eliminados\s*1$/ }).first().click()
   await settle(page, 600)
   await expect(page.getByRole('tab', { name: 'Por revisar (1)' })).toHaveAttribute('aria-selected', 'true')
   const item = page.getByTestId('removed-row')
@@ -302,7 +302,7 @@ test('[eli-volvieron] [eli-planillas] [eli-ficha] Un digitador lo vuelve a meter
   await expectHealthy(page, w)
 })
 
-test('[eli-por-fuera] [eli-eliminados] [eli-modo] Al integrar, el eliminado se queda por fuera; Validación › Eliminados; pasar a directo pide el código', async ({
+test('[eli-por-fuera] [eli-eliminados] [eli-modo] Al integrar, el eliminado se queda por fuera; Validación › Afiliados eliminados; pasar a directo pide el código', async ({
   page,
 }) => {
   const asDigitizer = (method, path, body) => request(method, path, { token: p.digitizerToken, body })
@@ -330,11 +330,11 @@ test('[eli-por-fuera] [eli-eliminados] [eli-modo] Al integrar, el eliminado se q
   const [adminRow] = await ok('POST', '/digitizers/sheets/rows', C.admin, { ids: [sheetId] })
   expect(adminRow.stateDetail).toMatch(/^Lo dejaste por fuera: Ya se eliminó como afiliado el .+ No lo ubican/)
 
-  // Validación › Eliminados: sin nada por revisar abre en «Volvieron a entrar»
+  // Validación › Afiliados eliminados: sin nada por revisar abre en «Volvieron a entrar»
   const w = await enterWith(page, C.admin.token, C.admin.user)
-  await page.goto('/#/eliminados')
+  await page.goto('/#/afiliados-eliminados')
   await settle(page, 800)
-  await expect(page.getByRole('heading', { name: 'Eliminados' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Afiliados eliminados' })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Volvieron a entrar (2)' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('tab', { name: 'Siguen eliminados (2)' })).toBeVisible()
   const rows = page.getByTestId('removed-row')
@@ -343,9 +343,9 @@ test('[eli-por-fuera] [eli-eliminados] [eli-modo] Al integrar, el eliminado se q
   await expect(rows.getByText('Verificado e integrado', { exact: true })).toBeVisible()
   await shot(page, 'eli-eliminados')
   // El buscador (palabra por palabra) y un filtro
-  await page.getByRole('searchbox', { name: 'Buscar en Eliminados' }).fill('pedagogia')
+  await page.getByRole('searchbox', { name: 'Buscar en Afiliados eliminados' }).fill('pedagogia')
   await expect(rows).toHaveCount(1)
-  await page.getByRole('searchbox', { name: 'Buscar en Eliminados' }).fill('')
+  await page.getByRole('searchbox', { name: 'Buscar en Afiliados eliminados' }).fill('')
   await page.getByRole('combobox', { name: 'Cómo volvió' }).selectOption('coordinador')
   await expect(rows).toHaveCount(1)
   await expect(rows.getByRole('button', { name: /^Ficha\b/i })).toBeVisible()
@@ -371,7 +371,7 @@ test('[eli-por-fuera] [eli-eliminados] [eli-modo] Al integrar, el eliminado se q
   const sheetRows = XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]])
   expect(sheetRows.map((r) => r['Cédula']).sort()).toEqual([p.lista.cedula, p.out.cedula].sort())
   expect(sheetRows.find((r) => r['Cédula'] === p.out.cedula)).toMatchObject({ Dónde: 'Su ficha', Motivo: 'No lo ubican' })
-  expect((await historyTitles()).some((t) => t.includes('«Eliminados siguen»'))).toBe(true)
+  expect((await historyTitles()).some((t) => t.includes('«Afiliados eliminados siguen»'))).toBe(true)
 
   // «Eliminar otra vez» a los dos que volvieron: el motivo de antes, el código de seguridad y un respaldo
   await page.getByRole('tab', { name: /^Volvieron a entrar/ }).click()

@@ -15,7 +15,7 @@ import { exportEntry } from '../sensitive-log/sensitive-rules.js';
 // Cuántas cédulas se pueden eliminar otra vez de una vez (la pantalla manda las marcadas)
 export const REMOVE_AGAIN_MAX = 5000;
 
-// Validación › Eliminados (punto 77; antes «Volvieron a entrar», ADR 0008): los afiliados que se
+// Validación › Afiliados eliminados (punto 77; antes «Volvieron a entrar», ADR 0008): los afiliados que se
 // eliminaron uno por uno, en tres pestañas (por revisar, volvieron a entrar, siguen eliminados), con
 // su Excel. Lo que volvió sin que nadie lo viera (digitado) el Admin lo decide: «Dejarlo» o
 // «Eliminar otra vez» (uno o varios). Y en la ficha, lo que pasó con esa cédula.
@@ -51,8 +51,8 @@ export class AffiliateRemovalsController {
   async export(@Query() query: Record<string, unknown>, @Req() req: any, @Res() res: Response) {
     const { q, total, sheet } = await this.removals.exportSheet(query ?? {});
     const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
-    const fileName = `eliminados_${{ revisar: 'por-revisar', volvieron: 'volvieron', siguen: 'siguen' }[q.tab]}_${day}.xlsx`;
-    const entry = exportEntry({ fileName, format: 'excel', action: 'descargar', rows: total, columns: sheet.columns.map((c) => c.title), screen: 'Eliminados' });
+    const fileName = `afiliados-eliminados_${{ revisar: 'por-revisar', volvieron: 'volvieron', siguen: 'siguen' }[q.tab]}_${day}.xlsx`;
+    const entry = exportEntry({ fileName, format: 'excel', action: 'descargar', rows: total, columns: sheet.columns.map((c) => c.title), screen: 'Afiliados eliminados' });
     if (!('error' in entry)) await this.sensitive?.recordExport(entry, { user: userOf(req.user) });
     await sendXlsx(res, fileName, [sheet], this.logger);
   }

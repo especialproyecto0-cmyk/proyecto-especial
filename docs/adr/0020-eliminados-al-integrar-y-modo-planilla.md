@@ -1,4 +1,4 @@
-# 0020. Los eliminados al integrar, Validación › Eliminados y el modo planilla por defecto
+# 0020. Los eliminados al integrar, Validación › Afiliados eliminados y el modo planilla por defecto
 
 - Estado: Aceptado (27 nov 2026). Ver `docs/contexto.md`, punto 77; sigue al ADR 0008 (el rastro de los eliminados).
   Maqueta: https://claude.ai/artifact/4hQLad8fyXkQjc6u61gEe7 (privada).
@@ -28,7 +28,7 @@ se ponga EN planilla y que para cambiar al otro modo, pida la clave de seguridad
   ventana, sin marcar: la última palabra es del Admin.
 - **Quien digita sigue sin ver el porqué** (ADR 0008): el digitador, el coordinador y el verificador ven «Lo dejó por
   fuera el Admin». El Admin ve «Lo dejaste por fuera: ya se eliminó…».
-- **Validación › Eliminados, siempre a la vista** (reemplaza a «Volvieron a entrar»; la dirección vieja lleva aquí):
+- **Validación › Afiliados eliminados, siempre a la vista** (reemplaza a «Volvieron a entrar»; la dirección vieja lleva aquí):
   «Por revisar» (lo que entró directo sin que nadie lo viera, con «Dejarlo» o «Eliminar otra vez»), «Volvieron a
   entrar» (todos, por cualquier camino) y «Siguen eliminados». Una persona sale una vez, con su última eliminación, en
   «Volvieron» si hoy es afiliado o en «Siguen» si no. Con buscador, filtros, el Excel de lo que se ve (al Historial) y

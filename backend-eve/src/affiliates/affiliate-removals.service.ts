@@ -20,9 +20,9 @@ const SOURCE_TEXT: Record<RemovalSource, string> = {
   pedagogia: 'Pedagogía de Afiliados',
   ficha: 'eliminado desde su ficha',
   lista: 'eliminado con una lista de cédulas',
-  otra_vez: 'eliminado otra vez desde Validación › Eliminados',
+  otra_vez: 'eliminado otra vez desde Validación › Afiliados eliminados',
 };
-// En la lista de Validación › Eliminados
+// En la lista de Validación › Afiliados eliminados
 const LIST_SOURCE_TEXT: Record<RemovalSource, string> = {
   pedagogia: 'Pedagogía de Afiliados',
   ficha: 'Su ficha',
@@ -236,7 +236,7 @@ export class AffiliateRemovalsService {
     return new Map(rows.map((r) => [r.personCedula, r]));
   }
 
-  // ---- Validación › Eliminados (punto 77) ----
+  // ---- Validación › Afiliados eliminados (punto 77) ----
 
   // Cuántos hay en cada pestaña (el número del menú es el de «Por revisar»)
   async tabCounts(): Promise<{ revisar: number; volvieron: number; siguen: number }> {
@@ -294,7 +294,7 @@ export class AffiliateRemovalsService {
   }
 }
 
-// ---- La lista de Validación › Eliminados ----
+// ---- La lista de Validación › Afiliados eliminados ----
 
 export interface RemovalListRow {
   id: number;

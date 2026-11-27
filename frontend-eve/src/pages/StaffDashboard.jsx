@@ -101,7 +101,7 @@ function StaffDashboard({ user, onLogout }) {
   const setPhotoBadge = useCallback((n) => setBadges((b) => ({ ...b, photos: n })), [])
   const setCensusBadge = useCallback((n) => setBadges((b) => ({ ...b, census: n })), [])
   const setVerifyBadge = useCallback((n) => setBadges((b) => ({ ...b, verify: n })), [])
-  // Validación › Eliminados (siempre a la vista): el número es el de «Por revisar»
+  // Validación › Afiliados eliminados (siempre a la vista): el número es el de «Por revisar»
   const setReturnsBadge = useCallback((n) => setBadges((b) => ({ ...b, affiliateReturns: n })), [])
   const setVisorBadge = useCallback((n) => {
     setBadges((b) => ({ ...b, visorContacts: n }))

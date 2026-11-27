@@ -632,7 +632,7 @@ reales. Se van tachando a medida que se hacen.
       la base» y debe quedar en planilla, que su Admin la pase (no pide código) o el Super Admin lo apague y lo vuelva a
       prender (queda «En planilla»). Revisarlo en Super Admin › Digitadores, que ahora dice en qué modo está cada una.
 - [ ] Decirle a cada Admin: al integrar, los que ya se habían eliminado no entran salvo que marquen «Que entre
-      igual», y «Volvieron a entrar» ahora es Validación › Eliminados (siempre en el menú).
+      igual», y «Volvieron a entrar» ahora es Validación › Afiliados eliminados (siempre en el menú).
 
 ## Avisos de los servicios y el vigía (punto 76, noviembre 2026)
 

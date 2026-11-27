@@ -157,7 +157,7 @@
  },
  {
   "id": "eli",
-  "title": "Afiliados eliminados: los que vuelven, integrar y Validación › Eliminados",
+  "title": "Afiliados eliminados: los que vuelven, integrar y Validación › Afiliados eliminados",
   "items": [
    {
     "id": "eli-motivo",
@@ -179,8 +179,8 @@
    },
    {
     "id": "eli-volvieron",
-    "what": "En modo directo, un digitador vuelve a meter a alguien que se había eliminado. Entra como Admin y abre Validación › «Eliminados», en el computador y en el celular.",
-    "expect": "«Eliminados» está siempre en el menú, con cuántos hay por revisar, y abre en «Por revisar». Cada uno dice cuándo, dónde y por qué se eliminó, cómo volvió («Digitado directo»), quién lo metió y con qué líder está; «Dejarlo» o «Eliminar otra vez» (con el mismo motivo, en la ventana de la app).",
+    "what": "En modo directo, un digitador vuelve a meter a alguien que se había eliminado. Entra como Admin y abre Validación › «Afiliados eliminados», en el computador y en el celular.",
+    "expect": "«Afiliados eliminados» está siempre en el menú, con cuántos hay por revisar, y abre en «Por revisar». Cada uno dice cuándo, dónde y por qué se eliminó, cómo volvió («Digitado directo»), quién lo metió y con qué líder está; «Dejarlo» o «Eliminar otra vez» (con el mismo motivo, en la ventana de la app).",
     "tag": null
    },
    {
@@ -191,7 +191,7 @@
    },
    {
     "id": "eli-eliminados",
-    "what": "Como Admin, abre Validación › «Eliminados»: pasa por «Por revisar», «Volvieron a entrar» y «Siguen eliminados», busca, filtra, baja el Excel y marca varios en «Volvieron a entrar» › «Eliminar otra vez».",
+    "what": "Como Admin, abre Validación › «Afiliados eliminados»: pasa por «Por revisar», «Volvieron a entrar» y «Siguen eliminados», busca, filtra, baja el Excel y marca varios en «Volvieron a entrar» › «Eliminar otra vez».",
     "expect": "Cada pestaña con cuántos hay. El buscador y los filtros (motivo, dónde se eliminó, cómo volvió, coordinador, fechas) achican la lista. El Excel trae lo que se ve y queda en el Historial. «Eliminar otra vez» pregunta el motivo (el de antes o uno para todos), pide el código de seguridad, guarda un respaldo y deja la línea en el Historial; pasan a «Siguen eliminados». En el celular, la barra de los marcados va abajo.",
     "tag": "datos"
    },

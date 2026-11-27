@@ -84,8 +84,8 @@ function AddressInput({ value, onChange, label = 'Dirección', roomy = false }) 
             <input
               value={parts.n3}
               onChange={(e) => update({ n3: e.target.value.toUpperCase() })}
-              placeholder="Si hay"
-              aria-label="Número de la placa (si hay)"
+              placeholder="10"
+              aria-label="Número de la placa"
               className={`${input} w-0 min-w-0 flex-1`}
             />
           </div>

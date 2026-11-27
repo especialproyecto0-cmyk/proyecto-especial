@@ -44,7 +44,7 @@ const NAV = [
   // «Volvieron a entrar», que solo salía mientras hubiera alguno). El número: los que están por revisar
   {
     id: 'affiliateReturns',
-    label: 'Eliminados',
+    label: 'Afiliados eliminados',
     section: 'Validación',
     roles: ['admin'],
     badge: 'affiliateReturns',

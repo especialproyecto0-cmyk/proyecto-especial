@@ -1858,7 +1858,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         Actividades bien).
       - **Tanda 5 hecha, en la rama (27 nov 2026)**, con «dale, sigue con la tanda 5» (n.º 45, 46 y 47, avisos al
         celular): el filtro de destinos de los avisos solo acepta la dirección escrita tal cual la deja el navegador (con
-        «\\» la librería que manda el aviso la leía distinto y el servidor llamaba a otra dirección); al activar los
+        «\» la librería que manda el aviso la leía distinto y el servidor llamaba a otra dirección); al activar los
         avisos, ese navegador deja de recibir los de las otras campañas (en un navegador compartido son de quien los
         activó último); «Cerrar las otras» también cierra las sesiones que ya se habían vencido; un equipo solo recibe si
         la sesión con que los activó sigue ahí sin cerrar (antes, cerrado con «Cerrar», volvía a recibir cuando se

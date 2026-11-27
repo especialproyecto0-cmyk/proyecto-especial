@@ -34,7 +34,7 @@ export const PUSH_UNSUPPORTED = 'Este navegador no puede recibir los avisos de E
 // Escrita tal cual la deja el navegador: sin «\», «@», espacios ni otros caracteres raros, y sin nada que cambie al
 // leerla. La librería que manda el aviso la lee a su manera: con esos caracteres, una dirección que aquí parecía de
 // Google llevaba al servidor a otra dirección, también a una interna (hallazgo n.º 45).
-const PLAIN_ENDPOINT = /^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9._~!$&'()*+,;=:%\/?-]*$/;
+const PLAIN_ENDPOINT = /^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9._~!$&'()*+,;=:%/?-]*$/;
 
 export function isPushEndpoint(raw: unknown): boolean {
   if (typeof raw !== 'string' || raw.length >= 1000 || !PLAIN_ENDPOINT.test(raw)) return false;

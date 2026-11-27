@@ -329,12 +329,12 @@ export class AffiliatesController {
     const { role, personCedula } = req.user;
 
     const affiliate = await this.affiliatesService.findOne(cedula);
+    // Primero que sea suyo: a un líder, de un afiliado ajeno no se le dice si tiene foto o no (hallazgo n.º 38)
+    if (role === 'leader' && affiliate?.leaderCedula !== personCedula) {
+      throw new ForbiddenException('Este afiliado no pertenece a tu lista');
+    }
     if (!affiliate || !affiliate.photoPath) {
       throw new BadRequestException('Este afiliado no tiene foto');
-    }
-
-    if (role === 'leader' && affiliate.leaderCedula !== personCedula) {
-      throw new ForbiddenException('Este afiliado no pertenece a tu lista');
     }
 
     const url = await photoViewUrl(affiliate.photoPath, affiliate.uploadedAt);

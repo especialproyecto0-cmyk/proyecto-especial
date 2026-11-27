@@ -19,19 +19,24 @@ export class LookController {
     return lookAnswer(host, this.tenancy.look());
   }
 
-  // GET /look/manifest.webmanifest?name=… — la app instalada con el nombre
+  // GET /look/manifest.webmanifest?name=…&from=… — la app instalada con el nombre
   // propio de una campaña discreta (la de «Registro» es un archivo fijo de las
-  // pantallas). La pide el navegador desde la dirección de las pantallas.
+  // pantallas). La pide el navegador desde la dirección de las pantallas: lo dice
+  // él (origin) o la app en la dirección del archivo (from). Tiene que ser una
+  // dirección de la app; si no se sabe, no se arma, y así no le cuenta a nadie
+  // cuál es la dirección neutra (antes la ponía de respaldo; hallazgo n.º 39).
   @Get('manifest.webmanifest')
-  manifest(@Query('name') name: unknown, @Headers('origin') origin: string | undefined, @Res() res: Response) {
+  manifest(
+    @Query('name') name: unknown,
+    @Query('from') fromQuery: unknown,
+    @Headers('origin') origin: string | undefined,
+    @Res() res: Response,
+  ) {
     const iconV = this.tenancy.look().discreet ? (this.tenancy.look().icon?.v ?? null) : null;
     const neutralHost = this.tenancy.neutralHost();
-    const from =
-      origin && origin !== 'null' && originAllowed(origin, corsOrigins(process.env.CORS_ORIGIN), neutralHost)
-        ? origin
-        : neutralHost
-          ? `https://${neutralHost}`
-          : null;
+    const ours = (value: unknown): value is string =>
+      typeof value === 'string' && value !== 'null' && originAllowed(value, corsOrigins(process.env.CORS_ORIGIN), neutralHost);
+    const from = ours(origin) ? origin : ours(fromQuery) ? fromQuery : null;
     if (!from) throw new BadRequestException('No se sabe desde qué dirección se pidió');
     const body = discreetManifest(from, cleanDiscreetName(name) ?? DEFAULT_DISCREET_NAME, iconV);
     res.type('application/manifest+json').set('Cache-Control', 'public, max-age=3600').send(JSON.stringify(body));

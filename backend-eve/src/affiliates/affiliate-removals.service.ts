@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { SUPPORT_NAME } from '../shared/support-name.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Repository } from 'typeorm';
 import { AffiliateRemoval, type RemovalReason, type RemovalSource, type ReturnHow, type ReturnVia } from './affiliate-removal.entity.js';
@@ -91,8 +92,10 @@ export class AffiliateRemovalsService {
       ])) as Array<{ name: string }>;
       name = p?.name ?? '';
     }
-    const base = name || username || 'Admin';
-    return user?.impersonatedBy ? `${user.impersonatedBy} (como ${base})` : base;
+    // El Super Admin dando soporte: «Soporte de EVE», sin su usuario (la campaña lo ve en el rastro y en «lo metió»;
+    // como en el resto de la app, hallazgo n.º 36)
+    if (user?.impersonatedBy) return SUPPORT_NAME;
+    return name || username || 'Admin';
   }
 
   // Antes de borrar: el rastro de cada cédula que sí es afiliado (con su líder y coordinador de ese día).

@@ -165,12 +165,21 @@ describe('LookController (sin sesión)', () => {
 
   it('el manifiesto sale para la dirección que lo pide, si puede llamar', () => {
     const res = { type: vi.fn().mockReturnThis(), set: vi.fn().mockReturnThis(), send: vi.fn() };
-    controller.manifest('Agenda Sur', 'https://registro.com', res as never);
+    controller.manifest('Agenda Sur', undefined, 'https://registro.com', res as never);
     expect(res.type).toHaveBeenCalledWith('application/manifest+json');
     expect(JSON.parse(res.send.mock.calls[0][0])).toMatchObject({ name: 'Agenda Sur', start_url: 'https://registro.com/' });
-    // Una dirección que no puede llamar: el de la dirección neutra
-    controller.manifest(undefined, 'https://otra.com', res as never);
+    // Si el navegador no lo dice, lo dice la app en la dirección del archivo (from)
+    controller.manifest(undefined, 'https://registro.com', undefined, res as never);
     expect(JSON.parse(res.send.mock.calls[1][0])).toMatchObject({ name: 'Registro', start_url: 'https://registro.com/' });
+  });
+
+  // Hallazgo n.º 39: sin saber desde qué dirección de la app se pide, no se arma (antes salía la dirección neutra)
+  it('desde una dirección que no es de la app, o sin decirla, no sale (y no cuenta la dirección neutra)', () => {
+    const res = { type: vi.fn().mockReturnThis(), set: vi.fn().mockReturnThis(), send: vi.fn() };
+    expect(() => controller.manifest('Agenda Sur', undefined, undefined, res as never)).toThrow(BadRequestException);
+    expect(() => controller.manifest('Agenda Sur', undefined, 'https://otra.com', res as never)).toThrow(BadRequestException);
+    expect(() => controller.manifest('Agenda Sur', 'https://otra.com', 'null', res as never)).toThrow(BadRequestException);
+    expect(res.send).not.toHaveBeenCalled();
   });
 });
 

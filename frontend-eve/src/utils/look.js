@@ -141,7 +141,9 @@ export function logoFor(look, apiBase = api.defaults.baseURL) {
 
 // Título, íconos, manifiesto (la app instalada) y nombre en el iPhone. «Sin nada»: la pestaña sin título
 // (el navegador muestra la dirección) y con un ícono en blanco; la app instalada sí necesita nombre e ícono.
-export function paintFor(look, apiBase = api.defaults.baseURL) {
+// origin: la dirección de estas pantallas. El servidor arma el manifiesto solo para una dirección de la app (ver
+// backend look.controller.ts, hallazgo n.º 39); el navegador a veces no dice desde dónde lo pide, por eso va aquí.
+export function paintFor(look, apiBase = api.defaults.baseURL, origin = globalThis.location?.origin ?? '') {
   if (look.eve)
     return {
       title: 'EVE',
@@ -156,7 +158,7 @@ export function paintFor(look, apiBase = api.defaults.baseURL) {
   const manifest =
     name === DEFAULT_NEUTRAL_NAME && !look.icon
       ? '/neutral.webmanifest'
-      : `${apiBase}/look/manifest.webmanifest?name=${encodeURIComponent(name)}${look.icon ? `&v=${look.icon}` : ''}`
+      : `${apiBase}/look/manifest.webmanifest?name=${encodeURIComponent(name)}${look.icon ? `&v=${look.icon}` : ''}${origin ? `&from=${encodeURIComponent(origin)}` : ''}`
   const tab = look.bare
     ? { icon: '/neutral/blank.png', iconType: 'image/png' }
     : look.icon

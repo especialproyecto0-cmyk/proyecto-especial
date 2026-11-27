@@ -632,6 +632,13 @@ reales. Se van tachando a medida que se hacen.
 - [ ] Si alguna campaña tiene más de un Admin, desde la campaña ya no se pueden eliminar entre ellos: si uno ya no
       debe entrar, el Super Admin le cambia la contraseña (Super Admin › Campañas).
 
+## Datos de más (tanda 2 de la fase 4 de seguridad, hallazgos n.º 34 a 39, noviembre 2026)
+
+- [ ] Con una campaña en modo discreto con nombre propio: instalar la app en un Android (Chrome) y en un iPhone
+      (Safari, «Agregar a inicio») y ver que sale con su nombre y su ícono. El archivo para instalarla ahora solo sale
+      para una dirección de la app (la de las pantallas o la neutra); si en algún celular no sale, avisar.
+- [ ] Lo restaurado antes en la ficha dice «Restaurado por Soporte de EVE» (antes decía el usuario del Super Admin).
+
 ## Eliminados al integrar y modo planilla (punto 77, noviembre 2026)
 
 - [ ] Al subirlo, la base le pone a `affiliate_removals` (de cada campaña) la columna `returnedHow`, sola al arrancar.

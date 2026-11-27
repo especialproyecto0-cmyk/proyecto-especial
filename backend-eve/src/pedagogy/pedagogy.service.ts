@@ -1,4 +1,5 @@
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
+import { PedagogoLocation, pedagogoLocation } from './pedagogo-location.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { leaderVisitPhotoKey, photoUploadTicket, photoViewUrl } from '../storage/photo-storage.js';
@@ -757,13 +758,15 @@ export class PedagogyService {
 
   // Pedagogos con ubicación conocida (mandada junto con su heartbeat, ver
   // useHeartbeat con withLocation) — para el mapa de "dónde están" del Admin.
-  async getPedagogoLocations(): Promise<User[]> {
-    return this.usersRepository
+  async getPedagogoLocations(): Promise<PedagogoLocation[]> {
+    const rows = await this.usersRepository
       .createQueryBuilder('u')
       .innerJoinAndSelect('u.person', 'p')
       .where('u.role = :role', { role: 'pedagogo' })
       .andWhere('u.lat IS NOT NULL')
       .getMany();
+    // Solo lo del mapa, nunca la cuenta entera (hallazgo n.º 34)
+    return rows.map(pedagogoLocation);
   }
 
   // Cuántos Líderes con dirección ya tienen coordenadas / siguen sin intentar —

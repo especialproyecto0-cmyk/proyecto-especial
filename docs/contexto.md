@@ -1823,8 +1823,18 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         (`jwt.strategy.spec.ts`, `login-sessions.service.spec.ts`, `login-attempts.service.spec.ts`,
         `users.service.spec.ts`). Servidor 1.288 pruebas, compila, lint sin avisos nuevos. QA completa: la que mira 5.613
         bien y la que escribe 172 bien, 0 fallaron (18 saltadas, las de siempre). Al subir nadie tiene que volver
-        a entrar; las pausas por intentos que estén corriendo se reinician. Sigue la tanda 2 (n.º 34 a 39, datos de más),
-        con su propuesta y su «dale».
+        a entrar; las pausas por intentos que estén corriendo se reinician.
+      - **Tanda 2 hecha, en la rama (27 nov 2026)**, con «dale, sigue con la tanda 2» (n.º 34 a 39, datos de más): el mapa
+        de los pedagogos (de líderes y de afiliados) trae solo el nombre, la cédula, dónde está y cuándo
+        (`pedagogy/pedagogo-location.ts`); «Ver los N» de verificar otra campaña solo responde y cuenta a la gente que se
+        verifica (`universeSql`); lo que hace el Super Admin como soporte o al restaurar personas sale como «Soporte de
+        EVE» en el rastro de eliminados y en la ficha (`shared/support-name.ts`); al líder, de un afiliado ajeno siempre
+        «no pertenece a tu lista», tenga o no foto; el archivo para instalar la app discreta solo sale para una dirección
+        de la app (lo dice el navegador o la app con `from=` en la dirección del archivo), sin la dirección neutra de
+        respaldo. QA nueva `qa/escribe/e2e/74-datos-de-mas.spec.mjs` (`[dat-mapa-pedagogos]`, `[dat-ver-los-n]`,
+        `[dat-soporte-eliminado]`, `[dat-soporte-restaurado]`, `[dat-foto-ajena]`, `[dat-manifiesto]`): las 6 fallaban
+        antes, cada una en su hallazgo, y pasan después. Servidor 1.290 y pantallas 875 pruebas; compilan; lint sin
+        avisos nuevos. Sigue la tanda 3 (n.º 40, 41 y 44: código y respaldos), con su «dale».
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
         fase 4). Busca sobre todo lo que no se ve área por área: caminos que juntan dos partes (soporte + descargas,
@@ -3503,6 +3513,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   pasar a directo pide el código. Medido con la base grande (40 mil eliminados sembrados y borrados): listas 60–200 ms,
   Excel 0,6 s, pantalla 0,9 s en computador y 1,5 s en celular 4×. QA completa: 5.606 + 165 bien
   (la única falla era de la prueba, arreglada). ADR 0020.
+- **27 nov 2026** — Tanda 2 de los arreglos de la fase 4 (punto 53; hallazgos n.º 34 a 39, datos de más), en la rama,
+  con «dale, sigue con la tanda 2»: el mapa de los pedagogos ya no trae la cuenta; «Ver los N» solo de la gente que se
+  verifica; «Soporte de EVE» en el rastro de eliminados y en «Restaurado por»; el líder no puede saber si un afiliado
+  ajeno tiene foto; el archivo para instalar la app ya no cuenta la dirección neutra. Cada arreglo con su prueba en la
+  copia (fallaba antes, pasa después).
 - **27 nov 2026** — Tanda 1 de los arreglos de la fase 4 (punto 53; hallazgos n.º 28 a 33, cuentas y entrada), en la
   rama, con «dale, hazlo así con la tanda 1»: las cuentas de Admin no se eliminan desde la campaña; «Generar
   credenciales» solo crea Coordinador y Líder, y solo para quien lo es; el pase se reconoce por el número de la cuenta;

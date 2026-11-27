@@ -143,9 +143,11 @@ describe('lo que se pinta', () => {
       manifest: '/neutral.webmanifest',
       appTitle: 'Registro',
     })
-    expect(paintFor({ eve: false, name: 'Agenda Sur' }, 'https://api.x').manifest).toBe(
-      'https://api.x/look/manifest.webmanifest?name=Agenda%20Sur',
+    // Con la dirección de las pantallas: el servidor solo arma el manifiesto para una dirección de la app (n.º 39)
+    expect(paintFor({ eve: false, name: 'Agenda Sur' }, 'https://api.x', 'https://registro.example').manifest).toBe(
+      'https://api.x/look/manifest.webmanifest?name=Agenda%20Sur&from=https%3A%2F%2Fregistro.example',
     )
+    expect(paintFor({ eve: false, name: 'Agenda Sur' }, 'https://api.x', '').manifest).toBe('https://api.x/look/manifest.webmanifest?name=Agenda%20Sur')
     expect(paintFor(UNNAMED_LOOK)).toMatchObject({ title: 'Ingresar', appTitle: 'Registro', manifest: '/neutral.webmanifest' })
     // En lo discreto no aparece EVE por ningún lado
     expect(JSON.stringify(paintFor({ eve: false, name: 'Registro' }, 'https://api.x'))).not.toMatch(/EVE/)
@@ -198,13 +200,13 @@ describe('lo que se le entrega a otros', () => {
 
 describe('el ícono y «sin nada» (puntos 62 y 63)', () => {
   it('con el ícono propio: la pestaña, el iPhone y el manifiesto con sus imágenes del servidor', () => {
-    const painted = paintFor({ eve: false, name: 'Registro', bare: false, icon: 4 }, 'https://api.x')
+    const painted = paintFor({ eve: false, name: 'Registro', bare: false, icon: 4 }, 'https://api.x', 'https://registro.example')
     expect(painted).toMatchObject({
       title: 'Registro',
       icon: 'https://api.x/look/icon/64.png?v=4',
       iconType: 'image/png',
       touch: 'https://api.x/look/icon/180.png?v=4',
-      manifest: 'https://api.x/look/manifest.webmanifest?name=Registro&v=4',
+      manifest: 'https://api.x/look/manifest.webmanifest?name=Registro&v=4&from=https%3A%2F%2Fregistro.example',
     })
     expect(logoFor({ eve: false, name: 'Registro', icon: 4 }, 'https://api.x')).toBe('https://api.x/look/icon/192.png?v=4')
     expect(logoFor({ eve: false, name: 'Registro', icon: null })).toBe('/neutral/favicon.svg')

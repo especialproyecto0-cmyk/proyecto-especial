@@ -31,6 +31,7 @@ import {
   VERIFY_EDITABLE,
   VERIFY_RETURN_MAX,
   type VerifyEditable,
+  universeSql,
 } from './verify-rules.js';
 
 // Ver verify-rules.ts (qué es y las reglas). Aquí, con la base:
@@ -553,11 +554,18 @@ export class CampaignVerifyService {
     const kind = text(query.kind);
     if (kind !== 'phone' && kind !== 'address') throw new BadRequestException('Escoge qué se repite: el celular o la dirección');
     const S = a.S;
+    // Solo la gente que se está verificando (coordinadores, líderes y afiliados de hoy en la campaña de origen): de
+    // alguien que el origen ya quitó no se dice nada, ni su dato ni cuántos lo comparten (hallazgo n.º 35)
+    const inScope = async (list: string[]): Promise<string[]> =>
+      ((await this.main.query(`SELECT u.cedula FROM (${universeSql(S, undefined, '$1')}) u`, [list])) as Array<{ cedula: string }>).map(
+        (r) => r.cedula,
+      );
+    if (!cedula || (await inScope([cedula])).length === 0) throw new NotFoundException('Esa persona no está en lo que verificas');
     const [person] = (await this.main.query(`SELECT phone, address FROM ${S}.persons WHERE cedula = $1`, [cedula])) as Array<Record<string, any>>;
     const value: string | null = person?.[kind] ?? null;
     if (!person || !value) throw new NotFoundException('Esa persona no tiene ese dato');
     const same: Array<{ cedula: string }> = await this.main.query(`SELECT cedula FROM ${S}.persons WHERE ${kind === 'phone' ? 'phone' : 'address'} = $1`, [value]);
-    const cedulas = same.map((r) => r.cedula);
+    const cedulas = await inScope(same.map((r) => r.cedula));
     const rows: Array<Record<string, any>> = await this.main.query(
       `SELECT s.cedula, s.level, s.status, p."firstName", p."lastName", p.phone, p.address, p.neighborhood, p."photoPath", p."photoAt",
               v.reason, v.note, v."returnFields", v."decidedBy", v."decidedByName", v."decidedAt", v."integratedAt", v."destinationId",

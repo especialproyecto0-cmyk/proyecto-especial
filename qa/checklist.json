@@ -110,6 +110,42 @@
     "what": "Como Super Admin, entra a una campaña con «Entrar como soporte» y deja pasar las 8 horas de tu sesión.",
     "expect": "Pasadas las 8 horas ni tu pase ni el de soporte sirven, aunque no hayas cerrado la sesión: los dos te mandan a la entrada (hallazgo n.º 32).",
     "tag": null
+   },
+   {
+    "id": "dat-mapa-pedagogos",
+    "what": "Como Admin, Supervisor o Visor abre el mapa de «Dónde están los Pedagogos» (de líderes y de afiliados).",
+    "expect": "Cada pedagogo sale con su nombre, dónde está y cuándo; lo que llega al navegador no trae nada más de su cuenta (hallazgo n.º 34).",
+    "tag": null
+   },
+   {
+    "id": "dat-ver-los-n",
+    "what": "Verificando otra campaña, abre «Ver los N» de un celular o una dirección repetida, después de que la campaña de origen quitó a uno de ellos.",
+    "expect": "El quitado ya no sale ni cuenta, y no se puede consultar su dato (hallazgo n.º 35).",
+    "tag": "datos"
+   },
+   {
+    "id": "dat-soporte-eliminado",
+    "what": "Como Super Admin, entra a una campaña como soporte y elimina un afiliado; después, como Admin, mira Validación › Afiliados eliminados.",
+    "expect": "Dice «lo eliminó Soporte de EVE», sin el usuario del Super Admin (hallazgo n.º 36).",
+    "tag": "datos"
+   },
+   {
+    "id": "dat-soporte-restaurado",
+    "what": "Restaura personas desde un respaldo (Super Admin) y abre la ficha de una de ellas como Admin.",
+    "expect": "«Restaurado por» dice «Soporte de EVE», sin el usuario del Super Admin (hallazgo n.º 37).",
+    "tag": "datos"
+   },
+   {
+    "id": "dat-foto-ajena",
+    "what": "Como líder, pide (por la API) la foto de un afiliado de otro líder, tenga o no foto.",
+    "expect": "Siempre «Este afiliado no pertenece a tu lista»: no se sabe si tiene foto (hallazgo n.º 38).",
+    "tag": null
+   },
+   {
+    "id": "dat-manifiesto",
+    "what": "Con la dirección neutra puesta, pide el archivo para instalar la app sin decir desde dónde; después instala la app discreta con su nombre en el celular.",
+    "expect": "Sin decir desde qué dirección de la app se pide, no sale (ni cuenta la dirección neutra); la app discreta se instala igual que antes (hallazgo n.º 39).",
+    "tag": "cel"
    }
   ]
  },

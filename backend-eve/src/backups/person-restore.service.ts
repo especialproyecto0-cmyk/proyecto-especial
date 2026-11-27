@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { SUPPORT_NAME } from '../shared/support-name.js';
 import { DataSource, QueryRunner } from 'typeorm';
 import { BackupsService, bogotaLabel } from './backups.service.js';
 import { readBackup } from './backup-format.js';
@@ -154,11 +155,12 @@ export class PersonRestoreService {
       if (ops.insertAffiliates.length > 0) await clearCrossIfCensusOff(qr, ident(schema), campaignId);
       // La cuenta, sin su número de antes (ese número ya puede ser de otra)
       await this.insertRows(qr, schema, 'users', ops.insertUsers, ['id']);
-      // En la ficha queda anotado de dónde volvió
+      // En la ficha queda anotado de dónde volvió. Quién: «Soporte de EVE», sin el usuario del Super Admin (la campaña
+      // lo ve en la ficha; hallazgo n.º 37). El Super Admin lo ve con su usuario en Movimientos.
       for (const part of inParts(ops.touched))
         await qr.query(
           `UPDATE ${ident(schema)}.persons SET "restoredAt" = now(), "restoredFrom" = $2, "restoredBy" = $3 WHERE cedula = ANY($1)`,
-          [part, l.label, by],
+          [part, l.label, SUPPORT_NAME],
         );
       await qr.commitTransaction();
     } catch (err) {

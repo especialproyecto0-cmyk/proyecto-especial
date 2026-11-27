@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { SUPPORT_NAME } from '../shared/support-name.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { Person } from '../people/person.entity.js';
@@ -153,7 +154,9 @@ export class PersonDetailService {
 
     return {
       enteredBy: entered?.row ? { name: entered.row.enteredByName as string, as: entered.as, at: entered.row.registeredAt } : null,
-      restored: person.restoredAt ? { at: person.restoredAt, from: person.restoredFrom ?? null, by: person.restoredBy ?? null } : null,
+      // Quién: solo el Super Admin restaura personas; la campaña lo ve como «Soporte de EVE», también en lo restaurado
+      // antes, que guardaba su usuario (hallazgo n.º 37)
+      restored: person.restoredAt ? { at: person.restoredAt, from: person.restoredFrom ?? null, by: SUPPORT_NAME } : null,
       person: {
         cedula: person.cedula,
         firstName: person.firstName,

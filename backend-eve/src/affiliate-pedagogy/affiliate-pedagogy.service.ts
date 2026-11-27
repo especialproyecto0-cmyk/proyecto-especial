@@ -1,4 +1,5 @@
 import { Injectable, Optional, OnModuleInit, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { PedagogoLocation, pedagogoLocation } from '../pedagogy/pedagogo-location.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Not, Repository } from 'typeorm';
 import { TenancyService } from '../tenancy/tenancy.service.js';
@@ -345,13 +346,15 @@ export class AffiliatePedagogyService implements OnModuleInit {
   // pero para este otro rol — trae lastSeenAt de una vez (ya viene en el User
   // completo) para que el mapa pueda mostrar en línea/desconectado sin pedir
   // nada aparte.
-  async getPedagogoLocations(): Promise<User[]> {
-    return this.usersRepository
+  async getPedagogoLocations(): Promise<PedagogoLocation[]> {
+    const rows = await this.usersRepository
       .createQueryBuilder('u')
       .innerJoinAndSelect('u.person', 'p')
       .where('u.role = :role', { role: 'pedagogo_afiliados' })
       .andWhere('u.lat IS NOT NULL')
       .getMany();
+    // Solo lo del mapa, nunca la cuenta entera (hallazgo n.º 34)
+    return rows.map(pedagogoLocation);
   }
 
   // Cada asignación trae closedBy: la ronda más nueva en la que ya está ese

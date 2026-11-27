@@ -3353,7 +3353,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Lo que no entra ahora:** un agente de IA que lea los datos y escriba informes, una página del vigía con gráficas,
       S3 por CloudWatch y un vigía de afuera de Railway.
 
-77. **Ver de una vez a los eliminados que volvieron, y dejarlos por fuera al integrar** — **Por definir (27 nov 2026).**
+77. **Ver de una vez a los eliminados que volvieron, y dejarlos por fuera al integrar; modo planilla por defecto** —
+    **Aprobada (27 nov 2026), con la maqueta por revisar:** https://claude.ai/artifact/4hQLad8fyXkQjc6u61gEe7 (privada;
+    10 pantallas). El usuario: «hazlo, por favor de una vez con las reglas de seguridad, a gran escala, las reglas que ya
+    plasmamos… cuando yo desde el super admin habilito el modo planilla a esa campaña, quisiera que por defecto se ponga
+    EN planilla y que para cambiar al otro modo, pida la clave de seguridad, realízame primero las maquetas».
     El usuario: «¿tengo la posibilidad de ver quién se eliminó y otra vez lo tengo en la base de datos de manera masiva?
     … cuando yo integro, si tengo una persona que ya fue eliminada, lógicamente no la quiero volver a ingresar… digamos
     que tengo 20 para integrar, pero hay 1 que me sale que ya se había eliminado, ¿puedo integrar los 19 y dejar ese
@@ -3389,6 +3393,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
          en la ventana de integrar, y el que queda afuera se cierra como «No entró». Si el que lo aprobó al verificar
          fue el mismo Admin, ya lo decidió: entra sin volver a preguntar (aclarado con el usuario el 27 nov: «digamos
          que yo la acepto… ¿queda en otra lista y espera que yo la acepte otra vez?»).
+      3. **Modo planilla por defecto** (pedido el 27 nov): cuando el Super Admin prende el modo planilla de una campaña,
+         la campaña queda «En planilla» de una (también si lo apaga y lo vuelve a prender). En Admin › Digitadores ›
+         Planillas, pasar a «Directo a la base» pide el **código de seguridad** de la campaña (los mismos 5 intentos y 15
+         minutos de siempre) y queda en el Historial; volver a «En planilla» no lo pide. El Super Admin ve en qué modo está.
     - Escala: la tabla del rastro puede tener decenas de miles de filas en 8 meses; la lista va por páginas con sus
       índices y el Excel por partes. Medir con la base grande (sembrando eliminados en una copia).
 

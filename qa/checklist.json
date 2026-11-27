@@ -230,6 +230,30 @@
     "what": "Con cupo de 2 digitadores, crea digitadores desde dos pestañas a la vez (o dale varias veces seguidas a «Crear»).",
     "expect": "Nunca quedan más digitadores que el cupo; los de más dicen «Ya creaste los 2 digitadores aprobados».",
     "tag": "admin"
+   },
+   {
+    "id": "val-restaurar-acceso",
+    "what": "Haz un respaldo; después cámbiale la contraseña a una cuenta, quita otra, suspende otra y cambia el código de seguridad; restaura ese respaldo.",
+    "expect": "Vuelven los datos de ese momento, pero lo de entrar se queda como hoy: la contraseña nueva sirve y la vieja no, la suspendida sigue suspendida, la que se quitó vuelve suspendida y el código es el de hoy.",
+    "tag": "datos"
+   },
+   {
+    "id": "val-restaurar-numero",
+    "what": "Sube un archivo de respaldo alterado con un número de campaña raro (0, negativo o enorme).",
+    "expect": "No se sube («El respaldo trae un número de campaña que no es válido»); el Super Admin sigue viendo sus campañas y se siguen creando campañas.",
+    "tag": "datos"
+   },
+   {
+    "id": "val-restaurar-eliminada",
+    "what": "Elimina una campaña de prueba y restáurala con el respaldo de antes de eliminarla.",
+    "expect": "Vuelve con su mismo número, sus cuentas y su código como estaban.",
+    "tag": "datos"
+   },
+   {
+    "id": "val-restaurar-persona-cuenta",
+    "what": "Quítale la cuenta a un coordinador y, con «Restaurar personas», pide que vuelva con su cuenta del respaldo.",
+    "expect": "No vuelve a entrar con su contraseña de antes (hoy la cuenta no vuelve porque su usuario sigue apartado; si volviera, vuelve suspendida).",
+    "tag": "datos"
    }
   ]
  },

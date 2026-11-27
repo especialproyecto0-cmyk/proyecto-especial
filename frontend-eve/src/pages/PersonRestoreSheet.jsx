@@ -394,7 +394,7 @@ function PersonRestoreSheet({ backups, live, now, initialBackup, onClose, onRest
               <Check
                 on={choice.account}
                 onChange={(v) => changeChoice('account', v)}
-                label="Su cuenta (usuario y clave como estaban), si hoy no tiene"
+                label="Su cuenta (usuario y clave como estaban), si hoy no tiene. Vuelve suspendida: si debe seguir, el Admin la reactiva en Credenciales"
               />
             </fieldset>
           )}

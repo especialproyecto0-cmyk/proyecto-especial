@@ -118,7 +118,8 @@ function BackupRestoreSheet({ backup, preloaded, now, onClose, onRestored }) {
           </div>
           <p className="mt-3 text-xs text-gray-500">
             Se compara cuántos hay. Todo lo que se hizo después del respaldo en las campañas marcadas se pierde, aunque los números den
-            igual.
+            igual. Lo de entrar se queda como está hoy: las contraseñas, las cuentas suspendidas y el código de seguridad. Las cuentas que
+            hoy no están vuelven suspendidas; si deben seguir, el Admin las reactiva en Credenciales.
           </p>
           <div className="mt-4 flex gap-2">
             <button

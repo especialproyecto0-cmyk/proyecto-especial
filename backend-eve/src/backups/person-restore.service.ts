@@ -155,6 +155,16 @@ export class PersonRestoreService {
       if (ops.insertAffiliates.length > 0) await clearCrossIfCensusOff(qr, ident(schema), campaignId);
       // La cuenta, sin su número de antes (ese número ya puede ser de otra)
       await this.insertRows(qr, schema, 'users', ops.insertUsers, ['id']);
+      // La cuenta vuelve suspendida y con sus sesiones cerradas: si debe seguir, el Admin la reactiva en Credenciales.
+      // Igual que al restaurar toda la campaña (por validar n.º 4 de la fase 4; ver restore-access.ts). Hoy casi nunca
+      // vuelve una: su usuario sigue apartado para la campaña (hallazgo n.º 8) y se salta con «ya lo tiene otra cuenta»
+      const back = ops.insertUsers.map((u) => u.username).filter((name): name is string => typeof name === 'string' && name !== '');
+      for (const part of inParts(back))
+        await qr.query(
+          `UPDATE ${ident(schema)}.users SET "suspendedAt" = COALESCE("suspendedAt", now()), "sessionVersion" = COALESCE("sessionVersion", 0) + 1
+            WHERE username = ANY($1) AND role <> 'admin'`,
+          [part],
+        );
       // En la ficha queda anotado de dónde volvió. Quién: «Soporte de EVE», sin el usuario del Super Admin (la campaña
       // lo ve en la ficha; hallazgo n.º 37). El Super Admin lo ve con su usuario en Movimientos.
       for (const part of inParts(ops.touched))

@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { MovementsService } from '../movements/movements.service.js';
 import { schemaFor } from '../tenancy/entities.js';
+import { putBackAccessOfToday, saveAccessOfToday } from './restore-access.js';
 import { keepCampaignNumbersAhead } from '../tenancy/campaign-numbers.js';
 import { dropForeignPhotos } from './foreign-photos.js';
 import { PLATFORM_OWNER } from '../tenancy/username-owners.js';
@@ -50,6 +51,8 @@ import {
   nightlyDue,
   orderByDependencies,
   readBackup,
+  isCampaignNumber,
+  WRONG_CAMPAIGN_NUMBER,
 } from './backup-format.js';
 import {
   BackupStore,
@@ -679,39 +682,7 @@ export class BackupsService
     const before = new Map<number, { affiliates: number; leaders: number; coordinators: number } | null>();
     for (const t of existing) before.set(t, (await this.movements?.liveCounts(t)) ?? null);
 
-    // Las campañas que ya no existen (ej. una eliminada) se vuelven a crear
-    // con su mismo número, vacías, y luego se llenan.
-    const created: number[] = [];
-    for (const t of targets.filter((t) => !this.tenancy.findCampaign(t))) {
-      const info = summary.header.campaigns.find((c) => c.id === t)!;
-      await this.main.query(
-        `INSERT INTO public.campaigns (id, name, type, active, "securityCode", "createdAt", "censusEnabled") VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [
-          info.id,
-          info.name,
-          info.type,
-          info.active,
-          info.securityCode,
-          info.createdAt,
-          // Si estaba sin censo (punto 67), vuelve sin censo; un respaldo de antes no lo dice: con censo
-          info.censusEnabled !== false,
-        ],
-      );
-      // El contador de campañas solo sube (hallazgo n.º 3: antes lo bajaba a la mayor que existía)
-      await keepCampaignNumbersAhead(this.main);
-      await this.main.query(
-        `CREATE SCHEMA IF NOT EXISTS ${ident(schemaFor(t))}`,
-      );
-      created.push(t);
-    }
-    if (created.length > 0) {
-      await this.tenancy.refreshCampaigns();
-      for (const t of created) {
-        await this.tenancy.dataSource(t); // crea sus tablas
-        // Y su índice de búsqueda, antes de vaciarlas para cargar (si no, se bloquean entre sí)
-        await this.tenancy.searchIndexSettled(t);
-      }
-    }
+    const created = await this.recreateMissing(targets, summary);
 
     try {
       const result = await this.load(
@@ -719,6 +690,7 @@ export class BackupsService
         summary,
         targets,
         opts.includeShared,
+        existing,
       );
       await this.tenancy.refreshCampaigns();
       // Un respaldo de antes del paso a Amazon trae rutas de Cloudinary: se
@@ -760,13 +732,70 @@ export class BackupsService
     }
   }
 
+  // Las campañas que ya no existen (ej. una eliminada) se vuelven a crear con su mismo número, vacías, y luego se
+  // llenan. Si algo falla a mitad, no queda ninguna a medias en la lista: antes, con un número raro en el archivo, la
+  // fila se quedaba y el Super Admin ya no veía sus campañas (por validar n.º 5 de la fase 4).
+  private async recreateMissing(targets: number[], summary: BackupSummary): Promise<number[]> {
+    const created: number[] = [];
+    try {
+      for (const t of targets.filter((t) => !this.tenancy.findCampaign(t))) {
+        const info = summary.header.campaigns.find((c) => c.id === t)!;
+        if (!isCampaignNumber(t)) throw new BadRequestException(WRONG_CAMPAIGN_NUMBER);
+        await this.main.query(
+          `INSERT INTO public.campaigns (id, name, type, active, "securityCode", "createdAt", "censusEnabled") VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [
+            info.id,
+            info.name,
+            info.type,
+            info.active,
+            info.securityCode,
+            info.createdAt,
+            // Si estaba sin censo (punto 67), vuelve sin censo; un respaldo de antes no lo dice: con censo
+            info.censusEnabled !== false,
+          ],
+        );
+        created.push(t);
+        // El contador de campañas solo sube (hallazgo n.º 3: antes lo bajaba a la mayor que existía)
+        await keepCampaignNumbersAhead(this.main);
+        await this.main.query(
+          `CREATE SCHEMA IF NOT EXISTS ${ident(schemaFor(t))}`,
+        );
+      }
+      if (created.length > 0) {
+        await this.tenancy.refreshCampaigns();
+        for (const t of created) {
+          await this.tenancy.dataSource(t); // crea sus tablas
+          // Y su índice de búsqueda, antes de vaciarlas para cargar (si no, se bloquean entre sí)
+          await this.tenancy.searchIndexSettled(t);
+        }
+      }
+      return created;
+    } catch (err) {
+      await this.dropHalfCreated(created);
+      if (err instanceof BadRequestException) throw err;
+      throw new BadRequestException(`No se pudo volver a crear la campaña; no se cambió nada (${errorText(err)})`);
+    }
+  }
+
+  // Quita las campañas que se empezaron a crear al restaurar (su espacio, si alcanzó a tenerlo, y su fila)
+  private async dropHalfCreated(ids: number[]) {
+    for (const id of ids) {
+      if (isCampaignNumber(id)) await this.tenancy.deleteCampaign(id).catch(() => undefined);
+      await this.main.query('DELETE FROM public.campaigns WHERE id = $1', [id]).catch(() => undefined);
+    }
+    if (ids.length > 0) await this.tenancy.refreshCampaigns().catch(() => undefined);
+  }
+
   private async load(
     data: Buffer,
     summary: BackupSummary,
     targets: number[],
     includeShared: boolean,
+    // Las campañas que hoy existen: lo de entrar de sus cuentas y su código de seguridad se quedan como hoy
+    keepAccessOf: number[] = [],
   ) {
     const targetSet = new Set<number>(targets);
+    const keepAccess = new Set<number>(keepAccessOf.filter((t) => targetSet.has(t)));
     const qr = this.main.createQueryRunner();
     await qr.connect();
     const restored = new Map<number, { tables: number; rows: number; foreignPhotos: number }>();
@@ -791,6 +820,9 @@ export class BackupsService
         if (!columnsNow.has(key)) columnsNow.set(key, new Set());
         columnsNow.get(key)!.add(r.c);
       }
+
+      // Lo de entrar de hoy, antes de vaciar (ver restore-access.ts)
+      await saveAccessOfToday(qr, [...keepAccess]);
 
       // Vaciar las campañas que se restauran (todas sus tablas, a la vez).
       for (const t of targets) {
@@ -871,11 +903,21 @@ export class BackupsService
 
       for (const t of targets) {
         const info = summary.header.campaigns.find((c) => c.id === t)!;
-        // Sus datos como estaban (si está suspendida o activa, se deja como está hoy).
-        await qr.query(
-          `UPDATE public.campaigns SET name = $2, type = $3, "securityCode" = $4, "createdAt" = $5 WHERE id = $1`,
-          [t, info.name, info.type, info.securityCode, info.createdAt],
-        );
+        // Sus datos como estaban (si está suspendida o activa, se deja como está hoy). El código de seguridad, el de
+        // hoy si hoy existe (por validar n.º 4 de la fase 4: antes volvía el del respaldo).
+        if (keepAccess.has(t)) {
+          await qr.query(`UPDATE public.campaigns SET name = $2, type = $3, "createdAt" = $4 WHERE id = $1`, [
+            t,
+            info.name,
+            info.type,
+            info.createdAt,
+          ]);
+          await putBackAccessOfToday(qr, t);
+        } else
+          await qr.query(
+            `UPDATE public.campaigns SET name = $2, type = $3, "securityCode" = $4, "createdAt" = $5 WHERE id = $1`,
+            [t, info.name, info.type, info.securityCode, info.createdAt],
+          );
         await this.resetSequences(qr, schemaFor(t));
         // Si hoy está sin censo (el Super Admin se lo quitó, punto 67), queda sin puesto ni mesa
         // aunque el respaldo los traiga (eso también se deja como está hoy)

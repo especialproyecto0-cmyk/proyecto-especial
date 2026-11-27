@@ -1865,7 +1865,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         limpiaba su sesión a los 30 días). QA nueva `qa/escribe/e2e/77-avisos.spec.mjs` (`[avi-destino]`,
         `[avi-navegador-compartido]`, `[avi-cerrar-vencida]`, `[avi-cerrada-30-dias]`, esta última con la consulta de
         verdad del servidor en la copia): las 4 fallaban antes y pasan después, con las de Transporte, sesiones y dos
-        pasos. Servidor 1.297 pruebas, compila. **Con esta tanda quedan arreglados los 20 de la pasada 1 (n.º 28 a 47).**
+        pasos. Servidor 1.297 pruebas, compila. QA completa: la que mira 5.622 bien y la que escribe 187 bien, 0 fallaron
+        (esta vez también la de Actividades). **Con esta tanda quedan arreglados los 20 de la pasada 1 (n.º 28 a 47).**
         Siguen pendientes los 12 «por validar» de la pasada 1 y la pasada 2 (para cuando la app esté casi terminada).
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
@@ -3549,7 +3550,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   la rama, con «dale, sigue con la tanda 5»: el filtro de destinos de los avisos ya no se salta; en un navegador
   compartido los avisos son de quien los activó último; «Cerrar las otras» corta también los equipos con la sesión
   vencida; un equipo cerrado no vuelve a recibir a los 30 días. Con esto quedan arreglados los 20 hallazgos de la
-  pasada 1 (n.º 28 a 47). Cada arreglo con su prueba en la copia (fallaba antes, pasa después).
+  pasada 1 (n.º 28 a 47). Cada arreglo con su prueba en la copia (fallaba antes, pasa después). QA completa con las
+  cinco tandas: 5.622 + 187 bien, 0 fallaron.
 - **27 nov 2026** — Tanda 4 de los arreglos de la fase 4 (punto 53; hallazgos n.º 42 y 43, fotos), en la rama, con
   «dale, sigue con la tanda 4»: la foto del volante aprobada ya no la puede cambiar el líder con un permiso que pidió
   antes, y el coordinador ya no puede borrar la foto de su líder. Cada arreglo con su prueba en la copia (fallaba

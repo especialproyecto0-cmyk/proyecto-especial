@@ -3385,7 +3385,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
          «Que entre igual»; el botón dice «Integrar 19». Los que se quedan afuera: «No entró» en la planilla (quien
          digitó no ve el porqué), salen en «⬇ No entraron», el rastro sigue abierto (si lo vuelven a digitar, vuelve el
          aviso) y Movimientos los cuenta. Igual en las planillas de digitadores y de coordinadores (para el Admin la
-         última palabra, aunque el verificador lo haya aprobado).
+         última palabra, aunque el verificador lo haya aprobado). **No es una lista que espera**: se decide ahí mismo,
+         en la ventana de integrar, y el que queda afuera se cierra como «No entró». Si el que lo aprobó al verificar
+         fue el mismo Admin, ya lo decidió: entra sin volver a preguntar (aclarado con el usuario el 27 nov: «digamos
+         que yo la acepto… ¿queda en otra lista y espera que yo la acepte otra vez?»).
     - Escala: la tabla del rastro puede tener decenas de miles de filas en 8 meses; la lista va por páginas con sus
       índices y el Excel por partes. Medir con la base grande (sembrando eliminados en una copia).
 

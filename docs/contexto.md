@@ -1821,7 +1821,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         `[ent-codigo-aparte]`, `[ent-sesion-vence]`): las 5 fallaban antes del arreglo, cada una justo en el hallazgo, y
         pasan después; el n.º 33 (necesita la llave de los pases) y lo demás, en las pruebas del servidor
         (`jwt.strategy.spec.ts`, `login-sessions.service.spec.ts`, `login-attempts.service.spec.ts`,
-        `users.service.spec.ts`). Servidor 1.288 pruebas, compila, lint sin avisos nuevos. Al subir nadie tiene que volver
+        `users.service.spec.ts`). Servidor 1.288 pruebas, compila, lint sin avisos nuevos. QA completa: la que mira 5.613
+        bien y la que escribe 172 bien, 0 fallaron (18 saltadas, las de siempre). Al subir nadie tiene que volver
         a entrar; las pausas por intentos que estén corriendo se reinician. Sigue la tanda 2 (n.º 34 a 39, datos de más),
         con su propuesta y su «dale».
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
@@ -3507,7 +3508,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   credenciales» solo crea Coordinador y Líder, y solo para quien lo es; el pase se reconoce por el número de la cuenta;
   lo que se escribe al entrar ya no puede dejar sin su código (de seguridad o de dos pasos) a nadie; la sesión vencida o
   de otra cuenta no sirve, tampoco para el soporte. Cada arreglo con su prueba en la copia (fallaba antes, pasa
-  después). Antes, en la misma rama: «Afiliados eliminados» en el menú y la placa de la dirección con el ejemplo «10».
+  después). QA completa: 5.613 + 172 bien, 0 fallaron. Antes, en la misma rama: «Afiliados eliminados» en el menú y la placa de la dirección con el ejemplo «10».
 - **27 nov 2026** — Fase 4 de seguridad, pasada 1 (punto 53), por la sesión de `claude/dreamy-mendel-nnvhaw`: 20
   hallazgos confirmados en una copia local, anotados en `docs/seguridad/hallazgos.md` (n.º 28 a 47, sin datos ni pasos;
   gravedad provisional) con la corrida y lo que queda por validar. Sin cambios de código. El usuario decidió corregir

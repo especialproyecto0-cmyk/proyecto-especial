@@ -1784,6 +1784,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (Recomendado)»). Dos pasadas `deep` (corridas 3 y 4, la segunda con agentes nuevos que no ven la primera); los
       informes completos, fuera del repositorio. Mientras corre, esa sesión no cambia código de la app. Nota para quien
       la haga:
+      - **Dónde va (27 nov 2026).** Pasada 1 (corrida 3) casi terminada: 23 buscadores (faltaban 3 al anotarlo) y pruebas
+        acotadas en una copia local. **20 confirmados en la copia, n.º 28 a 47** de `docs/seguridad/hallazgos.md`
+        (gravedad provisional: 1 alta, 9 medias y 10 bajas; dos saltan arreglos anteriores: el n.º 45 el del 25 y el 47
+        el del 20), 12 más por validar sin probar todavía y una observación para el montaje (las campañas sin código de
+        seguridad propio usan uno escrito en el programa). **Decisión del usuario (26–27 nov 2026):** no hacer la
+        verificación independiente uno por uno de la pasada 1 (los verificadores se agrupan de a 3 si se hacen; «Agrupar
+        (Recomendado)») y, con «Dale haz como tú me recomiendas»: terminar los buscadores que faltan y el crítico de
+        cobertura, **corregir ya en tandas por área** (cuentas y entrada primero: n.º 28 a 33; datos de más: 34 a 39;
+        código y respaldos: 40, 41 y 44; fotos: 42 y 43; avisos: 45 a 47), cada tanda explicada y con su «dale», y
+        **dejar la pasada 2 (corrida 4) para cuando la app esté casi terminada**, antes de montar con datos reales. Al
+        corregir, esta sesión sí cambia código de la app: antes de cada tanda junta main, vuelve a correr en la copia
+        la prueba de cada hallazgo de esa tanda y no toca archivos que la otra sesión esté cambiando (el n.º 36, el
+        rastro de eliminados, espera a que el punto 77 llegue a main). Los guiones de prueba y los informes completos
+        quedan fuera del repositorio, en la carpeta temporal de la sesión.
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
         fase 4). Busca sobre todo lo que no se ve área por área: caminos que juntan dos partes (soporte + descargas,
@@ -3319,6 +3333,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **27 nov 2026** — Fase 4 de seguridad, pasada 1 (punto 53), por la sesión de `claude/dreamy-mendel-nnvhaw`: 20
+  hallazgos confirmados en una copia local, anotados en `docs/seguridad/hallazgos.md` (n.º 28 a 47, sin datos ni pasos;
+  gravedad provisional) con la corrida y lo que queda por validar. Sin cambios de código. El usuario decidió corregir
+  ya, en tandas con su «dale», y dejar la pasada 2 para cuando la app esté casi terminada.
 - **26 nov 2026** — Punto 75 en la rama, con «dale hazlo»: todos los buscadores palabra por palabra, en cualquier orden y
   sin tildes («ana robles» encuentra a Ana Patricia Robles), con la misma regla en las pantallas y en el servidor, y
   buscador en Credenciales › «Coordinadores sin credenciales». Medido con la base grande (dos palabras en Afiliados

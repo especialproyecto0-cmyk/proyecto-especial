@@ -3353,6 +3353,42 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Lo que no entra ahora:** un agente de IA que lea los datos y escriba informes, una página del vigía con gráficas,
       S3 por CloudWatch y un vigía de afuera de Railway.
 
+77. **Ver de una vez a los eliminados que volvieron, y dejarlos por fuera al integrar** — **Por definir (27 nov 2026).**
+    El usuario: «¿tengo la posibilidad de ver quién se eliminó y otra vez lo tengo en la base de datos de manera masiva?
+    … cuando yo integro, si tengo una persona que ya fue eliminada, lógicamente no la quiero volver a ingresar… digamos
+    que tengo 20 para integrar, pero hay 1 que me sale que ya se había eliminado, ¿puedo integrar los 19 y dejar ese
+    por fuera? Aunque se supone que ese filtro lo hace el digitador, pero igual, ¿qué sugieres?».
+    - **Cómo está hoy** (punto 37, ADR 0008):
+      - Validación › «Volvieron a entrar» solo muestra los que entraron **sin que nadie los revisara** (digitador en
+        modo directo), pendientes, con «Dejarlo» o «Eliminar otra vez» de a uno; la opción sale solo mientras haya
+        alguno. Los que volvieron por una planilla integrada, por lo que aprobó el verificador o por el Excel o a mano
+        del Admin quedan «revisados» y no salen en ninguna lista: solo en la ficha de cada persona («⚠ Se eliminó antes
+        como afiliado») y en el resultado del Excel en ese momento («N volvieron a entrar»). Tampoco hay lista de los
+        que **siguen** eliminados.
+      - Planilla de un coordinador: el verificador ve en rojo «Ya se eliminó como afiliado el … · motivo · lo marcó …»
+        y la rechaza con «Ya se había eliminado como afiliado»: esa no entra y las demás sí. Si ya la aprobó, solo él
+        puede «Deshacer» mientras no se integre (el Admin no).
+      - Planilla de un digitador (sin verificación): al integrar sale «⚠ N ya se habían eliminado… Si integras,
+        vuelven a entrar», pero es todo o nada (integrar, descartar o «Ya la subí por Excel»).
+      - Quien digita (coordinador o digitador) no ve la marca: así lo decidió el usuario el 10 nov. El filtro lo hacen
+        el verificador y el Admin.
+      - Solo hay rastro de las eliminaciones puntuales (Pedagogía, ficha, lista) desde el 10 nov; «Borrar TODO» lo borra.
+    - **Propuesta:**
+      1. **Una pantalla para verlos a todos** (Validación › «Eliminados», siempre a la vista, con el número de los
+         pendientes): «Por revisar» (lo de hoy), «Volvieron a entrar» (todos, por cualquier camino: sin verificar,
+         planilla, verificado, Excel o a mano del Admin) y «Siguen eliminados». Buscador palabra por palabra, filtros
+         por motivo, de dónde se eliminó, cómo volvió, coordinador y fechas; de a 30 desde el servidor. Marcar varios ›
+         «Eliminar otra vez» (con su motivo; con el código de seguridad y respaldo antes, como «Borrar por lista de
+         cédulas») y «⬇ Excel» (queda en el Historial de descargas).
+      2. **Al integrar, los que ya se habían eliminado no entran, salvo que el Admin los marque**: en la ventana
+         «Integrar», la lista de esos con cuándo, dónde y por qué se eliminaron y quién los digitó, cada uno con
+         «Que entre igual»; el botón dice «Integrar 19». Los que se quedan afuera: «No entró» en la planilla (quien
+         digitó no ve el porqué), salen en «⬇ No entraron», el rastro sigue abierto (si lo vuelven a digitar, vuelve el
+         aviso) y Movimientos los cuenta. Igual en las planillas de digitadores y de coordinadores (para el Admin la
+         última palabra, aunque el verificador lo haya aprobado).
+    - Escala: la tabla del rastro puede tener decenas de miles de filas en 8 meses; la lista va por páginas con sus
+      índices y el Excel por partes. Medir con la base grande (sembrando eliminados en una copia).
+
 ## 10. Historial de entregas
 
 - **26 nov 2026** — Punto 76 en la rama, con el plan aprobado: **el vigía** (`vigia/`), un servicio aparte de EVE que

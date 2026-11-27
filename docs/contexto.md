@@ -3339,7 +3339,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 - **27 nov 2026** — Fase 4 de seguridad, pasada 1 (punto 53), por la sesión de `claude/dreamy-mendel-nnvhaw`: 20
   hallazgos confirmados en una copia local, anotados en `docs/seguridad/hallazgos.md` (n.º 28 a 47, sin datos ni pasos;
   gravedad provisional) con la corrida y lo que queda por validar. Sin cambios de código. El usuario decidió corregir
-  ya, en tandas con su «dale», y dejar la pasada 2 para cuando la app esté casi terminada.
+  ya, en tandas con su «dale», y dejar la pasada 2 para cuando la app esté casi terminada. Subido a main con «subelo a
+  main», después de la QA completa sobre main `d92a373` más estos documentos: la que mira, 5.569 bien y 0 fallas (22
+  saltadas); la que escribe, 166 bien y 0 fallas (su copia se borró y `evesim` quedó como estaba); escala con la base
+  grande, 87 revisadas, 0 fallas y 6 avisos, los de siempre (Consolidado y Cumpleaños en computador y celular,
+  Gráficas en el celular y Configuración por sus elementos).
 - **26 nov 2026** — Punto 75 en la rama, con «dale hazlo»: todos los buscadores palabra por palabra, en cualquier orden y
   sin tildes («ana robles» encuentra a Ana Patricia Robles), con la misma regla en las pantallas y en el servidor, y
   buscador en Credenciales › «Coordinadores sin credenciales». Medido con la base grande (dos palabras en Afiliados

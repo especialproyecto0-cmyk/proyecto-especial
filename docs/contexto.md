@@ -1803,6 +1803,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         la prueba de cada hallazgo de esa tanda y no toca archivos que la otra sesión esté cambiando (el n.º 36, el
         rastro de eliminados, espera a que el punto 77 llegue a main). Los guiones de prueba y los informes completos
         quedan fuera del repositorio, en la carpeta temporal de la sesión.
+      - **Las tandas pasan a la sesión de `claude/ecstatic-maxwell-ky0tyy` (27 nov 2026).** El usuario a esa sesión: «mira
+        lo que subió la otra rama, me haces una lista de los hallazgos que encontró y vamos solucionando por partes». Se le
+        dio la lista de los 20 y se propuso la **tanda 1 (n.º 28 a 33, cuentas y entrada)**, todo en el servidor: (28) las
+        cuentas de Admin no se eliminan desde la campaña, como ya pasa en la pantalla; (29) «Generar cuentas en bloque» solo
+        crea Coordinador y Líder, y solo para quien lo es en la campaña; (30) el pase se reconoce por la cuenta, no solo por
+        el usuario; (31) los intentos del código de seguridad se cuentan aparte de los de entrar; (32) la sesión del Super
+        Admin y la de soporte se revisan también por su vencimiento; (33) la sesión del pase tiene que ser de esa misma
+        cuenta y campaña. Cada uno con su prueba en la copia antes y después del arreglo. Espera su «dale».
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
         fase 4). Busca sobre todo lo que no se ve área por área: caminos que juntan dos partes (soporte + descargas,

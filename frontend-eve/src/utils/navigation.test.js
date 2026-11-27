@@ -4,10 +4,10 @@ import { menuFor } from './navigation.js'
 const ids = (items) => items.map((i) => i.id)
 
 describe('menuFor', () => {
-  it('Admin ve 19 opciones: las 15 de antes + Inicio, con las dos Pedagogías juntas en una, Digitadores aparte, la Libreta del Visor, el Historial y Actividades', () => {
+  it('Admin ve 20 opciones: las 15 de antes + Inicio, con las dos Pedagogías juntas en una, Digitadores aparte, la Libreta del Visor, el Historial, Actividades y Eliminados', () => {
     expect(ids(menuFor('admin')).sort()).toEqual(
       [
-        'home', 'review', 'organization', 'search', 'credentials', 'reports', 'graphs', 'census', 'externalCross',
+        'home', 'review', 'organization', 'search', 'credentials', 'reports', 'graphs', 'census', 'externalCross', 'affiliateReturns',
         'pedagogy', 'activities', 'calls', 'map', 'transport', 'uploads', 'digitizers', 'settings', 'visorNotebook', 'history',
       ].sort(),
     )
@@ -73,7 +73,7 @@ describe('menuFor', () => {
 
   it('campaña Edil: solo cargar su información y ver lo relacionado con el censo', () => {
     const ids = menuFor('admin', { campaignType: 'edil' }).map((i) => i.id)
-    expect(ids).toEqual(['home', 'organization', 'search', 'uploads', 'digitizers', 'reports', 'graphs', 'map', 'settings', 'history'])
+    expect(ids).toEqual(['home', 'organization', 'search', 'uploads', 'digitizers', 'affiliateReturns', 'reports', 'graphs', 'map', 'settings', 'history'])
   })
 
   it('«Verificación» (con Por corregir) solo mientras otra campaña la verifica antes de integrarla (también una Edil), con cuántos hay', () => {
@@ -83,11 +83,12 @@ describe('menuFor', () => {
     expect(menuFor('supervisor', { when: { verifyReturns: true } }).some((i) => i.id === 'verifyReturns')).toBe(false)
   })
 
-  it('«Volvieron a entrar» solo para el Admin y solo mientras haya alguno por revisar, con cuántos', () => {
-    expect(menuFor('admin').some((i) => i.id === 'affiliateReturns')).toBe(false)
-    const menu = menuFor('admin', { when: { affiliateReturns: true }, badges: { affiliateReturns: 3 } })
-    expect(menu.find((i) => i.id === 'affiliateReturns')).toMatchObject({ label: 'Volvieron a entrar', section: 'Validación', badge: 3 })
-    expect(menuFor('supervisor', { when: { affiliateReturns: true } }).some((i) => i.id === 'affiliateReturns')).toBe(false)
+  it('«Eliminados» (punto 77): siempre para el Admin, con cuántos hay por revisar; nadie más', () => {
+    expect(menuFor('admin').find((i) => i.id === 'affiliateReturns')).toMatchObject({ label: 'Eliminados', section: 'Validación' })
+    const menu = menuFor('admin', { badges: { affiliateReturns: 3 } })
+    expect(menu.find((i) => i.id === 'affiliateReturns')).toMatchObject({ label: 'Eliminados', badge: 3 })
+    expect(menuFor('admin', { campaignType: 'edil' }).some((i) => i.id === 'affiliateReturns')).toBe(true)
+    expect(menuFor('supervisor').some((i) => i.id === 'affiliateReturns')).toBe(false)
   })
 
   it('campaña Concejal (o sesión sin tipo): el menú de siempre', () => {

@@ -193,7 +193,7 @@ export class CoordinatorHelpersService {
                 (count(*) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS "toVerify",
                 (count(*) FILTER (WHERE d.pending AND d."verifyStatus" = 'returned'))::int AS returned,
                 min(d."returnedAt") FILTER (WHERE d.pending AND d."verifyStatus" = 'returned') AS "oldestReturnedAt",
-                (count(*) FILTER (WHERE d.result = 'rejected' OR (NOT d.pending AND d.result IS NULL) OR d.result IN ('cross', 'error')))::int AS "notIn",
+                (count(*) FILTER (WHERE d.result = 'rejected' OR (NOT d.pending AND d.result IS NULL) OR d.result IN ('cross', 'error', 'left-out')))::int AS "notIn",
                 (count(*) FILTER (WHERE d.result IN ('new', 'existing')))::int AS "inBase",
                 max(d."createdAt") AS "lastAt"
            FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"

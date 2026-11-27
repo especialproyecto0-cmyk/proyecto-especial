@@ -63,7 +63,7 @@ import {
   workbook,
   type HistoryFilters,
 } from './activity-history.js';
-import { colombiaDay } from './digitizer-sheets.rules.js';
+import { colombiaDay, digitizerMode } from './digitizer-sheets.rules.js';
 import { readSheet, SMALL_LIMITS, type SheetSource } from '../shared/spreadsheet-reader.js';
 import {
   EXCEL_SHEET,
@@ -956,6 +956,8 @@ export class DigitizersService {
         quota: c.digitizerQuota ?? 0,
         requestsEnabled: c.digitizerRequestsEnabled !== false,
         sheetsEnabled: !!c.digitizerSheetsEnabled,
+        // Cómo entra lo digitado hoy (el Super Admin lo ve; punto 77)
+        mode: digitizerMode(c),
         digitizers: stats.get(c.id)?.digitizers ?? 0,
         today: stats.get(c.id)?.today ?? 0,
       })),

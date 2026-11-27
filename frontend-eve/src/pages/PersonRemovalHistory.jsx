@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import api from '../api/axios.js'
-import { historyLine } from '../utils/affiliateReturns.js'
+import { historyLine } from '../utils/removedAffiliates.js'
 
 // En la ficha (Admin y Supervisor): si esta cédula se eliminó antes como afiliado, cuándo, dónde, por
 // qué y si volvió a entrar. Sin rastro, no se pinta nada.

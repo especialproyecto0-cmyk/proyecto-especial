@@ -107,11 +107,13 @@ export const groupAlerts = (alerts) => (alerts ?? []).filter((a) => (a.kind === 
 
 // Cómo va una persona del grupo de «Ver los N»
 export function groupStatusText(row, rejectLabels = {}, returnLabels = CAMPAIGN_RETURN_LABELS) {
+  // Lo aprobó y al integrar el Admin lo dejó por fuera: ya se había eliminado como afiliado (punto 77)
+  const leftOut = row.leftOut ? ' · no entró: lo dejó por fuera el Admin' : ''
   switch (row.status) {
     case 'ok':
-      return '✓ Correcto'
+      return `✓ Correcto${leftOut}`
     case 'unlisted':
-      return '⚠ Entra, para verificar después'
+      return `⚠ Entra, para verificar después${leftOut}`
     case 'rejected':
       return `✗ No entra${row.reason ? `: ${(rejectLabels[row.reason] ?? 'otro motivo').toLowerCase()}` : ''}`
     case 'returned': {

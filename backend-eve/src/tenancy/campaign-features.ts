@@ -99,9 +99,10 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
   ['GET', /^\/system\/cities$/],
 
   // El rastro de los afiliados eliminados (ADR 0008): una Edil también elimina afiliados (ficha, lista)
-  // y tiene digitadores; «Volvieron a entrar» y la línea de la ficha
-  ['GET', new RegExp(`^/affiliate-removals/(count|returns|person/${SEG})$`)],
-  ['POST', new RegExp(`^/affiliate-removals/returns/${SEG}/(keep|remove)$`)],
+  // y tiene digitadores; Validación › Eliminados (punto 77: la lista, su Excel, eliminar otra vez a
+  // varios) y la línea de la ficha
+  ['GET', new RegExp(`^/affiliate-removals/(count|list|export\\.xlsx|person/${SEG})$`)],
+  ['POST', new RegExp(`^/affiliate-removals/(returns/${SEG}/(keep|remove)|remove-again)$`)],
 
   // El historial de lo delicado (ADR 0012): una Edil también descarga y borra. La vista previa
   // avisa de cada descarga, y el Admin ve el historial y el aviso de descargas grandes.

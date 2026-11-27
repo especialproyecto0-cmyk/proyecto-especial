@@ -167,16 +167,20 @@ describe('qué puede usar una campaña Edil (en el servidor)', () => {
     expect(edil('GET', '/people/cities')).toBe(false);
   });
 
-  it('Edil: el rastro de los afiliados eliminados («Volvieron a entrar» y la ficha)', () => {
+  it('Edil: el rastro de los afiliados eliminados (Validación › Eliminados y la ficha)', () => {
     for (const [m, p] of [
       ['GET', '/affiliate-removals/count'],
-      ['GET', '/affiliate-removals/returns'],
+      ['GET', '/affiliate-removals/list'],
+      ['GET', '/affiliate-removals/export.xlsx'],
       ['POST', '/affiliate-removals/returns/12/keep'],
       ['POST', '/affiliate-removals/returns/12/remove'],
+      ['POST', '/affiliate-removals/remove-again'],
       ['GET', '/affiliate-removals/person/123456'],
     ])
       expect(edil(m, p), `${m} ${p}`).toBe(true);
     expect(edil('POST', '/affiliate-removals/returns/12/otra')).toBe(false);
+    expect(edil('GET', '/affiliate-removals/exportxlsx')).toBe(false);
+    expect(edil('DELETE', '/affiliate-removals/remove-again')).toBe(false);
   });
 
   it('HEAD cuenta como GET; OPTIONS (CORS) pasa; la barra final no cambia nada', () => {

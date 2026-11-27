@@ -21,6 +21,9 @@ export interface EntryOptions {
   // Para «Movimientos» (ADR 0010): 'excel' = el Excel sin internet del digitador (se suma por persona);
   // 'planilla' y 'visor' = lo integra el Admin y queda en un solo movimiento (no se suma uno por uno)
   via?: 'excel' | 'planilla' | 'visor';
+  // Si se había eliminado, cómo volvió (Validación › Eliminados, punto 77). Sin esto: digitado = 'directo'; el
+  // Admin = 'manual' (o 'libreta' si viene de la libreta del Visor)
+  returnHow?: 'planilla' | 'coordinador';
 }
 
 // Cómo se cuenta lo uno por uno en «Movimientos» (null = lo anota quien llamó, en un movimiento)

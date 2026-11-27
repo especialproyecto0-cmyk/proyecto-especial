@@ -41,3 +41,4 @@ Se sube junto con el cambio que lo usa.
 | [0017](0017-carros-recomendados.md) | Carros recomendados: la campaña recomienda gente a la empresa | Aceptado (22 nov 2026) |
 | [0018](0018-quitar-el-censo-a-una-campana.md) | Quitarle el cruce con el censo a una campaña (y devolvérselo) | Aceptado (23 nov 2026) |
 | [0019](0019-vigia-aparte-de-eve.md) | El vigía: un servicio aparte de EVE que avisa al celular | Aceptado (26 nov 2026) |
+| [0020](0020-eliminados-al-integrar-y-modo-planilla.md) | Los eliminados al integrar, Validación › Eliminados y el modo planilla por defecto | Aceptado (27 nov 2026) |

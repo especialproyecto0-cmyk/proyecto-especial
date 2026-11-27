@@ -12,9 +12,15 @@ import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, Index } from 
 // mientras está por verificar (coordinadores, planillas), el verificador ve
 // la alerta «Ya se eliminó…». Sin llaves foráneas: queda lo que era ese día.
 
-export type RemovalSource = 'pedagogia' | 'ficha' | 'lista';
+// otra_vez: «Eliminar otra vez» desde Validación › Eliminados (uno o varios; punto 77)
+export type RemovalSource = 'pedagogia' | 'ficha' | 'lista' | 'otra_vez';
 export type RemovalReason = 'fallecio' | 'no_vive_aqui' | 'otro_compromiso' | 'no_ubicado' | 'repetido' | 'otro';
 export type ReturnVia = 'admin' | 'digitado';
+// Cómo volvió (punto 77, para Validación › Eliminados): directo = un digitador en modo directo (o su Excel sin
+// internet); planilla = una planilla de digitador que integró el Admin; coordinador = lo que digitó un coordinador,
+// verificado e integrado; excel = la carga masiva del Admin; manual = el Admin uno por uno; libreta = un contacto de
+// la libreta del Visor que agregó el Admin. Los de antes del punto 77 no lo tienen (se sabe solo admin o digitado).
+export type ReturnHow = 'directo' | 'planilla' | 'coordinador' | 'excel' | 'manual' | 'libreta';
 
 @Entity('affiliate_removals')
 @Index(['personCedula', 'removedAt'])
@@ -71,6 +77,9 @@ export class AffiliateRemoval {
 
   @Column({ type: 'text', nullable: true })
   returnedByName: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  returnedHow: ReturnHow | null;
 
   // El Admin ya lo vio («Dejarlo»), o lo volvió a subir él mismo
   @Column({ type: 'timestamptz', nullable: true })

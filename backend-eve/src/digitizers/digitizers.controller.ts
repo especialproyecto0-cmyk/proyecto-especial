@@ -10,6 +10,7 @@ import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
 import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
 import {
   DIGITIZER_CREATED,
+  DIGITIZER_MODE,
   DIGITIZER_REACTIVATE,
   DIGITIZER_REMOVE,
   DIGITIZER_RESET,
@@ -126,11 +127,13 @@ export class DigitizersController {
 
   // ---- Modo planilla (van antes de las rutas con :cedula) ----
 
-  // body: { mode: 'direct' | 'sheets' } — cómo entra lo que digitan
+  // body: { mode: 'direct' | 'sheets', specialCode? } — cómo entra lo que digitan. Pasar de planilla a
+  // directo pide el código de seguridad de la campaña (punto 77) y queda en el Historial.
   @Patch('mode')
   @Roles('admin')
-  setMode(@Body('mode') mode: unknown) {
-    return this.sheets.setMode(mode);
+  @Sensitive(DIGITIZER_MODE)
+  setMode(@Body('mode') mode: unknown, @Body('specialCode') specialCode: unknown) {
+    return this.sheets.setMode(mode, specialCode);
   }
 
   // body: { columns: string[] | null } — las columnas del Excel de las planillas (null = las de la carga masiva)
@@ -163,11 +166,19 @@ export class DigitizersController {
     return this.sheets.adminSheetRows(ids);
   }
 
-  // Integrar una planilla a la base (una por petición: la pantalla las va pasando de a una)
+  // La ventana «Integrar»: de las planillas marcadas, lo que ya se había eliminado como afiliado (punto 77)
+  @Post('sheets/removed')
+  @Roles('admin')
+  removedToIntegrate(@Body('ids') ids: unknown, @Req() req: any) {
+    return this.sheets.removedToIntegrate(ids, req.user.username);
+  }
+
+  // Integrar una planilla a la base (una por petición: la pantalla las va pasando de a una).
+  // body: { letIn?: number[] } — los que ya se habían eliminado y el Admin marcó «Que entre igual»
   @Post('sheets/:id/integrate')
   @Roles('admin')
-  integrate(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
-    return this.sheets.integrate(id, req.user.username);
+  integrate(@Param('id', ParseIntPipe) id: number, @Body('letIn') letIn: unknown, @Req() req: any) {
+    return this.sheets.integrate(id, req.user.username, new Date(), letIn);
   }
 
   @Post('sheets/:id/discard')

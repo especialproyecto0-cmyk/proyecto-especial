@@ -33,7 +33,7 @@ import {
   type ReportSet,
 } from './affiliate-report-data.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
-import { findInParts } from '../shared/in-parts.js';
+import { findInParts, sumInParts } from '../shared/in-parts.js';
 import { Turns } from '../shared/turns.js';
 import { AffiliateRemovalsService } from './affiliate-removals.service.js';
 import type { RemovalReason, RemovalSource } from './affiliate-removal.entity.js';
@@ -553,6 +553,7 @@ export class AffiliatesService {
         opts.enteredBy?.name ?? opts.adminName ?? 'Admin',
         new Date(),
         !opts.enteredBy || !!opts.seenByAdmin,
+        opts.returnHow ?? (opts.enteredBy ? 'directo' : opts.via === 'visor' ? 'libreta' : 'manual'),
       );
       const how = entryHow(opts);
       if (how) await this.movements?.countEntry('affiliate', how, { added: 1 }, opts.enteredBy?.name ?? opts.adminName ?? null);
@@ -671,7 +672,7 @@ export class AffiliatesService {
     if (this.removals && newCedulas.length > 0) {
       const returned = await this.removals.openFor(newCedulas);
       for (const r of results) if (r.success && r.isNew && returned.has(r.cedula)) r.returnedAfterRemoval = true;
-      await this.removals.markReturned([...returned.keys()], 'admin', adminName);
+      await this.removals.markReturned([...returned.keys()], 'admin', adminName, new Date(), true, 'excel');
     }
     this.reconnectPhotos(newCedulas).catch((err) => {
       console.warn('Reconectar fotos tras la carga masiva falló:', safeError(err));
@@ -1109,5 +1110,31 @@ export class AffiliatesService {
     await this.claimAttemptsRepository.delete({ personCedula });
     await this.affiliatesRepository.delete({ personCedula });
     await this.movements?.countEntry('affiliate', 'ficha', { removed: 1 }, removal.byName ?? null);
+  }
+
+  // «Eliminar otra vez» a varios desde Validación › Eliminados (punto 77). Solo los que hoy son afiliados y
+  // tienen rastro de eliminados (los demás se saltan: ya no están o nunca se eliminaron). Cada uno deja otro
+  // rastro: con el motivo de su última vez (same) o con el que se escogió para todos. Lo que tenían por revisar
+  // queda visto. El código de seguridad y el respaldo los pone la ruta; Movimientos e Historial, el respaldo.
+  async removeAgainMany(
+    cedulas: string[],
+    byName: string,
+    motive: { same: boolean; reason: RemovalReason | null; reasonNote: string | null },
+  ): Promise<{ removed: number; skipped: number }> {
+    const unique = [...new Set(cedulas.filter(Boolean))];
+    const current = await findInParts(unique, (part) =>
+      this.affiliatesRepository.find({ select: { personCedula: true }, where: { personCedula: In(part) } }),
+    );
+    const latest = (await this.removals?.latestFor(current.map((a) => a.personCedula))) ?? new Map();
+    const targets = current.map((a) => a.personCedula).filter((c) => latest.has(c));
+    if (targets.length === 0) return { removed: 0, skipped: unique.length };
+    const byCedula = motive.same
+      ? new Map(targets.map((c) => [c, { reason: latest.get(c)?.reason ?? null, reasonNote: latest.get(c)?.reasonNote ?? null }]))
+      : new Map();
+    await this.removals?.record(targets, 'otra_vez', byName, motive.same ? {} : { reason: motive.reason, reasonNote: motive.reasonNote }, byCedula);
+    await sumInParts(targets, async (part) => (await this.claimAttemptsRepository.delete({ personCedula: In(part) }))?.affected);
+    const removed = await sumInParts(targets, async (part) => (await this.affiliatesRepository.delete({ personCedula: In(part) }))?.affected);
+    await this.removals?.closeReturnsFor(targets);
+    return { removed, skipped: unique.length - targets.length };
   }
 }

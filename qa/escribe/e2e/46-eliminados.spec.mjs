@@ -27,7 +27,11 @@ import {
 // - se elimina uno desde su ficha (con motivo), con una lista de cédulas y en Pedagogía de Afiliados; borrar a un líder
 //   con su gente no deja rastro;
 // - si otro lo vuelve a digitar, quien digita (coordinador o digitador) no ve nada; el verificador y el Admin, sí;
-// - lo que entra sin verificación le sale al Admin en «Volvieron a entrar»; lo que vuelve a subir el Admin, no;
+// - lo que entra sin verificación le sale al Admin en Validación › Eliminados › «Por revisar»; lo que vuelve a subir el
+//   Admin, no;
+// - al integrar, los que ya se habían eliminado no entran salvo que el Admin los marque (punto 77); Validación ›
+//   Eliminados con sus pestañas, su Excel y «Eliminar otra vez» a varios; el modo planilla queda al prenderlo y pasar a
+//   directo pide el código;
 // - «Borrar TODO» lo vacía.
 // Usa el código de seguridad de la campaña: sin capturas, ni videos, ni trazas.
 test.use(PRIVATE)
@@ -45,6 +49,8 @@ const trace = (cedula) =>
     .split('\n')
     .filter(Boolean)
 const isAffiliate = async (cedula) => (await ok('GET', `/lookup/person/${cedula}`, C.admin)).affiliate != null
+const historyTitles = async () => (await ok('GET', `/history?${new URLSearchParams({ from: '2000-01-01' })}`, C.admin)).entries.map((e) => e.title)
+const modeOf = async () => (await ok('GET', '/platform/digitizer-requests', 'superadmin')).campaigns.find((c) => c.id === C.id)?.mode
 const xlsx = (rows) => {
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(rows), 'Hoja1')
@@ -181,7 +187,11 @@ test('[eli-verificar] Un coordinador vuelve a digitar a uno eliminado: él no ve
   expect(sheets.find((s) => s.id === sheetId)?.removedBefore).toBe(1)
   const [row] = await ok('POST', '/digitizers/sheets/rows', C.admin, { ids: [sheetId] })
   expect(row.removedBefore).toMatch(/^Ya se eliminó como afiliado el /)
-  await ok('POST', `/digitizers/sheets/${sheetId}/integrate`, C.admin)
+  // La ventana «Integrar» (punto 77): lo aprobó otro verificador, así que le toca al Admin decidir
+  const removed = await ok('POST', '/digitizers/sheets/removed', C.admin, { ids: [sheetId] })
+  expect(removed.rows).toEqual([expect.objectContaining({ id: typed.data.id, mine: false, state: 'new', verifiedByName: expect.stringMatching(/VERIFICA ELIMINADOS/i) })])
+  // «Que entre igual»: entra
+  expect(await ok('POST', `/digitizers/sheets/${sheetId}/integrate`, C.admin, { letIn: [typed.data.id] })).toMatchObject({ new: 1, leftOut: 0 })
   expect(await isAffiliate(p.ficha.cedula)).toBe(true)
   expect(trace(p.ficha.cedula)).toEqual(['ficha|no_vive_aqui|digitado|true'])
   expect((await ok('GET', '/affiliate-removals/count', C.admin)).pending).toBe(0)
@@ -193,6 +203,7 @@ test('[eli-volvieron] [eli-planillas] [eli-ficha] Un digitador lo vuelve a meter
   const d = await ok('POST', '/digitizers', C.admin, { firstName: 'DIGITA ELIMINADOS', lastName: `QA ${RUN}`, scope: { affiliates: true } })
   await ok('POST', `/digitizers/${d.personCedula ?? d.cedula}/assignments`, C.admin, { leaderCedulas: [p.leader.cedula] })
   const login = await loginAs(d.username, d.password)
+  p.digitizerToken = login.body.access_token
   const asDigitizer = (method, path, body) => request(method, path, { token: login.body.access_token, body })
 
   // En modo directo entra enseguida: el digitador no ve nada; al Admin le queda por revisar
@@ -207,17 +218,20 @@ test('[eli-volvieron] [eli-planillas] [eli-ficha] Un digitador lo vuelve a meter
   expect((await ok('GET', '/affiliate-removals/count', C.admin)).pending).toBe(1)
   expect((await asDigitizer('GET', '/affiliate-removals/count')).status, 'solo el Admin').toBe(403)
 
-  // El Admin: «Volvieron a entrar · 1» en Validación; «Eliminar otra vez» con el mismo motivo
+  // El Admin: Validación › «Eliminados · 1», abre en «Por revisar»; «Eliminar otra vez» con el mismo motivo
   const w = await enterWith(page, C.admin.token, C.admin.user)
   await page.goto('/')
   await settle(page, 800)
-  await page.getByRole('button', { name: /^Volvieron a entrar\s*1$/ }).first().click()
+  await page.getByRole('button', { name: /^Eliminados\s*1$/ }).first().click()
   await settle(page, 600)
-  const item = page.getByTestId('return-row')
+  await expect(page.getByRole('tab', { name: 'Por revisar (1)' })).toHaveAttribute('aria-selected', 'true')
+  const item = page.getByTestId('removed-row')
   await expect(item).toHaveCount(1)
-  await expect(item.getByText(/^⚠ Ya se eliminó como afiliado el .+ · eliminado con una lista de cédulas: Repetido o error · lo eliminó /)).toBeVisible()
-  await expect(item.getByText(/^Volvió a entrar el .+ · lo digitó Digita Eliminados/)).toBeVisible()
-  await expect(item.getByText(/^Ahora es afiliado de Lider Eliminados/)).toBeVisible()
+  await expect(item.getByText(/\d+ \w+ \d{4} · Lista de cédulas$/)).toBeVisible()
+  await expect(item.getByText(/^Repetido o error · lo eliminó /)).toBeVisible()
+  await expect(item.getByText('Digitado directo', { exact: true })).toBeVisible()
+  await expect(item.getByText(/ · lo metió Digita Eliminados/)).toBeVisible()
+  await expect(item.getByText(/^Ahora con el líder Lider Eliminados/)).toBeVisible()
   await shot(page, 'eli-volvieron')
   // En el celular: los botones debajo, sin salirse por el costado
   await page.setViewportSize({ width: 390, height: 844 })
@@ -234,11 +248,12 @@ test('[eli-volvieron] [eli-planillas] [eli-ficha] Un digitador lo vuelve a meter
   await expect(page.getByText(/se eliminó otra vez\.$/)).toBeVisible()
   await expect(page.getByText('No queda nadie por revisar.', { exact: false })).toBeVisible()
   expect(await isAffiliate(p.lista.cedula)).toBe(false)
-  expect(trace(p.lista.cedula)).toEqual(['lista|repetido|digitado|true', 'ficha|repetido|-|false'])
+  expect(trace(p.lista.cedula)).toEqual(['lista|repetido|digitado|true', 'otra_vez|repetido|-|false'])
 
-  // En planilla: el digitador no ve la marca; el Admin sí (en la planilla, en la persona y antes de integrar)
+  // En planilla: el digitador no ve la marca; el Admin sí (en la planilla, en la persona y antes de integrar).
+  // Al prender el modo planilla, la campaña queda «En planilla» de una (punto 77)
   await ok('PATCH', `/platform/campaigns/${C.id}/digitizer-sheets`, 'superadmin', { enabled: true })
-  await ok('PATCH', '/digitizers/mode', C.admin, { mode: 'sheets' })
+  expect(await modeOf()).toBe('sheets')
   const draft = await asDigitizer('POST', '/digitizer/affiliates', { leaderCedula: p.leader.cedula, cedula: p.ped.cedula, firstName: 'PEDAGOGIA 12', lastName: `QA ${RUN}` })
   expect(draft.status, JSON.stringify(draft.data)?.slice(0, 200)).toBeLessThan(300)
   const mine = await asDigitizer('GET', '/digitizer/sheets')
@@ -262,11 +277,18 @@ test('[eli-volvieron] [eli-planillas] [eli-ficha] Un digitador lo vuelve a meter
   await page.getByRole('checkbox', { name: /^Marcar la planilla de Lider Eliminados/i }).first().check()
   await page.getByRole('button', { name: 'Integrar a la base' }).click()
   const integrate = page.getByRole('dialog', { name: /^Integrar / })
-  await expect(integrate.getByTestId('integrate-removed')).toContainText('1 ya se había eliminado como afiliado.')
+  // Sin marcar no entra: el botón no lo cuenta; con «Que entre igual», sí
+  await expect(integrate.getByTestId('integrate-removed')).toContainText('1 ya se había eliminado como afiliado')
+  await expect(integrate.getByTestId('removed-to-integrate')).toContainText(`Pedagogía de Afiliados (RONDA ELIMINADOS ${RUN}): Falleció`)
+  await expect(integrate.getByRole('button', { name: 'Integrar 0' })).toBeVisible()
+  await integrate.getByRole('checkbox', { name: /Que entre igual/ }).check()
+  await expect(integrate.getByRole('button', { name: 'Integrar 1' })).toBeVisible()
   await shot(page, 'eli-integrar')
   const done = saved(page, /\/digitizers\/sheets\/\d+\/integrate$/)
-  await integrate.getByRole('button', { name: /^Integrar/ }).last().click()
-  expect((await done).status()).toBeLessThan(300)
+  await integrate.getByRole('button', { name: 'Integrar 1' }).click()
+  const response = await done
+  expect(response.status()).toBeLessThan(300)
+  expect(response.request().postDataJSON()).toMatchObject({ letIn: [expect.any(Number)] })
   expect(await isAffiliate(p.ped.cedula)).toBe(true)
   expect((await ok('GET', '/affiliate-removals/count', C.admin)).pending).toBe(0)
 
@@ -278,7 +300,129 @@ test('[eli-volvieron] [eli-planillas] [eli-ficha] Un digitador lo vuelve a meter
   await expect(history).toContainText(/volvió a entrar el .+ \(la volvió a digitar Digita Eliminados/)
   await shot(page, 'eli-ficha')
   await expectHealthy(page, w)
-  await ok('PATCH', '/digitizers/mode', C.admin, { mode: 'direct' })
+})
+
+test('[eli-por-fuera] [eli-eliminados] [eli-modo] Al integrar, el eliminado se queda por fuera; Validación › Eliminados; pasar a directo pide el código', async ({
+  page,
+}) => {
+  const asDigitizer = (method, path, body) => request(method, path, { token: p.digitizerToken, body })
+  // Sigue en planilla (quedó así al prenderlo el Super Admin). Un eliminado que el digitador vuelve a digitar
+  expect(await modeOf()).toBe('sheets')
+  p.out = await makeAffiliate(F, 16, p.leader.cedula, { as: C.admin, firstName: 'POR FUERA' })
+  await ok('DELETE', `/affiliates/${p.out.cedula}`, C.admin, { reason: 'no_ubicado' })
+  const draft = await asDigitizer('POST', '/digitizer/affiliates', { leaderCedula: p.leader.cedula, cedula: p.out.cedula, firstName: 'POR FUERA 16', lastName: `QA ${RUN}` })
+  expect(draft.status, JSON.stringify(draft.data)?.slice(0, 200)).toBeLessThan(300)
+  const sheetId = Number(sqlCopy(`SELECT "sheetId" FROM campaign_${C.id}.digitizer_drafts WHERE "personCedula" = '${p.out.cedula}' AND pending`))
+  const removed = await ok('POST', '/digitizers/sheets/removed', C.admin, { ids: [sheetId] })
+  expect(removed.rows).toEqual([expect.objectContaining({ cedula: p.out.cedula, mine: false, state: 'new', fromCoordinator: false })])
+  expect(removed.rows[0].removal).toMatch(/^Ya se eliminó como afiliado el .+ · eliminado desde su ficha: No lo ubican/)
+  expect((await asDigitizer('POST', '/digitizers/sheets/removed', { ids: [sheetId] })).status, 'solo el Admin').toBe(403)
+
+  // Integrar sin marcarlo: no entra, queda «No entró» y el rastro sigue abierto
+  expect(await ok('POST', `/digitizers/sheets/${sheetId}/integrate`, C.admin, {})).toMatchObject({ new: 0, leftOut: 1 })
+  expect(await isAffiliate(p.out.cedula)).toBe(false)
+  expect(trace(p.out.cedula)).toEqual(['ficha|no_ubicado|-|false'])
+  // El digitador ve «No entró» sin el porqué; el Admin, con el porqué
+  const mineRows = await asDigitizer('GET', `/digitizer/sheets/${sheetId}/rows`)
+  expect(mineRows.status).toBeLessThan(300)
+  expect(mineRows.data.find((r) => r.cedula === p.out.cedula)).toMatchObject({ state: 'not-integrated', stateDetail: 'Lo dejó por fuera el Admin' })
+  noRemovalText(mineRows.data, 'el digitador en lo que no entró')
+  const [adminRow] = await ok('POST', '/digitizers/sheets/rows', C.admin, { ids: [sheetId] })
+  expect(adminRow.stateDetail).toMatch(/^Lo dejaste por fuera: Ya se eliminó como afiliado el .+ No lo ubican/)
+
+  // Validación › Eliminados: sin nada por revisar abre en «Volvieron a entrar»
+  const w = await enterWith(page, C.admin.token, C.admin.user)
+  await page.goto('/#/eliminados')
+  await settle(page, 800)
+  await expect(page.getByRole('heading', { name: 'Eliminados' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Volvieron a entrar (2)' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: 'Siguen eliminados (2)' })).toBeVisible()
+  const rows = page.getByTestId('removed-row')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.getByText('Planilla integrada', { exact: true })).toBeVisible()
+  await expect(rows.getByText('Verificado e integrado', { exact: true })).toBeVisible()
+  await shot(page, 'eli-eliminados')
+  // El buscador (palabra por palabra) y un filtro
+  await page.getByRole('searchbox', { name: 'Buscar en Eliminados' }).fill('pedagogia')
+  await expect(rows).toHaveCount(1)
+  await page.getByRole('searchbox', { name: 'Buscar en Eliminados' }).fill('')
+  await page.getByRole('combobox', { name: 'Cómo volvió' }).selectOption('coordinador')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.getByRole('button', { name: /^Ficha\b/i })).toBeVisible()
+  await page.getByRole('button', { name: 'Quitar filtros' }).click()
+  await expect(rows).toHaveCount(2)
+  // «Siguen eliminados»: el que se dejó por fuera y el que se eliminó otra vez
+  await page.getByRole('tab', { name: /^Siguen eliminados/ }).click()
+  await expect(rows).toHaveCount(2)
+  await expect(rows.getByRole('button', { name: /^Por Fuera\b/i })).toBeVisible()
+  await expect(rows.getByRole('checkbox')).toHaveCount(0)
+  // En el celular: sin salirse por el costado
+  await page.setViewportSize({ width: 390, height: 844 })
+  await settle(page, 400)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'nada se sale por el costado').toBe(true)
+  await shot(page, 'eli-eliminados-celular')
+  await page.setViewportSize({ width: 1366, height: 900 })
+  await settle(page, 400)
+
+  // El Excel de lo que se ve, al Historial
+  const excel = await fetch(`${API_URL}/affiliate-removals/export.xlsx?tab=siguen`, { headers: { authorization: `Bearer ${C.admin.token}` } })
+  expect(excel.status).toBe(200)
+  const book = XLSX.read(Buffer.from(await excel.arrayBuffer()), { type: 'buffer' })
+  const sheetRows = XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]])
+  expect(sheetRows.map((r) => r['Cédula']).sort()).toEqual([p.lista.cedula, p.out.cedula].sort())
+  expect(sheetRows.find((r) => r['Cédula'] === p.out.cedula)).toMatchObject({ Dónde: 'Su ficha', Motivo: 'No lo ubican' })
+  expect((await historyTitles()).some((t) => t.includes('«Eliminados siguen»'))).toBe(true)
+
+  // «Eliminar otra vez» a los dos que volvieron: el motivo de antes, el código de seguridad y un respaldo
+  await page.getByRole('tab', { name: /^Volvieron a entrar/ }).click()
+  await expect(rows).toHaveCount(2)
+  await page.getByRole('checkbox', { name: 'Marcar a todos los de la lista' }).check()
+  await page.getByRole('button', { name: 'Eliminar otra vez (2)' }).click()
+  const sheet = page.getByRole('dialog', { name: '¿Eliminar otra vez a 2 afiliados?' })
+  await expect(sheet.getByRole('radio', { name: /El mismo de la vez pasada/ })).toBeChecked()
+  await sheet.getByRole('button', { name: 'Seguir' }).click()
+  const codeDialog = page.getByRole('dialog', { name: '¿Eliminar otra vez a 2 afiliados?' })
+  await codeDialog.getByLabel('Código de seguridad de la campaña').fill(C.code)
+  const removedAgain = saved(page, /\/affiliate-removals\/remove-again$/)
+  await codeDialog.getByRole('button', { name: 'Eliminar a los 2' }).click()
+  expect((await removedAgain).status()).toBeLessThan(300)
+  await expect(page.getByText('Se eliminaron otra vez 2 afiliados.')).toBeVisible()
+  await page.getByRole('button', { name: 'Listo' }).click()
+  expect(await isAffiliate(p.ficha.cedula)).toBe(false)
+  expect(await isAffiliate(p.ped.cedula)).toBe(false)
+  expect(trace(p.ficha.cedula).at(-1)).toBe('otra_vez|no_vive_aqui|-|false')
+  expect(trace(p.ped.cedula).at(-1)).toBe('otra_vez|fallecio|-|false')
+  await expect(page.getByRole('tab', { name: 'Siguen eliminados (4)' })).toBeVisible()
+  expect((await historyTitles()).some((t) => t === 'Eliminar otra vez a afiliados que habían vuelto')).toBe(true)
+  // Sin el código no se hace nada
+  const noCode = await request('POST', '/affiliate-removals/remove-again', { token: C.admin.token, body: { cedulas: [p.out.cedula] } })
+  expect(noCode.status).toBeGreaterThanOrEqual(400)
+
+  // El modo: pasar a «Directo a la base» pide el código (con el equivocado no cambia); queda en el Historial
+  await page.goto('/#/digitadores')
+  await settle(page, 800)
+  await page.getByRole('tab', { name: /^Planillas/ }).click()
+  await settle(page)
+  const modeCard = page.getByRole('region', { name: '¿Cómo entra lo que digitan?' })
+  await expect(modeCard.getByText('Pide el código de seguridad', { exact: true })).toBeVisible()
+  await shot(page, 'eli-modo')
+  await modeCard.getByRole('radio', { name: /^Directo a la base/ }).click()
+  const modeDialog = page.getByRole('dialog', { name: '¿Pasar a «Directo a la base»?' })
+  await modeDialog.getByLabel('Código de seguridad de la campaña').fill('000000')
+  await modeDialog.getByRole('button', { name: 'Pasar a directo' }).click()
+  await expect(modeDialog.getByRole('alert')).toBeVisible()
+  expect(await modeOf()).toBe('sheets')
+  await modeDialog.getByLabel('Código de seguridad de la campaña').fill(C.code)
+  await modeDialog.getByRole('button', { name: 'Pasar a directo' }).click()
+  await expect(modeDialog).toBeHidden()
+  expect(await modeOf()).toBe('direct')
+  await expect(modeCard.getByRole('radio', { name: /^Directo a la base/ })).toHaveAttribute('aria-checked', 'true')
+  expect((await historyTitles()).some((t) => t === 'Cambió cómo entra lo que digitan: «Directo a la base»')).toBe(true)
+  // Volver a planilla no lo pide
+  await ok('PATCH', '/digitizers/mode', C.admin, { mode: 'sheets' })
+  expect(await modeOf()).toBe('sheets')
+  // El código equivocado se rechazó a propósito
+  await expectHealthy(page, w, { allowRejected: [/^400 PATCH \/digitizers\/mode$/] })
 })
 
 test('[eli-excel] [eli-borrar-todo] El Admin lo vuelve a subir por Excel: «volvieron a entrar», sin alerta; «Borrar TODO» vacía el rastro', async ({
@@ -302,7 +446,9 @@ test('[eli-excel] [eli-borrar-todo] El Admin lo vuelve a subir por Excel: «volv
   await page.goto('/#/configuracion')
   await settle(page, 800)
   const card = page.locator('div').filter({ has: page.getByText('Borrar Afiliados por lista de cédulas', { exact: true }) }).last()
-  await card.getByRole('textbox').fill(`${p.excel.cedula}\n${p.ped.cedula}`)
+  // Dos que son afiliados (el de Pedagogía ya se eliminó otra vez en la prueba anterior)
+  const extra = await makeAffiliate(F, 17, p.leader.cedula, { as: C.admin, firstName: 'OTRO' })
+  await card.getByRole('textbox').fill(`${p.excel.cedula}\n${extra.cedula}`)
   await card.getByRole('button', { name: 'Consultar' }).click()
   await expect(card.getByTestId('removal-reason')).toContainText('¿Por qué se eliminan? (opcional)')
   await expect(card.getByRole('button', { name: 'Falleció' })).toBeVisible()

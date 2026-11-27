@@ -129,11 +129,11 @@ describe('qué eliminaciones dejan rastro', () => {
 });
 
 // Si una ruta se queda sin @Roles, la abriría cualquiera que haya entrado
-describe('«Volvieron a entrar»: solo el Admin (la ficha, también el Supervisor)', () => {
+describe('Validación › Eliminados: solo el Admin (la ficha, también el Supervisor)', () => {
   const reflector = new Reflector();
   it('cada ruta con su permiso', () => {
     const routes = Object.getOwnPropertyNames(AffiliateRemovalsController.prototype).filter((n) => n !== 'constructor');
-    expect(routes.length).toBe(5);
+    expect(routes.length).toBe(7);
     for (const name of routes) {
       const roles = reflector.get('roles', (AffiliateRemovalsController.prototype as any)[name]);
       expect(roles, name).toEqual(name === 'person' ? ['admin', 'supervisor'] : ['admin']);

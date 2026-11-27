@@ -172,6 +172,12 @@ describe('readInParts', () => {
     expect(isReleased()).toBe(true);
   });
 
+  it('whole (un Excel que se lee entero): la base planea para leer todo, dentro de la misma transacción', async () => {
+    const { dataSource, calls } = fakeDataSource(2);
+    for await (const part of readInParts(dataSource, 'SELECT 1', [], 10, { whole: true })) expect(part).toHaveLength(2);
+    expect(calls.slice(0, 3).map((c) => c[0])).toEqual(['BEGIN READ ONLY', 'SET LOCAL cursor_tuple_fraction = 1', 'DECLARE eve_parts NO SCROLL CURSOR FOR SELECT 1']);
+  });
+
   it('si se deja de leer a mitad, también cierra y libera', async () => {
     const { dataSource, calls, isReleased } = fakeDataSource(100);
     for await (const part of readInParts(dataSource, 'SELECT 1', [], 10)) {

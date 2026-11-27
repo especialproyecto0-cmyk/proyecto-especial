@@ -37,11 +37,20 @@ export const READ_PART = 5_000;
 // transacción de solo lectura. La memoria no crece con lo que devuelve la consulta, y si
 // quien la pidió deja de leer (se canceló la descarga), el cursor se cierra y la conexión
 // vuelve a quedar libre.
-export async function* readInParts<T>(dataSource: DataSource, sql: string, params: unknown[] = [], size = READ_PART): AsyncGenerator<T[]> {
+// whole: se va a leer todo (un Excel): que la base planee para el total y no para dar rápido las
+// primeras filas (con un cursor, Postgres a veces escoge un plan que es lento leído entero).
+export async function* readInParts<T>(
+  dataSource: DataSource,
+  sql: string,
+  params: unknown[] = [],
+  size = READ_PART,
+  { whole = false }: { whole?: boolean } = {},
+): AsyncGenerator<T[]> {
   const runner = dataSource.createQueryRunner();
   await runner.connect();
   try {
     await runner.query('BEGIN READ ONLY');
+    if (whole) await runner.query('SET LOCAL cursor_tuple_fraction = 1');
     await runner.query(`DECLARE eve_parts NO SCROLL CURSOR FOR ${sql}`, params);
     for (;;) {
       const rows: T[] = await runner.query(`FETCH ${Math.max(1, Math.floor(size))} FROM eve_parts`);

@@ -316,6 +316,35 @@ const oneDigitizer = (one: (w: string) => string, extra: Partial<SensitiveInput>
 });
 
 export const DIGITIZER_CREATED: SensitiveSpec = staffCreated('digitador');
+// «¿Cómo entra lo que digitan?» (Digitadores › Planillas; punto 77). Pasar a «Directo a la base» pide el
+// código de seguridad; queda quién lo cambió y cuándo. Lo de antes sale de la campaña (public.campaigns).
+const MODE_TEXT: Record<string, string> = { direct: 'Directo a la base', sheets: 'En planilla' };
+export const DIGITIZER_MODE: SensitiveSpec<string | null> = {
+  before: async (ctx) => {
+    const [row] = await ctx.log.tenantQuery<{ enabled: boolean; mode: string }>(
+      ctx.campaignId,
+      () => `SELECT "digitizerSheetsEnabled" AS enabled, "digitizerMode" AS mode FROM public.campaigns WHERE id = $1`,
+      [ctx.campaignId],
+    );
+    return row ? (row.enabled && row.mode === 'sheets' ? 'sheets' : 'direct') : null;
+  },
+  after: ({ prior, res }) => {
+    const now = typeof res?.mode === 'string' ? res.mode : null;
+    if (!now || !prior || now === prior) return null;
+    return {
+      kind: 'config',
+      title: `Cambió cómo entra lo que digitan: «${MODE_TEXT[now] ?? now}»`,
+      tags: [now === 'direct' ? 'Con el código de seguridad' : null, `Estaba «${MODE_TEXT[prior] ?? prior}»`],
+      facts: [
+        ['Qué cambió', '¿Cómo entra lo que digitan?'],
+        ['Antes', MODE_TEXT[prior] ?? prior],
+        ['Ahora', MODE_TEXT[now] ?? now],
+        ['Dónde', 'Digitadores › Planillas'],
+      ],
+    };
+  },
+};
+
 export const DIGITIZER_SUSPEND = oneDigitizer((w) => `Suspendió la cuenta de ${w}`, { tags: ['No puede entrar hasta que la reactives'] });
 export const DIGITIZER_REACTIVATE = oneDigitizer((w) => `Reactivó la cuenta de ${w}`);
 export const DIGITIZER_RESET = oneDigitizer((w) => `Le cambió la clave a ${w}`, { tags: ['Se cerraron sus sesiones'] });

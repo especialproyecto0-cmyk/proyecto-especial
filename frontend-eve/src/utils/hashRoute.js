@@ -57,7 +57,7 @@ export const ITEM_SLUGS = {
   externalCross: 'comparar',
   verifyReturns: 'verificacion',
   verifyCampaign: 'verificar-campana',
-  affiliateReturns: 'volvieron-a-entrar',
+  affiliateReturns: 'eliminados',
   visorContacts: 'del-visor',
   pedagogy: 'pedagogia',
   activities: 'actividades',
@@ -88,6 +88,8 @@ const LEGACY_PATHS = {
   'cargas/digitadores': { item: 'digitizers' },
   // «Carros de confianza» ahora es «Carros recomendados» (punto 65)
   'transporte/confianza': { item: 'transport', sub: 'trusted' },
+  // «Volvieron a entrar» ahora es «Eliminados» (punto 77)
+  'volvieron-a-entrar': { item: 'affiliateReturns' },
 }
 
 const invert = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [v, k]))

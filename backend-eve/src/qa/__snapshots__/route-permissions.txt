@@ -52,8 +52,10 @@ GET    /affiliate-pedagogy/rounds/:id/photos                            admin
 GET    /affiliate-pedagogy/rounds/:id/photos/:leaderCedula              admin
 GET    /affiliate-pedagogy/rounds/:id/preview-delete                    admin
 GET    /affiliate-removals/count                                        admin
+GET    /affiliate-removals/export.xlsx                                  admin
+GET    /affiliate-removals/list                                         admin
 GET    /affiliate-removals/person/:cedula                               admin, supervisor
-GET    /affiliate-removals/returns                                      admin
+POST   /affiliate-removals/remove-again                                 admin
 POST   /affiliate-removals/returns/:id/keep                             admin
 POST   /affiliate-removals/returns/:id/remove                           admin
 GET    /affiliates                                                      admin, supervisor, viewer
@@ -248,6 +250,7 @@ POST   /digitizers/sheets/:id/discard                                   admin
 POST   /digitizers/sheets/:id/integrate                                 admin
 POST   /digitizers/sheets/:id/mark-uploaded                             admin
 GET    /digitizers/sheets/days                                          admin
+POST   /digitizers/sheets/removed                                       admin
 POST   /digitizers/sheets/rows                                          admin
 POST   /external-cross                                                  admin, supervisor
 GET    /groups                                                          admin, coordinator, supervisor, viewer

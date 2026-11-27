@@ -6,6 +6,7 @@ import { In, IsNull, LessThan, Not, Repository } from 'typeorm';
 import { AffiliatesService } from '../affiliates/affiliates.service.js';
 import { personRoles } from '../shared/person-roles.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
+import { SecurityCodeService } from '../tenancy/security-code.service.js';
 import type { Campaign } from '../tenancy/campaign.entity.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
 import { municipalityValue } from '../shared/municipalities.js';
@@ -93,6 +94,12 @@ export type RowState = 'new' | 'existing' | 'cross' | 'to-verify' | 'integrated'
 
 // Lo de un coordinador que entra al integrar: lo que el verificador dejó pasar
 const VERIFIED = ['ok', 'unlisted'];
+// Al integrar, los que ya se habían eliminado como afiliados no entran, salvo que el Admin los marque (punto 77).
+// Quien digitó ve solo esto, sin el porqué (ADR 0008: quien digita no ve la marca).
+export const LEFT_OUT = 'left-out';
+export const LEFT_OUT_TEXT = 'Lo dejó por fuera el Admin';
+// Hasta cuántos se muestran en la ventana de integrar (el resto se cuenta)
+export const REMOVED_TO_INTEGRATE_MAX = 500;
 
 // La foto de registro como foto de la persona, solo si no tenía ($1 cédula,
 // $2 la foto, $3 cuándo se tomó, $4 quién, $5 la cédula del coordinador)
@@ -110,6 +117,8 @@ export class DigitizerSheetsService {
     @Optional() private readonly removals?: AffiliateRemovalsService,
     // «Movimientos» de la campaña (ver ADR 0010)
     @Optional() private readonly movements?: MovementsService,
+    // El código de seguridad (pasar a «Directo a la base»), con el contador de intentos de siempre
+    @Optional() private readonly securityCodes?: SecurityCodeService,
   ) {}
 
   // ================= Configuración =================
@@ -135,10 +144,16 @@ export class DigitizerSheetsService {
     };
   }
 
-  async setMode(input: unknown) {
+  // Pasar de «En planilla» a «Directo a la base» pide el código de seguridad de la campaña (punto 77): lo
+  // digitado entraría sin que nadie lo revise. Volver a planilla no lo pide.
+  async setMode(input: unknown, specialCode?: unknown) {
     const c = this.campaign();
     if (input !== 'direct' && input !== 'sheets') throw new BadRequestException('Ese modo no existe');
     if (input === 'sheets' && !c.digitizerSheetsEnabled) throw new ForbiddenException('El modo planilla no está habilitado para tu campaña');
+    if (input === 'direct' && digitizerMode(c) === 'sheets') {
+      if (!this.securityCodes) throw new ForbiddenException('No se puede revisar el código de seguridad');
+      await this.securityCodes.assert(specialCode);
+    }
     await this.tenancy.updateCampaign(c.id, { digitizerMode: input });
     return this.settings();
   }
@@ -151,13 +166,14 @@ export class DigitizerSheetsService {
     return this.settings();
   }
 
-  // Super Admin: habilitarlo (o no) para una campaña. Apagarlo no borra
+  // Super Admin: habilitarlo (o no) para una campaña. Al prenderlo, la campaña queda «En planilla» de una
+  // (punto 77); para pasar a directo, el Admin necesita el código de seguridad. Apagarlo no borra
   // nada: lo pendiente lo sigue viendo el Admin para integrarlo o descartarlo.
   async setEnabled(campaignId: number, enabled: unknown) {
     if (!this.tenancy.findCampaign(campaignId)) throw new NotFoundException('Esa campaña no existe');
     if (typeof enabled !== 'boolean') throw new BadRequestException('Falta decir si se prende o se apaga');
-    await this.tenancy.updateCampaign(campaignId, { digitizerSheetsEnabled: enabled });
-    return { sheetsEnabled: enabled };
+    await this.tenancy.updateCampaign(campaignId, enabled ? { digitizerSheetsEnabled: true, digitizerMode: 'sheets' } : { digitizerSheetsEnabled: false });
+    return { sheetsEnabled: enabled, mode: enabled ? 'sheets' : 'direct' };
   }
 
   // ================= Al digitar =================
@@ -415,7 +431,7 @@ export class DigitizerSheetsService {
               (count(d.id) FILTER (WHERE d."verifyStatus" = 'rejected'))::int AS rejected,
               (count(d.id) FILTER (WHERE d.result = 'new'))::int AS "integratedNew",
               (count(d.id) FILTER (WHERE d.result = 'existing'))::int AS "integratedExisting",
-              (count(d.id) FILTER (WHERE d.result IN ('cross', 'error', 'rejected')))::int AS "notIntegrated",
+              (count(d.id) FILTER (WHERE d.result IN ('cross', 'error', 'rejected', 'left-out')))::int AS "notIntegrated",
               (count(d.id) FILTER (WHERE a."leaderCedula" = d."leaderCedula"))::int AS "inBase",
               -- Lo que falta integrar y ya se había eliminado como afiliado (ver affiliate_removals)
               ${
@@ -481,7 +497,7 @@ export class DigitizerSheetsService {
               (count(d.id) FILTER (WHERE d.pending AND coalesce(d."verifyStatus", '') NOT IN ('pending', 'returned') AND a."leaderCedula" <> d."leaderCedula"))::int AS "cross",
               (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" IN ('pending', 'returned')))::int AS "toVerify",
               (count(d.id) FILTER (WHERE d.result = 'new'))::int AS integrated,
-              (count(d.id) FILTER (WHERE d.result IN ('cross', 'error', 'rejected')))::int AS "notIntegrated"
+              (count(d.id) FILTER (WHERE d.result IN ('cross', 'error', 'rejected', 'left-out')))::int AS "notIntegrated"
          ${SHEETS_FROM}
          LEFT JOIN digitizer_drafts d ON d."sheetId" = s.id
          LEFT JOIN affiliates a ON a."personCedula" = d."personCedula"
@@ -545,6 +561,58 @@ export class DigitizerSheetsService {
     return this.rows(ids);
   }
 
+  // La ventana «Integrar»: lo que entraría de esas planillas y ya se había eliminado como afiliado (punto 77),
+  // con cuándo, dónde y por qué, quién lo digitó y, en las de coordinadores, quién lo aprobó (mine: el mismo
+  // Admin, que ya lo decidió). Solo el Admin. Hasta REMOVED_TO_INTEGRATE_MAX filas; total dice cuántos son.
+  async removedToIntegrate(idsInput: unknown, adminUsername: string) {
+    const ids = cleanIds(idsInput);
+    if (ids.length === 0) throw new BadRequestException('No hay planillas marcadas');
+    const where = `d."sheetId" = ANY($1) AND d.pending AND s.status = 'open'
+          AND (s."fromCoordinator" IS NULL OR d."verifyStatus" IN ('ok', 'unlisted'))
+          AND EXISTS (SELECT 1 FROM affiliate_removals r WHERE r."personCedula" = d."personCedula" AND r."returnedAt" IS NULL)`;
+    const [rows, [{ total }]] = await Promise.all([
+      this.draftsRepository.query(
+        `SELECT d.id, d."sheetId", d."personCedula", d."firstName", d."lastName", d."leaderCedula", d."createdAt", d."verifiedBy", d."verifiedByName",
+                s."fromCoordinator", s."enteredByName", s."enteredBy",
+                lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast",
+                fp."firstName" AS "coordFirst", fp."lastName" AS "coordLast",
+                a."leaderCedula" AS "ownerCedula"
+           FROM digitizer_drafts d
+           JOIN digitizer_sheets s ON s.id = d."sheetId"
+           LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+           LEFT JOIN persons fp ON fp.cedula = s."fromCoordinator"
+           LEFT JOIN affiliates a ON a."personCedula" = d."personCedula"
+          WHERE ${where}
+          ORDER BY d."sheetId", d."createdAt", d.id
+          LIMIT ${REMOVED_TO_INTEGRATE_MAX}`,
+        [ids],
+      ) as Promise<Array<Record<string, any>>>,
+      this.draftsRepository.query(`SELECT count(*)::int AS total FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId" WHERE ${where}`, [
+        ids,
+      ]) as Promise<Array<{ total: number }>>,
+    ]);
+    const removed = (await this.removals?.openFor(rows.map((r) => r.personCedula))) ?? new Map<string, RemovalInfo>();
+    return {
+      total,
+      rows: rows.map((r) => ({
+        id: r.id,
+        sheetId: r.sheetId,
+        cedula: r.personCedula,
+        name: fullName(r.firstName, r.lastName),
+        leaderName: fullName(r.leaderFirst, r.leaderLast),
+        typedByName: r.fromCoordinator ? fullName(r.coordFirst, r.coordLast) || r.fromCoordinator : (r.enteredByName ?? r.enteredBy),
+        fromCoordinator: !!r.fromCoordinator,
+        typedAt: r.createdAt,
+        verifiedByName: r.verifiedByName ?? null,
+        // Lo aprobó el mismo Admin al verificar: entra sin volver a preguntar
+        mine: !!r.fromCoordinator && !!r.verifiedBy && r.verifiedBy === adminUsername,
+        // Si entrara hoy: nuevo, ya estaba (con ese líder) o cruce (con otro: no entra igual)
+        state: !r.ownerCedula ? 'new' : r.ownerCedula === r.leaderCedula ? 'existing' : 'cross',
+        removal: removed.has(r.personCedula) ? removalText(removed.get(r.personCedula)!) : 'Ya se había eliminado como afiliado',
+      })),
+    };
+  }
+
   // Las filas de unas planillas, con todo lo que puede salir en el Excel
   private async rows(sheetIds: number[], { removed: withRemoved = true }: { removed?: boolean } = {}) {
     const rows: Array<Record<string, any>> = await this.draftsRepository.query(
@@ -566,8 +634,10 @@ export class DigitizerSheetsService {
       [sheetIds],
     );
     // Lo que falta integrar y ya se había eliminado como afiliado (el digitador no lo ve; el Admin, sí)
+    // y lo que el Admin dejó por fuera por eso (punto 77): el porqué solo lo ve él
     const removed = withRemoved
-      ? ((await this.removals?.openFor(rows.filter((r) => r.pending).map((r) => r.personCedula))) ?? new Map<string, RemovalInfo>())
+      ? ((await this.removals?.openFor(rows.filter((r) => r.pending || r.result === LEFT_OUT).map((r) => r.personCedula))) ??
+        new Map<string, RemovalInfo>())
       : new Map<string, RemovalInfo>();
     return rows.map((r) => ({
       id: r.id,
@@ -601,6 +671,9 @@ export class DigitizerSheetsService {
       typedName: r.typedFirstName || r.typedLastName ? fullName(r.typedFirstName ?? r.firstName, r.typedLastName ?? r.lastName) : null,
       removedBefore: r.pending && removed.has(r.personCedula) ? removalText(removed.get(r.personCedula)!) : null,
       ...this.rowState(r),
+      ...(withRemoved && r.result === LEFT_OUT
+        ? { stateDetail: `Lo dejaste por fuera: ${removed.has(r.personCedula) ? removalText(removed.get(r.personCedula)!) : 'ya se había eliminado como afiliado'}` }
+        : {}),
     }));
   }
 
@@ -627,20 +700,34 @@ export class DigitizerSheetsService {
   //
   // La de un coordinador: entra solo lo que el verificador dejó pasar (✓ y
   // ⚠); lo que falta por verificar se queda y la planilla sigue abierta.
-  async integrate(sheetId: number, adminUsername: string, now = new Date()) {
+  //
+  // Los que ya se habían eliminado como afiliados (con su rastro abierto) se quedan por fuera: «No entró»,
+  // salvo los de letIn (los que el Admin marcó «Que entre igual», por el id de la fila) y, en la de un
+  // coordinador, los que aprobó el mismo Admin al verificar (ya lo decidió). Se mira en el momento de
+  // integrar: lo que se eliminó mientras tanto también se queda afuera. El rastro sigue abierto: si lo
+  // vuelven a digitar, el aviso vuelve a salir.
+  async integrate(sheetId: number, adminUsername: string, now = new Date(), letInInput: unknown = []) {
     const sheet = await this.openSheetById(sheetId);
+    const letIn = new Set(cleanIds(letInInput));
     const verified = sheet.fromCoordinator ? { verifyStatus: In(VERIFIED) } : {};
     const drafts = await this.draftsRepository.find({ where: { sheetId, pending: true, ...verified }, order: { createdAt: 'ASC', id: 'ASC' } });
     if (sheet.fromCoordinator && drafts.length === 0 && (await this.draftsRepository.countBy({ sheetId, pending: true })) > 0) {
       throw new ConflictException('Todavía no hay nada verificado en esta planilla');
     }
     const enteredBy = { username: sheet.enteredBy, name: sheet.enteredByName ?? sheet.enteredBy };
-    const counts = { new: 0, existing: 0, cross: 0, error: 0 };
+    const counts = { new: 0, existing: 0, cross: 0, error: 0, leftOut: 0 };
+    const removedBefore = (await this.removals?.openFor(drafts.map((d) => d.personCedula))) ?? new Map<string, RemovalInfo>();
     let digitizerCedula: string | null | undefined;
     for (const d of drafts) {
       // Se toma la fila antes de integrarla: si dos integran a la vez, cada una entra una sola vez
       const claimed = await this.draftsRepository.update({ id: d.id, pending: true, ...verified }, { pending: false });
       if (!claimed.affected) continue;
+      const decidedByMe = !!sheet.fromCoordinator && !!d.verifiedBy && d.verifiedBy === adminUsername;
+      if (removedBefore.has(d.personCedula) && !letIn.has(d.id) && !decidedByMe) {
+        counts.leftOut += 1;
+        await this.draftsRepository.update({ id: d.id }, { result: LEFT_OUT, resultMessage: LEFT_OUT_TEXT });
+        continue;
+      }
       let result: 'new' | 'existing' | 'cross' | 'error';
       let message: string | null = null;
       try {
@@ -661,8 +748,8 @@ export class DigitizerSheetsService {
             sex: d.sex ?? undefined,
             leaderCedula: d.leaderCedula,
           },
-          // El Admin integra: ya vio la marca «ya se había eliminado» en la planilla
-          { keepExistingPerson: !!roles?.length, enteredBy, seenByAdmin: true, via: 'planilla' },
+          // El Admin integra: ya vio la marca «ya se había eliminado» (y lo dejó entrar)
+          { keepExistingPerson: !!roles?.length, enteredBy, seenByAdmin: true, via: 'planilla', returnHow: sheet.fromCoordinator ? 'coordinador' : 'planilla' },
         );
         result = isNew ? 'new' : 'existing';
       } catch (err) {
@@ -696,7 +783,7 @@ export class DigitizerSheetsService {
       await this.movements?.record(this.tenancy.currentCampaignId(), {
         kind: 'integracion',
         title: `Integró la planilla que digitó ${enteredBy.name}`,
-        counts: { affiliatesIn: counts.new, existing: counts.existing, crosses: counts.cross, errors: counts.error, pending: waiting },
+        counts: { affiliatesIn: counts.new, existing: counts.existing, crosses: counts.cross, leftOut: counts.leftOut, errors: counts.error, pending: waiting },
       });
     return { sheetId, ...counts, waiting };
   }
@@ -747,4 +834,12 @@ export class DigitizerSheetsService {
   async coordinatorSheetsCount(): Promise<number> {
     return this.sheetsRepository.count({ where: { fromCoordinator: Not(IsNull()) } });
   }
+}
+
+// Una lista de ids que llega de la pantalla: enteros positivos, sin repetidos y con tope
+export function cleanIds(input: unknown, max = 5000): number[] {
+  if (input === undefined || input === null) return [];
+  if (!Array.isArray(input)) throw new BadRequestException('La lista no es válida');
+  if (input.length > max) throw new BadRequestException('La lista es demasiado larga');
+  return [...new Set(input.map(Number).filter((n) => Number.isInteger(n) && n > 0))];
 }

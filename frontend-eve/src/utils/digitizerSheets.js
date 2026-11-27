@@ -305,13 +305,26 @@ export function pendingTotals(sheets) {
   return t
 }
 
+// La ventana «Integrar» (punto 77): de los que ya se habían eliminado, los que se quedan por fuera —
+// los que no aprobó el mismo Admin y no tienen «Que entre igual». Un cruce no entra de todos modos.
+export function leftOutRows(removedRows, letIn) {
+  return (removedRows ?? []).filter((r) => !r.mine && !letIn.has(r.id) && r.state !== 'cross')
+}
+
+// El número del botón «Integrar N»: lo que entraría menos lo que se queda por fuera
+export function integrateCount(totals, removedRows, letIn) {
+  return Math.max(0, totals.new + totals.existing - leftOutRows(removedRows, letIn).length)
+}
+
 // Lo que dijo el servidor al integrarlas, sumado
 export function integratedText(results) {
-  const t = { new: 0, existing: 0, cross: 0, error: 0, waiting: 0 }
+  const t = { new: 0, existing: 0, cross: 0, error: 0, waiting: 0, leftOut: 0 }
   for (const r of results) for (const k of Object.keys(t)) t[k] += r[k] ?? 0
   const parts = [`${t.new === 1 ? 'entró' : 'entraron'} ${plural(t.new, 'nuevo', 'nuevos')}`]
   if (t.existing) parts.push(`${plural(t.existing, 'ya estaba', 'ya estaban')} con su líder`)
   if (t.cross) parts.push(`${plural(t.cross, 'cruce', 'cruces')} (${t.cross === 1 ? 'queda' : 'quedan'} en el reporte de Cruces)`)
+  // Ya se habían eliminado y no se marcaron «Que entre igual»
+  if (t.leftOut) parts.push(`${plural(t.leftOut, 'se quedó', 'se quedaron')} por fuera (ya se ${t.leftOut === 1 ? 'había' : 'habían'} eliminado)`)
   if (t.error) parts.push(`${plural(t.error, 'no pudo entrar', 'no pudieron entrar')}`)
   // De coordinadores: lo que falta por verificar se queda en su planilla
   if (t.waiting) parts.push(`${plural(t.waiting, 'se queda', 'se quedan')} por verificar`)

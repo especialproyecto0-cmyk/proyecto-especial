@@ -3354,8 +3354,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       S3 por CloudWatch y un vigía de afuera de Railway.
 
 77. **Ver de una vez a los eliminados que volvieron, y dejarlos por fuera al integrar; modo planilla por defecto** —
-    **Aprobada (27 nov 2026), con la maqueta por revisar:** https://claude.ai/artifact/4hQLad8fyXkQjc6u61gEe7 (privada;
-    10 pantallas). El usuario: «hazlo, por favor de una vez con las reglas de seguridad, a gran escala, las reglas que ya
+    **Hecho, en la rama (27 nov 2026)**, con «dale, hazlo así» sobre la maqueta
+    https://claude.ai/artifact/4hQLad8fyXkQjc6u61gEe7 (privada; 10 pantallas). ADR 0020. El usuario: «hazlo, por favor de una vez con las reglas de seguridad, a gran escala, las reglas que ya
     plasmamos… cuando yo desde el super admin habilito el modo planilla a esa campaña, quisiera que por defecto se ponga
     EN planilla y que para cambiar al otro modo, pida la clave de seguridad, realízame primero las maquetas».
     El usuario: «¿tengo la posibilidad de ver quién se eliminó y otra vez lo tengo en la base de datos de manera masiva?
@@ -3399,8 +3399,56 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
          minutos de siempre) y queda en el Historial; volver a «En planilla» no lo pide. El Super Admin ve en qué modo está.
     - Escala: la tabla del rastro puede tener decenas de miles de filas en 8 meses; la lista va por páginas con sus
       índices y el Excel por partes. Medir con la base grande (sembrando eliminados en una copia).
+    - **Lo hecho:**
+      - **Integrar** (`DigitizerSheetsService.integrate`, `removedToIntegrate`; ruta `POST /digitizers/sheets/removed`):
+        la ventana pide los que ya se habían eliminado de las planillas marcadas (hasta 500 a la vista) y manda los
+        marcados «Que entre igual» (`letIn`, por el id de la fila). Lo decide el servidor en el momento de integrar: el
+        que tiene el rastro abierto y no está marcado queda con `result = 'left-out'` («Lo dejó por fuera el Admin»);
+        en la de un coordinador, lo que aprobó el mismo Admin entra. El Admin ve el porqué en «Ver» y en «⬇ No
+        entraron»; el digitador, el coordinador y el verificador ven solo «Lo dejó por fuera el Admin». El verificador
+        ya no puede «Deshacer» uno que el Admin dejó por fuera. Movimientos cuenta «dejados por fuera».
+      - **Validación › Eliminados** (`RemovedAffiliatesPanel.jsx`, `utils/removedAffiliates.js`; rutas
+        `GET /affiliate-removals/list` y `export.xlsx`, `POST /affiliate-removals/remove-again`; reglas en
+        `affiliate-removals.rules.ts`): siempre en el menú del Admin (también en la Edil), con el número de «Por
+        revisar»; «Volvieron a entrar» (`#/volvieron-a-entrar`) lleva aquí. Pestañas con cuántos hay; una persona sale una
+        vez, con su última eliminación. Buscador palabra por palabra; filtros por motivo (y «Sin motivo»), dónde se
+        eliminó, cómo volvió, coordinador y fechas. «⬇ Excel de esta vista» (al Historial de descargas). «Eliminar otra
+        vez» a varios: el motivo de la vez pasada o uno para todos, con el código de seguridad y un respaldo antes
+        (Historial y Movimientos: «Eliminar otra vez a afiliados que habían vuelto»); máximo 5.000 de una vez; los que
+        ya no son afiliados se saltan. Lo que se elimina otra vez queda con el origen nuevo `otra_vez`. Cómo volvió cada
+        uno queda en `affiliate_removals."returnedHow"` (columna nueva; los de antes se leen como «Digitado directo» o
+        «A mano por el Admin»).
+      - **Modo planilla**: `setEnabled` deja `digitizerMode = 'sheets'` al prender; `PATCH /digitizers/mode` pide el
+        código (con `SecurityCodeService`, el mismo contador de intentos) solo al pasar de planilla a directo, y queda
+        en el Historial («Cambió cómo entra lo que digitan: …»). El Super Admin ve «Ahora la campaña está En planilla /
+        Directo a la base». Las campañas que ya tenían el modo planilla prendido siguen en el modo que tenían.
+    - **Medido con la base grande** (evecarga, 287.769 afiliados; 40.000 eliminados sembrados en la campaña 1: 20 mil
+      que volvieron y 20 mil que siguen afuera; se borraron al terminar):
+      - Lista, primera página con los conteos: «Volvieron» 144–161 ms, «Siguen» 136 ms (la primera versión, 2,8 s:
+        cruzaba los líderes de las 20 mil sin su índice; ahora primero la página y después sus líderes), «Por revisar» 60
+        ms, página 600 151 ms; buscar una palabra 147 ms, dos palabras 160 ms, una cédula 121 ms; filtros 52–55 ms; el
+        número del menú 7 ms. 20 listas a la vez: 1,7–1,9 s (antes 9,1 s), otra petición mientras tanto 112–143 ms.
+      - Excel: «Siguen» (20 mil) 0,5–0,6 s · 0,7 MB (antes 3,2 s: el cursor planeaba para dar rápido las primeras filas;
+        ahora `readInParts(…, { whole: true })` planea para leerlo todo); «Volvieron» (20 mil) 0,7 s · 1,1 MB; los demás
+        esperaron 6–24 ms.
+      - Pantalla (chequeo de escala, ahora con `eliminados` en computador y en celular y su Excel en las descargas):
+        computador 0,9 s · 10 KB; celular con el procesador 4 veces más lento 1,5 s · 3 KB; sin avisos.
+    - **Pruebas:** servidor `affiliate-removals.rules.spec.ts` (filtros, SQL con parámetros, filas, Excel, eliminar otra
+      vez a varios), `digitizer-sheets.left-out.spec.ts` (dejar por fuera, «Que entre igual», lo del mismo Admin, el
+      modo y el código), lista blanca de la Edil, retrato de permisos y `readInParts` al día (1.281); pantallas
+      `removedAffiliates.test.js`, `digitizerSheets.test.js`, `campaignVerify.test.js`, `navigation.test.js` (875). QA
+      `[eli-por-fuera]`, `[eli-eliminados]`, `[eli-modo]` nuevas y `[eli-verificar]`, `[eli-volvieron]`,
+      `[eli-planillas]`, `[car-digitadorfoto]` al día (pasar a directo ahora pide el código: la prueba de fotos apaga
+      el modo planilla con el Super Admin).
 
 ## 10. Historial de entregas
+
+- **27 nov 2026** — Punto 77 en la rama, con «dale, hazlo así» sobre la maqueta: al integrar, los que ya se habían
+  eliminado no entran salvo que el Admin marque «Que entre igual» (lo que él mismo aprobó al verificar entra);
+  Validación › Eliminados siempre a la vista, con «Por revisar», «Volvieron a entrar» y «Siguen eliminados», filtros,
+  Excel y «Eliminar otra vez» a varios con el código de seguridad; el modo planilla queda al prenderlo el Super Admin y
+  pasar a directo pide el código. Medido con la base grande (40 mil eliminados sembrados y borrados): listas 60–200 ms,
+  Excel 0,6 s, pantalla 0,9 s en computador y 1,5 s en celular 4×. ADR 0020.
 
 - **26 nov 2026** — Punto 76 en la rama, con el plan aprobado: **el vigía** (`vigia/`), un servicio aparte de EVE que
   cada minuto mira Railway, Postgres y que EVE responda, y avisa al celular por ntfy (aviso, crítico, normal otra vez,

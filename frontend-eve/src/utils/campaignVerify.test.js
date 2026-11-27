@@ -82,6 +82,7 @@ describe('En equipo: paquete, aprobar de a varios, «Ver los N» y atajos', () =
   it('cómo va cada uno del grupo', () => {
     expect(groupStatusText({ status: 'pending' })).toBe('Por verificar')
     expect(groupStatusText({ status: 'ok' })).toBe('✓ Correcto')
+    expect(groupStatusText({ status: 'ok', leftOut: true })).toBe('✓ Correcto · no entró: lo dejó por fuera el Admin')
     expect(groupStatusText({ status: 'rejected', reason: 'deceased' }, { deceased: 'Fallecido' })).toBe('✗ No entra: fallecido')
     expect(groupStatusText({ status: 'returned', returnFields: ['phone', 'address'] })).toBe('↩ Devuelto: el celular, la dirección')
   })

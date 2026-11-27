@@ -35,7 +35,7 @@ const DigitizersPanel = lazy(() => import('./DigitizersPanel.jsx'))
 const VerifyTeamTab = lazy(() => import('./VerifyTeamTab.jsx'))
 const NotebookPanel = lazy(() => import('./NotebookPanel.jsx'))
 const AdminNotebookPanel = lazy(() => import('./AdminNotebookPanel.jsx'))
-const AffiliateReturnsPanel = lazy(() => import('./AffiliateReturnsPanel.jsx'))
+const RemovedAffiliatesPanel = lazy(() => import('./RemovedAffiliatesPanel.jsx'))
 const VisorContactsPanel = lazy(() => import('./VisorContactsPanel.jsx'))
 const HistoryView = lazy(() => import('./HistoryView.jsx'))
 
@@ -91,11 +91,8 @@ function StaffDashboard({ user, onLogout }) {
   // VerifyOriginPanel). undefined: todavía no se sabe (el menú espera, para
   // que un enlace directo a #/por-corregir no se pierda)
   const [verifyReturns, setVerifyReturns] = useState(isAdmin ? undefined : null)
-  // Afiliados eliminados que otro volvió a digitar (ver AffiliateReturnsPanel): la opción sale si hay
-  // alguno y, una vez salió, se queda hasta salir de EVE (para no sacar al Admin de la página al
-  // decidir el último). undefined: todavía no se sabe (el menú espera, por un enlace directo)
-  const [returnsShown, setReturnsShown] = useState(isAdmin ? undefined : false)
-  // Lo que el Visor mandó desde sus Contactos («Del Visor»): igual que «Volvieron a entrar»
+  // Lo que el Visor mandó desde sus Contactos («Del Visor»): la opción sale si hay algo y, una vez salió,
+  // se queda hasta salir de EVE. undefined: todavía no se sabe (el menú espera, por un enlace directo)
   const [visorShown, setVisorShown] = useState(isAdmin ? undefined : false)
 
   const updateBadges = useCallback((summary) => {
@@ -104,10 +101,8 @@ function StaffDashboard({ user, onLogout }) {
   const setPhotoBadge = useCallback((n) => setBadges((b) => ({ ...b, photos: n })), [])
   const setCensusBadge = useCallback((n) => setBadges((b) => ({ ...b, census: n })), [])
   const setVerifyBadge = useCallback((n) => setBadges((b) => ({ ...b, verify: n })), [])
-  const setReturnsBadge = useCallback((n) => {
-    setBadges((b) => ({ ...b, affiliateReturns: n }))
-    if (n > 0) setReturnsShown(true)
-  }, [])
+  // Validación › Eliminados (siempre a la vista): el número es el de «Por revisar»
+  const setReturnsBadge = useCallback((n) => setBadges((b) => ({ ...b, affiliateReturns: n })), [])
   const setVisorBadge = useCallback((n) => {
     setBadges((b) => ({ ...b, visorContacts: n }))
     if (n > 0) setVisorShown(true)
@@ -139,12 +134,8 @@ function StaffDashboard({ user, onLogout }) {
     loadVerifyReturns()
     api
       .get('/affiliate-removals/count')
-      .then((res) => {
-        const pending = res.data.pending ?? 0
-        setBadges((b) => ({ ...b, affiliateReturns: pending }))
-        setReturnsShown(pending > 0)
-      })
-      .catch(() => setReturnsShown(false))
+      .then((res) => setBadges((b) => ({ ...b, affiliateReturns: res.data.pending ?? 0 })))
+      .catch(() => {})
   }, [isAdmin, updateBadges, loadVerifyReturns])
 
   // Lo de los coordinadores sin verificador: solo el admin lo puede verificar (Digitadores ›
@@ -188,7 +179,7 @@ function StaffDashboard({ user, onLogout }) {
   const verifyCampaignLabel =
     verifySources?.length === 1 ? `Verificar «${verifySources[0].name}»` : verifySources?.length > 1 ? 'Verificar otras campañas' : undefined
 
-  const waiting = clientMode === null || verifyReturns === undefined || verifySources === undefined || returnsShown === undefined || visorItem === undefined
+  const waiting = clientMode === null || verifyReturns === undefined || verifySources === undefined || visorItem === undefined
   const menuItems = waiting
     ? []
     : menuFor(role, {
@@ -199,7 +190,6 @@ function StaffDashboard({ user, onLogout }) {
         when: {
           verifyReturns: isAdmin && !!verifyReturns?.active,
           verifyCampaign: isAdmin && verifySources.length > 0,
-          affiliateReturns: isAdmin && returnsShown,
           visorContacts: isAdmin && visorItem,
         },
         labels: verifyCampaignLabel ? { verifyCampaign: verifyCampaignLabel } : {},
@@ -271,7 +261,7 @@ function StaffDashboard({ user, onLogout }) {
 
             {activeItem === 'verifyReturns' && <VerifyOriginPanel status={verifyReturns} onChange={loadVerifyReturns} />}
 
-            {activeItem === 'affiliateReturns' && <AffiliateReturnsPanel onCountChange={setReturnsBadge} />}
+            {activeItem === 'affiliateReturns' && <RemovedAffiliatesPanel onCountChange={setReturnsBadge} />}
 
             {activeItem === 'visorContacts' && <VisorContactsPanel onCountChange={setVisorBadge} />}
 

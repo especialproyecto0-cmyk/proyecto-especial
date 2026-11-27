@@ -57,8 +57,11 @@ test('[car-digitadorfoto] Un digitador digita con foto en modo directo y en plan
     lastName: `QA ${RUN}`,
   }))
 
-  // Modo directo: con foto, la foto queda enseguida en su ficha; sin foto se guarda igual
-  await ok('PATCH', '/digitizers/mode', 'admin', { mode: 'direct' })
+  // Modo directo: con foto, la foto queda enseguida en su ficha; sin foto se guarda igual. Con el modo planilla
+  // apagado por el Super Admin entra directo (pasar de planilla a directo desde el Admin pide el código; punto 77)
+  const admin = await session('admin')
+  const campaignId = JSON.parse(Buffer.from(admin.token.split('.')[1], 'base64url').toString()).cid
+  await ok('PATCH', `/platform/campaigns/${campaignId}/digitizer-sheets`, 'superadmin', { enabled: false })
   const w = await enterWith(page, login.body.access_token, login.body.user)
   await page.goto('/')
   await settle(page, 800)
@@ -71,12 +74,8 @@ test('[car-digitadorfoto] Un digitador digita con foto en modo directo y en plan
   expect(inBase).toEqual(expect.arrayContaining([people[0].cedula, people[1].cedula]))
   await expectHealthy(page, w)
 
-  // Modo planilla (lo habilita el Super Admin): no entra hasta integrar
-  // El número de la campaña viene en el pase del Admin (cid)
-  const admin = await session('admin')
-  const campaignId = JSON.parse(Buffer.from(admin.token.split('.')[1], 'base64url').toString()).cid
+  // Modo planilla (lo habilita el Super Admin y queda «En planilla» de una): no entra hasta integrar
   await ok('PATCH', `/platform/campaigns/${campaignId}/digitizer-sheets`, 'superadmin', { enabled: true })
-  await ok('PATCH', '/digitizers/mode', 'admin', { mode: 'sheets' })
   await page.goto('/')
   await settle(page, 800)
   await openLeader(page, leader)
@@ -115,5 +114,6 @@ test('[car-digitadorfoto] Un digitador digita con foto en modo directo y en plan
   expect(registered.kind).toBe('registro')
   await expectHealthy(ap, aw)
   await adminContext.close()
-  await ok('PATCH', '/digitizers/mode', 'admin', { mode: 'direct' })
+  // Como estaba: directo (el Super Admin apaga el modo planilla)
+  await ok('PATCH', `/platform/campaigns/${campaignId}/digitizer-sheets`, 'superadmin', { enabled: false })
 })

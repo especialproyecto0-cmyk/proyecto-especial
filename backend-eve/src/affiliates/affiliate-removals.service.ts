@@ -1,9 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Repository } from 'typeorm';
-import { AffiliateRemoval, type RemovalReason, type RemovalSource, type ReturnVia } from './affiliate-removal.entity.js';
-import { ROWS_PER_INSERT, findInParts, inParts, sumInParts } from '../shared/in-parts.js';
-import { likePattern, normText, numberedParams, wordsCondition } from '../people/person-search.js';
+import { AffiliateRemoval, type RemovalReason, type RemovalSource, type ReturnHow, type ReturnVia } from './affiliate-removal.entity.js';
+import { ROWS_PER_INSERT, findInParts, inParts, readInParts, sumInParts } from '../shared/in-parts.js';
+import type { XlsxColumn, XlsxSheet } from '../shared/xlsx-stream.js';
+import { REMOVALS_COUNTS_SQL, RETURN_HOW_TEXT, parseRemovalsQuery, removalsListSql, removalsRowsSql, type RemovalsQuery } from './affiliate-removals.rules.js';
 
 // El rastro de los afiliados eliminados a propósito (ver affiliate-removal.entity.ts y ADR 0008).
 
@@ -19,6 +20,14 @@ const SOURCE_TEXT: Record<RemovalSource, string> = {
   pedagogia: 'Pedagogía de Afiliados',
   ficha: 'eliminado desde su ficha',
   lista: 'eliminado con una lista de cédulas',
+  otra_vez: 'eliminado otra vez desde Validación › Eliminados',
+};
+// En la lista de Validación › Eliminados
+const LIST_SOURCE_TEXT: Record<RemovalSource, string> = {
+  pedagogia: 'Pedagogía de Afiliados',
+  ficha: 'Su ficha',
+  lista: 'Lista de cédulas',
+  otra_vez: 'Eliminado otra vez',
 };
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const PAGE_MAX = 100;
@@ -154,7 +163,14 @@ export class AffiliateRemovalsService {
 
   // Volvieron a entrar como afiliados: lo del Admin queda revisado; lo de otro, pendiente para él (salvo que el Admin
   // ya lo haya visto: al integrar una planilla con la marca «ya se había eliminado»)
-  async markReturned(cedulas: string[], via: ReturnVia, byName: string, now = new Date(), reviewed = via === 'admin'): Promise<number> {
+  async markReturned(
+    cedulas: string[],
+    via: ReturnVia,
+    byName: string,
+    now = new Date(),
+    reviewed = via === 'admin',
+    how: ReturnHow | null = null,
+  ): Promise<number> {
     const unique = [...new Set(cedulas.filter(Boolean))];
     if (unique.length === 0) return 0;
     return sumInParts(
@@ -163,7 +179,7 @@ export class AffiliateRemovalsService {
         (
           await this.repo.update(
             { personCedula: In(part), returnedAt: IsNull() },
-            { returnedAt: now, returnedVia: via, returnedByName: byName.slice(0, 160), reviewedAt: reviewed ? now : null },
+            { returnedAt: now, returnedVia: via, returnedByName: byName.slice(0, 160), reviewedAt: reviewed ? now : null, returnedHow: how },
           )
         ).affected,
     );
@@ -182,32 +198,6 @@ export class AffiliateRemovalsService {
     return this.repo.count({ where: { returnedVia: 'digitado', reviewedAt: IsNull() } });
   }
 
-  async returns(query: Record<string, unknown>) {
-    const int = (v: unknown, fallback: number) => (typeof v === 'string' || typeof v === 'number' ? Number.parseInt(String(v), 10) || fallback : fallback);
-    const limit = Math.min(PAGE_MAX, Math.max(1, int(query.limit, 30)));
-    const offset = Math.max(0, int(query.offset, 0));
-    const search = typeof query.search === 'string' ? query.search.trim().slice(0, 100) : '';
-    const params: unknown[] = [];
-    let where = `r."returnedVia" = 'digitado' AND r."reviewedAt" IS NULL`;
-    // Palabra por palabra y sin tildes (ver person-search.ts)
-    const words = wordsCondition(normText('r."personCedula"', 'r.name', 'r."leaderName"', 'r."returnedByName"'), search, numberedParams(params));
-    if (words) where += ` AND ${words}`;
-    const [rows, [{ total }]] = await Promise.all([
-      this.repo.query(
-        `SELECT r.*, a."leaderCedula" AS "nowLeaderCedula",
-                nullif(trim(concat_ws(' ', lp."firstName", lp."lastName")), '') AS "nowLeaderName"
-           FROM affiliate_removals r
-           LEFT JOIN affiliates a ON a."personCedula" = r."personCedula"
-           LEFT JOIN persons lp ON lp.cedula = a."leaderCedula"
-          WHERE ${where}
-          ORDER BY r."returnedAt" DESC, r.id DESC LIMIT ${limit} OFFSET ${offset}`,
-        params,
-      ) as Promise<Array<AffiliateRemoval & { nowLeaderCedula: string | null; nowLeaderName: string | null }>>,
-      this.repo.query(`SELECT count(*)::int AS total FROM affiliate_removals r WHERE ${where}`, params) as Promise<Array<{ total: number }>>,
-    ]);
-    return { rows: rows.map((r) => Object.assign({}, r, { text: removalText(r) })), total };
-  }
-
   // «Dejarlo»: el Admin ya lo vio y se queda como afiliado
   async keep(id: number, now = new Date()) {
     const row = await this.repo.findOne({ where: { id } });
@@ -219,6 +209,71 @@ export class AffiliateRemovalsService {
   // Después de «Eliminar otra vez»: el que volvió ya está visto
   async closeReturn(id: number, now = new Date()) {
     await this.repo.update({ id }, { reviewedAt: now });
+  }
+
+  // Lo mismo para varias cédulas (eliminar otra vez a varios): lo que tenían por revisar queda visto
+  async closeReturnsFor(cedulas: string[], now = new Date()): Promise<number> {
+    const unique = [...new Set(cedulas.filter(Boolean))];
+    return sumInParts(
+      unique,
+      async (part) => (await this.repo.update({ personCedula: In(part), returnedVia: 'digitado', reviewedAt: IsNull() }, { reviewedAt: now })).affected,
+    );
+  }
+
+  // La última eliminación de cada cédula (haya vuelto o no): para eliminar otra vez con el mismo motivo
+  async latestFor(cedulas: string[]): Promise<Map<string, AffiliateRemoval>> {
+    const unique = [...new Set(cedulas.filter(Boolean))];
+    if (unique.length === 0) return new Map();
+    const rows = await findInParts(
+      unique,
+      (part) =>
+        this.repo.query(
+          `SELECT DISTINCT ON (r."personCedula") r.* FROM affiliate_removals r
+            WHERE r."personCedula" = ANY($1) ORDER BY r."personCedula", r."removedAt" DESC, r.id DESC`,
+          [part],
+        ) as Promise<AffiliateRemoval[]>,
+    );
+    return new Map(rows.map((r) => [r.personCedula, r]));
+  }
+
+  // ---- Validación › Eliminados (punto 77) ----
+
+  // Cuántos hay en cada pestaña (el número del menú es el de «Por revisar»)
+  async tabCounts(): Promise<{ revisar: number; volvieron: number; siguen: number }> {
+    const [r] = (await this.repo.query(REMOVALS_COUNTS_SQL)) as Array<{ revisar: number; volvieron: number; siguen: number }>;
+    return { revisar: r?.revisar ?? 0, volvieron: r?.volvieron ?? 0, siguen: r?.siguen ?? 0 };
+  }
+
+  // Una página de una pestaña, con sus filtros (de a 30; máximo 100)
+  async list(query: Record<string, unknown>) {
+    const q = parseRemovalsQuery(query);
+    const int = (v: unknown, fallback: number) => (typeof v === 'string' || typeof v === 'number' ? Number.parseInt(String(v), 10) || fallback : fallback);
+    const limit = Math.min(PAGE_MAX, Math.max(1, int(query.limit, 30)));
+    const offset = Math.max(0, int(query.offset, 0));
+    const params: unknown[] = [];
+    const sql = removalsListSql(q, params);
+    const [rows, [{ total }], counts] = await Promise.all([
+      this.repo.query(removalsRowsSql(sql, `LIMIT ${limit} OFFSET ${offset}`), params) as Promise<RemovalListRow[]>,
+      this.repo.query(`SELECT count(*)::int AS total ${sql.from} ${sql.where}`, params) as Promise<Array<{ total: number }>>,
+      this.tabCounts(),
+    ]);
+    return { tab: q.tab, rows: rows.map(listRow), total, counts };
+  }
+
+  // El Excel de lo que se ve (la pestaña con sus filtros), de a partes
+  async exportSheet(query: Record<string, unknown>, dataSource = this.repo.manager.connection): Promise<{ q: RemovalsQuery; total: number; sheet: XlsxSheet }> {
+    const q = parseRemovalsQuery(query);
+    const params: unknown[] = [];
+    const sql = removalsListSql(q, params);
+    const [{ total }] = (await this.repo.query(`SELECT count(*)::int AS total ${sql.from} ${sql.where}`, params)) as Array<{ total: number }>;
+    const columns = removalsExcelColumns(q.tab);
+    const full = removalsRowsSql(sql);
+    async function* rows() {
+      for await (const part of readInParts<RemovalListRow>(dataSource, full, params, undefined, { whole: true }))
+        yield part.map((r) => removalsExcelRow(listRow(r), q.tab));
+    }
+    const name = { revisar: 'Por revisar', volvieron: 'Volvieron a entrar', siguen: 'Siguen eliminados' }[q.tab];
+    return { q, total, sheet: { name, columns, rows: rows(), empty: 'Nadie con esos filtros' } };
   }
 
   find(id: number) {
@@ -237,4 +292,104 @@ export class AffiliateRemovalsService {
       returnedByName: r.returnedByName,
     }));
   }
+}
+
+// ---- La lista de Validación › Eliminados ----
+
+export interface RemovalListRow {
+  id: number;
+  personCedula: string;
+  name: string;
+  leaderCedula: string | null;
+  leaderName: string | null;
+  coordinatorName: string | null;
+  source: RemovalSource;
+  reason: RemovalReason | null;
+  reasonNote: string | null;
+  roundName: string | null;
+  flaggedByName: string | null;
+  removedByName: string;
+  removedAt: Date;
+  returnedAt: Date | null;
+  returnedVia: ReturnVia | null;
+  returnedByName: string | null;
+  reviewedAt: Date | null;
+  returnedHow: ReturnHow | null;
+  nowLeaderName: string | null;
+  coordinatorCedula: string | null;
+  nowCoordinatorName: string | null;
+}
+
+export function listRow(r: RemovalListRow) {
+  const where = r.source === 'pedagogia' && r.roundName ? `${LIST_SOURCE_TEXT.pedagogia} (${r.roundName})` : LIST_SOURCE_TEXT[r.source] ?? r.source;
+  const why = [r.reason ? REMOVAL_REASONS[r.reason] : null, r.reasonNote].filter(Boolean).join(': ') || null;
+  const who = r.source === 'pedagogia' ? (r.flaggedByName ? `lo marcó ${r.flaggedByName}` : null) : r.removedByName ? `lo eliminó ${r.removedByName}` : null;
+  return {
+    id: r.id,
+    cedula: r.personCedula,
+    name: r.name,
+    removedAt: r.removedAt,
+    where,
+    why,
+    who,
+    leaderName: r.leaderName,
+    coordinatorName: r.coordinatorName,
+    returnedAt: r.returnedAt,
+    how: r.returnedAt ? r.returnedHow : null,
+    howText: r.returnedAt && r.returnedHow ? RETURN_HOW_TEXT[r.returnedHow] : null,
+    returnedByName: r.returnedByName,
+    // Volvió sin que nadie lo viera y el Admin todavía no decide
+    pending: r.returnedVia === 'digitado' && !r.reviewedAt,
+    // «Dejarlo»: entró directo y el Admin lo dejó
+    kept: r.returnedVia === 'digitado' && r.returnedHow !== 'planilla' && r.returnedHow !== 'coordinador' && !!r.reviewedAt,
+    nowLeaderName: r.nowLeaderName,
+    nowCoordinatorName: r.nowCoordinatorName,
+  };
+}
+
+// Fechas del Excel: el día en Colombia (2026-11-27)
+const excelDay = (d: Date | string | null) => (d ? new Date(new Date(d).getTime() - 5 * 3_600_000).toISOString().slice(0, 10) : '');
+
+export function removalsExcelColumns(tab: 'revisar' | 'volvieron' | 'siguen'): XlsxColumn[] {
+  const common: XlsxColumn[] = [
+    { title: 'Cédula', width: 14 },
+    { title: 'Nombre', width: 30 },
+    { title: 'Se eliminó', width: 12 },
+    { title: 'Dónde', width: 30 },
+    { title: 'Motivo', width: 30 },
+    { title: 'Quién', width: 26 },
+    { title: 'Era del líder', width: 26 },
+  ];
+  if (tab === 'siguen') return [...common, { title: 'Coordinador de ese día', width: 26 }];
+  return [
+    ...common,
+    { title: 'Volvió', width: 12 },
+    { title: 'Cómo volvió', width: 24 },
+    { title: 'Quién lo metió', width: 26 },
+    { title: 'Líder ahora', width: 26 },
+    { title: 'Coordinador ahora', width: 26 },
+    { title: 'Estado', width: 16 },
+  ];
+}
+
+export function removalsExcelRow(r: ReturnType<typeof listRow>, tab: 'revisar' | 'volvieron' | 'siguen'): Record<string, string> {
+  const row: Record<string, string> = {
+    Cédula: r.cedula,
+    Nombre: r.name,
+    'Se eliminó': excelDay(r.removedAt),
+    Dónde: r.where,
+    Motivo: r.why ?? '',
+    Quién: r.who ?? '',
+    'Era del líder': r.leaderName ?? '',
+  };
+  if (tab === 'siguen') return { ...row, 'Coordinador de ese día': r.coordinatorName ?? '' };
+  return {
+    ...row,
+    Volvió: excelDay(r.returnedAt),
+    'Cómo volvió': r.howText ?? '',
+    'Quién lo metió': r.returnedByName ?? '',
+    'Líder ahora': r.nowLeaderName ?? '',
+    'Coordinador ahora': r.nowCoordinatorName ?? '',
+    Estado: r.pending ? 'Por revisar' : r.kept ? 'Lo dejaste' : '',
+  };
 }

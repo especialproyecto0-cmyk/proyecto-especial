@@ -46,8 +46,8 @@ export const LIMITS = {
 }
 const MIN_AFFILIATES = 200_000
 
-// Todas las del menú del Admin, con sus pestañas. Las que solo salen a veces (Verificación, Del Visor,
-// Volvieron a entrar) no están: en la base grande no aparecen.
+// Todas las del menú del Admin, con sus pestañas. Las que solo salen a veces (Verificación, Del Visor) no
+// están: en la base grande no aparecen. Eliminados (punto 77) sí: está siempre.
 const ADMIN = [
   ['inicio', '#/inicio'],
   ['org-grupos', '#/organizacion/grupos'],
@@ -60,6 +60,7 @@ const ADMIN = [
   ['fotos', '#/fotos'],
   ['censo', '#/censo'],
   ['comparar', '#/comparar'],
+  ['eliminados', '#/eliminados'],
   ['informes', '#/informes'],
   // Cada informe (frontend utils/reportCatalog.js)
   ['informe-totales-campana', '#/informes?informe=totales-campana'],
@@ -109,6 +110,7 @@ const ADMIN_PHONE = [
   'org-afiliados',
   'buscar',
   'fotos',
+  'eliminados',
   'informe-consolidado',
   'informe-general-de-afiliados',
   // Los informes que se aligeraron en el punto 68 (bajan solo sus columnas, de a 50 con «Ver más»)
@@ -367,6 +369,7 @@ try {
     for (const [label, path] of [
       ['Excel de afiliados del Mapa (todos)', '/map/export.xlsx'],
       ['Excel de Llamadas (todas)', '/calls/export.xlsx'],
+      ['Excel de Eliminados (siguen eliminados)', '/affiliate-removals/export.xlsx?tab=siguen'],
     ]) {
       const row = await download(admin.access_token, other, label, path)
       downloads.push(row)

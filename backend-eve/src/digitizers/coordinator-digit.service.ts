@@ -24,7 +24,7 @@ import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { deletePhoto, draftPhotoKey, photoThumbUrl, photoUploadTicket, photoViewUrl, thumbKeyOf } from '../storage/photo-storage.js';
 import { DigitizerSheet } from './digitizer-sheet.entity.js';
 import { DigitizerDraft } from './digitizer-draft.entity.js';
-import { DigitizerSheetsService, draftColumns, type DraftData } from './digitizer-sheets.service.js';
+import { DigitizerSheetsService, LEFT_OUT, LEFT_OUT_TEXT, draftColumns, type DraftData } from './digitizer-sheets.service.js';
 import { colombiaDayStart, parseScope } from './digitizer-rules.js';
 import { colombiaDay } from './digitizer-sheets.rules.js';
 import { RATE_LIMITS, RateLimiter } from './digitizer-rate.js';
@@ -465,7 +465,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
                 count(*)::int AS sent,
                 (count(*) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS "toVerify",
                 (count(*) FILTER (WHERE d.pending AND d."verifyStatus" = 'returned'))::int AS returned,
-                (count(*) FILTER (WHERE d.result = 'rejected' OR (NOT d.pending AND d.result IS NULL) OR d.result IN ('cross', 'error')))::int AS "notIn"
+                (count(*) FILTER (WHERE d.result = 'rejected' OR (NOT d.pending AND d.result IS NULL) OR d.result IN ('cross', 'error', 'left-out')))::int AS "notIn"
            FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
           WHERE ${scope.sql}
           GROUP BY 1, 2`,
@@ -719,6 +719,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     if (r.result === 'new' || r.result === 'existing') return { state: 'in-base', reason: null, decidedAt };
     if (r.result === 'rejected') return { state: 'not-in', reason: rejectText(r.verifyReason, r.verifyNote), decidedAt };
     if (r.result === 'cross') return { state: 'not-in', reason: 'Ya estaba con otro líder', decidedAt };
+    // Ya se había eliminado y el Admin lo dejó por fuera al integrar (punto 77): sin el porqué (ADR 0008)
+    if (r.result === LEFT_OUT) return { state: 'not-in', reason: LEFT_OUT_TEXT, decidedAt };
     if (r.result) return { state: 'not-in', reason: 'No se pudo integrar', decidedAt };
     return { state: 'not-in', reason: 'El admin descartó la planilla', decidedAt };
   }
@@ -1555,7 +1557,9 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
           decidedByName: status === 'pending' ? null : r.verifiedByName,
           decidedAt: status === 'pending' ? null : r.verifiedAt,
           mine: status !== 'pending' && r.verifiedBy === user.username,
-          integrated: !r.pending && r.result !== 'rejected',
+          integrated: !r.pending && r.result !== 'rejected' && r.result !== LEFT_OUT,
+          // Lo aprobó y el Admin lo dejó por fuera al integrar (ya se había eliminado)
+          leftOut: r.result === LEFT_OUT,
           photo: photos.get(r.id) ?? null,
         };
       }),
@@ -1569,6 +1573,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     const user = await this.meVerifier(me);
     const draft = await this.verifiableDraft(user, id);
     if (draft.verifiedBy !== user.username) throw new ForbiddenException('Esa decisión no la tomaste tú');
+    if (draft.result === LEFT_OUT) throw new ConflictException('Ya no se puede deshacer: el Admin ya lo dejó por fuera al integrar');
     const integrated = !draft.pending && draft.result !== 'rejected';
     if (draft.verifyStatus === 'pending' || integrated) throw new ConflictException('Ya no se puede deshacer: ese registro ya se integró');
     if (draft.sheetStatus === 'discarded') throw new ConflictException('Ya no se puede deshacer: la planilla se descartó');
@@ -2056,7 +2061,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
          LEFT JOIN persons cp ON cp.cedula = s."fromCoordinator"
          LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
         WHERE s."fromCoordinator" IS NOT NULL ${coordinator ? `AND s."fromCoordinator" = $1` : ''}
-          AND NOT d.pending AND (d.result IS NULL OR d.result IN ('rejected', 'cross', 'error'))
+          AND NOT d.pending AND (d.result IS NULL OR d.result IN ('rejected', 'cross', 'error', 'left-out'))
         ORDER BY cp."firstName", cp."lastName", s."fromCoordinator", lp."firstName", lp."lastName", d.id`,
       coordinator ? [coordinator] : [],
     );
@@ -2067,7 +2072,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       leaderName: fullName(r.leaderFirst, r.leaderLast),
       cedula: r.personCedula,
       name: fullName(r.typedFirstName ?? r.firstName, r.typedLastName ?? r.lastName),
-      reason: this.stateFor({ ...r, pending: false }, true).reason,
+      // El Admin sí ve por qué lo dejó por fuera
+      reason: r.result === LEFT_OUT ? 'Lo dejaste por fuera: ya se había eliminado como afiliado' : this.stateFor({ ...r, pending: false }, true).reason,
       verifiedByName: r.verifiedByName ?? null,
       registeredAt: r.createdAt,
       decidedAt: r.verifiedAt ?? r.closedAt ?? null,

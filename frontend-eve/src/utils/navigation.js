@@ -29,8 +29,6 @@ const NAV = [
   // Solo mientras esta campaña verifica a otra antes de integrarla (lo prende el Super Admin; ver
   // VerifyTeamTab). El nombre lleva el de la otra campaña (labels.verifyCampaign)
   { id: 'verifyCampaign', label: 'Verificar otra campaña', section: 'Validación', roles: ['admin'], when: 'verifyCampaign' },
-  // Afiliados que se habían eliminado y otro volvió a digitar sin verificación: solo mientras haya
-  // alguno por revisar (ver AffiliateReturnsPanel)
   // Lo que el Visor mandó desde sus Contactos para que entre como afiliado (ver VisorContactsPanel):
   // solo mientras haya algo por revisar. feature credentials: una Edil no tiene Visor
   {
@@ -42,13 +40,14 @@ const NAV = [
     when: 'visorContacts',
     feature: 'credentials',
   },
+  // Los afiliados eliminados: por revisar, los que volvieron y los que siguen afuera (punto 77; antes
+  // «Volvieron a entrar», que solo salía mientras hubiera alguno). El número: los que están por revisar
   {
     id: 'affiliateReturns',
-    label: 'Volvieron a entrar',
+    label: 'Eliminados',
     section: 'Validación',
     roles: ['admin'],
     badge: 'affiliateReturns',
-    when: 'affiliateReturns',
   },
 
   { id: 'reports', label: 'Informes', section: 'Análisis', roles: ['admin', 'supervisor', 'viewer'] },

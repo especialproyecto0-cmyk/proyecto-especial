@@ -14,6 +14,8 @@ import {
   groupByDay,
   pendingTotals,
   integratedText,
+  integrateCount,
+  leftOutRows,
   shiftDay,
   daysAgo,
   presetRange,
@@ -174,6 +176,20 @@ describe('la revisión del admin', () => {
       'Listo: entraron 41 nuevos · 1 ya estaba con su líder · 1 cruce (queda en el reporte de Cruces).',
     )
     expect(integratedText([{ new: 1 }])).toBe('Listo: entró 1 nuevo.')
+    expect(integratedText([{ new: 19, leftOut: 1 }])).toBe('Listo: entraron 19 nuevos · 1 se quedó por fuera (ya se había eliminado).')
+  })
+
+  // Punto 77: los que ya se habían eliminado no entran salvo que el Admin los marque
+  it('la ventana «Integrar»: cuántos entran con los eliminados por fuera', () => {
+    const removed = [
+      { id: 1, mine: false, state: 'new' },
+      { id: 2, mine: true, state: 'new' },
+      { id: 3, mine: false, state: 'cross' },
+    ]
+    expect(leftOutRows(removed, new Set()).map((r) => r.id)).toEqual([1])
+    expect(integrateCount({ new: 18, existing: 2 }, removed, new Set())).toBe(19)
+    expect(integrateCount({ new: 18, existing: 2 }, removed, new Set([1]))).toBe(20)
+    expect(integrateCount({ new: 0, existing: 0 }, removed, new Set())).toBe(0)
   })
 })
 

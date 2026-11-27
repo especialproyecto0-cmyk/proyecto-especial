@@ -110,6 +110,9 @@ function CampaignDetail({ campaign: c, onChanged }) {
     setSeenSheets(!!c.sheetsEnabled)
     setSheets(!!c.sheetsEnabled)
   }
+  // Cómo entra lo digitado (punto 77): al prenderlo queda en planilla; hasta que llegue la lista nueva
+  // de campañas, lo que acaba de prender
+  const sheetsMode = sheets && !c.sheetsEnabled ? 'sheets' : (c.mode ?? 'sheets')
 
   const load = useCallback(() => {
     api
@@ -229,9 +232,15 @@ function CampaignDetail({ campaign: c, onChanged }) {
           <p className="text-sm text-gray-800">Modo planilla</p>
           <p className="text-xs text-gray-500">
             {sheets
-              ? 'El Admin escoge si lo digitado entra directo o queda en planillas que él revisa antes.'
-              : 'Apagado: todo lo que digitan entra directo a la base.'}
+              ? 'Prendido: lo digitado queda en planillas que el Admin revisa antes de integrar. Para pasar a «Directo a la base», el Admin necesita el código de seguridad de la campaña.'
+              : 'Apagado: todo lo que digitan entra directo a la base. Al prenderlo, la campaña queda «En planilla».'}
           </p>
+          {sheets && (
+            <p data-testid="sheets-mode" className="text-xs text-gray-700 mt-1 flex items-center gap-1.5">
+              <span aria-hidden="true" className={`w-2 h-2 rounded-full ${sheetsMode === 'sheets' ? 'bg-green-600' : 'bg-amber-500'}`} />
+              Ahora la campaña está <b>{sheetsMode === 'sheets' ? 'En planilla' : 'Directo a la base'}</b>
+            </p>
+          )}
         </div>
         <Switch checked={sheets} disabled={busy === 'sheets'} onChange={toggleSheets} label={`${c.name}: modo planilla`} />
       </div>

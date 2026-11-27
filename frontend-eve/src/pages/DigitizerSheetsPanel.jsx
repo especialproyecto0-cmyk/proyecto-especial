@@ -18,6 +18,7 @@ import {
   dayLabel,
   daysAgo,
   integratedText,
+  integrateCount,
   pendingTotals,
   sheetFileName,
   sheetParams,
@@ -192,14 +193,114 @@ function SheetRows({ sheetId }) {
 }
 
 // Cómo entra lo que digitan (solo si el Super Admin habilitó el modo planilla)
+// La ventana «Integrar» (punto 77): los que ya se habían eliminado como afiliados. Sin marcar no entran
+// («No entró», cerrado); «Que entre igual» los deja entrar. De un coordinador: lo que aprobó el mismo
+// Admin al verificar entra sin volver a preguntar (solo se informa).
+function RemovedToIntegrate({ info, letIn, onToggle, fromCoordinators }) {
+  if (!info) return <p className="mt-3 text-[13px] text-ink-2">Revisando si alguno ya se había eliminado…</p>
+  if (info.error)
+    return (
+      <p role="alert" className="mt-3 rounded-card-sm border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-red-900">
+        No se pudo revisar si alguno ya se había eliminado. Si integras, los que ya se habían eliminado no entran. Cierra y vuelve a abrir para
+        verlos.
+      </p>
+    )
+  const rows = info.rows ?? []
+  const toDecide = rows.filter((r) => !r.mine)
+  const mine = rows.filter((r) => r.mine)
+  if (rows.length === 0) return null
+  const one = toDecide.length === 1
+  return (
+    <div className="mt-3 space-y-2">
+      {toDecide.length > 0 && (
+        <div data-testid="integrate-removed" className="rounded-card-sm border border-red-200 bg-red-50 px-3 py-3 space-y-2.5">
+          <div>
+            <p className="text-[14px] font-semibold text-red-900">
+              ⚠ {n(toDecide.length)} ya se {one ? 'había eliminado' : 'habían eliminado'} como {one ? 'afiliado' : 'afiliados'}
+              {fromCoordinators ? (one ? ' y lo aprobó otro verificador' : ' y los aprobó otro verificador') : ''}
+            </p>
+            <p className="text-[13px] text-red-900">
+              {one ? 'No entra' : 'No entran'}, salvo que {one ? 'lo marques' : 'los marques'}. Si {one ? 'lo' : 'los'} vuelven a digitar, te vuelve a salir este aviso.
+            </p>
+          </div>
+          <ul className="space-y-2">
+            {toDecide.map((r) => {
+              const on = letIn.has(r.id)
+              return (
+                <li key={r.id} data-testid="removed-to-integrate" className="flex flex-wrap items-start gap-3 rounded-card-sm border border-red-200 bg-surface px-3 py-2.5">
+                  <div className="flex-1 min-w-[200px] space-y-0.5 text-[13px] leading-snug">
+                    <p className="text-[14.5px] font-semibold text-ink">
+                      {titleCaseName(r.name)} <span className="text-[12.5px] font-normal text-ink-2">· CC {r.cedula}</span>
+                    </p>
+                    <p className="text-ink">{r.removal}</p>
+                    <p className="text-ink-2">
+                      Ahora lo digitó {fromCoordinators ? `el coordinador ${titleCaseName(r.typedByName)}` : titleCaseName(r.typedByName)}
+                      {r.leaderName ? ` para el líder ${titleCaseName(r.leaderName)}` : ''}
+                      {r.verifiedByName ? ` · lo aprobó ${titleCaseName(r.verifiedByName)}` : ''}
+                    </p>
+                    {r.state === 'cross' && <p className="text-amber-900">Ya es afiliado de otro líder: aunque lo marques, no entra (queda en Cruces).</p>}
+                  </div>
+                  <label
+                    className={`shrink-0 flex items-center gap-2 min-h-11 px-3 rounded-full border text-[13.5px] font-semibold cursor-pointer ${on ? 'border-accent bg-blue-50 text-ink' : 'border-hairline text-ink'}`}
+                  >
+                    <input type="checkbox" checked={on} onChange={() => onToggle(r.id)} className="w-[18px] h-[18px] accent-blue-600" />
+                    Que entre igual
+                  </label>
+                </li>
+              )
+            })}
+          </ul>
+          {info.total > rows.length && (
+            <p className="text-[13px] text-red-900">
+              Y {n(info.total - rows.length)} más que no caben aquí: no entran. Para dejarlos entrar, integra menos planillas a la vez.
+            </p>
+          )}
+        </div>
+      )}
+      {mine.length > 0 && (
+        <p className="rounded-card-sm border border-hairline px-3 py-2.5 text-[13px] text-ink">
+          <Chip tone="new" nowrap>
+            ✓ {n(mine.length)} {mine.length === 1 ? 'entra' : 'entran'}
+          </Chip>{' '}
+          {mine.length === 1 ? (
+            <>
+              <b>{titleCaseName(mine[0].name)}</b> también se había eliminado, pero lo aprobaste tú al verificar: ya lo decidiste, entra sin volver a
+              preguntarte.
+            </>
+          ) : (
+            'También se habían eliminado, pero los aprobaste tú al verificar: ya lo decidiste, entran sin volver a preguntarte.'
+          )}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function ModeCard({ settings, onSaved, onColumns }) {
+  const [confirm, confirmDialog] = useConfirm()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
+  // Pasar a «Directo a la base» pide el código de seguridad (punto 77): lo digitado entraría sin que
+  // nadie lo revise. La ventana misma lo manda y dice si el código no sirve. Volver a planilla no lo pide.
   async function choose(mode) {
     if (mode === settings.mode || saving) return
-    setSaving(true)
     setError('')
+    if (mode === 'direct') {
+      const data = await confirm({
+        title: '¿Pasar a «Directo a la base»?',
+        message:
+          'Desde ahora, lo que digiten entra de una a la base, sin que lo revises. Los que ya se habían eliminado entran igual y te quedan en Validación › Eliminados › Por revisar.\n\nLas planillas que ya están por revisar no se mueven: las sigues integrando o descartando como siempre. El cambio queda en el Historial.',
+        confirmLabel: 'Pasar a directo',
+        cancelLabel: 'Seguir en planilla',
+        code: true,
+        busyLabel: 'Cambiando…',
+        action: (specialCode) => api.patch('/digitizers/mode', { mode, specialCode }).then((r) => r.data),
+      })
+      if (data) onSaved(data)
+      return
+    }
+    setSaving(true)
     try {
       const { data } = await api.patch('/digitizers/mode', { mode })
       onSaved(data)
@@ -211,11 +312,17 @@ function ModeCard({ settings, onSaved, onColumns }) {
   }
 
   const options = [
-    ['direct', 'Directo a la base', 'Lo que digitan entra de una, con el nombre de quien lo digitó.'],
+    [
+      'direct',
+      'Directo a la base',
+      'Lo que digitan entra de una, sin que lo revises. Los que ya se habían eliminado entran igual y te quedan en Validación › Eliminados › Por revisar.',
+      true,
+    ],
     [
       'sheets',
       'En planilla (tú decides)',
-      'Los afiliados quedan en planillas por día, sin tocar la base. Cada digitador baja su Excel; tú lo pasas a tu Excel maestro o lo integras desde aquí. Líderes y coordinadores siguen entrando directo.',
+      'Los afiliados quedan en planillas por día, sin tocar la base. Cada digitador baja su Excel; tú lo pasas a tu Excel maestro o lo integras desde aquí. Al integrar, los que ya se habían eliminado no entran salvo que los marques. Líderes y coordinadores siguen entrando directo.',
+      false,
     ],
   ]
   const isDefault = settings.columns.length === DEFAULT_COLUMNS.length && settings.columns.every((c, i) => c === DEFAULT_COLUMNS[i])
@@ -225,10 +332,10 @@ function ModeCard({ settings, onSaved, onColumns }) {
         ¿Cómo entra lo que digitan?
       </h3>
       <p className="text-[13px] text-ink-2 mt-0.5">
-        Puedes cambiarlo cuando quieras. Cambiar de modo no mueve nada de lo que ya se digitó.
+        Cambiar de modo no mueve nada de lo que ya se digitó. Pasar a «Directo a la base» pide el código de seguridad de la campaña.
       </p>
       <div role="radiogroup" aria-label="Cómo entra lo que digitan" className="grid gap-2 sm:grid-cols-2 mt-3">
-        {options.map(([id, title, text]) => {
+        {options.map(([id, title, text, locked]) => {
           const on = settings.mode === id
           return (
             <button
@@ -247,12 +354,22 @@ function ModeCard({ settings, onSaved, onColumns }) {
               <span>
                 <span className="block text-[15px] font-semibold text-ink">{title}</span>
                 <span className="block text-[13px] text-ink-2 mt-0.5 leading-snug">{text}</span>
+                {locked && !on && (
+                  <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-badge bg-field px-2 py-0.5 text-[12px] font-semibold text-ink-2">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="5" y="11" width="14" height="10" rx="2" />
+                      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                    </svg>
+                    Pide el código de seguridad
+                  </span>
+                )}
               </span>
             </button>
           )
         })}
       </div>
       {error && <p className="text-[13px] text-bad mt-2">{error}</p>}
+      {confirmDialog}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-4 pt-3 border-t border-hairline">
         <p className="flex-1 min-w-[12rem] text-[14px] text-ink">
           <b>Columnas del Excel:</b>{' '}
@@ -464,6 +581,10 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
   const [notice, setNotice] = useState(null) // { text, error? }
   const [working, setWorking] = useState(null) // { verb, done, total }
   const [dialog, setDialog] = useState(null) // 'columns' | 'integrate'
+  // La ventana «Integrar» (punto 77): lo que ya se había eliminado (lo pide al abrirla) y los que el
+  // Admin marcó «Que entre igual» (por el id de la fila)
+  const [removedInfo, setRemovedInfo] = useState(null) // null: cargando · { rows, total } · { error }
+  const [letIn, setLetIn] = useState(() => new Set())
   const [confirm, confirmDialog] = useConfirm()
   const inflight = useRef(new Map())
 
@@ -602,7 +723,7 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
   }
 
   // Una por una (cada planilla en su petición), con el avance a la vista
-  async function runEach(list, verb, path, doneText) {
+  async function runEach(list, verb, path, doneText, body = undefined) {
     setDialog(null)
     setNotice(null)
     setWorking({ verb, done: 0, total: list.length })
@@ -610,7 +731,7 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
     const failed = []
     for (const [i, s] of list.entries()) {
       try {
-        const { data } = await api.post(`/digitizers/sheets/${s.id}/${path}`)
+        const { data } = await api.post(`/digitizers/sheets/${s.id}/${path}`, body)
         results.push(data)
       } catch (err) {
         failed.push(`${s.leaderName}: ${err.response?.data?.message || 'no se pudo'}`)
@@ -628,7 +749,27 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
 
   // De coordinadores: solo las que tienen algo verificado (las demás esperan al verificador)
   const toIntegrate = fromCoordinators ? markedSheets.filter((s) => s.counts.new + s.counts.existing + s.counts.cross > 0) : markedSheets
-  const integrate = () => runEach(toIntegrate, 'Integrando', 'integrate', integratedText)
+  const integrate = () => runEach(toIntegrate, 'Integrando', 'integrate', integratedText, { letIn: [...letIn] })
+
+  // Abrir «Integrar»: primero se pregunta si alguno ya se había eliminado como afiliado
+  function openIntegrate() {
+    setRemovedInfo(null)
+    setLetIn(new Set())
+    setDialog('integrate')
+    api
+      .post('/digitizers/sheets/removed', { ids: toIntegrate.map((s) => s.id) })
+      .then((res) => setRemovedInfo(res.data))
+      .catch(() => setRemovedInfo({ error: true }))
+  }
+  const toggleLetIn = (id) =>
+    setLetIn((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const removedRows = removedInfo?.rows ?? []
+  const toEnter = integrateCount(totals, removedRows, letIn)
 
   // «⬇ No entraron»: lo de todos los coordinadores que no entró, con el motivo
   async function downloadNotInAll() {
@@ -880,7 +1021,7 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setDialog('integrate')}
+                        onClick={openIntegrate}
                         disabled={fromCoordinators && totals.new + totals.existing + totals.cross === 0}
                         className="h-10 px-4 rounded-full bg-accent text-white text-[14px] font-semibold disabled:opacity-40"
                       >
@@ -912,7 +1053,7 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
           <ul className="mt-2 rounded-card-sm border border-hairline divide-y divide-hairline">
             <li className="flex items-start gap-3 px-3 py-2.5">
               <Chip tone="new" nowrap>
-                {n(totals.new)} nuevos
+                {n(totals.new)} {totals.new === 1 ? 'nuevo' : 'nuevos'}
               </Chip>
               <span className="text-[14px] text-ink">Entran a la base con su líder, y con «Digitado por» de quien los digitó.</span>
             </li>
@@ -955,19 +1096,7 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
               )}
             </ul>
           )}
-          {totals.removedBefore > 0 && (
-            <div data-testid="integrate-removed" className="mt-3 rounded-card-sm border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-red-900">
-              <p>
-                <b>
-                  ⚠ {n(totals.removedBefore)} ya se {totals.removedBefore === 1 ? 'había eliminado' : 'habían eliminado'} como{' '}
-                  {totals.removedBefore === 1 ? 'afiliado' : 'afiliados'}.
-                </b>{' '}
-                {totals.removedBefore === 1
-                  ? 'Míralo con «Ver» en su planilla (dice cuándo, dónde y por qué). Si integras, vuelve a entrar.'
-                  : 'Míralos con «Ver» en cada planilla (dice cuándo, dónde y por qué). Si integras, vuelven a entrar.'}
-              </p>
-            </div>
-          )}
+          <RemovedToIntegrate info={removedInfo} letIn={letIn} onToggle={toggleLetIn} fromCoordinators={fromCoordinators} />
           {!fromCoordinators && (totals.existing > 0 || totals.cross > 0) && (
             <div className="mt-3 rounded-card-sm border border-amber-300 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-900">
               <p>
@@ -992,8 +1121,13 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
             >
               Cancelar
             </button>
-            <button type="button" onClick={integrate} className="flex-1 h-11 rounded-full bg-accent text-white text-[15px] font-semibold">
-              Integrar {n(totals.new + totals.existing)}
+            <button
+              type="button"
+              onClick={integrate}
+              disabled={!removedInfo}
+              className="flex-1 h-11 rounded-full bg-accent text-white text-[15px] font-semibold disabled:opacity-50"
+            >
+              {removedInfo ? `Integrar ${n(toEnter)}` : 'Revisando…'}
             </button>
           </div>
         </Sheet>

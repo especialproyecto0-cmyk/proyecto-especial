@@ -624,6 +624,16 @@ reales. Se van tachando a medida que se hacen.
         `SUPERADMIN_2FA_KEY`, `SUPERADMIN_2FA_RESET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`,
         `MOVEMENTS_AUTO`, `WALK_NIGHTLY`, `LEGACY_PHOTO_CLEANUP`, `NOMINATIM_CONTACT`, `GOOGLE_ROUTES_PER_MINUTE`.
 
+## Eliminados al integrar y modo planilla (punto 77, noviembre 2026)
+
+- [ ] Al subirlo, la base le pone a `affiliate_removals` (de cada campaña) la columna `returnedHow`, sola al arrancar.
+      Los que volvieron antes salen como «Digitado directo» o «A mano por el Admin».
+- [ ] Las campañas que ya tenían el modo planilla prendido siguen en el modo que tenían: si alguna está en «Directo a
+      la base» y debe quedar en planilla, que su Admin la pase (no pide código) o el Super Admin lo apague y lo vuelva a
+      prender (queda «En planilla»). Revisarlo en Super Admin › Digitadores, que ahora dice en qué modo está cada una.
+- [ ] Decirle a cada Admin: al integrar, los que ya se habían eliminado no entran salvo que marquen «Que entre
+      igual», y «Volvieron a entrar» ahora es Validación › Eliminados (siempre en el menú).
+
 ## Avisos de los servicios y el vigía (punto 76, noviembre 2026)
 
 Para saber **antes** de que la gente note una falla (el 26 nov 2026 el disco de la base de prueba se llenó y nadie se

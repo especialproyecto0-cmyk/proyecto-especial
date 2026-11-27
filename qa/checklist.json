@@ -157,7 +157,7 @@
  },
  {
   "id": "eli",
-  "title": "Afiliados eliminados que vuelven a entrar",
+  "title": "Afiliados eliminados: los que vuelven, integrar y Validación › Eliminados",
   "items": [
    {
     "id": "eli-motivo",
@@ -174,14 +174,32 @@
    {
     "id": "eli-planillas",
     "what": "En modo planilla, un digitador digita a alguien que se había eliminado. Como Admin, abre Digitadores › Planillas.",
-    "expect": "El digitador no ve nada. El Admin ve en la planilla «⚠ 1 ya se había eliminado», con «Ver» el detalle en la persona, y al integrar el aviso antes del botón. Lo que integra el Admin no le vuelve a salir en «Volvieron a entrar».",
+    "expect": "El digitador no ve nada. El Admin ve en la planilla «⚠ 1 ya se había eliminado», con «Ver» el detalle en la persona. Al integrar, la ventana lo muestra aparte con cuándo, dónde y por qué, sin marcar: no entra y el botón no lo cuenta («Integrar 0»); con «Que entre igual», entra («Integrar 1»). Lo que integra el Admin no le vuelve a salir en «Por revisar».",
     "tag": null
    },
    {
     "id": "eli-volvieron",
-    "what": "En modo directo, un digitador vuelve a meter a alguien que se había eliminado. Entra como Admin y abre Validación › «Volvieron a entrar», en el computador y en el celular.",
-    "expect": "La opción sale solo mientras haya alguno, con cuántos. Cada uno dice por qué se eliminó, cuándo volvió, quién lo digitó y con qué líder está; «Dejarlo» o «Eliminar otra vez» (con el mismo motivo, en la ventana de la app). Con el buscador se encuentra por cédula, nombre, líder o quién lo digitó.",
+    "what": "En modo directo, un digitador vuelve a meter a alguien que se había eliminado. Entra como Admin y abre Validación › «Eliminados», en el computador y en el celular.",
+    "expect": "«Eliminados» está siempre en el menú, con cuántos hay por revisar, y abre en «Por revisar». Cada uno dice cuándo, dónde y por qué se eliminó, cómo volvió («Digitado directo»), quién lo metió y con qué líder está; «Dejarlo» o «Eliminar otra vez» (con el mismo motivo, en la ventana de la app).",
     "tag": null
+   },
+   {
+    "id": "eli-por-fuera",
+    "what": "En modo planilla, un digitador digita a alguien que se había eliminado. Como Admin, integra su planilla sin marcarlo.",
+    "expect": "No entra: en la planilla queda «No entró» (el Admin ve «Lo dejaste por fuera: ya se eliminó…»; el digitador, solo «Lo dejó por fuera el Admin»). Si lo vuelven a digitar, sale otra vez el aviso. En las de coordinadores, lo que aprobó otro verificador sale igual, sin marcar; lo que aprobaste tú entra sin preguntar.",
+    "tag": "datos"
+   },
+   {
+    "id": "eli-eliminados",
+    "what": "Como Admin, abre Validación › «Eliminados»: pasa por «Por revisar», «Volvieron a entrar» y «Siguen eliminados», busca, filtra, baja el Excel y marca varios en «Volvieron a entrar» › «Eliminar otra vez».",
+    "expect": "Cada pestaña con cuántos hay. El buscador y los filtros (motivo, dónde se eliminó, cómo volvió, coordinador, fechas) achican la lista. El Excel trae lo que se ve y queda en el Historial. «Eliminar otra vez» pregunta el motivo (el de antes o uno para todos), pide el código de seguridad, guarda un respaldo y deja la línea en el Historial; pasan a «Siguen eliminados». En el celular, la barra de los marcados va abajo.",
+    "tag": "datos"
+   },
+   {
+    "id": "eli-modo",
+    "what": "Como Super Admin, prende el modo planilla a una campaña. Como su Admin, en Digitadores › Planillas, cámbiate a «Directo a la base».",
+    "expect": "Al prenderlo, la campaña queda «En planilla» y el Super Admin ve «Ahora la campaña está En planilla». Pasar a «Directo a la base» pide el código de seguridad (con uno equivocado no cambia) y queda en el Historial; volver a «En planilla» no lo pide.",
+    "tag": "datos"
    },
    {
     "id": "eli-ficha",

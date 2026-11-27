@@ -1891,7 +1891,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           Servidor 1.306 pruebas y pantallas 875, lint y compilación bien. Revisado en el navegador en computador y
           celular (solo mirando, con «Eliminados» de mentira en el navegador): las dos ventanas piden el código, el botón
           de recuperar está apagado sin el código y un código malo da el aviso sin cerrar la ventana. QA completa:
-          en curso al subir este cambio a la rama (sus números se anotan al terminar). Al capturar en el computador, el primer «Restablecer» fue el del Revisor de la base de prueba
+          la que mira 5.631 bien (0 fallaron, 18 saltadas) y la que escribe 192 bien, 0 fallaron. Al capturar en el computador, el primer «Restablecer» fue el del Revisor de la base de prueba
           local (a los demás roles se les da la contraseña sin preguntar): se le devolvió la de la QA; la línea del
           Historial de ese cambio se quedó, porque es lo que pasó. Quedan 9 «por validar»; los siguientes, los de
           respaldos (4 y 5).
@@ -3571,7 +3571,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   da contraseña nueva o se le recupera la cuenta solo con el código de seguridad (sus notas son privadas); el auxiliar
   del Visor ya no le borra contactos al Visor y con el Visor suspendido no usa nada de la libreta; el cupo de
   digitadores ya no se pasa con pedidos a la vez. Cada arreglo con su prueba en la copia (fallaba antes, pasa después).
-  QA completa: en curso al subir este cambio a la rama (sus números se anotan al terminar).
+  QA completa: 5.631 + 192 bien, 0 fallaron.
 - **27 nov 2026** — Punto 77 en la rama, con «dale, hazlo así» sobre la maqueta: al integrar, los que ya se habían
   eliminado no entran salvo que el Admin marque «Que entre igual» (lo que él mismo aprobó al verificar entra);
   Validación › Afiliados eliminados siempre a la vista, con «Por revisar», «Volvieron a entrar» y «Siguen eliminados», filtros,

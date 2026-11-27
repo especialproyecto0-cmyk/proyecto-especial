@@ -1784,8 +1784,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (Recomendado)»). Dos pasadas `deep` (corridas 3 y 4, la segunda con agentes nuevos que no ven la primera); los
       informes completos, fuera del repositorio. Mientras corre, esa sesión no cambia código de la app. Nota para quien
       la haga:
-      - **Dónde va (27 nov 2026).** Pasada 1 (corrida 3) casi terminada: 23 buscadores (faltaban 3 al anotarlo) y pruebas
-        acotadas en una copia local. **20 confirmados en la copia, n.º 28 a 47** de `docs/seguridad/hallazgos.md`
+      - **Dónde va (27 nov 2026).** Pasada 1 (corrida 3) cerrada como parcial: 27 buscadores en tres vueltas, dos críticos
+        de cobertura y pruebas acotadas en una copia local. El último crítico propuso 3 temas que **pasan obligatorios a la
+        pasada 2** (lo que el servidor hace antes de pedir la sesión, lo que se acumula para todas las campañas con el uso
+        diario, el doble clic engañoso desde otra ventana); la lista de lo que quedó por validar está en la fila de la
+        corrida en `docs/seguridad/hallazgos.md`. **20 confirmados en la copia, n.º 28 a 47** de `docs/seguridad/hallazgos.md`
         (gravedad provisional: 1 alta, 9 medias y 10 bajas; dos saltan arreglos anteriores: el n.º 45 el del 25 y el 47
         el del 20), 12 más por validar sin probar todavía y una observación para el montaje (las campañas sin código de
         seguridad propio usan uno escrito en el programa). **Decisión del usuario (26–27 nov 2026):** no hacer la

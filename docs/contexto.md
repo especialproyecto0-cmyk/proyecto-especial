@@ -1834,7 +1834,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         respaldo. QA nueva `qa/escribe/e2e/74-datos-de-mas.spec.mjs` (`[dat-mapa-pedagogos]`, `[dat-ver-los-n]`,
         `[dat-soporte-eliminado]`, `[dat-soporte-restaurado]`, `[dat-foto-ajena]`, `[dat-manifiesto]`): las 6 fallaban
         antes, cada una en su hallazgo, y pasan después. Servidor 1.290 y pantallas 875 pruebas; compilan; lint sin
-        avisos nuevos. Sigue la tanda 3 (n.º 40, 41 y 44: código y respaldos), con su «dale».
+        avisos nuevos. QA completa: la que mira 5.615 bien y la que escribe 178 bien, 0 fallaron.
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
         fase 4). Busca sobre todo lo que no se ve área por área: caminos que juntan dos partes (soporte + descargas,
@@ -3517,7 +3517,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   con «dale, sigue con la tanda 2»: el mapa de los pedagogos ya no trae la cuenta; «Ver los N» solo de la gente que se
   verifica; «Soporte de EVE» en el rastro de eliminados y en «Restaurado por»; el líder no puede saber si un afiliado
   ajeno tiene foto; el archivo para instalar la app ya no cuenta la dirección neutra. Cada arreglo con su prueba en la
-  copia (fallaba antes, pasa después).
+  copia (fallaba antes, pasa después). QA completa: 5.615 + 178 bien, 0 fallaron.
 - **27 nov 2026** — Tanda 1 de los arreglos de la fase 4 (punto 53; hallazgos n.º 28 a 33, cuentas y entrada), en la
   rama, con «dale, hazlo así con la tanda 1»: las cuentas de Admin no se eliminan desde la campaña; «Generar
   credenciales» solo crea Coordinador y Líder, y solo para quien lo es; el pase se reconoce por el número de la cuenta;

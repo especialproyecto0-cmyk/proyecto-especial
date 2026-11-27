@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import webpush from 'web-push';
 import { PushSubscription } from './transport.entities.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
+import { schemaFor } from '../tenancy/entities.js';
 
 // Notificaciones al celular aunque EVE esté cerrada o el celular bloqueado
 // (Web Push con claves VAPID; ver docs/adr/0004). Solo para lo importante: un
@@ -30,14 +31,20 @@ const PUSH_HOSTS = ['fcm.googleapis.com', 'android.googleapis.com', 'updates.pus
 const PUSH_HOST_ENDINGS = ['.push.apple.com', '.notify.windows.com'];
 export const PUSH_UNSUPPORTED = 'Este navegador no puede recibir los avisos de EVE. Usa Chrome, Edge, Firefox o Safari.';
 
+// Escrita tal cual la deja el navegador: sin «\», «@», espacios ni otros caracteres raros, y sin nada que cambie al
+// leerla. La librería que manda el aviso la lee a su manera: con esos caracteres, una dirección que aquí parecía de
+// Google llevaba al servidor a otra dirección, también a una interna (hallazgo n.º 45).
+const PLAIN_ENDPOINT = /^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9._~!$&'()*+,;=:%\/?-]*$/;
+
 export function isPushEndpoint(raw: unknown): boolean {
-  if (typeof raw !== 'string' || raw.length >= 1000) return false;
+  if (typeof raw !== 'string' || raw.length >= 1000 || !PLAIN_ENDPOINT.test(raw)) return false;
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
     return false;
   }
+  if (url.href !== raw) return false;
   if (url.protocol !== 'https:' || url.port !== '' || url.username || url.password) return false;
   const host = url.hostname.toLowerCase();
   return PUSH_HOSTS.includes(host) || PUSH_HOST_ENDINGS.some((end) => host.endsWith(end));
@@ -51,17 +58,21 @@ export interface PushOwner {
 }
 
 // A quién se le manda (hallazgo n.º 20): la cuenta sigue activa y en la misma versión de cuando activó los avisos
-// (si cambió la clave, la suspendieron o la eliminaron, ya no), y la sesión con la que los activó no se cerró
-// (al «Salir» o con «Cerrar» desde otro equipo). Una sesión que solo se venció (8 horas) sigue recibiendo: es la
-// misma persona en su equipo; al volver a entrar se vuelve a atar (ver pushState en las pantallas).
+// (si cambió la clave, la suspendieron o la eliminaron, ya no), y la sesión con la que los activó sigue ahí sin
+// cerrar (al «Salir» o con «Cerrar» desde otro equipo). Una sesión que solo se venció (8 horas) sigue recibiendo: es
+// la misma persona en su equipo; al volver a entrar se vuelve a atar (ver pushState en las pantallas). Si la fila de
+// la sesión ya no está (se limpian a los 30 días), tampoco: antes una cerrada volvía a recibir (hallazgo n.º 47).
+// Las cuentas sin lista de sesiones (encargado de punto) no llevan sesión y no cambian.
+const SESSION_STILL_THERE = `EXISTS (SELECT 1 FROM public.login_sessions ls WHERE ls.id::text = s."sessionId" AND ls."closedAt" IS NULL)`;
+
 export const LIVE_SUBSCRIPTIONS = `SELECT s.* FROM push_subscriptions s
   JOIN users u ON u.id = s."userId"
   WHERE u."suspendedAt" IS NULL AND s."sessionVersion" = COALESCE(u."sessionVersion", 0)
-    AND NOT EXISTS (SELECT 1 FROM public.login_sessions ls WHERE ls.id::text = s."sessionId" AND ls."closedAt" IS NOT NULL)`;
+    AND (s."sessionId" IS NULL OR ${SESSION_STILL_THERE})`;
 
 export const STALE_SUBSCRIPTIONS = `DELETE FROM push_subscriptions s
   WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = s."userId" AND COALESCE(u."sessionVersion", 0) = s."sessionVersion")
-     OR EXISTS (SELECT 1 FROM public.login_sessions ls WHERE ls.id::text = s."sessionId" AND ls."closedAt" IS NOT NULL)`;
+     OR (s."sessionId" IS NOT NULL AND NOT ${SESSION_STILL_THERE})`;
 
 export function pushKeys() {
   const publicKey = process.env.VAPID_PUBLIC_KEY ?? '';
@@ -98,10 +109,23 @@ export class TransportPushService {
     await this.subs.save(
       this.subs.create({ userId, endpoint, p256dh, auth, sessionId: who.sessionId ?? null, sessionVersion: who.sessionVersion ?? 0 }),
     );
+    // Ese navegador ya no recibe los de otra campaña: en un navegador compartido, los avisos son de quien los activó
+    // último (antes seguían llegando los de la cuenta de antes; hallazgo n.º 46)
+    await this.forgetInOtherCampaigns(endpoint);
     // Cada usuario guarda hasta 10 navegadores: los más viejos salen
     const extra: Array<{ id: number }> = await this.subs.query(`SELECT id FROM push_subscriptions WHERE "userId" = $1 ORDER BY "createdAt" DESC OFFSET ${MAX_PER_USER}`, [userId]);
     if (extra.length) await this.subs.delete(extra.map((e) => e.id));
     return { saved: true };
+  }
+
+  private async forgetInOtherCampaigns(endpoint: string) {
+    const current = this.tenancy?.currentCampaignId?.();
+    for (const campaign of this.tenancy?.listCampaigns?.() ?? []) {
+      if (campaign.id === current) continue;
+      await this.subs
+        .query(`DELETE FROM "${schemaFor(campaign.id)}".push_subscriptions WHERE endpoint = $1`, [endpoint])
+        .catch((err: unknown) => this.logger.warn(`No se pudo soltar un navegador de otra campaña: ${String(err)}`));
+    }
   }
 
   async unsubscribe(userId: number, endpoint: unknown) {

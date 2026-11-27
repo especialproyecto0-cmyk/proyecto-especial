@@ -150,11 +150,17 @@ export class LoginSessions {
     return { closed: affected(res) };
   }
 
-  // «Cerrar las otras»: todas menos la de este equipo
+  // «Cerrar las otras»: todas menos la de este equipo. También las que ya se vencieron sin «Cerrar sesión» (no salen en
+  // la lista ni cuentan), así esos equipos dejan de recibir los avisos al celular (hallazgo n.º 46)
   async closeOthers(owner: SessionOwner, currentId: string | null, now = new Date()) {
     const res = await this.main.query(
       `UPDATE public.login_sessions SET "closedAt" = $4, "closedHow" = 'other'
        WHERE username = $1 AND "campaignId" IS NOT DISTINCT FROM $2 AND "closedAt" IS NULL AND "expiresAt" > $4 AND id::text <> $3`,
+      [owner.username, owner.campaignId, currentId ?? '', now],
+    );
+    await this.main.query(
+      `UPDATE public.login_sessions SET "closedAt" = $4, "closedHow" = 'other'
+       WHERE username = $1 AND "campaignId" IS NOT DISTINCT FROM $2 AND "closedAt" IS NULL AND "expiresAt" <= $4 AND id::text <> $3`,
       [owner.username, owner.campaignId, currentId ?? '', now],
     );
     return { closed: affected(res) };

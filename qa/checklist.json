@@ -176,6 +176,30 @@
     "what": "Como coordinador, intenta poner una foto a un líder suyo que ya tiene foto (puesta por el Admin).",
     "expect": "Dice «Ya tiene foto. Para cambiarla, comunícate con el admin.» y la foto del líder sigue (hallazgo n.º 43).",
     "tag": "datos"
+   },
+   {
+    "id": "avi-destino",
+    "what": "Activa los avisos al celular en Transporte (Chrome, Edge, Firefox o Safari); por la API, intenta activarlos con una dirección escrita rara.",
+    "expect": "Con el navegador se activan como siempre; una dirección rara no se guarda y el servidor nunca la llama (hallazgo n.º 45).",
+    "tag": "cel"
+   },
+   {
+    "id": "avi-navegador-compartido",
+    "what": "En un mismo navegador, el Admin de una campaña activa los avisos; después entra el Admin de otra campaña y abre Transporte.",
+    "expect": "Ese navegador recibe solo los avisos de la cuenta que los activó último, no los de la otra campaña (hallazgo n.º 46).",
+    "tag": "cel"
+   },
+   {
+    "id": "avi-cerrar-vencida",
+    "what": "Desde otro equipo, toca «Cerrar las otras» cuando un equipo tenía la sesión vencida (sin «Cerrar sesión») y los avisos activados.",
+    "expect": "Ese equipo deja de recibir los avisos al celular (hallazgo n.º 46).",
+    "tag": "cel"
+   },
+   {
+    "id": "avi-cerrada-30-dias",
+    "what": "Cierra con «Cerrar» un equipo que tenía los avisos activados y deja pasar un mes sin avisos.",
+    "expect": "Ese equipo no vuelve a recibir avisos cuando se limpian las sesiones viejas (hallazgo n.º 47).",
+    "tag": "cel"
    }
   ]
  },

@@ -632,6 +632,14 @@ reales. Se van tachando a medida que se hacen.
 - [ ] Si alguna campaña tiene más de un Admin, desde la campaña ya no se pueden eliminar entre ellos: si uno ya no
       debe entrar, el Super Admin le cambia la contraseña (Super Admin › Campañas).
 
+## Avisos al celular (tanda 5 de la fase 4 de seguridad, hallazgos n.º 45 a 47, noviembre 2026)
+
+- [ ] Activar los avisos de Transporte en un Android (Chrome) y en un iPhone (Safari, con la app instalada) y ver que
+      llegan: el filtro de destinos ahora es más estricto con cómo viene escrita la dirección del servicio de avisos.
+      Si en algún navegador sale «Este navegador no puede recibir los avisos de EVE», avisar.
+- [ ] Un equipo que no entra hace más de un mes (sesión vencida y limpiada) deja de recibir avisos: al volver a
+      entrar y abrir Transporte se vuelven a activar solos.
+
 ## Fotos (tanda 4 de la fase 4 de seguridad, hallazgos n.º 42 y 43, noviembre 2026)
 
 - [ ] Aprobar una foto del volante en Revisión de Fotos y ver que sigue saliendo (ahora se copia a

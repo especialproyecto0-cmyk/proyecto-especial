@@ -63,10 +63,24 @@ describe('TransportPushService', () => {
       `${LIVE_SUBSCRIPTIONS} AND u."transportPointId" = $1`,
     ]);
     expect(queries[3][1]).toEqual([5]);
-    // Vivos: cuenta no suspendida, misma versión, y la sesión con que se activó no está cerrada
+    // Vivos: cuenta no suspendida, misma versión, y la sesión con que se activó sigue ahí sin cerrar (si ya no está,
+    // tampoco: hallazgo n.º 47); las cuentas sin sesión (encargado de punto), igual que antes
     expect(LIVE_SUBSCRIPTIONS).toContain('u."suspendedAt" IS NULL');
     expect(LIVE_SUBSCRIPTIONS).toContain('s."sessionVersion" = COALESCE(u."sessionVersion", 0)');
-    expect(LIVE_SUBSCRIPTIONS).toContain('ls."closedAt" IS NOT NULL');
+    expect(LIVE_SUBSCRIPTIONS).toContain('s."sessionId" IS NULL OR EXISTS');
+    expect(LIVE_SUBSCRIPTIONS).toContain('ls."closedAt" IS NULL');
+    expect(STALE_SUBSCRIPTIONS).toContain('s."sessionId" IS NOT NULL AND NOT EXISTS');
+  });
+
+  // Hallazgo n.º 46: en un navegador compartido, los avisos son de quien los activó último
+  it('al activarlos, ese navegador deja de recibir los de las otras campañas', async () => {
+    const { repo, queries } = fakeRepo();
+    const tenancy = { currentCampaignId: () => 2, listCampaigns: () => [{ id: 1 }, { id: 2 }, { id: 3 }] };
+    const push = new TransportPushService(repo as never, tenancy as never);
+    await push.subscribe({ userId: 7, sessionId: 'sid-1', sessionVersion: 0 }, sub);
+    const others = queries.filter(([q]) => q.includes('DELETE FROM "campaign_'));
+    expect(others.map(([q]) => q.match(/"campaign_\d+"/)?.[0])).toEqual(['"campaign_1"', '"campaign_3"']);
+    expect(others.every(([, params]) => params?.[0] === sub.endpoint)).toBe(true);
   });
 
   it('modo discreto: el aviso al Admin va con el ícono escogido o el neutro, como el del punto (n.º 21)', async () => {
@@ -89,6 +103,8 @@ describe('TransportPushService', () => {
       'https://updates.push.services.mozilla.com/wpush/v2/abc',
       'https://web.push.apple.com/abc',
       'https://wns2-by3p.notify.windows.com/w/?token=abc',
+      'https://fcm.googleapis.com/fcm/send/dXq9:APA91bH-x_y%2B',
+      'https://wns2-by3p.notify.windows.com/w/?token=BQYAAAB%2bA%3d',
     ])
       expect(isPushEndpoint(ok), ok).toBe(true);
     for (const bad of [
@@ -103,6 +119,14 @@ describe('TransportPushService', () => {
       'no es una dirección',
       `https://fcm.googleapis.com/${'a'.repeat(1000)}`,
       null,
+      // Escritas raras que la librería de los avisos lee distinto (hallazgo n.º 45)
+      'https://fcm.googleapis.com\\@127.0.0.1:9/fcm/send/x',
+      'https://fcm.googleapis.com\\@127.0.0.1/x',
+      'https://updates.push.services.mozilla.com\\@10.0.0.1/wpush/v2/x',
+      'https://fcm.googleapis.com/x@127.0.0.1',
+      'https://fcm.googleapis.com/fcm send/x',
+      'https://FCM.googleapis.com/fcm/send/x',
+      'https://fcm.googleapis.com/fcm/send/x#y',
     ])
       expect(isPushEndpoint(bad), String(bad).slice(0, 60)).toBe(false);
   });

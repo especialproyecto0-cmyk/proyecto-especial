@@ -1852,7 +1852,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         acaba de subir, nunca la foto que la persona ya tiene. QA nueva `qa/escribe/e2e/76-fotos.spec.mjs`
         (`[fot-aprobada]`, `[fot-coordinador]`): las 2 fallaban antes y pasan después, con las de fotos de siempre
         (aprobar, revisor, «Borrar TODO» y volver a subir, el líder en el celular). Servidor 1.295 pruebas, compila.
-        La QA completa cubre las tandas 3 y 4 juntas.
+        La QA completa cubre las tandas 3 y 4 juntas: la que mira 5.620 bien (0 fallaron, 18 saltadas) y la que escribe
+        182 bien y 1 que falló por tiempo (`[act-crear] [act-admin] [act-borrar]`, Actividades en el computador: «0 de
+        2» tardó más de 20 s con todo corriendo; no toca nada de estas tandas, y sola pasa en 4,9 s, con las 13 de
+        Actividades bien).
+      - **Tanda 5 hecha, en la rama (27 nov 2026)**, con «dale, sigue con la tanda 5» (n.º 45, 46 y 47, avisos al
+        celular): el filtro de destinos de los avisos solo acepta la dirección escrita tal cual la deja el navegador (con
+        «\\» la librería que manda el aviso la leía distinto y el servidor llamaba a otra dirección); al activar los
+        avisos, ese navegador deja de recibir los de las otras campañas (en un navegador compartido son de quien los
+        activó último); «Cerrar las otras» también cierra las sesiones que ya se habían vencido; un equipo solo recibe si
+        la sesión con que los activó sigue ahí sin cerrar (antes, cerrado con «Cerrar», volvía a recibir cuando se
+        limpiaba su sesión a los 30 días). QA nueva `qa/escribe/e2e/77-avisos.spec.mjs` (`[avi-destino]`,
+        `[avi-navegador-compartido]`, `[avi-cerrar-vencida]`, `[avi-cerrada-30-dias]`, esta última con la consulta de
+        verdad del servidor en la copia): las 4 fallaban antes y pasan después, con las de Transporte, sesiones y dos
+        pasos. Servidor 1.297 pruebas, compila. **Con esta tanda quedan arreglados los 20 de la pasada 1 (n.º 28 a 47).**
+        Siguen pendientes los 12 «por validar» de la pasada 1 y la pasada 2 (para cuando la app esté casi terminada).
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
         fase 4). Busca sobre todo lo que no se ve área por área: caminos que juntan dos partes (soporte + descargas,
@@ -3531,6 +3545,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   pasar a directo pide el código. Medido con la base grande (40 mil eliminados sembrados y borrados): listas 60–200 ms,
   Excel 0,6 s, pantalla 0,9 s en computador y 1,5 s en celular 4×. QA completa: 5.606 + 165 bien
   (la única falla era de la prueba, arreglada). ADR 0020.
+- **27 nov 2026** — Tanda 5 de los arreglos de la fase 4 (punto 53; hallazgos n.º 45, 46 y 47, avisos al celular), en
+  la rama, con «dale, sigue con la tanda 5»: el filtro de destinos de los avisos ya no se salta; en un navegador
+  compartido los avisos son de quien los activó último; «Cerrar las otras» corta también los equipos con la sesión
+  vencida; un equipo cerrado no vuelve a recibir a los 30 días. Con esto quedan arreglados los 20 hallazgos de la
+  pasada 1 (n.º 28 a 47). Cada arreglo con su prueba en la copia (fallaba antes, pasa después).
 - **27 nov 2026** — Tanda 4 de los arreglos de la fase 4 (punto 53; hallazgos n.º 42 y 43, fotos), en la rama, con
   «dale, sigue con la tanda 4»: la foto del volante aprobada ya no la puede cambiar el líder con un permiso que pidió
   antes, y el coordinador ya no puede borrar la foto de su líder. Cada arreglo con su prueba en la copia (fallaba

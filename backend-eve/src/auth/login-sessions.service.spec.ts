@@ -184,6 +184,20 @@ describe('Sesiones abiertas: cerrar', () => {
   });
 });
 
+// Hallazgo n.º 46: «Cerrar las otras» también cierra las vencidas (sin contarlas), así dejan de recibir avisos
+describe('Sesiones abiertas: cerrar las otras', () => {
+  it('cierra las abiertas (las cuenta) y también las vencidas sin cerrar', async () => {
+    const { service, query } = sessions(undefined);
+    const out = await service.closeOthers(ANA, SID, new Date('2026-11-27T12:00:00Z'));
+    expect(out).toEqual({ closed: 1 });
+    const sqls = query.mock.calls.map(([sql]) => String(sql));
+    expect(sqls).toHaveLength(2);
+    expect(sqls[0]).toContain('"expiresAt" > $4');
+    expect(sqls[1]).toContain('"expiresAt" <= $4');
+    expect(query.mock.calls.every(([, params]) => (params as unknown[])[0] === 'ana.admin' && (params as unknown[])[2] === SID)).toBe(true);
+  });
+});
+
 describe('Sesiones abiertas: en cada petición', () => {
   function strategy(assertOpen: (id: unknown, role: string, owner: unknown) => Promise<void>) {
     const usersService = {

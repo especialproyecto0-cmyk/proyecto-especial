@@ -3439,7 +3439,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `removedAffiliates.test.js`, `digitizerSheets.test.js`, `campaignVerify.test.js`, `navigation.test.js` (875). QA
       `[eli-por-fuera]`, `[eli-eliminados]`, `[eli-modo]` nuevas y `[eli-verificar]`, `[eli-volvieron]`,
       `[eli-planillas]`, `[car-digitadorfoto]` al día (pasar a directo ahora pide el código: la prueba de fotos apaga
-      el modo planilla con el Super Admin).
+      el modo planilla con el Super Admin). `[rec-pantalla]` al día: el menú ahora también tiene «Eliminados», y la
+      prueba busca el botón de Credenciales › Eliminados dentro de la pantalla. QA completa: la que mira 5.606 bien
+      (0 fallaron, 18 saltadas) y la que escribe 165 bien y 1 falla, la de `[rec-pantalla]` (arreglada; las 7 de
+      cuentas eliminadas otra vez, bien).
 
 ## 10. Historial de entregas
 
@@ -3448,7 +3451,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   Validación › Eliminados siempre a la vista, con «Por revisar», «Volvieron a entrar» y «Siguen eliminados», filtros,
   Excel y «Eliminar otra vez» a varios con el código de seguridad; el modo planilla queda al prenderlo el Super Admin y
   pasar a directo pide el código. Medido con la base grande (40 mil eliminados sembrados y borrados): listas 60–200 ms,
-  Excel 0,6 s, pantalla 0,9 s en computador y 1,5 s en celular 4×. ADR 0020.
+  Excel 0,6 s, pantalla 0,9 s en computador y 1,5 s en celular 4×. QA completa: 5.606 + 165 bien
+  (la única falla era de la prueba, arreglada). ADR 0020.
 
 - **26 nov 2026** — Punto 76 en la rama, con el plan aprobado: **el vigía** (`vigia/`), un servicio aparte de EVE que
   cada minuto mira Railway, Postgres y que EVE responda, y avisa al celular por ntfy (aviso, crítico, normal otra vez,

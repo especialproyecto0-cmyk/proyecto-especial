@@ -158,7 +158,7 @@ test('[rec-pantalla] [rec-ya-existio-pantalla] en Credenciales › Eliminados: r
 
   const w = await enterWith(page, A.token, A.user)
   await page.goto('/#/credenciales')
-  await page.getByRole('button', { name: /^Eliminados/ }).click()
+  await page.locator('main').getByRole('button', { name: /^Eliminados/ }).click()
   const row = page.getByRole('row', { name: new RegExp(`SOFIA PANTALLA`) })
   await expect(row).toContainText(Sup.username)
   await row.getByRole('button', { name: 'Recuperar' }).click()

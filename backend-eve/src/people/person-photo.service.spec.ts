@@ -94,9 +94,20 @@ describe('PersonPhotoService', () => {
       const deleted = fakeS3();
       const { service, qb, people } = build();
       qb.execute.mockResolvedValue({ affected: 0 });
-      vi.mocked((people as any).exists).mockResolvedValue(true);
+      vi.mocked(people.findOne).mockResolvedValue({ cedula: '1045', photoPath: 'c1/personas/1045/a.jpg' } as never);
       await expect(service.save('1045', 'c1/personas/1045/b.jpg', BY, { replace: false })).rejects.toThrow(ALREADY_HAS_PHOTO);
       expect(deleted.sort()).toEqual(['c1/miniaturas/personas/1045/b.jpg', 'c1/personas/1045/b.jpg']);
+    }));
+
+  // Hallazgo n.º 43: si le mandan el camino de la foto que ya tiene, no se borra
+  it('la foto que ya tiene no se borra aunque le manden su mismo camino', () =>
+    inCampaign(async () => {
+      const deleted = fakeS3();
+      const { service, qb, people } = build();
+      qb.execute.mockResolvedValue({ affected: 0 });
+      vi.mocked(people.findOne).mockResolvedValue({ cedula: '1045', photoPath: 'c1/personas/1045/a.jpg' } as never);
+      await expect(service.save('1045', 'c1/personas/1045/a.jpg', BY, { replace: false })).rejects.toThrow(ALREADY_HAS_PHOTO);
+      expect(deleted).toEqual([]);
     }));
 
   it('no acepta un camino de otra persona ni de otra campaña', () =>
@@ -147,7 +158,9 @@ describe('PersonPhotoService', () => {
       fakeS3();
       const { service, qb, people } = build();
       qb.execute.mockResolvedValueOnce({ affected: 1 }).mockResolvedValueOnce({ affected: 0 }).mockResolvedValueOnce({ affected: 0 });
-      vi.mocked((people as any).exists).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+      vi.mocked(people.findOne)
+        .mockResolvedValueOnce({ cedula: '2', photoPath: 'c1/personas/2/z.jpg' } as never)
+        .mockResolvedValueOnce(null as never);
       const out = await service.bulkSave(
         {
           items: [

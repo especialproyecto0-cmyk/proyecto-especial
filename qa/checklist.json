@@ -164,6 +164,18 @@
     "what": "Como Super Admin, elimina una campaña con fotos, baja su respaldo, súbelo para revisarlo y borra esa copia subida.",
     "expect": "Las fotos siguen mientras esté el respaldo guardado (se puede traer de vuelta); se van solo cuando ya no queda ningún respaldo con ella (hallazgo n.º 44).",
     "tag": "datos"
+   },
+   {
+    "id": "fot-aprobada",
+    "what": "Un líder sube la foto del volante; el Admin la aprueba; enseguida el líder intenta cambiarla (con un permiso de subida que pidió antes).",
+    "expect": "La foto aprobada sigue siendo la que se revisó y sigue aprobada; la app tampoco le deja cambiarla (hallazgo n.º 42).",
+    "tag": "datos"
+   },
+   {
+    "id": "fot-coordinador",
+    "what": "Como coordinador, intenta poner una foto a un líder suyo que ya tiene foto (puesta por el Admin).",
+    "expect": "Dice «Ya tiene foto. Para cambiarla, comunícate con el admin.» y la foto del líder sigue (hallazgo n.º 43).",
+    "tag": "datos"
    }
   ]
  },

@@ -129,9 +129,11 @@ export class PersonPhotoService {
         .where('cedula = :cedula AND "photoPath" IS NULL', { cedula })
         .execute();
       if (result.affected) return { saved: true, at: now };
-      await this.removeFiles(key);
-      const exists = await this.peopleRepository.exists({ where: { cedula } });
-      if (!exists) throw new NotFoundException('No hay nadie con esa cédula');
+      const current = await this.peopleRepository.findOne({ where: { cedula }, select: ['cedula', 'photoPath'] });
+      // Se borra solo lo que acaba de subir: nunca la foto que ya tiene (aunque le manden su mismo camino;
+      // hallazgo n.º 43)
+      if (current?.photoPath !== key) await this.removeFiles(key);
+      if (!current) throw new NotFoundException('No hay nadie con esa cédula');
       throw new ConflictException(ALREADY_HAS_PHOTO);
     }
     const before = await this.peopleRepository.findOne({ where: { cedula }, select: ['cedula', 'photoPath'] });

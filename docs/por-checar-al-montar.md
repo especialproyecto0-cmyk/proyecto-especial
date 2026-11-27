@@ -632,6 +632,13 @@ reales. Se van tachando a medida que se hacen.
 - [ ] Si alguna campaña tiene más de un Admin, desde la campaña ya no se pueden eliminar entre ellos: si uno ya no
       debe entrar, el Super Admin le cambia la contraseña (Super Admin › Campañas).
 
+## Fotos (tanda 4 de la fase 4 de seguridad, hallazgos n.º 42 y 43, noviembre 2026)
+
+- [ ] Aprobar una foto del volante en Revisión de Fotos y ver que sigue saliendo (ahora se copia a
+      `c<campaña>/afiliados/aprobadas/`): el usuario de Amazon del servidor necesita permiso para copiar dentro del
+      bucket de fotos (ya lo usa al integrar campañas). Si al aprobar sale «No se pudo guardar la foto aprobada», revisar
+      ese permiso.
+
 ## Código y respaldos (tanda 3 de la fase 4 de seguridad, hallazgos n.º 40, 41 y 44, noviembre 2026)
 
 - [ ] Los respaldos «antes de…» ahora se guardan hasta 60 por campaña (antes, 60 entre todas) y 30 días: revisar en

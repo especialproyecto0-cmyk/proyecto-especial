@@ -1,9 +1,9 @@
-import { Injectable, BadRequestException, NotFoundException, Optional } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { EntryOptions, enteredByColumns, entryHow, fillMissingPersonFields } from '../shared/entry-options.js';
 import { MovementsService } from '../movements/movements.service.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { deletePhoto, isS3Key } from '../storage/photo-storage.js';
+import { approvedKeyFor, copyPhoto, deletePhoto, isS3Key } from '../storage/photo-storage.js';
 import { reconnectAffiliatePhotos } from './affiliate-photo-reconnect.js';
 import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
@@ -913,6 +913,24 @@ export class AffiliatesService {
     return { removed: true };
   }
 
+  // Al aprobar, la foto del volante se copia a su propio camino (approvedKeyFor): el líder sube siempre a
+  // c<campaña>/afiliados/<cédula>.jpg con un permiso que vale 10 minutos, y con uno pedido antes de la aprobación
+  // podía cambiar en Amazon la foto ya aprobada (hallazgo n.º 42). Devuelve el camino nuevo, o null si la foto no
+  // está en el camino del líder (no hace falta: a ese otro camino no sube nadie).
+  private async freezeApprovedPhoto(affiliate: Affiliate): Promise<string | null> {
+    const to = approvedKeyFor(affiliate.photoPath);
+    if (!to) return null;
+    let copied: boolean;
+    try {
+      copied = await copyPhoto(affiliate.photoPath, to);
+    } catch (err) {
+      console.warn(`No se pudo guardar la foto aprobada de un afiliado: ${safeError(err)}`);
+      throw new ServiceUnavailableException('No se pudo guardar la foto aprobada. Intenta otra vez en un momento.');
+    }
+    if (!copied) throw new BadRequestException('La foto ya no está. Pídele al líder que la vuelva a subir.');
+    return to;
+  }
+
   // decision 'uploaded' = volver a "por validar" (deshacer una decisión tomada
   // por error). Se puede cambiar una decisión cuantas veces haga falta: queda
   // quién tomó la última y cuándo.
@@ -935,10 +953,14 @@ export class AffiliatesService {
       return this.affiliatesRepository.findOne({ where: { personCedula }, relations: ['person', 'reviewedByPerson'] });
     }
 
+    // Aprobada: pasa a su propio camino, al que no apunta ningún permiso de subida (hallazgo n.º 42)
+    const frozen = decision === 'approved' ? await this.freezeApprovedPhoto(affiliate) : null;
     await this.affiliatesRepository.update(
       { personCedula },
-      { photoStatus: decision, reviewedAt: new Date(), reviewedByCedula },
+      { photoStatus: decision, reviewedAt: new Date(), reviewedByCedula, ...(frozen ? { photoPath: frozen } : {}) },
     );
+    // La que subió el líder ya no se usa (si con un permiso de antes la vuelve a subir, nadie la mira)
+    if (frozen) await deletePhoto(affiliate.photoPath).catch(() => undefined);
 
     // Guardado APARTE de la fila del afiliado (sobrevive a "Borrar TODO" a
     // propósito) — así, si esta cédula se borra y se vuelve a subir más

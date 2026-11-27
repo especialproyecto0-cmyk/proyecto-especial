@@ -50,6 +50,20 @@ export const affiliatePhotoKey = (
   campaignId = currentCampaignId(),
 ) => `c${campaignId}/afiliados/${segment(cedula)}.jpg`;
 
+// La foto del volante ya aprobada: en su propio camino, al que no apunta ningún
+// permiso de subida (el líder sube a affiliatePhotoKey). Así un permiso que
+// pidió antes de la aprobación no la puede cambiar (hallazgo n.º 42).
+export const approvedAffiliatePhotoKey = (
+  cedula: string,
+  campaignId = currentCampaignId(),
+) => `c${campaignId}/afiliados/aprobadas/${segment(cedula)}.jpg`;
+
+// Del camino donde sube el líder al de la aprobada (null si no es ese camino)
+export function approvedKeyFor(key: string | null | undefined): string | null {
+  const m = /^(c\d+)\/afiliados\/([A-Za-z0-9_-]+)\.jpg$/.exec(key ?? '');
+  return m ? `${m[1]}/afiliados/aprobadas/${m[2]}.jpg` : null;
+}
+
 export const leaderVisitPhotoKey = (
   note: { id: number; leaderCedula: string; createdAt: Date | string },
   type: 'leader' | 'house',

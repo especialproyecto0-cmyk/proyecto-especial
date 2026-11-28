@@ -1950,7 +1950,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           `[val-verif-huella]` fallaban antes y pasan después; `[val-verif-huella-vieja]` cuida el paso a la huella nueva
           (con la misma consulta del arranque). Las de verificar que ya había (también devolver por la foto) pasan.
           Servidor 1.315 pruebas y pantallas 875, lint y compilación bien. Revisado en el navegador (computador y
-          celular) el aviso nuevo. QA completa: en curso al subir este cambio a la rama (sus números se anotan al terminar). Quedan 5 «por validar» (fotos, puestos y censo: 8 a 10;
+          celular) el aviso nuevo. QA completa: la que mira 5.640 bien (0 fallaron, 18 saltadas) y la que escribe 200 bien y 1 que falló por tiempo, sin relación con estos cambios: `[act-crear]` (Actividades: «0 de 2» tardó más de 20 s con todo corriendo; con todas las de Actividades juntas, las 13 bien). Ya falló así en 3 de las últimas 4 QA completas: conviene arreglar esa prueba aparte. Quedan 5 «por validar» (fotos, puestos y censo: 8 a 10;
           pantallas: 11 y 12).
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
@@ -3627,7 +3627,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   «dale, sigue con verificar otra campaña e integrar»: los cuatro casos eran reales (n.º 53, 54 y 55) y quedan
   arreglados. Lo aprobado para otro destino ya no entra al nuevo; una campaña de origen suspendida no la ve quien la
   verifica, y eliminada se le quita la verificación (restaurada, se vuelve a prender); lo que cambia después de verificar
-  (también nacimiento, sexo y foto) vuelve a «por verificar». Medido con la base grande. QA completa: en curso al subir este cambio a la rama (sus números se anotan al terminar).
+  (también nacimiento, sexo y foto) vuelve a «por verificar». Medido con la base grande. QA completa: 5.640 + 200 bien; 1 falló por tiempo (Actividades) y repetida pasa.
 - **28 nov 2026** — **Subido a main** con «sube a main para que la otra sesión pueda continuar» (main no había
   avanzado): los «por validar» 1 a 5 de la fase 4 (n.º 48 a 52: el Visor con el código, el auxiliar del Visor, el cupo de
   digitadores y los dos de respaldos). QA completa sobre este mismo código: la que mira 5.636 bien y la que escribe 191

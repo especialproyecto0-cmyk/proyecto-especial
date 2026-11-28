@@ -1952,6 +1952,26 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           Servidor 1.315 pruebas y pantallas 875, lint y compilación bien. Revisado en el navegador (computador y
           celular) el aviso nuevo. QA completa: la que mira 5.640 bien (0 fallaron, 18 saltadas) y la que escribe 200 bien y 1 que falló por tiempo, sin relación con estos cambios: `[act-crear]` (Actividades: «0 de 2» tardó más de 20 s con todo corriendo; con todas las de Actividades juntas, las 13 bien). Ya falló así en 3 de las últimas 4 QA completas: conviene arreglar esa prueba aparte. Quedan 5 «por validar» (fotos, puestos y censo: 8 a 10;
           pantallas: 11 y 12).
+      - **Por validar 8 a 10 (fotos, puestos y censo) hechos, en la rama (28 nov 2026)**, con «dale, sigue con fotos,
+        puestos y censo». Dos se confirmaron (n.º 56 y 57) y uno se descartó:
+        - n.º 56 (tema 8): al quitarle el censo a una campaña, sus afiliados quedaban sin puesto ni mesa, pero la
+          distancia a pie seguía guardada, y su llave (`walkKey`) lleva las coordenadas del puesto. No salía en ninguna
+          pantalla (el servidor solo da los metros si hay puesto), pero seguía en la base y en los respaldos. Ahora
+          `CLEAR_CROSS`/`STILL_CROSSED` (`census/census-switch.ts`, lo que usan quitar el censo, integrar y restaurar)
+          también borran `walkMeters`, `walkSeconds`, `walkKey` y `walkAt`; al devolverle el censo y cruzar, se vuelve a
+          medir. Prueba en la copia `[val-censo-distancia]` (`qa/escribe/e2e/81-censo-distancia.spec.mjs`): fallaba antes
+          y pasa después, con las de censo y distancia a pie. Medido con la base grande: contar lo que recorre «Quitarle el
+          censo» (287 mil afiliados) tarda lo mismo, unos 25 ms.
+        - n.º 57 (tema 9): si fallaba copiar una foto al integrar, el registro del servidor anotaba la cédula y el error
+          crudo (con el camino de la foto, que también la lleva). Ahora dice a qué campaña y por qué, con
+          `safeErrorText` (tapa los números) y sin la cédula (`platform/integration-photos.ts`). Prueba del servidor: con
+          una copia que falla, el registro no lleva la cédula ni números largos (fallaba antes, pasa después).
+        - Tema 10, descartado: los puestos que se arman solos (`source = 'derived'`) salen del cruce con el censo oficial
+          o de los registros a mano del censo, que solo sube el Super Admin; no llevan nada de ninguna campaña. Lo que una
+          campaña cambia de un puesto ya es solo suyo (n.º 9). Lo más que otra campaña puede notar es que existe un puesto
+          fuera del catálogo en su ciudad, que es información del censo.
+        - Servidor 1.316 pruebas, lint y compilación bien. QA completa: en curso al subir este cambio a la rama (sus números se anotan al terminar). Quedan 2 «por validar»: las
+          pantallas (11: protección contra marcos de otro sitio; 12: lo que queda guardado en el celular).
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
         fase 4). Busca sobre todo lo que no se ve área por área: caminos que juntan dos partes (soporte + descargas,
@@ -3623,6 +3643,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **28 nov 2026** — Por validar 8 a 10 de la fase 4 (punto 53; fotos, puestos y censo), en la rama, con «dale, sigue
+  con fotos, puestos y censo»: quitarle el censo ya también borra la distancia a pie (que guardaba dónde queda el
+  puesto; n.º 56), y el registro del servidor al integrar fotos ya no lleva la cédula (n.º 57). Los puestos que se arman
+  solos se descartaron: no llevan nada de ninguna campaña. QA completa: en curso al subir este cambio a la rama (sus números se anotan al terminar).
 - **28 nov 2026** — Por validar 6 y 7 de la fase 4 (punto 53; verificar otra campaña e integrar), en la rama, con
   «dale, sigue con verificar otra campaña e integrar»: los cuatro casos eran reales (n.º 53, 54 y 55) y quedan
   arreglados. Lo aprobado para otro destino ya no entra al nuevo; una campaña de origen suspendida no la ve quien la

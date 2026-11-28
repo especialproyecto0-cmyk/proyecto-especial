@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Logger } from '@nestjs/common';
 import { S3Client } from '@aws-sdk/client-s3';
 import type { DataSource } from 'typeorm';
 import { setPhotoStorageForTests, thumbKeyOf } from '../storage/photo-storage.js';
@@ -99,5 +100,26 @@ describe('Integrar: la foto de la persona pasa a la otra campaña', () => {
     fakeStorage(list.map((p) => p.photoPath));
     const { main } = fakeMain(list.map((p) => p.cedula));
     expect((await copyIntegrationPhotos(main, 9, list)).copied).toBe(25);
+  });
+});
+
+// Por validar n.º 9 de la fase 4: si copiar una foto falla, el registro del servidor no lleva la cédula ni el camino de
+// la foto (que la lleva), como pide el hallazgo n.º 14
+describe('Integrar: el registro del servidor cuando falla copiar una foto', () => {
+  it('dice a qué campaña y por qué, sin la cédula de la persona', async () => {
+    const cedula = '1098765432';
+    const src = `c5/personas/${cedula}/abc.jpg`;
+    const { send } = fakeStorage([src]);
+    send.mockRejectedValueOnce(new Error(`Access Denied copiando ${src}`));
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { main } = fakeMain([cedula]);
+    const out = await copyIntegrationPhotos(main, 9, [photo(cedula, src)]);
+    expect(out.failed).toBe(1);
+    const lines = warn.mock.calls.map((c) => String(c[0]));
+    warn.mockRestore();
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('campaña 9');
+    expect(lines[0], 'sin la cédula').not.toContain(cedula);
+    expect(lines[0], 'sin números largos').not.toMatch(/\d{6,}/);
   });
 });

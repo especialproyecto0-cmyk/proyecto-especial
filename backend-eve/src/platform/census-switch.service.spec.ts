@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { CensusSwitchService, OFF_PART, switchKey } from './census-switch.service.js';
-import { CLEAR_CROSS, CROSS_COLUMNS, STILL_CROSSED, clearCrossIfCensusOff } from '../census/census-switch.js';
+import { CLEAR_CROSS, CROSS_COLUMNS, STILL_CROSSED, WALK_COLUMNS, clearCrossIfCensusOff } from '../census/census-switch.js';
 import { InMemoryJobs } from '../jobs/platform-jobs.service.js';
 import { PlatformService } from './platform.service.js';
 import { AutoCrossService } from '../census/auto-cross.service.js';
@@ -72,6 +72,12 @@ describe('Quitarle o devolverle el censo a una campaña (punto 67)', () => {
     }
     expect(CLEAR_CROSS).toContain(`"crossStatus" = 'not_crossed'`);
     expect(CLEAR_CROSS).toContain(`"crossedAt" = NULL`);
+    // También la distancia a pie: su llave lleva dónde queda el puesto (por validar n.º 8 de la fase 4)
+    expect([...WALK_COLUMNS]).toEqual(['walkMeters', 'walkSeconds', 'walkKey', 'walkAt']);
+    for (const c of WALK_COLUMNS) {
+      expect(CLEAR_CROSS).toContain(`"${c}" = NULL`);
+      expect(STILL_CROSSED).toContain(`"${c}" IS NOT NULL`);
+    }
   });
 
   it('«Quitarle el censo»: primero la marca, después por partes a todos, y queda en tu Historial', async () => {

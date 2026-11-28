@@ -3,6 +3,7 @@ import type { DataSource } from 'typeorm';
 import { schemaFor } from '../tenancy/entities.js';
 import { findInParts } from '../shared/in-parts.js';
 import { copyPhoto, deletePhoto, personPhotoKey, S3_KEY_SQL } from '../storage/photo-storage.js';
+import { safeErrorText } from '../shared/safe-error.js';
 
 // Al integrar una campaña en otra, la foto de la persona pasa con ella: a
 // quien en el destino no tiene foto, se le copia la del origen (la puso el
@@ -64,7 +65,9 @@ export async function copyIntegrationPhotos(main: DataSource, destinationId: num
           else await deletePhoto(key).catch(() => undefined);
         } catch (err) {
           out.failed += 1;
-          logger.warn(`No se pudo copiar la foto de ${p.cedula} a la campaña ${destinationId}: ${(err as Error).message}`);
+          // Sin la cédula ni el camino de la foto (que la lleva): el error, limpio (por validar n.º 9 de la fase 4; como el
+          // hallazgo n.º 14, ningún registro del servidor lleva datos de personas)
+          logger.warn(`No se pudo copiar una foto a la campaña ${destinationId}: ${safeErrorText(err)}`);
         }
       }),
     );
@@ -84,6 +87,6 @@ export function copyIntegrationPhotosLater(main: DataSource, sourceId: number, d
             `${r.missing ? `, ${r.missing} ya no estaban en Amazon` : ''}${r.failed ? `, ${r.failed} fallaron` : ''} (${((Date.now() - started) / 1000).toFixed(1)} s)`,
         ),
       )
-      .catch((err) => logger.warn(`Fotos de la campaña ${sourceId} a la ${destinationId}: ${(err as Error).message}`));
+      .catch((err) => logger.warn(`Fotos de la campaña ${sourceId} a la ${destinationId}: ${safeErrorText(err)}`));
   });
 }

@@ -284,6 +284,12 @@
     "what": "Con decisiones guardadas antes de este cambio (huella vieja), arranca el servidor e integra.",
     "expect": "Lo aprobado cuyos datos no cambiaron sigue aprobado y entra; lo que había cambiado vuelve a verificarse.",
     "tag": "datos"
+   },
+   {
+    "id": "val-censo-distancia",
+    "what": "A una campaña con «Distancia a pie» ya calculada, quítale el censo (Super Admin › Cruzar).",
+    "expect": "Sus afiliados quedan sin puesto y también sin la distancia a pie (que guardaba dónde queda el puesto); al devolverle el censo se vuelve a medir.",
+    "tag": "datos"
    }
   ]
  },

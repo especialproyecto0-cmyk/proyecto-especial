@@ -21,6 +21,35 @@ test.describe.configure({ mode: 'serial' })
 const F = 49
 const XLSX = createRequire(join(QA_DIR, '..', 'frontend-eve', 'package.json'))('xlsx')
 const S = {}
+const SOLEDAD = [10.918, -74.765]
+const BOGOTA = [4.65, -74.1]
+
+// Si lo que se ve en el mapa queda cerca de un lugar: con las baldosas visibles que pidió (z/x/y),
+// aunque no carguen (la QA no baja el mapa de internet)
+async function mapNear(page, [lat, lng]) {
+  const tiles = await page
+    .locator('.leaflet-container')
+    .first()
+    .evaluate((box) => {
+      const r = box.getBoundingClientRect()
+      return [...box.querySelectorAll('img.leaflet-tile')]
+        .filter((img) => {
+          const t = img.getBoundingClientRect()
+          return t.right > r.left && t.left < r.right && t.bottom > r.top && t.top < r.bottom
+        })
+        .map((img) => img.getAttribute('src'))
+    })
+  const zxy = tiles.map((src) => /\/(\d+)\/(\d+)\/(\d+)\.png/.exec(src ?? '')?.slice(1).map(Number)).filter(Boolean)
+  if (!zxy.length) return false
+  const z = Math.max(...zxy.map((t) => t[0]))
+  const top = zxy.filter((t) => t[0] === z)
+  const n = 2 ** z
+  const x = top.reduce((s, t) => s + t[1] + 0.5, 0) / top.length
+  const y = top.reduce((s, t) => s + t[2] + 0.5, 0) / top.length
+  const atLng = (x / n) * 360 - 180
+  const atLat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI
+  return Math.abs(atLat - lat) < 0.15 && Math.abs(atLng - lng) < 0.15
+}
 
 test.beforeAll(async () => {
   Object.assign(S, await campaignWithPeople(F, 'QA TRANSPORTE'))
@@ -36,6 +65,12 @@ test('[trp-super] Super Admin: crea un punto de la ciudad, lo corrige y lo desac
   await expect(page.getByRole('heading', { name: 'Puntos de transporte' })).toBeVisible()
   const name = `Punto nuevo QA ${RUN}`
   await page.getByRole('button', { name: '+ Nuevo punto' }).click()
+  // El mapa arranca en la ciudad del punto y la sigue mientras no haya punto puesto (punto 81, ítem 1)
+  const cityBox = page.getByRole('textbox', { name: 'Ciudad' })
+  await cityBox.fill('Soledad')
+  await expect.poll(() => mapNear(page, SOLEDAD), { message: 'el mapa se va a Soledad' }).toBe(true)
+  await cityBox.fill('Bogotá')
+  await expect.poll(() => mapNear(page, BOGOTA), { message: 'el mapa se va a Bogotá' }).toBe(true)
   await page.getByLabel('Nombre del punto').fill(name)
   await page.getByLabel('Dirección').fill('Cra 71D con Cl 6 Sur')
   await page.getByLabel('Localidad o barrio (opcional)').fill('Kennedy')
@@ -81,6 +116,8 @@ test('[trp-dia] [trp-puntos] [trp-usuario] Admin: día de elecciones, sus puntos
 
   await page.getByRole('button', { name: S.A.name }).first().click()
   const sheet = page.getByRole('dialog', { name: S.A.name })
+  // La hora límite dice qué es y que no cierra nada (punto 81, ítem 2)
+  await expect(sheet.getByLabel('Hora límite de llegada')).toHaveAccessibleDescription(/Hasta qué hora pueden llegar los líderes a buscar carro.*no cierra nada/)
   await sheet.getByLabel('Hora límite de llegada').fill('06:30')
   await sheet.getByLabel('Encargado del punto').fill('Sofía Cárdenas')
   await sheet.getByLabel('Su celular').fill('310 555 0198')

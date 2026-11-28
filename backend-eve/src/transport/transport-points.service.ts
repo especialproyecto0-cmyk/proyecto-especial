@@ -58,8 +58,13 @@ export class TransportPointsService {
   async list(query: { q?: unknown; city?: unknown; active?: unknown; offset?: unknown } = {}) {
     const offset = Math.max(0, Number(query.offset) || 0);
     const [rows, total] = await this.filtered(query).skip(offset).take(PAGE).getManyAndCount();
-    const cities: Array<{ city: string; count: number }> = await this.points.query(
-      `SELECT city, count(*)::int AS count FROM transport_points GROUP BY city ORDER BY city`,
+    // Con el centro de los ubicados de cada ciudad, para que el mapa de «Nuevo punto»
+    // arranque ahí (la mediana: uno mal puesto no lo corre; null si no hay ubicados)
+    const cities: Array<{ city: string; count: number; lat: number | null; lng: number | null }> = await this.points.query(
+      `SELECT city, count(*)::int AS count,
+              percentile_cont(0.5) WITHIN GROUP (ORDER BY lat) AS lat,
+              percentile_cont(0.5) WITHIN GROUP (ORDER BY lng) AS lng
+         FROM transport_points GROUP BY city ORDER BY city`,
     );
     return { points: rows.map(pointView), total, offset, pageSize: PAGE, cities };
   }

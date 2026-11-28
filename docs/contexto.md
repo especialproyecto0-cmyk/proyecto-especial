@@ -3780,10 +3780,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
        opcional dentro del mismo formulario; al guardar, se cierra y sale «Contacto guardado».
     2. **Crear un punto de transporte (M7-03):** el mapa arranca en Bogotá (`PlatformTransportPoints.jsx`,
        `DEFAULT_CENTER`; los mapas de puntos también parten de `BOGOTA`). Propuesta: arrancar en la ciudad escogida en
-       el formulario (o la última usada), Barranquilla si no hay.
-    3. **«Hora límite» del punto (M7-06):** hoy es solo informativa: sale en el celular del encargado, en el mapa de
-       puntos y en el Excel para la empresa; no cierra ni avisa nada. Propuesta: un texto de ayuda en el formulario que
-       lo diga; si se quiere, que a esa hora el Admin vea qué puntos siguen esperando carros.
+       el formulario (o la última usada), Barranquilla si no hay. **Hecho (28 nov 2026, B1 del punto 82).**
+    3. **«Hora límite» del punto (M7-06):** hoy es solo informativa: la ven los coordinadores en su pantalla de
+       Transporte («antes de las 6:30»), sale en la lista y el mapa de puntos del Admin y en el Excel para la empresa;
+       no cierra ni avisa nada. El servidor también se la manda al encargado del punto, pero su pantalla no la muestra
+       (corregido: antes decía que salía en su celular). Propuesta: un texto de ayuda en el formulario que lo diga; si
+       se quiere, que a esa hora el Admin vea qué puntos siguen esperando carros. **El texto, hecho (28 nov 2026, B2
+       del punto 82).**
     4. **Recordatorio de notas del Visor (M1-19):** la nota con «¿Te lo recuerdo?» solo sale en «Para hoy» al abrir
        Mi libreta (solo con día, sin hora); no hay número en el menú ni aviso al celular. Propuesta: el número de lo de
        hoy y lo atrasado en «Mi libreta» del menú y, si se quiere, un aviso al celular en la mañana (como los de
@@ -3817,8 +3820,25 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Sesión B, esta, la de la rama `claude/ecstatic-maxwell-ky0tyy`** (seguridad, transporte del Admin y del Super
       Admin, mapas y Movimientos):
       - **B1. El mapa de «Nuevo punto» arranca en la ciudad del punto, no en Bogotá** (punto 81, n.º 2;
-        `PlatformTransportPoints.jsx`, `PlatformPointsMap.jsx`, `TransportPointsMap.jsx`).
-      - **B2. Texto de ayuda para la «Hora límite» del punto** (punto 81, n.º 3; `TransportPointsTab.jsx`).
+        `PlatformTransportPoints.jsx`, `PlatformPointsMap.jsx`, `TransportPointsMap.jsx`). **Hecho (28 nov 2026):**
+        - Un punto nuevo arranca con la ciudad que se está mirando en la lista; si no, la que más puntos tiene; si no
+          hay ninguno, Barranquilla.
+        - El mapa arranca en el centro de los puntos ya ubicados de esa ciudad (la mediana, la manda el servidor con
+          la lista de ciudades: uno mal puesto no lo corre). Si no hay, en el centro conocido de la ciudad
+          (Barranquilla, Soledad, Malambo, Puerto Colombia, Galapa y las capitales grandes); si la ciudad no se conoce,
+          en Barranquilla. Nunca en Bogotá, salvo que el punto sea de Bogotá.
+        - Mientras no se haya tocado el mapa, sigue a la ciudad que se escribe («Soledad», «Bogota D.C.», «B/QUILLA»:
+          se reconoce como en el campo Ciudad). Con el punto puesto, ya no se mueve. Al editar uno ubicado, arranca en
+          el punto.
+        - «Ver en el mapa» del Super Admin y del Admin, cuando no hay puntos ubicados, arrancan en la ciudad del filtro
+          o de la campaña, no en Bogotá.
+        - En `utils/cityCenter.js` (con su prueba) y la consulta de ciudades de `transport-points.service.ts`.
+          Medido: con 20 mil puntos de mentira la lista de ciudades tarda 12,8 ms en vez de 3,8 ms (la plataforma
+          tendrá cientos).
+      - **B2. Texto de ayuda para la «Hora límite» del punto** (punto 81, n.º 3; `TransportPointsTab.jsx`). **Hecho
+        (28 nov 2026):** debajo del campo, «Hasta qué hora pueden llegar los líderes a buscar carro. La ven los
+        coordinadores y sale en el Excel. Solo informa: no cierra nada.», enlazado al campo para los lectores de
+        pantalla. Pendiente de decidir: mostrarla también en el celular del encargado del punto (hoy no la ve).
       - **B3. Los puestos que salen lejos (punto 80):** primero el texto de la ventana y «Ubicar con Google» con dos
         intentos, revisión antes de guardar y «Intentar otra vez ahora»; después el Mapa de planeación sin los de «Solo
         la calle» y la carga inicial.
@@ -3848,6 +3868,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **28 nov 2026** — B1 y B2 del plan (punto 82), en la rama: el mapa de «Nuevo punto» del Super Admin arranca en
+  la ciudad del punto y la sigue mientras no se haya tocado el mapa (antes siempre en Bogotá); «Ver en el mapa», sin
+  puntos ubicados, arranca en la ciudad. Debajo de la «Hora límite de llegada» del punto, el texto que dice qué es y que
+  no cierra nada. Prueba nueva en la QA de transporte (falla con el código de antes: el mapa no se iba a Soledad).
+  Pruebas: pantallas 888 y servidor 1.316 bien; QA de transporte 10 bien; revisado en el navegador en computador y
+  celular. QA completa: corriendo al subir este cambio (los números van en la siguiente entrada).
 - **28 nov 2026** — **Subido a main** con «sube a main los cambios de las maquetas, para que el otro Claude tenga
   contexto» (main no había avanzado desde el 30d399f). Sube los «por validar» 6 a 12 de la fase 4 de seguridad
   (n.º 53 a 60: verificar otra campaña e integrar; quitar el censo y el registro de fotos al integrar; la cola sin

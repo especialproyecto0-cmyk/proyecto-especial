@@ -1362,7 +1362,7 @@
    {
     "id": "trp-super",
     "what": "Como Super Admin, en «Puntos de transporte» crea un punto (con mapa), corrígelo y desactívalo.",
-    "expect": "Sale en la lista de su ciudad; no deja repetir el nombre; desactivado ya no sale para escoger.",
+    "expect": "El mapa de «Nuevo punto» arranca en la ciudad (la que se está mirando o la de más puntos; Barranquilla si no hay) y se va a la que escribas mientras no hayas tocado el mapa; nunca en Bogotá si el punto no es de Bogotá. Sale en la lista de su ciudad; no deja repetir el nombre; desactivado ya no sale para escoger.",
     "tag": null
    },
    {
@@ -1380,7 +1380,7 @@
    {
     "id": "trp-puntos",
     "what": "En «Puntos», usa dos puntos de la ciudad y abre uno: hora límite y encargado.",
-    "expect": "Cada punto suma los carros de sus coordinadores; «Para revisar» avisa el que no tiene encargado.",
+    "expect": "Cada punto suma los carros de sus coordinadores; «Para revisar» avisa el que no tiene encargado. Debajo de la hora límite dice qué es (hasta qué hora pueden llegar los líderes a buscar carro), quién la ve y que no cierra nada.",
     "tag": null
    },
    {

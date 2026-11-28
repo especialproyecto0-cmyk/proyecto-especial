@@ -1,14 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { CircleMarker, MapContainer, TileLayer, useMapEvents } from 'react-leaflet'
+import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError, showSuccess } from '../utils/notice.js'
 import { titleName } from '../utils/transport.js'
+import { cityCenter, startingCity } from '../utils/cityCenter.js'
 import { Badge, Card, inputClass, primaryButton, secondaryButton } from './transportUi.jsx'
 
-// Bogotá, para cuando el punto todavía no tiene ubicación
-const DEFAULT_CENTER = [4.65, -74.1]
 const PlatformPointsMap = lazy(() => import('./PlatformPointsMap.jsx'))
 
 // Super Admin › Puntos de transporte (ver docs/adr/0005): los lugares de la
@@ -164,6 +163,7 @@ export default function PlatformTransportPoints() {
         <PointForm
           point={editing}
           cities={list?.cities ?? []}
+          filterCity={city}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null)
@@ -181,9 +181,19 @@ function ClickToPlace({ onPlace }) {
   return null
 }
 
-function PointForm({ point, cities, onClose, onSaved }) {
+// Mientras no haya un punto puesto, el mapa se va a la ciudad que se escribe
+function FollowCity({ center, zoom, placed }) {
+  const map = useMap()
+  const [lat, lng] = center
+  useEffect(() => {
+    if (!placed) map.setView([lat, lng], zoom, { animate: false })
+  }, [map, lat, lng, zoom, placed])
+  return null
+}
+
+function PointForm({ point, cities, filterCity, onClose, onSaved }) {
   const [form, setForm] = useState({
-    city: point.city ? titleName(point.city) : cities[0] ? titleName(cities[0].city) : 'Bogotá',
+    city: titleName(point.city || startingCity(filterCity, cities)),
     name: point.name ?? '',
     address: point.address ?? '',
     zone: point.zone ?? '',
@@ -192,6 +202,8 @@ function PointForm({ point, cities, onClose, onSaved }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
+  // Dónde arranca el mapa sin punto: en la ciudad del punto (punto 81, ítem 1)
+  const start = cityCenter(form.city, cities)
 
   async function submit(e) {
     e.preventDefault()
@@ -253,12 +265,13 @@ function PointForm({ point, cities, onClose, onSaved }) {
             Ubicación en el mapa (opcional) <span className="font-normal text-ink-2">· toca el mapa donde queda</span>
           </p>
           <div className="h-64 overflow-hidden rounded-card-sm border border-hairline">
-            <MapContainer center={where ?? DEFAULT_CENTER} zoom={where ? 16 : 11} className="h-full w-full">
+            <MapContainer center={where ?? start.center} zoom={where ? 16 : start.zoom} className="h-full w-full">
               <TileLayer
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                 url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
               <ClickToPlace onPlace={setWhere} />
+              <FollowCity center={start.center} zoom={start.zoom} placed={Boolean(where)} />
               {where && (
                 <CircleMarker center={where} radius={10} pathOptions={{ color: '#fff', weight: 3, fillColor: '#0066CC', fillOpacity: 1 }} />
               )}

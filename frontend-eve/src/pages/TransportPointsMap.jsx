@@ -5,12 +5,12 @@ import Sheet from './Sheet.jsx'
 import { primaryButton, secondaryButton } from './transportUi.jsx'
 import { showError } from '../utils/notice.js'
 import { directionsUrl, pointAddress, pointMapState, titleName } from '../utils/transport.js'
+import { cityCenter } from '../utils/cityCenter.js'
 
 // Transporte › Puntos › «Ver en el mapa» (docs/contexto.md, punto 46): todos los puntos de la
 // campaña en un mapa, con su color (encargado, sin encargado, desactivado). Tocar uno muestra
 // su tarjeta. Opcional: los demás puntos de la ciudad que la campaña no usa, para escoger.
 
-const BOGOTA = [4.65, -74.1]
 const COLORS = {
   ok: { fill: '#0066CC', line: '#004590', label: 'Con encargado' },
   noManager: { fill: '#E30000', line: '#9E0000', label: 'Sin encargado' },
@@ -116,6 +116,8 @@ export default function TransportPointsMap({ plans, readOnly = false, onOpenPoin
   const [using, setUsing] = useState(false)
 
   const cities = useMemo(() => [...new Set(plans.map((p) => p.point?.city).filter(Boolean))], [plans])
+  // Sin puntos ubicados, el mapa arranca en la ciudad de la campaña (o en Barranquilla)
+  const start = cityCenter(cities[0])
   useEffect(() => {
     if (!showOthers || others) return
     loadOthers(cities)
@@ -185,7 +187,7 @@ export default function TransportPointsMap({ plans, readOnly = false, onOpenPoin
         {showOthers && !others && <p className="text-[13px] text-ink-2">Cargando los puntos de la ciudad…</p>}
 
         <div className="h-[55vh] min-h-[320px] overflow-hidden rounded-card-sm border border-hairline">
-          <MapContainer center={BOGOTA} zoom={11} className="h-full w-full">
+          <MapContainer center={start.center} zoom={start.zoom} className="h-full w-full">
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
               url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"

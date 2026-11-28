@@ -115,10 +115,10 @@ export default function NeighborhoodField({
           id={`${id}-list`}
           role="listbox"
           aria-label="Sugerencias"
-          className="mt-1 rounded-lg border border-gray-200 bg-white shadow-md overflow-hidden divide-y divide-gray-100"
+          className="mt-1 rounded-card-sm border border-hairline bg-surface shadow-card-sm overflow-hidden divide-y divide-hairline"
         >
           {suggestions.length === 0 && (
-            <li role="presentation" className="px-3 py-2 text-xs text-gray-500">
+            <li role="presentation" className="px-3 py-2 text-xs text-ink-2">
               No está en la lista
             </li>
           )}
@@ -130,7 +130,7 @@ export default function NeighborhoodField({
               aria-selected={i === current}
               onMouseDown={(e) => e.preventDefault()} // que el campo no pierda el foco antes del clic
               onClick={() => choose(option)}
-              className={`px-3 py-2.5 text-sm cursor-pointer ${i === current ? 'bg-purple-50' : 'hover:bg-gray-50'} ${option.isNew ? 'text-purple-700 font-medium' : 'text-gray-800'}`}
+              className={`px-3 py-2.5 text-sm cursor-pointer ${i === current ? 'bg-accent/10' : 'hover:bg-field'} ${option.isNew ? 'text-accent font-medium' : 'text-ink'}`}
             >
               {option.isNew ? (
                 `＋ Usar «${option.name}» como barrio nuevo`

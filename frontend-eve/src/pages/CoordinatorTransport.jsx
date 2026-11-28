@@ -5,6 +5,7 @@ import { showError } from '../utils/notice.js'
 import { carsText, cedulaLabel, dateTimeLabel, dayLabel, phoneLabel, titleName } from '../utils/transport.js'
 import { Plate, primaryButton } from './transportUi.jsx'
 import { TrustedCarSheet } from './TransportTrustedTab.jsx'
+import { Card, NoticeBox } from './FieldUi.jsx'
 
 // El coordinador › Transporte (ver docs/adr/0002 y 0017): sus carros para el día
 // de elecciones (el número y el punto los pone la campaña) y, si el admin lo
@@ -35,11 +36,8 @@ export default function CoordinatorTransport({ data, onChanged }) {
   return (
     <div className="space-y-3">
       {data.cars > 0 && (
-        <section aria-label="Tus carros" className="rounded-card bg-surface p-4 shadow-card-sm">
-          <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">
-            Tus carros{data.settings.electionDay ? ` · ${dayLabel(data.settings.electionDay, { year: false })}` : ''}
-          </p>
-          <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
+        <Card label={`Tus carros${data.settings.electionDay ? ` · ${dayLabel(data.settings.electionDay, { year: false })}` : ''}`}>
+          <p className="-mt-1 flex flex-wrap items-baseline gap-x-2">
             <b className="font-display text-[30px] leading-tight text-ink">{carsText(data.cars)}</b>
             <span className="text-[14px] text-ink-2">
               {data.points
@@ -62,15 +60,12 @@ export default function CoordinatorTransport({ data, onChanged }) {
                 ))}
             </ul>
           )}
-        </section>
+        </Card>
       )}
 
       {(data.canRecommend || data.list.length > 0) && (
         <>
-          <p
-            role="status"
-            className={`rounded-card-sm px-3 py-2.5 text-[13px] leading-relaxed ${canEdit ? 'bg-accent/10 text-ink' : 'bg-field text-ink'}`}
-          >
+          <NoticeBox tone={canEdit ? 'ok' : 'info'} icon={canEdit ? '🚗' : '🔒'}>
             {!open ? (
               <>
                 <b>La lista ya se cerró.</b> Si hace falta un cambio, habla con el admin.
@@ -81,24 +76,24 @@ export default function CoordinatorTransport({ data, onChanged }) {
               </>
             ) : (
               <>
-                <b className="block text-accent">
+                <b className="block">
                   {data.settings.trustedClosesAt ? `Puedes recomendar hasta el ${dateTimeLabel(data.settings.trustedClosesAt)}` : 'Puedes recomendar carros'}
                 </b>
                 Recomiendas gente para que trabaje con la empresa. La empresa decide a qué punto va cada carro.
               </>
             )}
-          </p>
+          </NoticeBox>
 
-          <h2 className="px-1 text-[12px] font-semibold uppercase tracking-wide text-ink-2">Tus carros recomendados · {data.list.length}</h2>
+          <Card label={`Tus carros recomendados · ${data.list.length}`}>
           {data.list.length === 0 ? (
-            <p className="rounded-card bg-surface p-4 text-[14px] text-ink-2 shadow-card-sm">
+            <p className="text-[14px] text-ink-2">
               Todavía no recomiendas ninguno. Recomienda gente que quiera trabajar con la empresa el día de elecciones: anótala con la placa,
               el conductor, su cédula y su celular.
             </p>
           ) : (
-            <ul className="divide-y divide-hairline overflow-hidden rounded-card bg-surface shadow-card-sm">
+            <ul className="-mx-4 -mb-4 divide-y divide-hairline border-t border-hairline">
               {data.list.map((c) => (
-                <li key={c.id} className="flex flex-col gap-1.5 px-3 py-2.5">
+                <li key={c.id} className="flex flex-col gap-1.5 px-4 py-3">
                   <div className="flex items-center gap-3">
                     <Plate plate={c.plate} />
                     <span className="flex-1 min-w-0">
@@ -111,7 +106,7 @@ export default function CoordinatorTransport({ data, onChanged }) {
                         <button
                           type="button"
                           onClick={() => setEditing(c)}
-                          className="min-h-[40px] px-1.5 text-[13px] font-semibold text-accent"
+                          className="h-9 shrink-0 rounded-full border border-hairline bg-surface px-3 text-[13px] font-semibold text-accent hover:bg-field"
                           aria-label={`Editar el carro ${c.plateLabel}`}
                         >
                           Editar
@@ -119,7 +114,7 @@ export default function CoordinatorTransport({ data, onChanged }) {
                         <button
                           type="button"
                           onClick={() => remove(c)}
-                          className="min-h-[40px] px-1.5 text-[13px] font-semibold text-bad"
+                          className="h-9 shrink-0 rounded-full border border-hairline bg-surface px-3 text-[13px] font-semibold text-bad hover:bg-field"
                           aria-label={`Quitar el carro ${c.plateLabel}`}
                         >
                           Quitar
@@ -128,20 +123,21 @@ export default function CoordinatorTransport({ data, onChanged }) {
                     )}
                   </div>
                   {!c.driverCedula && (
-                    <span className="rounded-lg bg-warn/10 px-2 py-1.5 text-[12px] text-[#6B3A00]">
+                    <NoticeBox tone="warn" role="note">
                       <b>Falta la cédula del conductor.</b>
                       {canEdit ? ' Tócalo en «Editar» para ponerla: la empresa la necesita.' : ' La empresa la necesita: pásasela al admin.'}
-                    </span>
+                    </NoticeBox>
                   )}
                   {c.duplicate && (
-                    <span className="rounded-lg bg-warn/10 px-2 py-1.5 text-[12px] text-[#6B3A00]">
+                    <NoticeBox tone="warn" role="note">
                       Esta placa está dos veces en la lista. El admin decide con cuál se queda.
-                    </span>
+                    </NoticeBox>
                   )}
                 </li>
               ))}
             </ul>
           )}
+          </Card>
 
           {canEdit && (
             <>

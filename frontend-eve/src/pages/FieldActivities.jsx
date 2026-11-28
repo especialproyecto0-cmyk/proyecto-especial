@@ -3,6 +3,8 @@ import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
 import { PhotoSources } from './PersonPhotoPicker.jsx'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
+import { SearchBox } from './assignmentsUi.jsx'
+import { Card, NoticeBox, ProgressBar, StatusTag } from './FieldUi.jsx'
 import useShowMore from '../hooks/useShowMore.js'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import { getKept } from '../utils/offlineData.js'
@@ -108,34 +110,36 @@ export default function FieldActivities({ user, activities, grouped = false, onC
   const notices = (
     <>
       {pending.length > 0 && (
-        <p role="status" className="rounded-card-sm bg-amber-50 text-amber-900 text-[13px] px-3 py-2">
+        <NoticeBox tone="warn" icon="📶">
           {pending.length === 1 ? '1 entrega quedó' : `${pending.length} entregas quedaron`} en el celular: se suben solas cuando haya
           señal.
-        </p>
+        </NoticeBox>
       )}
       {notice && (
-        <p role="status" className="rounded-card-sm bg-amber-50 text-amber-900 text-[13px] px-3 py-2">
+        <NoticeBox tone="warn" icon="📶">
           {notice}
-        </p>
+        </NoticeBox>
       )}
       {failed.length > 0 && (
-        <div role="alert" className="rounded-card-sm bg-red-50 text-red-800 text-[13px] px-3 py-2 space-y-1">
-          {failed.map(({ op, message }) => (
-            <p key={op.id}>
-              No entró la entrega de <strong>{titleCaseName(op.leaderName ?? '')}</strong>: {message}
-            </p>
-          ))}
+        <NoticeBox tone="bad" role="alert">
+          <div className="space-y-1">
+            {failed.map(({ op, message }) => (
+              <p key={op.id}>
+                No entró la entrega de <strong>{titleCaseName(op.leaderName ?? '')}</strong>: {message}
+              </p>
+            ))}
+          </div>
           <button
             type="button"
             onClick={async () => {
               await dismissFailedOps(owner)
               await refreshPending()
             }}
-            className="mt-1 h-9 px-3 rounded-full bg-surface border border-red-200 font-medium"
+            className="mt-2 h-9 px-4 rounded-full bg-surface border border-hairline text-[14px] font-medium text-ink hover:bg-field"
           >
             Entendido
           </button>
-        </div>
+        </NoticeBox>
       )}
     </>
   )
@@ -144,12 +148,12 @@ export default function FieldActivities({ user, activities, grouped = false, onC
   if (!activity)
     return (
       <div className="space-y-3">
-        <section className="rounded-card bg-surface shadow-card-sm px-5 py-7 flex flex-col items-center text-center gap-2">
+        <Card className="px-5 py-7 text-center">
           <p className="text-[17px] font-semibold text-ink">No hay ninguna actividad abierta</p>
-          <p className="text-[14px] text-ink-2">
+          <p className="text-[14px] text-ink-2 mt-1">
             Cuando el admin abra una, te sale aquí con tus líderes. Puedes cerrar la app y volver más tarde.
           </p>
-        </section>
+        </Card>
         {notices}
         {emptyNote && <p className="text-[12px] text-center text-ink-2">{emptyNote}</p>}
       </div>
@@ -168,7 +172,7 @@ export default function FieldActivities({ user, activities, grouped = false, onC
 
   return (
     <div className="space-y-3">
-      <section aria-label="Actividad" className="rounded-card bg-surface shadow-card-sm p-4 space-y-2">
+      <Card label="Actividad" className="space-y-2">
         {activities.length > 1 ? (
           <label className="block text-[12px] font-semibold text-ink-2">
             Actividad ({activities.length} abiertas)
@@ -197,14 +201,13 @@ export default function FieldActivities({ user, activities, grouped = false, onC
             <strong className="font-semibold">{progressText(counts.delivered, counts.all || activity.total)}</strong> de tus líderes ya la
             tienen
           </p>
-          <div className="mt-1.5 h-2 rounded-full bg-field overflow-hidden" aria-hidden="true">
-            <div className="h-full rounded-full bg-accent" style={{ width: `${pct(counts.delivered, counts.all || activity.total)}%` }} />
-          </div>
+          <ProgressBar percent={pct(counts.delivered, counts.all || activity.total)} label="Cuántos de tus líderes ya la tienen" className="mt-1.5" />
         </div>
-      </section>
+      </Card>
 
       {notices}
 
+      <SearchBox value={search} onChange={setSearch} placeholder="Buscar líder por nombre, barrio o cédula" />
       <FilterChips
         options={[
           { id: 'missing', label: 'Faltan', count: counts.missing },
@@ -214,20 +217,20 @@ export default function FieldActivities({ user, activities, grouped = false, onC
         active={chip}
         onSelect={setChip}
       />
-      <input
-        type="search"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Buscar líder por nombre, barrio o cédula…"
-        aria-label="Buscar líder"
-        className="w-full h-11 rounded-card-sm border border-hairline bg-surface px-3 text-[16px]"
-      />
 
-      {error && <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-bad">{error}</p>}
+      {error && (
+        <NoticeBox tone="bad" role="alert">
+          {error}
+        </NoticeBox>
+      )}
       {loading && !error ? (
-        <p className="text-[14px] text-ink-2">Cargando…</p>
+        <p role="status" className="text-[14px] text-ink-2">
+          Cargando…
+        </p>
       ) : rows.length === 0 && !error ? (
-        <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-ink-2">No tienes líderes para esta actividad.</p>
+        <Card>
+          <p className="text-[14px] text-ink-2">No tienes líderes para esta actividad.</p>
+        </Card>
       ) : filtered.length === 0 && !error ? (
         <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-ink-2">
           {search
@@ -241,7 +244,7 @@ export default function FieldActivities({ user, activities, grouped = false, onC
           {(grouped ? groupByCoordinator(visible) : [{ cedula: 'all', name: null, rows: visible }]).map((group) => (
             <div key={group.cedula ?? 'sin'} className="space-y-1.5">
               {grouped && (
-                <p className="text-[12px] font-semibold uppercase tracking-wide text-accent">
+                <p className="px-1 text-[12px] font-semibold uppercase tracking-wide text-ink-2">
                   {group.name ? titleCaseName(group.name) : 'Sin coordinador'}
                 </p>
               )}
@@ -323,14 +326,14 @@ function LeaderRow({ row, state, onDeliver, onView }) {
         <button
           type="button"
           onClick={onDeliver}
-          className="h-11 px-4 rounded-card-sm bg-accent text-white text-[14px] font-semibold hover:bg-accent-hover"
+          className="h-10 px-4 shrink-0 rounded-full bg-accent text-white text-[14px] font-semibold hover:bg-accent-hover"
         >
           Entregar
         </button>
       ) : state === 'pending' ? (
-        <span className="shrink-0 text-[12px] font-semibold text-amber-800 bg-amber-50 rounded-badge px-2 py-1">Por subir</span>
+        <StatusTag tone="orange">Por subir</StatusTag>
       ) : (
-        <span className="shrink-0 text-[12px] font-semibold text-ok bg-green-50 rounded-badge px-2 py-1">✓ Entregada</span>
+        <StatusTag tone="green">✓ Entregada</StatusTag>
       )}
     </li>
   )
@@ -436,7 +439,7 @@ function DeliverySheet({ activity, row, owner, initialOp, delivery, onClose, onS
           type="button"
           onClick={save}
           disabled={busy}
-          className="w-full h-12 rounded-card-sm bg-accent text-white text-[16px] font-semibold hover:bg-accent-hover disabled:opacity-60"
+          className="w-full h-12 rounded-full bg-accent text-white text-[16px] font-semibold hover:bg-accent-hover disabled:opacity-60"
         >
           {busy ? 'Guardando…' : correcting ? 'Guardar el cambio' : 'Guardar entrega'}
         </button>
@@ -471,9 +474,9 @@ function LeaderSheet({ activity, row, op, state, onClose, onCorrect, onEditPendi
       <div className="space-y-3">
         {state === 'pending' ? (
           <>
-            <p role="status" className="rounded-card-sm bg-amber-50 text-amber-900 text-[14px] px-3 py-2">
+            <NoticeBox tone="warn" icon="📶">
               Guardada en el celular. Se sube sola cuando vuelva la señal.
-            </p>
+            </NoticeBox>
             {op?.photo?.photo && <BlobPreview blob={op.photo.photo} alt={`Foto de la entrega a ${name}`} />}
             {op?.note && <p className="text-[14px] text-ink">{op.note}</p>}
             {confirmDrop ? (
@@ -483,14 +486,14 @@ function LeaderSheet({ activity, row, op, state, onClose, onCorrect, onEditPendi
                   <button
                     type="button"
                     onClick={() => setConfirmDrop(false)}
-                    className="flex-1 h-11 rounded-card-sm border border-hairline text-[15px]"
+                    className="flex-1 h-11 rounded-full border border-hairline text-[15px] text-ink hover:bg-field"
                   >
                     Cancelar
                   </button>
                   <button
                     type="button"
                     onClick={onDropPending}
-                    className="flex-1 h-11 rounded-card-sm bg-bad text-white text-[15px] font-semibold"
+                    className="flex-1 h-11 rounded-full bg-bad text-white text-[15px] font-semibold hover:opacity-90"
                   >
                     Quitar
                   </button>
@@ -501,14 +504,14 @@ function LeaderSheet({ activity, row, op, state, onClose, onCorrect, onEditPendi
                 <button
                   type="button"
                   onClick={onEditPending}
-                  className="flex-1 h-11 rounded-card-sm border border-hairline text-accent text-[15px] font-semibold"
+                  className="flex-1 h-11 rounded-full border border-hairline text-accent text-[15px] font-semibold hover:bg-field"
                 >
                   Cambiar
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmDrop(true)}
-                  className="flex-1 h-11 rounded-card-sm border border-hairline text-bad text-[15px]"
+                  className="flex-1 h-11 rounded-full border border-hairline text-bad text-[15px] font-semibold hover:bg-field"
                 >
                   Quitar
                 </button>
@@ -516,17 +519,14 @@ function LeaderSheet({ activity, row, op, state, onClose, onCorrect, onEditPendi
             )}
           </>
         ) : state === 'other' ? (
-          <div role="status" className="rounded-card-sm bg-blue-50 px-3 py-3">
-            <p className="text-[15px] font-semibold text-blue-950">
-              Ya la entregó {byText(d?.byName ?? row.delivery?.byName, d?.byRole ?? row.delivery?.byRole)}
-            </p>
-            <p className="text-[13px] text-blue-900">{whenText(d?.at ?? row.delivery?.at)}</p>
-            <p className="text-[13px] text-blue-900 mt-1">No tienes que hacer nada con este líder.</p>
-          </div>
+          <NoticeBox title={`Ya la entregó ${byText(d?.byName ?? row.delivery?.byName, d?.byRole ?? row.delivery?.byRole)}`}>
+            <p className="text-[13px] text-ink-2">{whenText(d?.at ?? row.delivery?.at)}</p>
+            <p className="text-[13px] mt-1">No tienes que hacer nada con este líder.</p>
+          </NoticeBox>
         ) : (
-          <p role="status" className="rounded-card-sm bg-green-50 text-green-900 text-[14px] font-semibold px-3 py-2">
-            ✓ Entregada por ti, {whenText(d?.at ?? row.delivery?.at)}
-          </p>
+          <NoticeBox tone="ok">
+            <span className="font-semibold">✓ Entregada por ti, {whenText(d?.at ?? row.delivery?.at)}</span>
+          </NoticeBox>
         )}
         {state !== 'pending' &&
           (d?.photoUrl ? (
@@ -550,7 +550,7 @@ function LeaderSheet({ activity, row, op, state, onClose, onCorrect, onEditPendi
               type="button"
               onClick={() => onCorrect(d ?? { id: row.delivery.id, note: row.delivery.note })}
               disabled={!d && !row.delivery}
-              className="w-full h-12 rounded-card-sm border border-hairline text-accent text-[16px] font-semibold"
+              className="w-full h-12 rounded-full border border-hairline text-accent text-[16px] font-semibold hover:bg-field"
             >
               Cambiar la foto o la nota
             </button>

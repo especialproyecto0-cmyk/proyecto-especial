@@ -14,6 +14,12 @@ import CityField from './CityField.jsx'
 // cedula: { inputRef, onBlur, notice, readOnly } — para el Digitador, que
 // revisa la cédula apenas la escribe y vuelve a ella después de guardar.
 // cedula.hidden: la pantalla ya la muestra aparte (ej. el verificador, con «Copiar»)
+// Los campos con la letra, el borde y el fondo de EVE (punto 79): los mismos en Cargas › Manual, el
+// digitador, el verificador y el coordinador.
+export const fieldLabel = 'text-[13px] font-medium text-ink-2 block'
+export const fieldInput =
+  'mt-1 w-full h-11 rounded-card-sm border border-hairline bg-field px-3 text-[15px] font-normal text-ink focus:outline-none focus:ring-2 focus:ring-accent/40'
+
 export function PersonFields({ data, onChange, omit = [], cedula = {} }) {
   const show = (key) => !omit.includes(key)
   return (
@@ -40,8 +46,18 @@ export function PersonFields({ data, onChange, omit = [], cedula = {} }) {
           onChange('addressProblem', problem)
         }}
       />
-      <NeighborhoodField value={data.neighborhood} onChange={(v) => onChange('neighborhood', v)} />
-      <CityField value={data.municipality} onChange={(v) => onChange('municipality', v)} />
+      <NeighborhoodField
+        value={data.neighborhood}
+        onChange={(v) => onChange('neighborhood', v)}
+        labelClassName={`${fieldLabel} mb-1`}
+        inputClassName={fieldInput}
+      />
+      <CityField
+        value={data.municipality}
+        onChange={(v) => onChange('municipality', v)}
+        labelClassName={`${fieldLabel} mb-1`}
+        inputClassName={fieldInput}
+      />
       <CellphoneField value={data.phone} onChange={(v) => onChange('phone', v)} />
       {show('phone2') && <Field label="Teléfono fijo" value={data.phone2} onChange={(v) => onChange('phone2', v)} inputMode="tel" />}
       {show('email') && <Field label="Email" value={data.email} onChange={(v) => onChange('email', v)} type="email" />}
@@ -58,17 +74,16 @@ export function PersonFields({ data, onChange, omit = [], cedula = {} }) {
 function SexField({ value, onChange }) {
   return (
     <div className="mb-3">
-      <label className="text-xs text-gray-500 block mb-1">Sexo</label>
-      <div className="flex gap-2">
+      <p className={`${fieldLabel} mb-1`}>Sexo</p>
+      <div className="flex gap-2" role="group" aria-label="Sexo">
         {['M', 'F'].map((opt) => (
           <button
             key={opt}
             type="button"
             onClick={() => onChange(value === opt ? '' : opt)}
-            className={`text-sm px-4 py-1.5 rounded-full border ${
-              value === opt
-                ? 'bg-purple-600 text-white border-purple-600'
-                : 'bg-white text-gray-600 border-gray-300 hover:border-purple-400'
+            aria-pressed={value === opt}
+            className={`h-10 px-5 rounded-full border text-[15px] font-medium ${
+              value === opt ? 'bg-accent text-white border-accent' : 'bg-surface text-ink border-hairline hover:border-accent/50'
             }`}
           >
             {opt}
@@ -82,7 +97,7 @@ function SexField({ value, onChange }) {
 export function Field({ label, value, onChange, type = 'text', inputMode, inputRef, onBlur, readOnly = false }) {
   return (
     <div className="mb-3">
-      <label className="text-xs text-gray-500 block mb-1">
+      <label className={`${fieldLabel} mb-1`}>
         {label}
         <input
           ref={inputRef}
@@ -92,7 +107,7 @@ export function Field({ label, value, onChange, type = 'text', inputMode, inputR
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
           readOnly={readOnly}
-          className={`mt-1 w-full border border-gray-300 rounded px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400 ${readOnly ? 'bg-gray-100' : ''}`}
+          className={readOnly ? fieldInput.replace('bg-field', 'bg-hairline/60').replace('text-ink ', 'text-ink-2 ') : fieldInput}
         />
       </label>
     </div>
@@ -101,7 +116,7 @@ export function Field({ label, value, onChange, type = 'text', inputMode, inputR
 
 export function PersonProblem({ data }) {
   const problem = personProblem(data)
-  return problem ? <p className="text-xs text-amber-700 mb-2">⚠ Antes de crear: {problem}</p> : null
+  return problem ? <p className="text-[13px] text-warn mb-2">⚠ Antes de crear: {problem}</p> : null
 }
 
 // Celular: al salir del campo se limpia solo (espacios, guiones, +57) y avisa
@@ -111,7 +126,7 @@ export function CellphoneField({ value, onChange, label = 'Teléfono celular' })
   const problem = touched ? cellphoneProblem(value) : null
   return (
     <div className="mb-3">
-      <label className="text-xs text-gray-500 block mb-1">
+      <label className={`${fieldLabel} mb-1`}>
         {label}
         <input
           type="tel"
@@ -124,10 +139,10 @@ export function CellphoneField({ value, onChange, label = 'Teléfono celular' })
             if (cleaned !== (value || '')) onChange(cleaned)
           }}
           placeholder="Ej. 3001234567"
-          className="mt-1 w-full border border-gray-300 rounded px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400"
+          className={fieldInput}
         />
       </label>
-      {problem && <p className="text-xs text-amber-700 mt-1">⚠ {problem}</p>}
+      {problem && <p className="text-[13px] text-warn mt-1">⚠ {problem}</p>}
     </div>
   )
 }

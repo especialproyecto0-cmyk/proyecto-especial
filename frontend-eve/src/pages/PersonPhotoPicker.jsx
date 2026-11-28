@@ -6,7 +6,7 @@ import Sheet from './Sheet.jsx'
 // guardar se ve grande y se confirma. Ver PersonPhotoService en el servidor.
 
 const sourceButton =
-  'flex-1 min-w-0 h-12 rounded-card-sm flex items-center justify-center gap-1.5 text-[15px] font-semibold cursor-pointer select-none'
+  'flex-1 min-w-0 h-12 rounded-full flex items-center justify-center gap-1.5 text-[15px] font-semibold cursor-pointer select-none'
 
 // Los dos botones. selfie: la foto de uno mismo (con la cámara de adelante).
 export function PhotoSources({ who, selfie = false, disabled = false, onPick }) {
@@ -74,7 +74,7 @@ export function PhotoConfirm({ file, title, note, busy, error, onSave, onOther, 
         )}
         {note && <p className="text-[14px] text-ink-2">{note}</p>}
         {error && (
-          <p role="alert" className="w-full text-[13px] text-bad bg-red-50 border border-red-200 rounded-card-sm px-3 py-2">
+          <p role="alert" className="w-full text-[13px] text-ink bg-bad/10 border border-bad/40 rounded-card-sm px-3 py-2">
             {error}
           </p>
         )}
@@ -82,7 +82,7 @@ export function PhotoConfirm({ file, title, note, busy, error, onSave, onOther, 
           type="button"
           onClick={onSave}
           disabled={busy}
-          className="w-full h-12 rounded-card-sm bg-accent text-white text-[15px] font-semibold disabled:opacity-50"
+          className="w-full h-12 rounded-full bg-accent text-white text-[15px] font-semibold disabled:opacity-50"
         >
           {busy ? 'Guardando…' : 'Guardar foto'}
         </button>
@@ -90,7 +90,7 @@ export function PhotoConfirm({ file, title, note, busy, error, onSave, onOther, 
           type="button"
           onClick={onOther}
           disabled={busy}
-          className="w-full h-11 rounded-card-sm border border-hairline text-accent text-[15px] font-medium disabled:opacity-50"
+          className="w-full h-11 rounded-full border border-hairline text-accent text-[15px] font-medium disabled:opacity-50"
         >
           Escoger otra
         </button>

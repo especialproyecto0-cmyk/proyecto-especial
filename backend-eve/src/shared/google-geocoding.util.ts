@@ -26,9 +26,15 @@ const GOOGLE_GEOCODING_TIMEOUT_MS = 8000;
 export type GeocodeStop = 'key' | 'quota' | 'limit';
 export type GeocodeResult =
   // precision: qué tan exacta quedó (la casa, solo la calle, el barrio o la ciudad)
-  | { kind: 'found'; lat: number; lng: number; precision: Exclude<HousePrecision, 'manual'> }
+  // towns: la ciudad y el municipio que dice Google, para revisar que quedó en el municipio que era (los puestos,
+  // ver transport/place-search.ts)
+  | { kind: 'found'; lat: number; lng: number; precision: Exclude<HousePrecision, 'manual'>; towns?: string[] }
   | { kind: 'not_found' }
   | { kind: 'error'; reason: GeocodeStop | 'rate' | 'other' };
+
+// La ciudad y el municipio en la respuesta de Google (el departamento no: hay municipios que se llaman como
+// un departamento, como Bolívar en el Cauca)
+const TOWN_TYPES = ['locality', 'administrative_area_level_2'];
 
 const STATUS_REASON: Record<string, GeocodeStop | 'rate'> = {
   REQUEST_DENIED: 'key',
@@ -59,11 +65,19 @@ export async function geocodeAddress(query: string): Promise<GeocodeResult> {
     const data: {
       status: string;
       error_message?: string;
-      results?: Array<{ types?: string[]; geometry: { location: { lat: number; lng: number }; location_type?: string } }>;
+      results?: Array<{
+        types?: string[];
+        geometry: { location: { lat: number; lng: number }; location_type?: string };
+        address_components?: Array<{ long_name?: string; types?: string[] }>;
+      }>;
     } = await res.json();
     if (data.status === 'OK' && data.results?.length) {
-      const { lat, lng } = data.results[0].geometry.location;
-      return { kind: 'found', lat, lng, precision: precisionOf(data.results[0]) };
+      const first = data.results[0];
+      const { lat, lng } = first.geometry.location;
+      const towns = (first.address_components ?? [])
+        .filter((c) => c.long_name && c.types?.some((t) => TOWN_TYPES.includes(t)))
+        .map((c) => c.long_name as string);
+      return { kind: 'found', lat, lng, precision: precisionOf(first), ...(towns.length ? { towns } : {}) };
     }
     // ZERO_RESULTS es lo normal cuando no existe; INVALID_REQUEST, una
     // dirección que no sirve para buscar

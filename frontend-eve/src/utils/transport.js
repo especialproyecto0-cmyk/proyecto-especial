@@ -66,6 +66,15 @@ export function timeLabel(value) {
     .replace('p.m.', 'p. m.')
 }
 
+// Una hora del día como se guarda («06:30», «18:05») a como se lee: «6:30 a. m.», «6:05 p. m.»
+export function clockLabel(value) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(value ?? '').trim())
+  if (!m) return ''
+  const h = Number(m[1])
+  if (h > 23 || Number(m[2]) > 59) return ''
+  return `${h % 12 === 0 ? 12 : h % 12}:${m[2]} ${h < 12 ? 'a. m.' : 'p. m.'}`
+}
+
 // «domingo 31 de octubre de 2027»
 export function dayLabel(day, { weekday = true, year = true } = {}) {
   if (!day) return ''

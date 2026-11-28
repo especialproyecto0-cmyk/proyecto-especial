@@ -3752,7 +3752,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Para decidir: las pestañas abajo (recomendado) o arriba deslizables; y si el ayudante (que usa la misma pantalla)
       queda igual.
     - **Partes 1 y 2 hechas (28 nov 2026), en la rama `claude/dreamy-mendel-nnvhaw`** (pestañas abajo y el ayudante
-      igual, como dice el plan del punto 82 de la otra sesión):
+      igual, como dice el plan del punto 84):
       - Las piezas comunes, en `FieldUi.jsx` (el aviso aparte, en `NoticeBox.jsx`, porque también lo usa el de «Sin
         conexión», que está en todas las pantallas): la página con el encabezado fijo (foto o iniciales, el nombre de la
         pestaña, el de la persona y Salir), las pestañas, la tarjeta con rótulo en mayúsculas, la fila de persona, la
@@ -3875,6 +3875,125 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       ya tienen usuario y no tienen encargado, ¿dejan de poder anotar hasta que el Admin lo ponga?
     - **Reparto (28 nov 2026, «dale»):** la hace la sesión de `claude/ecstatic-maxwell-ky0tyy` (toca `TransportPointsTab.jsx` y Transporte, que son de su zona en el plan entre las dos sesiones); sigue esperando las tres respuestas del usuario.
 
+83. **Observaciones de la prueba manual (línea de tiempo, meses 1 a 8)** — **Anotado (28 nov 2026), sin programar;
+    espera «dale»** (en la rama de esta sesión se llamó punto 81; pasó a 83 al unir main, donde la otra sesión ya usaba
+    el 81 y el 82). El usuario corrió los pasos M1-18 a M8-10 de la hoja de casos de prueba (punto 78): todos
+    «Pasó», con estas observaciones. Revisado en el código:
+    1. **Contacto nuevo del Visor (M3-09/M3-10):** después de «Guardar contacto» la ventana queda abierta con los datos
+       («Guardado. Si quieres, ponle una foto.»; `ContactSheet.jsx`, a propósito para la foto). Propuesta: la foto
+       opcional dentro del mismo formulario; al guardar, se cierra y sale «Contacto guardado». **Hecho (28 nov 2026, A2
+       del punto 84), en la rama `claude/dreamy-mendel-nnvhaw`.**
+    2. **Crear un punto de transporte (M7-03):** el mapa arranca en Bogotá (`PlatformTransportPoints.jsx`,
+       `DEFAULT_CENTER`; los mapas de puntos también parten de `BOGOTA`). Propuesta: arrancar en la ciudad escogida en
+       el formulario (o la última usada), Barranquilla si no hay. **Hecho (28 nov 2026, B1 del punto 84).**
+    3. **«Hora límite» del punto (M7-06):** hoy es solo informativa: la ven los coordinadores en su pantalla de
+       Transporte («antes de las 6:30»), sale en la lista y el mapa de puntos del Admin y en el Excel para la empresa;
+       no cierra ni avisa nada. El servidor también se la mandaba al encargado del punto, pero su pantalla no la
+       mostraba (corregido: antes decía que salía en su celular; desde el 28 nov la ve, ver B2 del punto 84).
+       Propuesta: un texto de ayuda en el formulario que lo diga; si se quiere, que a esa hora el Admin vea qué puntos
+       siguen esperando carros. **El texto, hecho (28 nov 2026, B2 del punto 84).**
+    4. **Recordatorio de notas del Visor (M1-19):** la nota con «¿Te lo recuerdo?» solo sale en «Para hoy» al abrir
+       Mi libreta (solo con día, sin hora); no hay número en el menú ni aviso al celular. Propuesta: el número de lo de
+       hoy y lo atrasado en «Mi libreta» del menú y, si se quiere, un aviso al celular en la mañana (como los de
+       transporte).
+    5. **Movimientos del Super Admin (M5-04):** el detalle de un día es una lista larga; los filtros (Todo, Cargas,
+       Borrados, Digitación, Integraciones) están arriba del calendario. Propuesta: los filtros por tipo, con cuántos
+       hay, dentro del detalle del día, y la lista con su propio desplazamiento (alto fijo en el computador).
+    6. **Localidades por municipio (M7-07, por confirmar dónde):** el Mapa de planeación agrupa al alejar por
+       localidad («Norte-Centro Histórico») y el filtro de localidad es una lista plana. Propuesta: un nivel más,
+       municipio → localidades: al alejar, una burbuja por municipio; el filtro agrupado, con «Todo Barranquilla».
+    Según el reparto del 23 nov (punto 69), son de la otra sesión (lo que no es seguridad); cualquiera de las dos puede
+    tomarlas con «dale».
+
+84. **Plan de trabajo entre las dos sesiones (28 nov 2026)** — (en la rama de esta sesión se llamó punto 82; la otra
+    sesión lo nombra «el plan del punto 82 de la otra sesión») con «haz un plan de trabajo para que se repartan el
+    trabajo y empiecen a trabajar, divídanse el trabajo». Lo pendiente son los puntos 79, 80 y 83, más lo que queda de
+    seguridad. Se reparte por **zonas del código**, para que ninguna sesión toque los archivos de la otra.
+    - **Sesión A, la de la rama `claude/dreamy-mendel-nnvhaw`** (pantallas de campo: coordinador y Visor):
+      - **A1. El coordinador unificado en el celular (punto 79, maqueta https://claude.ai/artifact/VSStXKZEBYzdhNKk8KQMHB).**
+        Mientras el usuario no diga otra cosa: pestañas abajo y el ayudante igual al coordinador. Por partes:
+        1. Las piezas comunes: `Page` con las pestañas abajo, la tarjeta, la fila, la etiqueta de estado y el aviso.
+        2. «Mis líderes» (`CoordinatorDashboard.jsx` y `Header.jsx`) sobre `Page` y esas piezas.
+        3. Transporte (`CoordinatorTransport.jsx`) y Actividades (`FieldActivities.jsx`).
+        4. El formulario de digitar (`PersonFormFields`, `AddressInput`, `NeighborhoodField`, `CityField`) y
+           `ConfirmDialog` (botones en píldora y el rojo de EVE).
+        5. QA (las pruebas del coordinador cambian de pantalla), revisión en el celular y entrega.
+        **Partes 1 y 2 hechas (28 nov 2026), en la rama `claude/dreamy-mendel-nnvhaw`** (lo hecho y lo medido, en el
+        punto 79). Faltan las partes 3 a 5.
+      - **A2. El contacto nuevo del Visor se cierra al guardar (punto 83, n.º 1; `ContactSheet.jsx`).** **Hecho (28 nov
+        2026), en la rama `claude/dreamy-mendel-nnvhaw`:** la foto opcional en el mismo formulario; al guardar se cierra
+        y la libreta dice «Contacto guardado, con su foto.» o «Contacto guardado.».
+      - **A3. El recordatorio de notas del Visor (punto 83, n.º 4):** el número de lo de hoy en «Mi libreta» del menú.
+        El aviso al celular, solo si el usuario lo pide.
+      - **A es dueña de las piezas comunes** (`Page`, `Sheet`, `ConfirmDialog`, `ListControls`, `assignmentsUi`): si B
+        necesita cambiar alguna, se lo deja anotado aquí.
+    - **Sesión B, esta, la de la rama `claude/ecstatic-maxwell-ky0tyy`** (seguridad, transporte del Admin y del Super
+      Admin, mapas y Movimientos):
+      - **B1. El mapa de «Nuevo punto» arranca en la ciudad del punto, no en Bogotá** (punto 83, n.º 2;
+        `PlatformTransportPoints.jsx`, `PlatformPointsMap.jsx`, `TransportPointsMap.jsx`). **Hecho (28 nov 2026):**
+        - Un punto nuevo arranca con la ciudad que se está mirando en la lista; si no, la que más puntos tiene; si no
+          hay ninguno, Barranquilla.
+        - El mapa arranca en el centro de los puntos ya ubicados de esa ciudad (la mediana, la manda el servidor con
+          la lista de ciudades: uno mal puesto no lo corre). Si no hay, en el centro conocido de la ciudad
+          (Barranquilla, Soledad, Malambo, Puerto Colombia, Galapa y las capitales grandes); si la ciudad no se conoce,
+          en Barranquilla. Nunca en Bogotá, salvo que el punto sea de Bogotá.
+        - Mientras no se haya tocado el mapa, sigue a la ciudad que se escribe («Soledad», «Bogota D.C.», «B/QUILLA»:
+          se reconoce como en el campo Ciudad). Con el punto puesto, ya no se mueve. Al editar uno ubicado, arranca en
+          el punto.
+        - «Ver en el mapa» del Super Admin y del Admin, cuando no hay puntos ubicados, arrancan en la ciudad del filtro
+          o de la campaña, no en Bogotá.
+        - En `utils/cityCenter.js` (con su prueba) y la consulta de ciudades de `transport-points.service.ts`.
+          Medido: con 20 mil puntos de mentira la lista de ciudades tarda 12,8 ms en vez de 3,8 ms (la plataforma
+          tendrá cientos).
+      - **B2. Texto de ayuda para la «Hora límite» del punto** (punto 83, n.º 3; `TransportPointsTab.jsx`). **Hecho
+        (28 nov 2026):** debajo del campo, «Hasta qué hora pueden llegar los líderes a buscar carro. La ven los
+        coordinadores y sale en el Excel. Solo informa: no cierra nada.», enlazado al campo para los lectores de
+        pantalla. **También en el celular del encargado** (con «sí, que el encargado también vea la hora límite»): en
+        «Cómo va el punto», «Los líderes pueden llegar hasta las 6:30 a. m.» (`clockLabel` en `utils/transport.js`);
+        el texto del Admin dice que la ve el encargado.
+      - **B3. Los puestos que salen lejos (punto 80):** primero el texto de la ventana y «Ubicar con Google» con dos
+        intentos, revisión antes de guardar y «Intentar otra vez ahora»; después el Mapa de planeación sin los de «Solo
+        la calle» y la carga inicial. **La primera parte, hecha (28 nov 2026, con «dale, sigue con B3»):**
+        - «Poner el puesto en el mapa»: lo naranja dice «donde lo dejó la carga inicial: solo por la calle, puede
+          estar lejos» (antes decía que lo había puesto Google).
+        - «Buscar con Google» (todos los puestos): pregunta primero por la dirección (con el barrio) y el municipio,
+          sin el nombre; si no sale exacto, por el nombre. Como mucho 2 búsquedas por puesto. Solo guarda el que sale
+          exacto **y en el municipio del puesto**: Google dice la ciudad y el municipio de lo que encontró y se
+          compara con el del puesto («Cartagena» = «CARTAGENA DE INDIAS»; `transport/place-search.ts`, con su
+          prueba). Sigue sin repetir en 30 días los que ya buscó.
+        - «Preguntarle a Google» dentro de «Poner el puesto en el mapa»: ya, sin esperar los 30 días, y sin guardar
+          nada solo. Si lo encuentra (exacto y en su municipio), el mapa va allá y lo marca en azul con «Revisa en el
+          mapa que sea la entrada y toca Guardar el puesto»; al guardar queda a mano, solo para la campaña. Si no,
+          dice en ámbar que no lo encontró exacto en ese municipio. Ruta nueva `POST
+          /transport/walk/places/:key/locate`, solo el Admin y solo puestos de afiliados de su campaña; cuenta en lo
+          gastado de Google del mes («Un puesto: …»). La ventana avisa que usa 1 o 2 búsquedas.
+        - De paso: «1 puesto sin ubicar exacto» (decía «1 puestos»).
+        - Falta (segunda parte): el Mapa de planeación sin los de «Solo la calle» y la carga inicial
+          (`geocode-puestos.ts`).
+      - **B4. Movimientos del Super Admin:** filtros por tipo dentro del día y lista con su propio desplazamiento (punto
+        81, n.º 5; `PlatformMovements.jsx`).
+      - **B5. Localidades agrupadas por municipio en el Mapa de planeación** (punto 83, n.º 6), cuando el usuario
+        confirme dónde lo vio.
+      - **B6. Seguridad:** los grupos que quedan de la pasada 1 (costos y que el servidor aguante) y la revisión rápida
+        de lo que suba cualquiera de las dos antes de ir a main.
+    - **Orden:**
+      - Tanda 1: A1 (partes 1 y 2) y A2 en paralelo con B1, B2 y B3 (texto y «Ubicar con Google»).
+      - Tanda 2: A1 (partes 3 a 5) y A3 en paralelo con B4, B3 (mapa y carga inicial) y B5.
+      - Después, B6.
+    - **Reglas para no pisarse:**
+      - Cada una en su rama.
+      - Al empezar cada tarea y antes de subir a main: `git fetch origin main` y unir main.
+      - En este archivo, cada una agrega sus puntos al final sin reescribir los de la otra. Si al unir main el número
+        ya está usado, renumera el suyo.
+      - A main solo con «súbelo a main», con la QA completa y el chequeo de escala. La que sube de segunda trae main y
+        corre la QA otra vez.
+      - Al terminar cada tarea, marcar sus casos en la hoja de casos de prueba (punto 78).
+    - **Lo que le toca al usuario:**
+      - Confirmar dónde vio lo de las localidades (B5).
+      - Decir si quiere el aviso al celular para las notas (A3).
+      - Compartir las maquetas y la hoja con la otra sesión, si usa otra cuenta.
+      - Ver en Vercel los encabezados después de desplegar.
+
 ## 10. Historial de entregas
 
 - **28 nov 2026** — A1 partes 1 y 2 del plan entre las dos sesiones (punto 79), en la rama, con «dale»: el coordinador
@@ -3888,13 +4007,51 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   que mira 5.645 bien y la que escribe 205 bien, 0 fallaron. Medido con la base grande (ver punto 79): «Mis líderes»
   1,4 s y «Digitar» 1,2 s en el celular lento, sin fallas ni avisos. Revisión rápida de seguridad: sin rutas ni nada
   nuevo guardado en el navegador; sin hallazgos.
-- **28 nov 2026** — A2 del plan entre las dos sesiones (la observación n.º 1 de la prueba manual de la otra sesión),
+- **28 nov 2026** — A2 del plan entre las dos sesiones (la observación n.º 1 de la prueba manual, punto 83),
   en la rama, con «dale»: el contacto nuevo del Visor lleva la foto (opcional) en el mismo formulario; al guardar, la
   ventana se cierra y la libreta dice «Contacto guardado, con su foto.» o «Contacto guardado.»; si la foto no sube, el
   contacto queda guardado y la ventana sigue abierta para volver a ponerla; sin señal, el contacto queda en el equipo y
   se avisa que la foto se pone cuando vuelva la señal (`ContactSheet.jsx`, `NotebookPanel.jsx`). La QA
   `[lib-contactos]` cambió a lo nuevo (foto en el formulario, la ventana se cierra, la foto queda con el contacto) y
   pasa con las otras de contactos; pantallas 879 pruebas, lint y compilación bien; revisado en el celular.
+- **28 nov 2026** — **Subido a main** con «súbelo a main» (main traía solo el contexto de la otra sesión, con sus
+  puntos 81 y 82; los de esta rama pasaron a 83, las observaciones de la prueba manual, y 84, el plan entre las dos
+  sesiones). Sube, del plan: B1 (el mapa de «Nuevo punto» arranca en la ciudad del punto, no en Bogotá), B2 (la ayuda
+  de la hora límite y el encargado del punto la ve en su celular) y la primera parte de B3 (los puestos con Google en
+  dos intentos, solo en su municipio, y «Preguntarle a Google» para revisar antes de guardar). QA completa sobre este
+  mismo código: la que mira 5.671 bien y la que escribe 205 bien, 0 fallaron. Chequeo de escala con la base grande: 90
+  revisadas, 0 fallas y 8 avisos: los 7 de siempre (Consolidado y Cumpleaños en computador y celular, «No
+  encontrados» y Gráficas en el celular, y Configuración por sus elementos) y Gráficas en el computador (pegada 1,0 s,
+  en el límite; nada de esta subida toca informes ni gráficas). Lo de Transporte que cambió, sin avisos: «Puestos de
+  votación» 1,7 s y 3 KB, «Puntos» 1,1 s.
+- **28 nov 2026** — B3, primera parte (punto 84, con «dale, sigue con B3»): los puestos que salían lejos (punto 80).
+  En «Poner el puesto en el mapa», lo naranja dice que lo dejó la carga inicial (solo por la calle), no Google, y
+  «Preguntarle a Google» busca ese puesto ya y lo muestra en azul para revisarlo antes de guardar. «Buscar con
+  Google» pregunta primero por la dirección y el municipio y después por el nombre, y solo guarda lo exacto en el
+  municipio del puesto. Pruebas: servidor 1.331 bien (las nuevas de la búsqueda: 6 fallan con el código de antes), pantallas
+  889 bien; QA de puestos, Google y costos 11 bien; revisado en el navegador en computador y celular con el Google de
+  mentira (lo encontró, lo dejó para revisar sin guardar, y en otro municipio dijo que no lo encontró); el puesto de
+  prueba y lo gastado de Google quedaron como estaban. Revisión rápida de seguridad sin hallazgos. QA completa: la que
+  mira 5.671 bien (0 fallaron, 18 saltadas) y la que escribe 205 bien, 0 fallaron.
+- **28 nov 2026** — Con «sí, que el encargado también vea la hora límite»: en el celular del encargado del punto,
+  «Cómo va el punto» dice «Los líderes pueden llegar hasta las 6:30 a. m.» cuando el admin puso hora límite (el
+  servidor ya se la mandaba). El texto de ayuda del Admin lo dice. Prueba en la QA del encargado (falla sin el cambio).
+  Pantallas: 889 pruebas bien. La QA que mira, sobre el commit anterior (B1 y B2): 5.654 bien, 0 fallas.
+  QA completa sobre este cambio: la que mira 5.655 bien (0 fallaron, 18 saltadas); la que escribe 199 bien y 2 que
+  fallaron:
+  - `[trp-dia]`: el texto de ayuda nuevo («…y el encargado del punto…») estaba dentro de la etiqueta del campo de la
+    hora, así que «Encargado del punto» encontraba dos campos (y el nombre del campo de la hora quedaba larguísimo
+    para los lectores de pantalla). Arreglado: la ayuda va fuera de la etiqueta, y la prueba revisa que el campo se
+    llame solo «Hora límite de llegada».
+  - `[act-crear]`: la de Actividades que falla por tiempo con todo corriendo («0 de 2», ya anotada; sin relación).
+  Solas otra vez, las de transporte y actividades: 16 bien. Revisado en el celular del encargado (captura en la copia
+  de la QA).
+- **28 nov 2026** — B1 y B2 del plan (punto 84), en la rama: el mapa de «Nuevo punto» del Super Admin arranca en
+  la ciudad del punto y la sigue mientras no se haya tocado el mapa (antes siempre en Bogotá); «Ver en el mapa», sin
+  puntos ubicados, arranca en la ciudad. Debajo de la «Hora límite de llegada» del punto, el texto que dice qué es y que
+  no cierra nada. Prueba nueva en la QA de transporte (falla con el código de antes: el mapa no se iba a Soledad).
+  Pruebas: pantallas 888 y servidor 1.316 bien; QA de transporte 10 bien; revisado en el navegador en computador y
+  celular. QA completa: corriendo al subir este cambio (los números van en la siguiente entrada).
 - **28 nov 2026** — **Subido a main** con «sube a main lo que hemos hablado para que la otra sesión tenga contexto»
   (main no había avanzado desde el `d9cd3c6`). Solo `docs/contexto.md`: la página del flujo de Transporte (punto 34),
   las propuestas de los puntos 81 (ubicar direcciones con Google) y 82 (Transporte en el punto: conductor obligatorio,

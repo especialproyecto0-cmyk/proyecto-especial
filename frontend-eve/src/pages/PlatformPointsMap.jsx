@@ -5,6 +5,7 @@ import Sheet from './Sheet.jsx'
 import { Badge, primaryButton, secondaryButton } from './transportUi.jsx'
 import { showError } from '../utils/notice.js'
 import { directionsUrl, pointAddress, titleName } from '../utils/transport.js'
+import { cityCenter } from '../utils/cityCenter.js'
 
 // Super Admin › Puntos de transporte › «Ver en el mapa» (docs/contexto.md, punto 46): todos
 // los puntos de la búsqueda de la lista (ciudad, activos o no, el texto), de una vez. Azul los
@@ -12,7 +13,6 @@ import { directionsUrl, pointAddress, titleName } from '../utils/transport.js'
 // Los que no tienen ubicación salen aparte, con «Ubicar». Nada de las campañas: ni sus carros
 // ni sus encargados (igual que la lista).
 
-const BOGOTA = [4.65, -74.1]
 const COLORS = {
   on: { fill: '#0066CC', line: '#004590', label: 'Activo' },
   off: { fill: '#8E8E93', line: '#636366', label: 'Desactivado' },
@@ -54,6 +54,8 @@ export default function PlatformPointsMap({ filters, onEdit, onClose }) {
   const missing = useMemo(() => (data?.points ?? []).filter((p) => !located(p)), [data])
   const current = selected ? spots.find((p) => p.id === selected) : null
   const where = filters.city ? titleName(filters.city) : 'todas las ciudades'
+  // Sin puntos ubicados, el mapa arranca en la ciudad del filtro (o en Barranquilla)
+  const start = cityCenter(filters.city)
   const url = current ? directionsUrl(current) : null
 
   return (
@@ -84,7 +86,7 @@ export default function PlatformPointsMap({ filters, onEdit, onClose }) {
         )}
 
         <div className="h-[55vh] min-h-[320px] overflow-hidden rounded-card-sm border border-hairline" aria-label="Mapa de los puntos">
-          <MapContainer center={BOGOTA} zoom={11} className="h-full w-full">
+          <MapContainer center={start.center} zoom={start.zoom} className="h-full w-full">
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
               url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"

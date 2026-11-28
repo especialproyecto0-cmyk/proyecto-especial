@@ -183,3 +183,102 @@ describe('poner la casa en el mapa', () => {
     expect(db.updates[0].sql).toContain(`"geoPrecision" = 'manual'`);
   });
 });
+
+// Buscar los puestos con Google (punto 80): primero la dirección, después el nombre; solo si queda en su municipio
+describe('buscar los puestos con Google', () => {
+  const COLEGIO = { key: 'P1', name: 'COL. MIGUEL ANGEL BUILES', address: 'KR 2F #50D-27 CARRIZAL', municipality: 'BARRANQUILLA' };
+  function placesDb(places: unknown[]) {
+    const repo = {
+      query: vi.fn((sql: string) => {
+        if (sql.includes('SELECT DISTINCT vp.key') || sql.includes('WHERE vp.key = $1')) return Promise.resolve(places);
+        return Promise.resolve([]);
+      }),
+    };
+    const main = { query: vi.fn(() => Promise.resolve([])) };
+    return { repo, main };
+  }
+  const found = (lat: number, precision: string, towns?: string[]) => ({ kind: 'found', lat, lng: -74.8, precision, ...(towns ? { towns } : {}) });
+
+  it('pregunta primero por la dirección con el municipio y, si no sale exacta, por el nombre', async () => {
+    const g = fakeGoogle();
+    const db = placesDb([COLEGIO]);
+    geocodeAddress.mockResolvedValueOnce(found(10.9, 'street', ['Barranquilla'])).mockResolvedValueOnce(found(10.95, 'exact', ['Barranquilla']));
+    const service = new TransportWalkService(db.repo as never, g.service as never, db.main as never);
+    expect(await service.locatePlaces('admin')).toEqual({ tried: 1, located: 1, problem: null });
+    expect(geocodeAddress.mock.calls.map((c) => c[0])).toEqual([
+      'KR 2F #50D-27 CARRIZAL, BARRANQUILLA, Colombia',
+      'COL. MIGUEL ANGEL BUILES, BARRANQUILLA, Colombia',
+    ]);
+    expect(g.used.geocode).toBe(2);
+    const saved = db.main.query.mock.calls.find((c) => String(c[0]).includes("precision = 'exacto'")) as unknown as [string, unknown[]];
+    expect(saved[1]).toEqual(['P1', 10.95, -74.8]);
+  });
+
+  it('con la dirección exacta no gasta la segunda búsqueda', async () => {
+    const g = fakeGoogle();
+    const db = placesDb([COLEGIO]);
+    geocodeAddress.mockResolvedValueOnce(found(10.95, 'exact', ['Barranquilla']));
+    const service = new TransportWalkService(db.repo as never, g.service as never, db.main as never);
+    expect(await service.locatePlaces('admin')).toMatchObject({ located: 1 });
+    expect(geocodeAddress).toHaveBeenCalledTimes(1);
+    expect(g.used.geocode).toBe(1);
+  });
+
+  it('exacto pero en otro municipio no se guarda: queda como intentado', async () => {
+    const g = fakeGoogle();
+    const db = placesDb([COLEGIO]);
+    geocodeAddress.mockResolvedValue(found(10.92, 'exact', ['Soledad']));
+    const service = new TransportWalkService(db.repo as never, g.service as never, db.main as never);
+    expect(await service.locatePlaces('admin')).toEqual({ tried: 1, located: 0, problem: null });
+    const sqls = db.main.query.mock.calls.map((c) => String(c[0]));
+    expect(sqls.some((q) => q.includes("precision = 'exacto'"))).toBe(false);
+    expect(sqls.some((q) => q.includes('"googleTriedAt" = now() WHERE key'))).toBe(true);
+  });
+
+  it('se detiene en el tope del mes, sin marcar el puesto como intentado', async () => {
+    const g = fakeGoogle({ geocodes: 1 });
+    const db = placesDb([COLEGIO]);
+    geocodeAddress.mockResolvedValue(found(10.9, 'street', ['Barranquilla']));
+    const service = new TransportWalkService(db.repo as never, g.service as never, db.main as never);
+    expect(await service.locatePlaces('admin')).toMatchObject({ located: 0, problem: GEOCODE_STOP.limit });
+    expect(db.main.query.mock.calls.some((c) => String(c[0]).includes('googleTriedAt'))).toBe(false);
+  });
+});
+
+describe('preguntarle a Google por un puesto', () => {
+  const COLEGIO = { key: 'P1', name: 'IE SAN JOSE', address: null, municipality: 'SOLEDAD' };
+  function oneDb(place: unknown) {
+    const repo = { query: vi.fn(() => Promise.resolve(place ? [place] : [])) };
+    const main = { query: vi.fn(() => Promise.resolve([])) };
+    return { repo, main };
+  }
+
+  it('devuelve dónde lo encontró, sin guardar nada (lo guarda el admin después de revisarlo)', async () => {
+    const g = fakeGoogle();
+    const db = oneDb(COLEGIO);
+    geocodeAddress.mockResolvedValue({ kind: 'found', lat: 10.91, lng: -74.77, precision: 'exact', towns: ['Soledad'] });
+    const service = new TransportWalkService(db.repo as never, g.service as never, db.main as never);
+    expect(await service.askPlace('P1', 'admin')).toEqual({ point: { lat: 10.91, lng: -74.77 }, problem: null });
+    expect(geocodeAddress).toHaveBeenCalledWith('IE SAN JOSE, SOLEDAD, Colombia');
+    expect(db.main.query).not.toHaveBeenCalled();
+    expect(g.record).toHaveBeenCalledWith(expect.objectContaining({ kind: 'places', geocodes: 1 }));
+  });
+
+  it('sin resultado exacto en su municipio, sin punto', async () => {
+    const g = fakeGoogle();
+    const db = oneDb(COLEGIO);
+    geocodeAddress.mockResolvedValue({ kind: 'found', lat: 10.97, lng: -74.8, precision: 'exact', towns: ['Barranquilla'] });
+    const service = new TransportWalkService(db.repo as never, g.service as never, db.main as never);
+    expect(await service.askPlace('P1', 'admin')).toEqual({ point: null, problem: null });
+  });
+
+  it('solo puestos de la campaña, y no con Google apagado', async () => {
+    const g = fakeGoogle();
+    const service = new TransportWalkService(oneDb(null).repo as never, g.service as never, { query: vi.fn() } as never);
+    await expect(service.askPlace('OTRO', 'admin')).rejects.toBeInstanceOf(NotFoundException);
+    const off = fakeGoogle({ enabled: false });
+    const closed = new TransportWalkService(oneDb(COLEGIO).repo as never, off.service as never, { query: vi.fn() } as never);
+    await expect(closed.askPlace('P1', 'admin')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(geocodeAddress).not.toHaveBeenCalled();
+  });
+});

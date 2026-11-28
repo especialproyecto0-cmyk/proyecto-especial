@@ -409,6 +409,31 @@ export async function* readBackup(buffer: Buffer): AsyncGenerator<BackupLine> {
   if (first) throw new BackupFormatError('El respaldo está vacío');
 }
 
+// El número de cada campaña de un respaldo: un entero de 1 a MAX_CAMPAIGN_NUMBER, sin repetirse, y su tipo, uno de
+// los que hay. Un archivo alterado con la campaña n.º 0, un negativo o uno enorme se subía y, al restaurarlo, dejaba
+// una campaña a medias en la lista: el Super Admin ya no veía sus campañas y el Admin de una campaña nueva no entraba
+// (por validar n.º 5 de la fase 4). Ninguna instalación de EVE llega a un millón de campañas.
+export const MAX_CAMPAIGN_NUMBER = 1_000_000;
+const CAMPAIGN_KINDS = ['concejal', 'edil'];
+
+export function isCampaignNumber(n: unknown): n is number {
+  return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= MAX_CAMPAIGN_NUMBER;
+}
+
+export const WRONG_CAMPAIGN_NUMBER = 'El respaldo trae un número de campaña que no es válido: no se puede usar';
+
+function assertSaneCampaigns(header: BackupHeader, tables: TableHeader[]) {
+  const campaigns: unknown = header.campaigns;
+  if (!Array.isArray(campaigns)) throw new BackupFormatError(WRONG_CAMPAIGN_NUMBER);
+  const ids = campaigns.map((c: { id?: unknown } | null) => c?.id);
+  if (!ids.every(isCampaignNumber) || new Set(ids).size !== ids.length) throw new BackupFormatError(WRONG_CAMPAIGN_NUMBER);
+  if (campaigns.some((c: { type?: unknown }) => c.type !== undefined && !(typeof c.type === 'string' && CAMPAIGN_KINDS.includes(c.type))))
+    throw new BackupFormatError('El respaldo trae una campaña de un tipo que no existe: no se puede usar');
+  // Cada tabla, de lo compartido o de una de sus campañas
+  const known = new Set<unknown>(ids);
+  if (tables.some((t) => t.section !== 'global' && !known.has(t.section))) throw new BackupFormatError(WRONG_CAMPAIGN_NUMBER);
+}
+
 export interface BackupSummary {
   header: BackupHeader;
   tables: TableHeader[];
@@ -453,5 +478,6 @@ export async function inspectBackup(buffer: Buffer): Promise<BackupSummary> {
     throw new BackupFormatError(
       'El respaldo está incompleto (el archivo se cortó)',
     );
+  assertSaneCampaigns(header, tables);
   return { header, tables, rows: total };
 }

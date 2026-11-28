@@ -107,6 +107,34 @@ describe('archivo de respaldo', () => {
     ).rejects.toThrow();
   });
 
+  // Por validar n.º 5 de la fase 4: un archivo alterado con un número de campaña raro
+  it('rechaza un número de campaña que no es válido (0, negativo, enorme, con decimales o repetido)', async () => {
+    const campaign = header().campaigns[0];
+    for (const campaigns of [
+      [{ ...campaign, id: 0 }],
+      [{ ...campaign, id: -3 }],
+      [{ ...campaign, id: 2147483000 }],
+      [{ ...campaign, id: 1.5 }],
+      [{ ...campaign, id: '1' as unknown as number }],
+      [campaign, campaign],
+    ]) {
+      const lines = validLines();
+      lines[0] = controlLine({ header: header({ campaigns }) });
+      await expect(inspectBackup(file(lines)), JSON.stringify(campaigns.map((c) => c.id))).rejects.toThrow(/número de campaña/);
+    }
+  });
+
+  it('rechaza una tabla de una campaña que no está en el respaldo, y un tipo de campaña que no existe', async () => {
+    const lines = validLines();
+    lines[3] = controlLine({ table: { section: 7, name: 'persons', columns: ['cedula', 'firstName'], rows: 2 } });
+    await expect(inspectBackup(file(lines))).rejects.toThrow(/número de campaña/);
+    const typed = validLines();
+    typed[0] = controlLine({ header: header({ campaigns: [{ ...header().campaigns[0], type: 'superadmin' }] }) });
+    await expect(inspectBackup(file(typed))).rejects.toThrow(/tipo que no existe/);
+    // El de siempre, sí
+    await expect(inspectBackup(file(validLines()))).resolves.toBeTruthy();
+  });
+
   it('rechaza un respaldo de una versión más nueva de EVE', async () => {
     const lines = validLines();
     lines[0] = controlLine({ header: header({ version: 99 }) });

@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
+import { oneAtATimeInQuota } from './digitizer-quota-lock.js';
 import { User } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import { Person } from '../people/person.entity.js';
@@ -422,16 +423,19 @@ export class DigitizersService {
     const accessUntil = this.parseAccessUntil(input.accessUntil, now);
 
     const campaign = this.currentCampaign();
-    const used = await this.usersRepository.count({ where: { role: 'digitador' } });
-    const quota = campaign.digitizerQuota ?? 0;
-    if (used >= quota) {
-      throw new BadRequestException(
-        quota === 0 ? 'Todavía no tienes digitadores aprobados. Pídelos primero.' : `Ya creaste los ${quota} digitadores aprobados. Pide más.`,
-      );
-    }
-
-    const credentials = await this.usersService.createDigitizer(normalizeUpperRequired(firstName), normalizeUpperRequired(lastName));
-    await this.usersRepository.update({ personCedula: credentials.personCedula }, { digitizerScope: scope, accessUntil });
+    // Contar y crear, de a uno por campaña (ver digitizer-quota-lock.ts)
+    const credentials = await oneAtATimeInQuota(this.main, campaign.id, async () => {
+      const used = await this.usersRepository.count({ where: { role: 'digitador' } });
+      const quota = campaign.digitizerQuota ?? 0;
+      if (used >= quota) {
+        throw new BadRequestException(
+          quota === 0 ? 'Todavía no tienes digitadores aprobados. Pídelos primero.' : `Ya creaste los ${quota} digitadores aprobados. Pide más.`,
+        );
+      }
+      const created = await this.usersService.createDigitizer(normalizeUpperRequired(firstName), normalizeUpperRequired(lastName));
+      await this.usersRepository.update({ personCedula: created.personCedula }, { digitizerScope: scope, accessUntil });
+      return created;
+    });
     await syncDigitizerPeriods(this.usersRepository, now);
     return { ...credentials, scope: parseScope(scope), accessUntil };
   }

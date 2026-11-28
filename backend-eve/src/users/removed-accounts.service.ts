@@ -9,6 +9,8 @@ import { syncDigitizerPeriods } from '../digitizers/digitizer-activity.js';
 import { roleLabel } from '../sensitive-log/sensitive-rules.js';
 import { tenantStorage } from '../tenancy/tenant-context.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
+import { SecurityCodeService } from '../tenancy/security-code.service.js';
+import { oneAtATimeInQuota } from '../digitizers/digitizer-quota-lock.js';
 import { RemovedAccount } from './removed-account.entity.js';
 import {
   type AccountCounts,
@@ -55,6 +57,7 @@ export class RemovedAccountsService {
     @InjectRepository(RemovedAccount) private readonly removed: Repository<RemovedAccount>,
     @Optional() private readonly tenancy?: TenancyService,
     @Optional() private readonly loginAttempts?: LoginAttempts,
+    @Optional() private readonly securityCodes?: SecurityCodeService,
   ) {}
 
   // ---- Eliminar: la cuenta pasa a «Eliminados» ----
@@ -335,13 +338,29 @@ export class RemovedAccountsService {
       back = exists && view.coordinatorName ? [`Ayudante de ${view.coordinatorName}`] : [];
     }
 
-    return { ...view, back, notBack, blocked };
+    // Recuperar un Visor le da contraseña nueva: pide el código, como restablecérsela (sus notas son privadas)
+    return { ...view, back, notBack, blocked, needsCode: r.role === 'viewer' };
   }
 
   // Le devuelve la cuenta: mismo id, usuario e identificación (su historial), sus
   // asignaciones y una contraseña nueva, que se muestra esta sola vez.
-  async recover(group: RemovedGroup, idInput: unknown, input: { accessUntil?: unknown } = {}, now = new Date()) {
+  async recover(group: RemovedGroup, idInput: unknown, input: { accessUntil?: unknown; specialCode?: unknown } = {}, now = new Date()) {
     const accessUntil = accessUntilOf(input?.accessUntil, now);
+    const account = await this.findInGroup(group, idInput);
+    // El Visor, con el código de seguridad (por validar n.º 1 de la fase 4; ver CODE_TO_RESET en users.service.ts)
+    if (account.role === 'viewer') {
+      if (!this.securityCodes) throw new BadRequestException('Falta el código de seguridad');
+      await this.securityCodes.assert(input?.specialCode);
+    }
+    // El digitador usa cupo: revisarlo y recuperarlo, de a uno por campaña (ver digitizer-quota-lock.ts)
+    if (account.role === 'digitador') {
+      const campaignId = tenantStorage.getStore()?.campaignId ?? 0;
+      return oneAtATimeInQuota(this.users.manager?.connection, campaignId, () => this.recoverNow(group, idInput, accessUntil, now));
+    }
+    return this.recoverNow(group, idInput, accessUntil, now);
+  }
+
+  private async recoverNow(group: RemovedGroup, idInput: unknown, accessUntil: Date | null, now: Date) {
     const pre = await this.preview(group, idInput);
     if (pre.blocked) throw new BadRequestException(pre.blocked);
     const r = await this.findInGroup(group, idInput);

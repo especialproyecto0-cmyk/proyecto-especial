@@ -429,8 +429,8 @@ function CredentialsPanel() {
     }
   }
 
-  // Contraseña nueva a todos los marcados (nunca a un Admin: esa va una por una,
-  // con el código). Las nuevas salen arriba, para descargarlas y repartirlas.
+  // Contraseña nueva a todos los marcados (nunca a un Admin ni a un Visor: esas van
+  // una por una, con el código). Las nuevas salen arriba, para descargarlas y repartirlas.
   async function handleBulkResetPasswords() {
     if (selectedUserCedulas.size === 0) return
     const n = selectedUserCedulas.size
@@ -502,11 +502,15 @@ function CredentialsPanel() {
   }
 
   async function handleResetPassword(personCedula, role) {
-    // La cuenta de Admin pide el código de seguridad, en una ventana de la app
-    if (role === 'admin') {
+    // La cuenta de Admin y la del Visor piden el código de seguridad, en una ventana de la app
+    // (la del Visor, porque con su contraseña se leen sus notas, que son privadas)
+    if (role === 'admin' || role === 'viewer') {
       const data = await confirm({
-        title: '¿Contraseña nueva para la cuenta de Admin?',
-        message: 'La que tiene hoy deja de servir.',
+        title: role === 'admin' ? '¿Contraseña nueva para la cuenta de Admin?' : '¿Contraseña nueva para el Visor?',
+        message:
+          role === 'admin'
+            ? 'La que tiene hoy deja de servir.'
+            : 'La que tiene hoy deja de servir. Pide el código porque con ella se leen sus notas, que son privadas.',
         confirmLabel: 'Dar contraseña nueva',
         code: true,
         busyLabel: 'Generando…',

@@ -102,7 +102,9 @@ export class NotebookController {
   // Las caras de las personas que se ven en la lista: { cedulas } → { faces: [{ cedula, thumb }] }
   @Roles('viewer', 'visor_aux')
   @Post('faces')
-  faces(@Body('cedulas') cedulas: unknown) {
+  async faces(@Req() req: any, @Body('cedulas') cedulas: unknown) {
+    // Como todas: con el Visor suspendido o eliminado, su auxiliar ya no la usa (por validar n.º 2 de la fase 4)
+    await this.actors.of(req);
     return this.notebook.faces(cedulas);
   }
 
@@ -149,7 +151,8 @@ export class NotebookController {
   // Buscar a quién traer: ?kind=coordinator|person&q=
   @Roles('viewer', 'visor_aux')
   @Get('pick')
-  pick(@Query() query: Record<string, unknown>) {
+  async pick(@Req() req: any, @Query() query: Record<string, unknown>) {
+    await this.actors.of(req);
     return this.meetings.pick(query);
   }
 
@@ -243,8 +246,10 @@ export class NotebookController {
   @Delete('meetings/:id/guests/:guestId')
   async removeGuest(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Param('guestId', ParseIntPipe) guestId: number) {
     const a = await this.actors.of(req);
-    const done = await this.meetings.removeGuest(a.owner, id, guestId, a);
-    await this.contacts.guestRemoved(a.owner, guestId);
+    const { gone, ...done } = await this.meetings.removeGuest(a.owner, id, guestId, a);
+    // Solo si de verdad se quitó de ESA reunión: antes, con el número de una invitada de otra reunión (por ejemplo,
+    // una del Visor), el auxiliar le borraba ese contacto al Visor (por validar n.º 2 de la fase 4)
+    if (gone) await this.contacts.guestRemoved(a.owner, guestId);
     return done;
   }
 
@@ -280,7 +285,8 @@ export class NotebookController {
   // Si la cédula ya está en EVE (al escribirla)
   @Roles('viewer', 'visor_aux')
   @Get('contacts/check')
-  contactCheck(@Query('cedula') cedula: string) {
+  async contactCheck(@Req() req: any, @Query('cedula') cedula: string) {
+    await this.actors.of(req);
     return this.contacts.check(cedula);
   }
 

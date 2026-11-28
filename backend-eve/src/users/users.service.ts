@@ -92,6 +92,13 @@ const HELPER_ONLY_FROM_COORDINATORS = 'Los ayudantes se crean en Digitadores ›
 // Y un Auxiliar del Visor (ver notebook/visor-aux.service.ts)
 const AUX_ONLY_FROM_VISORS = 'Los auxiliares del Visor se crean en Credenciales › Auxiliares del Visor';
 
+// Darle contraseña nueva pide el código de seguridad: al Admin (es quien maneja la campaña) y al Visor, porque con
+// su contraseña se leen sus notas, que son privadas (el Admin solo las abre con el código, ver notebook-admin). Antes
+// el Visor no lo pedía: el Admin le cambiaba la contraseña, entraba como él y leía sus notas (por validar n.º 1 de la
+// fase 4). En bloque no entran: se restablecen de a una.
+export const CODE_TO_RESET: ReadonlyArray<UserRole> = ['admin', 'viewer'];
+export const resetNeedsCode = (role: string) => (CODE_TO_RESET as readonly string[]).includes(role);
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -572,7 +579,7 @@ export class UsersService {
       throw new Error('Esta persona no tiene credenciales');
     }
 
-    if (user.role === 'admin' && !trusted) {
+    if (resetNeedsCode(user.role) && !trusted) {
       // Con el contador de intentos del código (5 malos: 15 minutos de espera)
       if (this.securityCodes) await this.securityCodes.assert(specialCode);
       else if (specialCode !== (this.tenancy?.currentSecurityCode() ?? LEGACY_SECURITY_CODE)) {
@@ -610,7 +617,7 @@ export class UsersService {
     assertBulkSize(cedulas);
     const users = await this.usersRepository.find({ where: { personCedula: In(cedulas) }, relations: ['person'] });
     const byCedula = new Map(users.map((u) => [u.personCedula, u]));
-    const toReset = users.filter((u) => u.role !== 'admin');
+    const toReset = users.filter((u) => !resetNeedsCode(u.role));
     const passwords = toReset.map(() => this.generateRandomPassword());
     const hashes = await hashMany(passwords);
     toReset.forEach((u, i) => {
@@ -626,8 +633,9 @@ export class UsersService {
       const user = byCedula.get(personCedula);
       if (!user) return { personCedula, success: false, message: 'Esta persona no tiene credenciales' };
       const base = { personCedula, firstName: user.person?.firstName, lastName: user.person?.lastName, role: user.role, username: user.username };
-      if (user.role === 'admin') {
-        return { ...base, success: false, message: 'Es Admin: se restablece sola, con el código de seguridad' };
+      if (resetNeedsCode(user.role)) {
+        const who = user.role === 'admin' ? 'Es Admin' : 'Es Visor';
+        return { ...base, success: false, message: `${who}: se restablece sola, con el código de seguridad` };
       }
       return { ...base, password: plainByCedula.get(personCedula), success: true };
     });

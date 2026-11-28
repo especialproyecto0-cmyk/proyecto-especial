@@ -200,6 +200,60 @@
     "what": "Cierra con «Cerrar» un equipo que tenía los avisos activados y deja pasar un mes sin avisos.",
     "expect": "Ese equipo no vuelve a recibir avisos cuando se limpian las sesiones viejas (hallazgo n.º 47).",
     "tag": "cel"
+   },
+   {
+    "id": "val-visor-clave",
+    "what": "En Credenciales, dale «Restablecer» a un Visor; después marca al Visor y a otras personas y dales contraseña nueva a todas.",
+    "expect": "Al Visor le pide el código de seguridad (sus notas son privadas); en bloque, el Visor sale como «se restablece sola, con el código» y las demás reciben su contraseña.",
+    "tag": "admin"
+   },
+   {
+    "id": "val-visor-recuperar",
+    "what": "Elimina a un Visor y recupéralo desde Credenciales › Eliminados.",
+    "expect": "La ventana de recuperar pide el código de seguridad (sin él no deja); con el código vuelve con su contraseña nueva.",
+    "tag": "admin"
+   },
+   {
+    "id": "val-visor-pantalla",
+    "what": "En el computador y en el celular, abre «Restablecer» y «Recuperar» de un Visor y escribe un código equivocado.",
+    "expect": "Se ve en una ventana de la app (nunca del navegador) y dice «Código de seguridad incorrecto» sin cerrarse.",
+    "tag": "cel"
+   },
+   {
+    "id": "val-auxiliar",
+    "what": "Con un Visor y su auxiliar: el auxiliar intenta quitar de su reunión una invitada que es de una reunión del Visor; después suspende al Visor y el auxiliar busca gente o abre su libreta.",
+    "expect": "El contacto del Visor sigue; con el Visor suspendido, el auxiliar no puede usar nada de la libreta (tampoco buscar a quién traer ni ver caras).",
+    "tag": "admin"
+   },
+   {
+    "id": "val-cupo",
+    "what": "Con cupo de 2 digitadores, crea digitadores desde dos pestañas a la vez (o dale varias veces seguidas a «Crear»).",
+    "expect": "Nunca quedan más digitadores que el cupo; los de más dicen «Ya creaste los 2 digitadores aprobados».",
+    "tag": "admin"
+   },
+   {
+    "id": "val-restaurar-acceso",
+    "what": "Haz un respaldo; después cámbiale la contraseña a una cuenta, quita otra, suspende otra y cambia el código de seguridad; restaura ese respaldo.",
+    "expect": "Vuelven los datos de ese momento, pero lo de entrar se queda como hoy: la contraseña nueva sirve y la vieja no, la suspendida sigue suspendida, la que se quitó vuelve suspendida y el código es el de hoy.",
+    "tag": "datos"
+   },
+   {
+    "id": "val-restaurar-numero",
+    "what": "Sube un archivo de respaldo alterado con un número de campaña raro (0, negativo o enorme).",
+    "expect": "No se sube («El respaldo trae un número de campaña que no es válido»); el Super Admin sigue viendo sus campañas y se siguen creando campañas.",
+    "tag": "datos"
+   },
+   {
+    "id": "val-restaurar-eliminada",
+    "what": "Elimina una campaña de prueba y restáurala con el respaldo de antes de eliminarla.",
+    "expect": "Vuelve con su mismo número, sus cuentas y su código como estaban.",
+    "tag": "datos"
+   },
+   {
+    "id": "val-restaurar-persona-cuenta",
+    "what": "Quítale la cuenta a un coordinador y, con «Restaurar personas», pide que vuelva con su cuenta del respaldo.",
+    "expect": "No vuelve a entrar con su contraseña de antes (hoy la cuenta no vuelve porque su usuario sigue apartado; si volviera, vuelve suspendida).",
+    "tag": "datos"
    }
   ]
  },

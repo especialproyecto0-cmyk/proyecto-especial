@@ -1874,6 +1874,58 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         pasos. Servidor 1.297 pruebas, compila. QA completa: la que mira 5.622 bien y la que escribe 187 bien, 0 fallaron
         (esta vez también la de Actividades). **Con esta tanda quedan arreglados los 20 de la pasada 1 (n.º 28 a 47).**
         Siguen pendientes los 12 «por validar» de la pasada 1 y la pasada 2 (para cuando la app esté casi terminada).
+      - **Por validar 1 a 3 (cuentas y permisos) hechos, en la rama (27 nov 2026)**, con «dale, empieza por cuentas y
+        permisos». Primero se probaron en la copia (`qa/escribe/e2e/78-cuentas-permisos.spec.mjs`), con el código de
+        antes: **los tres eran reales**, y quedan como hallazgos n.º 48, 49 y 50 (`docs/seguridad/hallazgos.md`).
+        - n.º 48: el Admin, sin el código de seguridad, le daba contraseña nueva a un Visor (una por una, en bloque o al
+          recuperar su cuenta de «Eliminados»), entraba como él y leía sus notas privadas (desde el Admin, abrirlas sí
+          pide el código). Ahora `CODE_TO_RESET` / `resetNeedsCode` en `users/users.service.ts`: el Visor, como el
+          Admin, se restablece solo de a uno y con el código; en bloque sale «Es Visor: se restablece sola, con el código
+          de seguridad»; recuperarlo pide el código (`removed-accounts.service.ts`, la vista previa dice `needsCode`).
+          En las pantallas, la ventana de «Restablecer» del Visor y la de recuperar piden el código y explican por qué
+          (Credenciales y Eliminados). El auxiliar del Visor no lo pide: el Admin ya ve su contraseña y el auxiliar solo
+          ve sus propias notas.
+        - n.º 49: el auxiliar del Visor, al «quitar» de una reunión suya una invitada de una reunión del Visor, no
+          quitaba nada de la reunión pero sí le borraba el contacto al Visor; y con el Visor suspendido o eliminado
+          seguía usando «buscar a quién traer», las caras y «ya está en EVE». Ahora el contacto se va solo si la invitada
+          de verdad estaba en esa reunión (`removeGuest` devuelve `gone`) y las tres rutas revisan primero a su Visor
+          (`actors.of`); una prueba del servidor revisa que **todas** las rutas de la libreta lo hagan.
+        - n.º 50: el cupo de digitadores se pasaba con pedidos a la vez (cupo 2, ocho pedidos juntos: 8 digitadores).
+          Ahora contar y crear, y contar y recuperar de «Eliminados», van de a uno por campaña con un candado de Postgres
+          (`digitizers/digitizer-quota-lock.ts`, llave 724 394 con el número de campaña; sirve con varios servidores).
+        - Las 5 pruebas en la copia fallaban antes y pasan después, también la de pantalla (`[val-visor-pantalla]`).
+          Servidor 1.306 pruebas y pantallas 875, lint y compilación bien. Revisado en el navegador en computador y
+          celular (solo mirando, con «Eliminados» de mentira en el navegador): las dos ventanas piden el código, el botón
+          de recuperar está apagado sin el código y un código malo da el aviso sin cerrar la ventana. QA completa:
+          la que mira 5.631 bien (0 fallaron, 18 saltadas) y la que escribe 192 bien, 0 fallaron. Al capturar en el computador, el primer «Restablecer» fue el del Revisor de la base de prueba
+          local (a los demás roles se les da la contraseña sin preguntar): se le devolvió la de la QA; la línea del
+          Historial de ese cambio se quedó, porque es lo que pasó. Quedan 9 «por validar»; los siguientes, los de
+          respaldos (4 y 5).
+      - **Por validar 4 y 5 (respaldos) hechos, en la rama (27 nov 2026)**, con «dale, sigue con los de respaldos».
+        Probados primero en la copia con el código de antes (`qa/escribe/e2e/79-respaldos-restaurar.spec.mjs`): **los dos
+        eran reales**; quedan como hallazgos n.º 51 y 52.
+        - n.º 51: restaurar un respaldo de una campaña devolvía lo de entrar de ese momento. Una contraseña que se cambió
+          después volvía a servir (y la de hoy no), la cuenta suspendida quedaba activa, la que se quitó volvía a entrar, y
+          volvían los dos pasos del Admin y el código de seguridad de antes. Ahora (`backups/restore-access.ts`), en la
+          misma transacción de restaurar: las cuentas que hoy existen (por su usuario) se quedan con su contraseña, su
+          suspensión, su plazo y sus dos pasos de hoy (la versión de sesión nunca baja); las que hoy no están vuelven
+          **suspendidas** y con sus sesiones cerradas (el Admin las reactiva en Credenciales si deben seguir; el Admin de
+          la campaña no se suspende); el código de seguridad es el de hoy. Una campaña eliminada que vuelve, vuelve como
+          estaba (no hay un «hoy»). Lo dice la ventana de restaurar. «Restaurar personas» con su cuenta: la cuenta vuelve
+          suspendida, aunque hoy casi nunca vuelve una, porque su usuario sigue apartado para la campaña (n.º 8) y se
+          salta con «ya lo tiene otra cuenta»; por ese camino no se pudo confirmar, la regla se dejó igual por si acaso.
+        - n.º 52: un archivo alterado con la campaña n.º 0, un negativo o un número enorme se subía; al restaurarlo
+          quedaba una campaña a medias en la lista y desde ahí el Super Admin no veía sus campañas (error) y el Admin de una
+          campaña nueva no entraba. Ahora, al leer el archivo (`inspectBackup` en `backup-format.ts`), cada campaña debe
+          tener un número entero de 1 a 1.000.000 sin repetirse y un tipo que exista, y cada tabla debe ser de lo
+          compartido o de una de sus campañas: si no, «El respaldo trae un número de campaña que no es válido». Y si algo
+          falla al volver a crear una campaña, se quita lo que alcanzó a crear (`recreateMissing` y `dropHalfCreated` en
+          `backups.service.ts`).
+        - Las pruebas en la copia: `[val-restaurar-acceso]` y `[val-restaurar-numero]` fallaban antes y pasan después;
+          `[val-restaurar-eliminada]` (una campaña eliminada vuelve bien) y `[val-restaurar-persona-cuenta]` cuidan que no
+          se dañe lo de siempre. Servidor 1.311 pruebas y pantallas 875, lint y compilación bien. Revisada en el navegador
+          (computador y celular, solo mirando) la ventana de restaurar con su texto nuevo. QA completa: la que mira 5.636 bien (0 fallaron, 18 saltadas) y la que escribe 191 bien y 2 que fallaron por tiempo, sin tocar nada de esta tanda: `[act-crear]` («0 de 2» tardó más de 20 s con todo corriendo, como ya había pasado; con todas las de Actividades juntas, las 13 bien) y `[sup-2fa-activar]` (el código de la app cambió en medio; solas, las 4 de los dos pasos del Super Admin bien). Chequeo de escala con la base grande: 90 revisadas, 0 fallas y los 7 avisos de siempre.
+          Quedan 7 «por validar»; los siguientes, verificar otra campaña e integrar (6 y 7).
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
         fase 4). Busca sobre todo lo que no se ve área por área: caminos que juntan dos partes (soporte + descargas,
@@ -3547,6 +3599,23 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 - **28 nov 2026** — Página con el flujo de Transporte de hoy para probarlo (actores, día por día, una mañana de
   ejemplo y 24 pasos con lo esperado), sacada del código de main (punto 34). Solo documentos; el código no cambió.
+- **28 nov 2026** — **Subido a main** con «sube a main para que la otra sesión pueda continuar» (main no había
+  avanzado): los «por validar» 1 a 5 de la fase 4 (n.º 48 a 52: el Visor con el código, el auxiliar del Visor, el cupo de
+  digitadores y los dos de respaldos). QA completa sobre este mismo código: la que mira 5.636 bien y la que escribe 191
+  bien; 2 fallaron por tiempo (Actividades y los dos pasos del Super Admin), sin relación con estos cambios, y repetidas
+  pasan. Chequeo de escala con la base grande: 90 revisadas, 0 fallas y los 7 avisos de siempre (Consolidado y
+  Cumpleaños en computador y celular, «No encontrados» y Gráficas en el celular, y Configuración por sus elementos).
+- **27 nov 2026** — Por validar 4 y 5 de la fase 4 (punto 53; respaldos), en la rama, con «dale, sigue con los de
+  respaldos»: probados en la copia, los dos eran reales (n.º 51 y 52) y quedan arreglados. Restaurar un respaldo deja los
+  datos como estaban pero lo de entrar como hoy (contraseñas, suspensiones, dos pasos y código de seguridad; las cuentas
+  que hoy no están vuelven suspendidas), y un archivo con un número de campaña raro ya no se sube ni deja una campaña a
+  medias. Cada arreglo con su prueba en la copia (fallaba antes, pasa después). QA completa: 5.636 + 191 bien; 2 fallaron por tiempo y solas pasan. Chequeo de escala: 0 fallas, los 7 avisos de siempre.
+- **27 nov 2026** — Por validar 1 a 3 de la fase 4 (punto 53; cuentas y permisos), en la rama, con «dale, empieza por
+  cuentas y permisos»: probados en la copia, los tres eran reales (n.º 48, 49 y 50) y quedan arreglados. Al Visor se le
+  da contraseña nueva o se le recupera la cuenta solo con el código de seguridad (sus notas son privadas); el auxiliar
+  del Visor ya no le borra contactos al Visor y con el Visor suspendido no usa nada de la libreta; el cupo de
+  digitadores ya no se pasa con pedidos a la vez. Cada arreglo con su prueba en la copia (fallaba antes, pasa después).
+  QA completa: 5.631 + 192 bien, 0 fallaron.
 - **27 nov 2026** — Punto 77 en la rama, con «dale, hazlo así» sobre la maqueta: al integrar, los que ya se habían
   eliminado no entran salvo que el Admin marque «Que entre igual» (lo que él mismo aprobó al verificar entra);
   Validación › Afiliados eliminados siempre a la vista, con «Por revisar», «Volvieron a entrar» y «Siguen eliminados», filtros,

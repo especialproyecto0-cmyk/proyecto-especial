@@ -538,8 +538,9 @@ export class MeetingsService {
 
   async removeGuest(ownerUserId: number, id: number, guestId: number, by?: NotebookActor) {
     this.assertCan(by, (await this.mine(ownerUserId, id)).authorUserId);
-    await this.guestsRepository.delete({ id: guestId, meetingId: id });
-    return { removed: true };
+    const res = await this.guestsRepository.delete({ id: guestId, meetingId: id });
+    // gone: si estaba en esa reunión (solo entonces se quita su contacto; ver notebook.controller)
+    return { removed: true, gone: (res?.affected ?? 0) > 0 };
   }
 
   // ---- Fotos ----

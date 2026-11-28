@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
-import { NOT_A_COORDINATOR, NOT_A_LEADER, ONLY_FIELD_ACCOUNTS, UsersService } from './users.service.js';
+import { BadRequestException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { NOT_A_COORDINATOR, NOT_A_LEADER, ONLY_FIELD_ACCOUNTS, UsersService, resetNeedsCode } from './users.service.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { mockRepository } from '../../test/mock-repository.js';
@@ -190,9 +190,37 @@ describe('UsersService', () => {
       const service = new UsersService(mockRepository<User>(), mockRepository<Person>());
       await expect(service.bulkResetPasswords([])).rejects.toThrow('Marca a quién');
     });
+
+    it('el Visor tampoco entra: se restablece solo, con el código (sus notas son privadas)', async () => {
+      const usersRepo = mockRepository<User>();
+      const visor = { personCedula: 'VIS-1', role: 'viewer', username: 'visor', passwordHash: 'viejo', person: { firstName: 'Vera', lastName: 'V' } } as User;
+      vi.mocked(usersRepo.find).mockResolvedValue([visor]);
+      vi.mocked(usersRepo.save).mockResolvedValue(undefined as never);
+      const service = new UsersService(usersRepo, mockRepository<Person>());
+      const [result] = await service.bulkResetPasswords(['VIS-1']);
+      expect(result).toMatchObject({ success: false, message: 'Es Visor: se restablece sola, con el código de seguridad' });
+      expect(result).not.toHaveProperty('password');
+      expect(visor.passwordHash).toBe('viejo');
+    });
   });
 
   describe('resetPassword', () => {
+    it('al Visor, solo con el código de seguridad (por validar n.º 1 de la fase 4)', async () => {
+      const usersRepo = mockRepository<User>();
+      const visor = { personCedula: 'VIS-1', role: 'viewer', username: 'visor', passwordHash: 'viejo', person: { firstName: 'Vera', lastName: 'V' } } as User;
+      vi.mocked(usersRepo.findOne).mockResolvedValue(visor);
+      vi.mocked(usersRepo.save).mockResolvedValue(visor);
+      const codes = { assert: vi.fn().mockRejectedValue(new BadRequestException('Código de seguridad incorrecto')) };
+      const service = new UsersService(usersRepo, mockRepository<Person>(), undefined, undefined, undefined, codes as never);
+      await expect(service.resetPassword('VIS-1')).rejects.toThrow('Código de seguridad incorrecto');
+      expect(codes.assert).toHaveBeenCalledWith(undefined);
+      expect(visor.passwordHash).toBe('viejo');
+      codes.assert.mockResolvedValue(undefined);
+      await expect(service.resetPassword('VIS-1', 'el-código')).resolves.toMatchObject({ username: 'visor' });
+      expect(codes.assert).toHaveBeenLastCalledWith('el-código');
+      expect(resetNeedsCode('viewer') && resetNeedsCode('admin') && !resetNeedsCode('visor_aux')).toBe(true);
+    });
+
     it('la contraseña nueva cierra la sesión abierta', async () => {
       const usersRepo = mockRepository<User>();
       const ana = { personCedula: '1', role: 'pedagogo', username: 'ana.p', passwordHash: 'viejo', sessionVersion: 2, person: { firstName: 'Ana', lastName: 'P' } } as User;

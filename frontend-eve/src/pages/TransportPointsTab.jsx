@@ -345,21 +345,24 @@ function PointSheet({ point, readOnly, settings, onClose, onChanged, onGo }) {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
-            Hora límite de llegada
-            <input
-              type="time"
-              value={deadline}
-              disabled={readOnly}
-              onChange={(e) => setDeadline(e.target.value)}
-              aria-describedby="deadline-help"
-              className={inputClass}
-            />
-            <span id="deadline-help" className="text-[12px] font-normal leading-snug text-ink-2">
+          {/* La ayuda va fuera de la etiqueta: si no, entra en el nombre del campo */}
+          <div className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
+              Hora límite de llegada
+              <input
+                type="time"
+                value={deadline}
+                disabled={readOnly}
+                onChange={(e) => setDeadline(e.target.value)}
+                aria-describedby="deadline-help"
+                className={inputClass}
+              />
+            </label>
+            <p id="deadline-help" className="text-[12px] leading-snug text-ink-2">
               Hasta qué hora pueden llegar los líderes a buscar carro. La ven los coordinadores y el encargado del punto, y sale
               en el Excel. Solo informa: no cierra nada.
-            </span>
-          </label>
+            </p>
+          </div>
           <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
             Encargado del punto
             <input

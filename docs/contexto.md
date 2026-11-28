@@ -3873,8 +3873,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 - **28 nov 2026** — Con «sí, que el encargado también vea la hora límite»: en el celular del encargado del punto,
   «Cómo va el punto» dice «Los líderes pueden llegar hasta las 6:30 a. m.» cuando el admin puso hora límite (el
   servidor ya se la mandaba). El texto de ayuda del Admin lo dice. Prueba en la QA del encargado (falla sin el cambio).
-  Pantallas: 889 pruebas bien. La QA que mira, sobre el commit anterior (B1 y B2): 5.654 bien, 0 fallas. La QA completa
-  sobre este cambio: corriendo al subirlo.
+  Pantallas: 889 pruebas bien. La QA que mira, sobre el commit anterior (B1 y B2): 5.654 bien, 0 fallas.
+  QA completa sobre este cambio: la que mira 5.655 bien (0 fallaron, 18 saltadas); la que escribe 199 bien y 2 que
+  fallaron:
+  - `[trp-dia]`: el texto de ayuda nuevo («…y el encargado del punto…») estaba dentro de la etiqueta del campo de la
+    hora, así que «Encargado del punto» encontraba dos campos (y el nombre del campo de la hora quedaba larguísimo
+    para los lectores de pantalla). Arreglado: la ayuda va fuera de la etiqueta, y la prueba revisa que el campo se
+    llame solo «Hora límite de llegada».
+  - `[act-crear]`: la de Actividades que falla por tiempo con todo corriendo («0 de 2», ya anotada; sin relación).
+  Solas otra vez, las de transporte y actividades: 16 bien. Revisado en el celular del encargado (captura en la copia
+  de la QA).
 - **28 nov 2026** — B1 y B2 del plan (punto 82), en la rama: el mapa de «Nuevo punto» del Super Admin arranca en
   la ciudad del punto y la sigue mientras no se haya tocado el mapa (antes siempre en Bogotá); «Ver en el mapa», sin
   puntos ubicados, arranca en la ciudad. Debajo de la «Hora límite de llegada» del punto, el texto que dice qué es y que

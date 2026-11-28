@@ -3741,8 +3741,42 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Para decidir: las pestañas abajo (recomendado) o arriba deslizables; y si el ayudante (que usa la misma pantalla)
       queda igual.
 
+80. **Un puesto que sale lejos de donde queda («Poner el puesto en el mapa»)** — **Revisado (28 nov 2026), propuesta
+    sin programar**, con «ayúdame a revisar cómo se saca el punto en el mapa, la diferencia es muy grande entre lo que
+    muestra el mapa y el real que sale en Google Maps» (Col. Miguel Ángel Builes Blq 1, KR 2F #50D-27 Carrizal,
+    Barranquilla, en el Railway de prueba).
+    - **De dónde sale el punto naranja:** la ventana dice «Poner» (no «Mover»), así que el puesto está en «Solo la
+      calle». Esa precisión solo la deja la carga inicial de puestos con OpenStreetMap (`scripts/geocode-puestos.ts`
+      → Excel → `import:puestos`); «Ubicar con Google» solo guarda puestos exactos. La carga busca la dirección
+      normalizada («Carrera 2F 50D-27, Barranquilla»); OpenStreetMap casi no tiene números de casa en Barranquilla, y
+      si no encuentra el punto prueba por el nombre del puesto y al final «solo la vía» («Carrera 2F, Barranquilla»):
+      se queda con el primer resultado dentro del recuadro (rectángulo) del municipio. Ese punto es el centro de una
+      vía, o de otra vía con un nombre parecido, y puede quedar a kilómetros. La normalización quita el barrio
+      («Carrizal»), que ayudaría a no confundirla. No se pudo repetir la consulta a OpenStreetMap desde la sesión (la
+      red no lo deja); lo de «otra vía» es lo más probable, no comprobado.
+    - **Dónde se nota:** Distancia a pie no lo usa (solo mide con puestos exactos o puestos a mano), pero el Mapa de
+      planeación sí lo dibuja en ese punto, con el borde punteado y «Ubicación aproximada».
+    - **Texto equivocado:** la ventana dice «En naranja, donde lo había puesto Google», pero para un puesto ese punto
+      lo puso OpenStreetMap, no Google (el texto es el de las casas de los afiliados).
+    - **Para arreglarlo ya, sin programar:** en Transporte › Puestos de votación, «Poner en el mapa», tocar la entrada
+      (con «Buscarlo en Google Maps ↗» se ve dónde queda) y guardar: queda «A mano», solo para esa campaña. O
+      «Ubicar con Google»: le pregunta a Google con nombre, dirección, municipio y «Colombia», como el enlace de Google
+      Maps que sí lo encontró; solo lo guarda si Google dice que es exacto, y no repite un puesto que intentó en los
+      últimos 30 días.
+    - **Propuesta (espera «dale»):**
+      1. Cambiar el texto: para puestos, «En naranja, donde lo dejó la carga inicial: solo por la calle».
+      2. «Ubicar con Google» para puestos: preguntar primero por la dirección con el barrio y el municipio (sin el
+         nombre del puesto, que puede llevar a otra sede o a otro colegio), y después por el nombre; limitar la
+         búsqueda al municipio; y que el botón deje volver a intentar ya los que el admin pide, sin esperar 30 días.
+      3. En el Mapa de planeación, no dibujar en el mapa los puestos de «Solo la calle»: dejarlos en la lista «Sin
+         ubicar» hasta que alguien los ponga, para que no se vean en un barrio que no es.
+      4. En la carga inicial (`geocode-puestos.ts`), no aceptar «solo la vía» si cae lejos del barrio de la dirección.
+
 ## 10. Historial de entregas
 
+- **28 nov 2026** — Revisado por qué un puesto sale lejos en «Poner el puesto en el mapa» (punto 80): el punto es
+  de la carga inicial con OpenStreetMap (solo la calle), no de Google, y el texto de la ventana lo atribuye mal.
+  Propuesta de 4 cambios; sin cambios de código.
 - **28 nov 2026** — Propuesta con maqueta (punto 79): el coordinador en el celular con la misma forma en todas las
   pestañas (un encabezado, pestañas abajo, las mismas tarjetas, filas, botones, etiquetas y avisos). Sin cambios de
   código; espera «dale».

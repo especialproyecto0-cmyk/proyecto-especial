@@ -15,6 +15,7 @@ import {
   applyPending,
   carsText,
   cedulaTail,
+  clockLabel,
   dayLabel,
   fold,
   initials,
@@ -301,6 +302,11 @@ export default function TransportPointHome({ user, onLogout }) {
           <span className="text-[14px] text-ink-2">carros entregados</span>
         </p>
         <Progress value={counts.delivered} total={counts.need} />
+        {clockLabel(view.point.deadline) && (
+          <p className="text-[13px] text-ink-2">
+            Los líderes pueden llegar hasta las <b className="text-ink">{clockLabel(view.point.deadline)}</b>
+          </p>
+        )}
         <p className="text-[13px] text-ink-2">
           Faltan {counts.missing} ·{' '}
           <b className="text-ink">{counts.waiting === 1 ? '1 carro esperando líder' : `${counts.waiting} carros esperando líder`}</b>

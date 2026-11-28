@@ -43,6 +43,8 @@ test('[trp-quien] [trp-entregar] [trp-esperando] [trp-demas] [trp-sinsenal] [trp
   await page.getByRole('button', { name: 'Empezar' }).click()
   await expect(page.getByText('0 de 5')).toBeVisible()
   await expect(page.getByText('Estás como')).toContainText('Daniel Rincón')
+  // La hora límite que puso el admin (06:30), como se lee
+  await expect(page.getByText('Los líderes pueden llegar hasta las 6:30 a. m.')).toBeVisible()
 
   // Entregar un carro recomendado: líder, placa y foto
   await page.getByRole('button', { name: 'Entregar carro' }).click()

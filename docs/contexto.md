@@ -3783,8 +3783,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
        el formulario (o la última usada), Barranquilla si no hay. **Hecho (28 nov 2026, B1 del punto 82).**
     3. **«Hora límite» del punto (M7-06):** hoy es solo informativa: la ven los coordinadores en su pantalla de
        Transporte («antes de las 6:30»), sale en la lista y el mapa de puntos del Admin y en el Excel para la empresa;
-       no cierra ni avisa nada. El servidor también se la manda al encargado del punto, pero su pantalla no la muestra
-       (corregido: antes decía que salía en su celular). Propuesta: un texto de ayuda en el formulario que lo diga; si
+       no cierra ni avisa nada. El servidor también se la mandaba al encargado del punto, pero su pantalla no la
+       mostraba (corregido: antes decía que salía en su celular; desde el 28 nov la ve, ver B2 del punto 82). Propuesta: un texto de ayuda en el formulario que lo diga; si
        se quiere, que a esa hora el Admin vea qué puntos siguen esperando carros. **El texto, hecho (28 nov 2026, B2
        del punto 82).**
     4. **Recordatorio de notas del Visor (M1-19):** la nota con «¿Te lo recuerdo?» solo sale en «Para hoy» al abrir
@@ -3838,7 +3838,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **B2. Texto de ayuda para la «Hora límite» del punto** (punto 81, n.º 3; `TransportPointsTab.jsx`). **Hecho
         (28 nov 2026):** debajo del campo, «Hasta qué hora pueden llegar los líderes a buscar carro. La ven los
         coordinadores y sale en el Excel. Solo informa: no cierra nada.», enlazado al campo para los lectores de
-        pantalla. Pendiente de decidir: mostrarla también en el celular del encargado del punto (hoy no la ve).
+        pantalla. **También en el celular del encargado** (con «sí, que el encargado también vea la hora límite»): en
+        «Cómo va el punto», «Los líderes pueden llegar hasta las 6:30 a. m.» (`clockLabel` en `utils/transport.js`);
+        el texto del Admin dice que la ve el encargado.
       - **B3. Los puestos que salen lejos (punto 80):** primero el texto de la ventana y «Ubicar con Google» con dos
         intentos, revisión antes de guardar y «Intentar otra vez ahora»; después el Mapa de planeación sin los de «Solo
         la calle» y la carga inicial.
@@ -3868,6 +3870,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **28 nov 2026** — Con «sí, que el encargado también vea la hora límite»: en el celular del encargado del punto,
+  «Cómo va el punto» dice «Los líderes pueden llegar hasta las 6:30 a. m.» cuando el admin puso hora límite (el
+  servidor ya se la mandaba). El texto de ayuda del Admin lo dice. Prueba en la QA del encargado (falla sin el cambio).
+  Pantallas: 889 pruebas bien. La QA que mira, sobre el commit anterior (B1 y B2): 5.654 bien, 0 fallas. La QA completa
+  sobre este cambio: corriendo al subirlo.
 - **28 nov 2026** — B1 y B2 del plan (punto 82), en la rama: el mapa de «Nuevo punto» del Super Admin arranca en
   la ciudad del punto y la sigue mientras no se haya tocado el mapa (antes siempre en Bogotá); «Ver en el mapa», sin
   puntos ubicados, arranca en la ciudad. Debajo de la «Hora límite de llegada» del punto, el texto que dice qué es y que

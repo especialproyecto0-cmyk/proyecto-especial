@@ -356,8 +356,8 @@ function PointSheet({ point, readOnly, settings, onClose, onChanged, onGo }) {
               className={inputClass}
             />
             <span id="deadline-help" className="text-[12px] font-normal leading-snug text-ink-2">
-              Hasta qué hora pueden llegar los líderes a buscar carro. La ven los coordinadores y sale en el Excel. Solo informa:
-              no cierra nada.
+              Hasta qué hora pueden llegar los líderes a buscar carro. La ven los coordinadores y el encargado del punto, y sale
+              en el Excel. Solo informa: no cierra nada.
             </span>
           </label>
           <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">

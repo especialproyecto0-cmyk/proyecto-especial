@@ -24,6 +24,7 @@ import {
   pointMapState,
   searchLeaders,
   timeLabel,
+  clockLabel,
   titleName,
   toLocalInput,
 } from './transport.js'
@@ -66,6 +67,16 @@ describe('textos', () => {
 describe('fechas de Colombia', () => {
   it('la hora', () => {
     expect(timeLabel('2027-10-31T14:12:00Z')).toMatch(/^9:12/)
+  })
+  it('la hora límite del punto, como se lee', () => {
+    expect(clockLabel('06:30')).toBe('6:30 a. m.')
+    expect(clockLabel('18:05')).toBe('6:05 p. m.')
+    expect(clockLabel('00:15')).toBe('12:15 a. m.')
+    expect(clockLabel('12:00')).toBe('12:00 p. m.')
+    expect(clockLabel('06:30:00')).toBe('6:30 a. m.')
+    expect(clockLabel('')).toBe('')
+    expect(clockLabel(null)).toBe('')
+    expect(clockLabel('25:00')).toBe('')
   })
   it('el día', () => {
     expect(dayLabel('2027-10-31')).toContain('31 de octubre')

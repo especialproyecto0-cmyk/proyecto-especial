@@ -1422,7 +1422,7 @@
    {
     "id": "trp-quien",
     "what": "Entra con el usuario del punto en el celular.",
-    "expect": "Pregunta quién usa el celular (una vez) y lo dice arriba.",
+    "expect": "Pregunta quién usa el celular (una vez) y lo dice arriba. Si el admin puso hora límite, sale «Los líderes pueden llegar hasta las 6:30 a. m.».",
     "tag": null
    },
    {

@@ -3812,6 +3812,34 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       mapa»; (3) por decidir: para las que salen como calle o barrio, preguntarle también al buscador de lugares de
       Google (cuesta varias veces más por consulta), o seguir poniéndolas a mano.
 
+
+82. **Transporte en el punto: conductor obligatorio, una placa un solo líder y el encargado antes del usuario** —
+    **Propuesta (28 nov 2026)**, sin aprobar. El usuario, probando con el usuario del punto: «el conductor y celular es
+    obligatorio al momento de vincular el carro, siempre se debe tener estos datos guardados, sin embargo se puede ir
+    adelantando poniendo la placa de cada carro; un bug que vi: pude asignar la misma placa a diferentes líderes, esto no
+    tiene sentido que se pueda; también que si creo un carro y luego voy a asignarlo no me precarga la información del
+    conductor»; «el registro de carro se puede repetir porque puede llegar un carro y se puede ir a otro punto»; y en el
+    Admin: «que no se pueda recrear el usuario si no tiene un nombre de encargado antes, ya que en la tabla dice sin
+    asignar pero igual con las credenciales pueden ir agregando carros».
+    - **Cómo está hoy (revisado en el código):** al entregar, conductor y celular son opcionales y van escondidos en «+
+      Conductor y celular (opcional)» (`TransportPointHome.jsx`, `DeliverSheet`); al tocar un carro de «Esperando líder»
+      la pantalla no muestra el conductor que se anotó al llegar (el servidor sí lo conserva si se deja vacío). Una placa
+      ya entregada hoy solo da el aviso «Esta placa ya se entregó hoy a …» y deja entregar otra vez
+      (`transport-day.service.ts`, `record`). Crear el usuario del punto solo pide el día de elecciones, no el encargado
+      (`transport-plan.service.ts`, `createPointUser`), y el nombre del encargado se puede borrar con el usuario creado.
+    - **Propuesta:** (1) entregar pide siempre conductor y celular, a la vista; se llenan solos con lo anotado al llegar
+      o con lo de la lista de recomendados, y se pueden corregir; «Llegó un carro, todavía sin líder» sigue pidiendo solo
+      la placa. El servidor también lo exige. (2) Una placa se entrega a un solo líder en el día, en todos los puntos: si
+      ya salió, no deja entregar y dice a quién, a qué hora y en qué punto (el servidor también lo revisa; sin señal, al
+      subir queda en «Algo no se guardó» con ese motivo). Registrar la llegada sí se repite: el mismo carro puede llegar
+      a un punto e irse a otro; cuando se entrega en uno, sale solo de «Esperando líder» de los demás. (3) Al tocar un
+      carro de «Esperando líder», salen el conductor y el celular que se anotaron. (4) En Admin › Transporte › Puntos,
+      crear el usuario del punto o ponerle contraseña nueva pide primero el nombre del encargado (también el servidor), y
+      el nombre no se puede dejar vacío mientras el punto tenga usuario.
+    - **Preguntas al usuario:** ¿una placa, un solo líder en todo el día sin excepción (no hay segundo viaje)? Pasados
+      los 30 minutos de «Corregir», ¿el Admin puede deshacer una entrega desde «El día» (hoy nadie puede)? Los puntos que
+      ya tienen usuario y no tienen encargado, ¿dejan de poder anotar hasta que el Admin lo ponga?
+
 ## 10. Historial de entregas
 
 - **28 nov 2026** — **Subido a main** con «sube a main los cambios de las maquetas, para que el otro Claude tenga

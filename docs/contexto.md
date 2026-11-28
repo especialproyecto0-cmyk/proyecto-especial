@@ -1920,6 +1920,38 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           se dañe lo de siempre. Servidor 1.311 pruebas y pantallas 875, lint y compilación bien. Revisada en el navegador
           (computador y celular, solo mirando) la ventana de restaurar con su texto nuevo. QA completa: la que mira 5.636 bien (0 fallaron, 18 saltadas) y la que escribe 191 bien y 2 que fallaron por tiempo, sin tocar nada de esta tanda: `[act-crear]` («0 de 2» tardó más de 20 s con todo corriendo, como ya había pasado; con todas las de Actividades juntas, las 13 bien) y `[sup-2fa-activar]` (el código de la app cambió en medio; solas, las 4 de los dos pasos del Super Admin bien). Chequeo de escala con la base grande: 90 revisadas, 0 fallas y los 7 avisos de siempre.
           Quedan 7 «por validar»; los siguientes, verificar otra campaña e integrar (6 y 7).
+      - **Por validar 6 y 7 (verificar otra campaña e integrar) hechos, en la rama (28 nov 2026)**, con «dale, sigue con
+        verificar otra campaña e integrar». Probados primero en la copia con el código de antes
+        (`qa/escribe/e2e/80-verificar-integrar.spec.mjs`): **los cuatro casos eran reales**; quedan como n.º 53, 54 y 55.
+        - n.º 53: al pasar la verificación a otro destino, lo aprobado para el de antes entraba al nuevo sin que nadie de
+          ahí lo revisara. Ahora el estado de cada persona (`effectiveStatusSql`/`statusesSql` en `verify-rules.ts`) mira
+          para qué destino se decidió: lo de otro destino vuelve a «por verificar» (la destino de hoy sale de la
+          verificación, `currentDestinationSql`). El aviso de «Nueva verificación» lo dice: «Lo ya decidido se guarda, pero
+          no cuenta para «X»: allá se verifica otra vez».
+        - n.º 54: con la campaña de origen suspendida, su verificador (y el admin de la destino) la seguían viendo y
+          cambiando; eliminada y restaurada, su verificación volvía a quedar abierta sola. Ahora `verifierAccess` y la
+          entrada del admin destino piden que la de origen esté activa (vuelve sola al reactivarla), y la lista del
+          verificador no la muestra; al eliminar una campaña se quita su verificación, como origen y como destino, con su
+          equipo, paquetes y coordinadores fijos (`forgetCampaign`); al arrancar se quitan las de campañas que ya no
+          están. Restaurada, el Super Admin la vuelve a prender.
+        - n.º 55: integrar pasaba nacimiento, sexo y foto de registro como estaban al integrar, aunque hubieran cambiado
+          después de aprobar (la huella solo cubría nombres, teléfonos, correo y dirección). Ahora la huella cubre todo
+          lo que pasa al integrar. Para no devolver a «por verificar» lo ya decidido, al arrancar se pasa a la huella
+          nueva lo que conserva la de antes (`fingerprintUpgradeSql`); lo que ya había cambiado sigue por verificar. Lo
+          devuelto («Devolver para corregir») no mira la huella: sigue devuelto mientras la campaña de origen pone la
+          foto nueva o corrige, y vuelve con «Ya lo corregí» como siempre.
+        - Queda un riesgo pequeño, anotado: si la campaña de origen cambia a alguien justo en los segundos en que se está
+          integrando, entra el cambio (integrar lee lo aprobado y después copia). No se cerró con un candado sobre toda la
+          campaña porque frenaría a la de origen mientras se integra.
+        - Medido con la base grande (291 mil personas en la campaña de origen; solo leyendo): contar el estado de todas
+          tarda lo mismo que antes (0,6–0,7 s); en el peor caso, todas ya decididas (en una transacción que se deshizo),
+          1,2–1,5 s antes y 1,6 s ahora.
+        - Pruebas en la copia: `[val-verif-destino]`, `[val-verif-suspendida]`, `[val-verif-restaurada]` y
+          `[val-verif-huella]` fallaban antes y pasan después; `[val-verif-huella-vieja]` cuida el paso a la huella nueva
+          (con la misma consulta del arranque). Las de verificar que ya había (también devolver por la foto) pasan.
+          Servidor 1.315 pruebas y pantallas 875, lint y compilación bien. Revisado en el navegador (computador y
+          celular) el aviso nuevo. QA completa: en curso al subir este cambio a la rama (sus números se anotan al terminar). Quedan 5 «por validar» (fotos, puestos y censo: 8 a 10;
+          pantallas: 11 y 12).
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
         fase 4). Busca sobre todo lo que no se ve área por área: caminos que juntan dos partes (soporte + descargas,
@@ -3591,6 +3623,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **28 nov 2026** — Por validar 6 y 7 de la fase 4 (punto 53; verificar otra campaña e integrar), en la rama, con
+  «dale, sigue con verificar otra campaña e integrar»: los cuatro casos eran reales (n.º 53, 54 y 55) y quedan
+  arreglados. Lo aprobado para otro destino ya no entra al nuevo; una campaña de origen suspendida no la ve quien la
+  verifica, y eliminada se le quita la verificación (restaurada, se vuelve a prender); lo que cambia después de verificar
+  (también nacimiento, sexo y foto) vuelve a «por verificar». Medido con la base grande. QA completa: en curso al subir este cambio a la rama (sus números se anotan al terminar).
 - **28 nov 2026** — **Subido a main** con «sube a main para que la otra sesión pueda continuar» (main no había
   avanzado): los «por validar» 1 a 5 de la fase 4 (n.º 48 a 52: el Visor con el código, el auxiliar del Visor, el cupo de
   digitadores y los dos de respaldos). QA completa sobre este mismo código: la que mira 5.636 bien y la que escribe 191

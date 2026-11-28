@@ -23,6 +23,7 @@ import {
   cleanDecision,
   cleanReviewNote,
   personFingerprintSql,
+  fingerprintUpgradeSql,
   recordsWhere,
   rejectText,
   ROLE_LABELS,
@@ -104,6 +105,40 @@ export class CampaignVerifyService {
       }
     } catch (err) {
       VERIFY_LOGGER.warn(`No se pudo completar a qué destino era lo ya decidido: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    // La huella ahora también lleva nacimiento, sexo y foto (por validar n.º 7): lo ya decidido cuyos datos no han
+    // cambiado pasa a la huella nueva sin volver a «por verificar». Lo que ya había cambiado sigue por verificar.
+    for (const c of this.tenancy.listCampaigns()) {
+      const S = schemaOf(c.id);
+      await this.main
+        .query(fingerprintUpgradeSql(S))
+        .catch((err: unknown) => VERIFY_LOGGER.warn(`Huella nueva de lo verificado (campaña ${c.id}): ${err instanceof Error ? err.message : String(err)}`));
+    }
+    // Las verificaciones de campañas que ya no están (eliminadas antes de que se limpiaran solas, ver forgetCampaign)
+    try {
+      const orphans: Array<{ sourceId: number }> = await this.main.query(
+        `SELECT "sourceId" FROM public.campaign_verify_setups s
+          WHERE NOT EXISTS (SELECT 1 FROM public.campaigns c WHERE c.id = s."sourceId")
+             OR NOT EXISTS (SELECT 1 FROM public.campaigns c WHERE c.id = s."destinationId")`,
+      );
+      for (const o of orphans) await this.forgetCampaign(o.sourceId);
+    } catch (err) {
+      VERIFY_LOGGER.warn(`No se pudieron quitar las verificaciones de campañas eliminadas: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  // Al eliminar una campaña, su verificación se va: la que la revisaba (si era la de origen) y la que revisaba ella (si
+  // era la destino), con su equipo, sus paquetes y sus coordinadores fijos. Antes se quedaban y, si la campaña se
+  // restauraba con su mismo número, quedaba otra vez abierta para quienes la verificaban (por validar n.º 6). Si se
+  // restaura, el Super Admin la vuelve a prender.
+  async forgetCampaign(id: number, m: EntityManager | DataSource = this.main): Promise<void> {
+    const rows: Array<{ sourceId: number }> = await m.query(
+      `SELECT "sourceId" FROM public.campaign_verify_setups WHERE "sourceId" = $1 OR "destinationId" = $1`,
+      [id],
+    );
+    const sources = [...new Set([id, ...rows.map((r) => Number(r.sourceId))])];
+    for (const table of ['campaign_verify_assignments', 'campaign_verify_team', 'campaign_verify_holds', 'campaign_verify_setups']) {
+      await m.query(`DELETE FROM public.${table} WHERE "sourceId" = ANY($1)`, [sources]);
     }
   }
 
@@ -301,6 +336,9 @@ export class CampaignVerifyService {
     const sourceId = Number(sourceIdInput);
     const setup = Number.isInteger(sourceId) ? await this.setupOf(sourceId) : null;
     if (!setup?.enabled || setup.destinationId !== user.campaignId) throw new NotFoundException('Esa campaña no se está verificando');
+    // Con la campaña de origen suspendida (o que ya no está), nadie la verifica: antes se seguía viendo y cambiando
+    // (por validar n.º 6 de la fase 4). Vuelve sola al reactivarla.
+    if (!(await this.tenancy.findCampaignFresh(sourceId))?.active) throw new NotFoundException('Esa campaña no se está verificando');
     const [pins, team] = await Promise.all([
       this.main.query(`SELECT "coordinatorCedula" FROM public.campaign_verify_assignments WHERE "sourceId" = $1 AND "verifierUsername" = $2`, [
         sourceId,

@@ -254,6 +254,36 @@
     "what": "Quítale la cuenta a un coordinador y, con «Restaurar personas», pide que vuelva con su cuenta del respaldo.",
     "expect": "No vuelve a entrar con su contraseña de antes (hoy la cuenta no vuelve porque su usuario sigue apartado; si volviera, vuelve suspendida).",
     "tag": "datos"
+   },
+   {
+    "id": "val-verif-destino",
+    "what": "Con una verificación prendida y gente ya aprobada, pásala a otra campaña destino e integra en esa.",
+    "expect": "Lo aprobado para el destino de antes no entra al nuevo: allá se verifica otra vez (la ventana lo avisa).",
+    "tag": "datos"
+   },
+   {
+    "id": "val-verif-suspendida",
+    "what": "Suspende la campaña de origen de una verificación y entra como su verificador.",
+    "expect": "Ya no le sale en su lista ni puede ver ni decidir a nadie de ella; al reactivarla, vuelve.",
+    "tag": "datos"
+   },
+   {
+    "id": "val-verif-restaurada",
+    "what": "Elimina la campaña de origen de una verificación y restáurala con su respaldo.",
+    "expect": "La verificación quedó apagada: quien la verificaba no la ve hasta que el Super Admin la vuelva a prender.",
+    "tag": "datos"
+   },
+   {
+    "id": "val-verif-huella",
+    "what": "Aprueba a una persona y después, en la campaña de origen, cámbiale el nacimiento, el sexo o la foto; integra.",
+    "expect": "No entra: vuelve a «por verificar». Verificada otra vez, sí entra.",
+    "tag": "datos"
+   },
+   {
+    "id": "val-verif-huella-vieja",
+    "what": "Con decisiones guardadas antes de este cambio (huella vieja), arranca el servidor e integra.",
+    "expect": "Lo aprobado cuyos datos no cambiaron sigue aprobado y entra; lo que había cambiado vuelve a verificarse.",
+    "tag": "datos"
    }
   ]
  },

@@ -313,8 +313,8 @@ function NewVerification({ items, onClose, onDone }) {
         {current && !already && destination && !same && (
           <p className="text-[14px] text-warn bg-warn/10 border border-warn/30 rounded-card-sm px-3 py-2">
             A «{source.name}» ya la verifica «{current.destination.name}». Una campaña la verifica una sola a la vez: si sigues, pasa a
-            verificarla «{destination.name}» y se quitan el equipo, los coordinadores fijos y los paquetes que tenía (lo ya decidido se
-            guarda).
+            verificarla «{destination.name}» y se quitan el equipo, los coordinadores fijos y los paquetes que tenía. Lo ya decidido se
+            guarda, pero no cuenta para «{destination.name}»: allá se verifica otra vez.
           </p>
         )}
 

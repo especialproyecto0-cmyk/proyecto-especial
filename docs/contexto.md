@@ -3774,6 +3774,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **28 nov 2026** — **Subido a main** con «sube a main los cambios de las maquetas, para que el otro Claude tenga
+  contexto» (main no había avanzado desde el 30d399f). Sube los «por validar» 6 a 12 de la fase 4 de seguridad
+  (n.º 53 a 60: verificar otra campaña e integrar; quitar el censo y el registro de fotos al integrar; la cola sin
+  señal con otra persona, lo guardado en el equipo y los encabezados de las pantallas en `frontend-eve/vercel.json`)
+  y los puntos 78 a 80 para la otra sesión: la hoja de casos de prueba manuales (78), la maqueta del coordinador
+  unificado en el celular, que espera «dale» (79), y por qué un puesto sale lejos en «Poner el puesto en el mapa», con
+  su propuesta (80). QA completa sobre este mismo código: la que mira 5.645 bien y la que escribe 205 bien, sin fallas.
+  Chequeo de escala con la base grande: 90 revisadas, 0 fallas y 8 avisos: los 7 de siempre (Consolidado y Cumpleaños
+  en computador y celular, «No encontrados» y Gráficas en el celular, y Configuración por sus elementos) y Distribución
+  por Puesto en el celular lento (5,2 s contra el aviso de 5 s; carga lo mismo que el Consolidado y nada de esta subida
+  toca los informes). Falta, al montar: ver en Vercel que salgan los encabezados (`docs/por-checar-al-montar.md`).
 - **28 nov 2026** — Revisado por qué un puesto sale lejos en «Poner el puesto en el mapa» (punto 80): el punto es
   de la carga inicial con OpenStreetMap (solo la calle), no de Google, y el texto de la ventana lo atribuye mal.
   Propuesta de 4 cambios; sin cambios de código.

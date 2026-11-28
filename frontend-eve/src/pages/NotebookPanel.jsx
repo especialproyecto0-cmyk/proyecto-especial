@@ -226,9 +226,11 @@ function NotebookHome({ owner, onOpenMeeting, onNewMeeting }) {
           contact={contactSheet.contact ?? null}
           owner={owner}
           onClose={() => setContactSheet(null)}
-          onSaved={() => {
+          onSaved={(info) => {
             reload()
             if (tab !== 'contacts') selectTab('contacts')
+            // Uno nuevo: la ventana se cierra y aquí se dice cómo quedó
+            if (info?.message) setContactNotice(info.message)
           }}
           onSend={(list) => {
             setContactSheet(null)

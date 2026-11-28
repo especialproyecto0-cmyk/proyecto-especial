@@ -3716,8 +3716,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       confirmó en el código (el censo lo sube el Super Admin y lo cruza el Admin; los puntos de transporte los crea el
       Super Admin). Al cambiar una pantalla, se ajustan sus casos en la hoja.
 
-79. **El coordinador en el celular: la misma forma en todas las pestañas (propuesta con maqueta)** — **Propuesto (28 nov
-    2026), espera «dale»**, con «hay diferencias de diseño como usuario coordinador… el módulo de transporte y mis líderes
+79. **El coordinador en el celular: la misma forma en todas las pestañas (propuesta con maqueta)** — **Aprobado (28 nov
+    2026) con «dale»** sobre el plan entre las dos sesiones (A1, de la sesión de `claude/dreamy-mendel-nnvhaw`; pestañas
+    abajo y el ayudante igual al coordinador); antes: «Propuesto (28 nov 2026), espera «dale»**, con «hay diferencias de diseño como usuario coordinador… el módulo de transporte y mis líderes
     cambia completamente el diseño… unificar esto y que se vea uniforme entre pestañas, créame una maqueta de cómo
     quedaría en la versión mobile».
     - **Maqueta:** https://claude.ai/artifact/VSStXKZEBYzdhNKk8KQMHB (lienzo de diseño, privado hasta compartirlo). 6
@@ -3783,6 +3784,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       4. En la carga inicial (`geocode-puestos.ts`), no aceptar «solo la vía» si cae lejos del barrio de la dirección.
 
 81. **Ubicar direcciones con Google: un caso que sale como una zona y no como un punto** — **Propuesta (28 nov 2026)**,
+    - **Reparto (28 nov 2026, «dale»):** la hace la sesión de `claude/dreamy-mendel-nnvhaw`.
     sin aprobar. El usuario: «Quisiera validar cómo se saca la lat y long de una dirección actualmente en EVE porque
     tengo un caso que no se pudo sacar exactamente y me da una circunferencia muy grande y no un punto fijo en google
     map» (una dirección de carrera con letra, placa con letra, barrio y «BLOQUE 1», en Barranquilla).
@@ -3819,6 +3821,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 82. **Transporte en el punto: conductor obligatorio, una placa un solo líder y el encargado antes del usuario** —
     **Propuesta (28 nov 2026)**, sin aprobar. El usuario, probando con el usuario del punto: «el conductor y celular es
+    - **Reparto (28 nov 2026, «dale»):** la hace la sesión de `claude/ecstatic-maxwell-ky0tyy` (toca `TransportPointsTab.jsx` y Transporte, que son de su zona en el plan entre las dos sesiones); sigue esperando las tres respuestas del usuario.
     obligatorio al momento de vincular el carro, siempre se debe tener estos datos guardados, sin embargo se puede ir
     adelantando poniendo la placa de cada carro; un bug que vi: pude asignar la misma placa a diferentes líderes, esto no
     tiene sentido que se pueda; también que si creo un carro y luego voy a asignarlo no me precarga la información del
@@ -3846,6 +3849,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **28 nov 2026** — A2 del plan entre las dos sesiones (la observación n.º 1 de la prueba manual de la otra sesión),
+  en la rama, con «dale»: el contacto nuevo del Visor lleva la foto (opcional) en el mismo formulario; al guardar, la
+  ventana se cierra y la libreta dice «Contacto guardado, con su foto.» o «Contacto guardado.»; si la foto no sube, el
+  contacto queda guardado y la ventana sigue abierta para volver a ponerla; sin señal, el contacto queda en el equipo y
+  se avisa que la foto se pone cuando vuelva la señal (`ContactSheet.jsx`, `NotebookPanel.jsx`). La QA
+  `[lib-contactos]` cambió a lo nuevo (foto en el formulario, la ventana se cierra, la foto queda con el contacto) y
+  pasa con las otras de contactos; pantallas 879 pruebas, lint y compilación bien; revisado en el celular.
 - **28 nov 2026** — **Subido a main** con «sube a main lo que hemos hablado para que la otra sesión tenga contexto»
   (main no había avanzado desde el `d9cd3c6`). Solo `docs/contexto.md`: la página del flujo de Transporte (punto 34),
   las propuestas de los puntos 81 (ubicar direcciones con Google) y 82 (Transporte en el punto: conductor obligatorio,

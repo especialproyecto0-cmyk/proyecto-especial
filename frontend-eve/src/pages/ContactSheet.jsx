@@ -35,6 +35,19 @@ export default function ContactSheet({ contact = null, owner, onClose, onSaved, 
   const [notice, setNotice] = useState('')
   const [checked, setChecked] = useState(null)
   const [photo, setPhoto] = useState(contact?.thumbUrl ?? null)
+  // Uno nuevo: la foto se escoge en el mismo formulario y se sube al guardar; la ventana se cierra (A2 del plan entre sesiones)
+  const [newPhoto, setNewPhoto] = useState(null)
+  const [newPhotoUrl, setNewPhotoUrl] = useState(null)
+  useEffect(() => {
+    if (!newPhoto) return undefined
+    const url = URL.createObjectURL(newPhoto)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- la dirección existe solo mientras se ve la foto
+    setNewPhotoUrl(url)
+    return () => {
+      URL.revokeObjectURL(url)
+      setNewPhotoUrl(null)
+    }
+  }, [newPhoto])
   const waiting = current?.status === 'pending'
   // El Auxiliar del Visor ve todos los contactos de la libreta, pero cambia y borra solo los que agregó
   // él (canChange lo dice el servidor); igual los puede pasar a afiliado
@@ -71,19 +84,39 @@ export default function ContactSheet({ contact = null, owner, onClose, onSaved, 
     try {
       if (isNew) {
         const body = { clientId: newClientId(), ...data }
+        let created
         try {
-          const res = await api.post('/notebook/contacts', body)
-          setCurrent(res.data)
-          setNotice('Guardado. Si quieres, ponle una foto.')
+          created = (await api.post('/notebook/contacts', body)).data
         } catch (err) {
           if (!isNetworkError(err)) throw err
-          // Sin señal: queda en el equipo y se sube sola
+          // Sin señal: queda en el equipo y se sube sola (la foto no: se pone cuando vuelva la señal)
           const ok = writePendingContacts(owner, queueContact(readPendingContacts(owner), { ...body, at: new Date().toISOString() }))
           if (!ok) throw new Error('No hay espacio en este equipo para guardarlo.', { cause: err })
-          onSaved?.()
+          onSaved?.({
+            message: newPhoto
+              ? 'Sin señal: el contacto quedó en este equipo y se sube solo. La foto no se guarda sin señal: pónsela cuando vuelva.'
+              : 'Sin señal: el contacto quedó en este equipo y se sube solo cuando vuelva la señal.',
+          })
           onClose()
           return
         }
+        if (newPhoto) {
+          try {
+            await uploadContactPhoto(created.id, newPhoto)
+          } catch (err) {
+            // El contacto ya quedó: la ventana sigue abierta con él, para volver a intentar la foto
+            setCurrent(created)
+            setNewPhoto(null)
+            setError(
+              `El contacto quedó guardado, pero la foto no se pudo subir${err.serverMessage ? ` (${err.serverMessage})` : ''}. Vuelve a ponerla aquí abajo.`,
+            )
+            onSaved?.()
+            return
+          }
+        }
+        onSaved?.({ message: newPhoto ? 'Contacto guardado, con su foto.' : 'Contacto guardado.' })
+        onClose()
+        return
       } else {
         const res = await api.patch(`/notebook/contacts/${current.id}`, data)
         setCurrent(res.data)
@@ -210,6 +243,27 @@ export default function ContactSheet({ contact = null, owner, onClose, onSaved, 
               className="w-full rounded-card-sm border border-hairline bg-field px-3 py-2 text-[16px] text-ink"
             />
           </label>
+          {isNew && (
+            <div>
+              <p className="text-[14px] font-medium text-ink mb-2">
+                Foto con la persona <span className="font-normal text-ink-2">(opcional)</span>
+              </p>
+              {newPhoto ? (
+                <div className="flex items-center gap-3">
+                  {newPhotoUrl && <img src={newPhotoUrl} alt="La foto que escogiste" className="w-16 h-16 rounded-full object-cover shrink-0" />}
+                  <button
+                    type="button"
+                    onClick={() => setNewPhoto(null)}
+                    className="min-h-11 rounded-full border border-hairline px-4 text-[14px] font-semibold text-ink"
+                  >
+                    Quitar la foto
+                  </button>
+                </div>
+              ) : (
+                <PhotoSources who={data.firstName.trim() || 'la persona'} disabled={busy} onPick={setNewPhoto} />
+              )}
+            </div>
+          )}
         </fieldset>
 
         {waiting && !locked && <p className="text-[13px] text-ink-2">Está esperando al admin: para cambiarlo, retíralo primero.</p>}

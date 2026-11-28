@@ -2165,8 +2165,8 @@
    },
    {
     "id": "lib-contactos",
-    "what": "Como Visor, en «Mi libreta» › Contactos toca «+ Contacto»: nombres, apellidos, celular, cédula (prueba una que ya esté en EVE), dónde lo conociste y una nota; después ponle una foto. Agrega a alguien de fuera en una reunión. Prueba también sin señal.",
-    "expect": "Si la cédula ya está en EVE lo dice («Ya está en EVE: afiliado de …», con «Ver su ficha»). Al guardar queda abierto para la foto (Cámara y Galería). Los de fuera de la reunión salen solos en Contactos, con la reunión como dónde lo conoció. Sin señal queda «Guardado en este equipo» y se sube solo al volver la señal.",
+    "what": "Como Visor, en «Mi libreta» › Contactos toca «+ Contacto»: nombres, apellidos, celular, cédula (prueba una que ya esté en EVE), dónde lo conociste y una nota; ponle la foto en el mismo formulario (Cámara o Galería, opcional). Agrega a alguien de fuera en una reunión. Prueba también sin señal.",
+    "expect": "Si la cédula ya está en EVE lo dice («Ya está en EVE: afiliado de …», con «Ver su ficha»). Al guardar la ventana se cierra y la libreta dice «Contacto guardado, con su foto.» (o «Contacto guardado.»); sin señal, que quedó en el equipo. Los de fuera de la reunión salen solos en Contactos, con la reunión como dónde lo conoció. Sin señal queda «Guardado en este equipo» y se sube solo al volver la señal.",
     "tag": null
    },
    {

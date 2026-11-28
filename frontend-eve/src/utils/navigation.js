@@ -11,8 +11,9 @@ import { campaignHas } from './campaignFeatures.js'
 
 const NAV = [
   { id: 'home', label: 'Inicio', roles: ['admin', 'supervisor', 'viewer'] },
-  // Sus notas privadas y sus reuniones con lista de asistencia (ver NotebookPanel)
-  { id: 'notebook', label: 'Mi libreta', roles: ['viewer'] },
+  // Sus notas privadas y sus reuniones con lista de asistencia (ver NotebookPanel). badge: los
+  // recordatorios de hoy y los atrasados (punto 83, n.º 4)
+  { id: 'notebook', label: 'Mi libreta', roles: ['viewer'], badge: 'notebook' },
 
   { id: 'organization', label: 'Organización', section: 'Personas', roles: ['admin', 'supervisor', 'viewer'] },
   { id: 'search', label: 'Buscar y cumpleaños', section: 'Personas', roles: ['admin', 'supervisor', 'viewer'] },

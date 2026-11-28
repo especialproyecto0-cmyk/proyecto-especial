@@ -2056,6 +2056,12 @@
     "tag": "datos"
    },
    {
+    "id": "lib-numero",
+    "what": "Con recordatorios para hoy o atrasados, mira el menú (en el celular, el botón del menú).",
+    "expect": "Junto a «Mi libreta» sale cuántos hay; en el celular, el botón del menú tiene un punto rojo. Al marcar «✓ Listo» el número baja.",
+    "tag": "datos"
+   },
+   {
     "id": "lib-privada",
     "what": "Entra con otro usuario (Admin, Supervisor u otro Visor) y busca la nota.",
     "expect": "Nadie más la ve: la libreta es solo de ese usuario.",

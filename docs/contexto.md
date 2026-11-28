@@ -3751,6 +3751,35 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       coordinador cambian de pantalla) y revisión en el celular.
     - Para decidir: las pestañas abajo (recomendado) o arriba deslizables; y si el ayudante (que usa la misma pantalla)
       queda igual.
+    - **Partes 1 y 2 hechas (28 nov 2026), en la rama `claude/dreamy-mendel-nnvhaw`** (pestañas abajo y el ayudante
+      igual, como dice el plan del punto 82 de la otra sesión):
+      - Las piezas comunes, en `FieldUi.jsx` (el aviso aparte, en `NoticeBox.jsx`, porque también lo usa el de «Sin
+        conexión», que está en todas las pantallas): la página con el encabezado fijo (foto o iniciales, el nombre de la
+        pestaña, el de la persona y Salir), las pestañas, la tarjeta con rótulo en mayúsculas, la fila de persona, la
+        etiqueta en cuatro tonos (gris, naranja, verde, rojo), el aviso y la barra de avance azul.
+      - Las pestañas: en el celular, abajo, con ícono, nombre y número; en computador, debajo del encabezado. Salen solo
+        las habilitadas y con una sola no hay barra. En el celular «Lo que no entró» dice «No entró» para que quepan las
+        cinco. Los números: lo que tiene por corregir en «Digitar» (en rojo), lo que no entró y las actividades
+        abiertas; las otras van sin número. Salen de lo que ya se pedía (`/coordinator-digit/leaders`, que ahora pide la
+        pantalla del coordinador y no solo «Digitar»: al entrar y al pasar a «Digitar» o «Lo que no entró» o salir de
+        ahí), sin cambios en el servidor.
+      - El título es el de la pestaña (antes «Coordinador» en Transporte y Actividades) y «Ver como» sale en todas
+        (antes no en Transporte ni Actividades). En la planilla de un líder no salen las pestañas ni «Ver como», como antes
+        no salía «Qué ver»: se vuelve con «Volver».
+      - «Mis líderes» sobre esas piezas: «Tu equipo» (líderes, afiliados y el avance de todos) y «Tus líderes» con el
+        buscador con lupa, los filtros y la lista: iniciales, el nombre con mayúscula inicial, «6 de 19 subidos», la
+        etiqueta de la revisión (Por revisar, Aprobado, Rechazado), «Necesita atención» al que va peor y su barra. La
+        cédula, el celular con «Llamar» y sus afiliados salen al abrir el líder; los afiliados de a 20 con «Ver más»
+        (antes todos de una vez). Cifras con punto de miles. Mientras carga, el encabezado y las pestañas quedan a la
+        vista con «Cargando tus líderes…», y si no se puede traer lo dice (antes la pantalla quedaba en blanco).
+      - En «Digitar», los avisos de arriba (el plazo, el plazo cerrado, la foto sin señal, «Escoge un líder…») y el de
+        las fotos que faltan van en la misma caja, y «Falta la foto» con la etiqueta naranja.
+      - Medido con la base grande (266.500 afiliados; el coordinador de prueba con 10 líderes y 1.317 afiliados), en el
+        celular con el procesador 4 veces más lento: «Mis líderes» 1,4 s, 3 KB y 230 elementos; «Digitar» 1,2 s, 2 KB y
+        80 elementos (sin fallas ni avisos); abrir un líder de 111 afiliados, 240 ms y 127 KB, con 20 filas a la vista
+        y «Ver más (faltan 91)».
+      - Queda para la tanda 2: Transporte y Actividades por dentro (parte 3), el formulario de digitar y
+        `ConfirmDialog` (parte 4) y la QA y la revisión final (parte 5).
 
 80. **Un puesto que sale lejos de donde queda («Poner el puesto en el mapa»)** — **Revisado (28 nov 2026), propuesta
     sin programar**, con «ayúdame a revisar cómo se saca el punto en el mapa, la diferencia es muy grande entre lo que
@@ -3848,6 +3877,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **28 nov 2026** — A1 partes 1 y 2 del plan entre las dos sesiones (punto 79), en la rama, con «dale»: el coordinador
+  (y su ayudante) con la misma página en todas las pestañas: el encabezado fijo con su foto, el nombre de la pestaña, el
+  suyo y Salir; las pestañas abajo en el celular (en computador, debajo del encabezado) con ícono y número, en vez de
+  «Qué ver»; «Ver como» en todas, y «Mis líderes» con la tarjeta, la fila, la etiqueta de estado, el aviso y la barra
+  azul comunes (la cédula y el celular con «Llamar» al abrir el líder; sus afiliados de a 20). Piezas nuevas en
+  `FieldUi.jsx` y `NoticeBox.jsx`; cambian `CoordinatorHome.jsx`, `CoordinatorDashboard.jsx` y `NoSignalBanner.jsx`;
+  el servidor no cambia. La QA `[coo-filtros]` cambió a la lista nueva y abre un líder. Pantallas 883 pruebas (4
+  nuevas de las piezas), lint y compilación bien; revisado en el navegador en celular y computador. QA completa: la
+  que mira 5.645 bien y la que escribe 205 bien, 0 fallaron. Medido con la base grande (ver punto 79): «Mis líderes»
+  1,4 s y «Digitar» 1,2 s en el celular lento, sin fallas ni avisos. Revisión rápida de seguridad: sin rutas ni nada
+  nuevo guardado en el navegador; sin hallazgos.
 - **28 nov 2026** — A2 del plan entre las dos sesiones (la observación n.º 1 de la prueba manual de la otra sesión),
   en la rama, con «dale»: el contacto nuevo del Visor lleva la foto (opcional) en el mismo formulario; al guardar, la
   ventana se cierra y la libreta dice «Contacto guardado, con su foto.» o «Contacto guardado.»; si la foto no sube, el

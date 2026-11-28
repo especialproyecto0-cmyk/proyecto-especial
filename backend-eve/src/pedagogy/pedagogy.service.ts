@@ -142,6 +142,26 @@ export interface LeaderByNeighborhood {
 
 const NEIGHBORHOOD_LIMIT = 300;
 
+// Un líder en el mapa del Admin (ver getLeadersLocations)
+export interface LeaderLocation {
+  personCedula: string;
+  coordinatorCedula: string;
+  pedagogyStatus: PedagogyStatus | null;
+  searchAddress: string | null;
+  person: {
+    firstName: string;
+    lastName: string;
+    address: string | null;
+    neighborhood: string | null;
+    municipality: string | null;
+    phone: string | null;
+    lat: number | null;
+    lng: number | null;
+    geoPrecision: string | null;
+  };
+  coordinator: { person: { firstName: string; lastName: string } } | null;
+}
+
 @Injectable()
 export class PedagogyService {
   constructor(
@@ -219,15 +239,41 @@ export class PedagogyService {
 
   // Mismo mapa que ve el Pedagogo (leaders + su dirección geocodificada), pero
   // para el Admin: sin acotar a un Pedagogo puntual, opcionalmente por Coordinador.
-  // searchAddress: la dirección limpia, la misma que se le manda a Google, para «Buscarlo en Google Maps ↗»
-  // al poner el líder en el mapa (punto 81). person.geoPrecision dice qué tan exacta quedó.
-  async getLeadersLocations(coordinatorCedulas?: string[]): Promise<Array<Leader & { searchAddress: string | null }>> {
-    const leaders = await this.leadersRepository.find({
-      where: coordinatorCedulas && coordinatorCedulas.length > 0 ? { coordinatorCedula: In(coordinatorCedulas) } : {},
-      relations: ['person', 'coordinator', 'coordinator.person'],
-      order: { person: { firstName: 'ASC', lastName: 'ASC' } },
-    });
-    return leaders.map((l) => Object.assign(l, { searchAddress: l.person?.address ? normalizeAddress(l.person.address) : null }));
+  // El mapa de líderes del Admin: solo lo que usa (antes cada líder con su ficha completa y la de su
+  // coordinador: 4,2 MB con 3.000 líderes). searchAddress: la dirección limpia, la misma que se le manda a
+  // Google, para «Buscarlo en Google Maps ↗» al poner el líder en el mapa (punto 81); person.geoPrecision dice
+  // qué tan exacta quedó.
+  async getLeadersLocations(coordinatorCedulas?: string[]): Promise<LeaderLocation[]> {
+    const filter = coordinatorCedulas && coordinatorCedulas.length > 0;
+    const rows: Array<Record<string, any>> = await this.leadersRepository.query(
+      `SELECT l."personCedula", l."coordinatorCedula", l."pedagogyStatus",
+              p."firstName", p."lastName", p.address, p.neighborhood, p.municipality, p.phone, p.lat, p.lng, p."geoPrecision",
+              cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast"
+         FROM leaders l
+         JOIN persons p ON p.cedula = l."personCedula"
+         LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
+        ${filter ? 'WHERE l."coordinatorCedula" = ANY($1)' : ''}
+        ORDER BY p."firstName", p."lastName"`,
+      filter ? [coordinatorCedulas] : [],
+    );
+    return rows.map((r) => ({
+      personCedula: r.personCedula,
+      coordinatorCedula: r.coordinatorCedula,
+      pedagogyStatus: r.pedagogyStatus ?? null,
+      searchAddress: r.address ? normalizeAddress(r.address) : null,
+      person: {
+        firstName: r.firstName,
+        lastName: r.lastName,
+        address: r.address ?? null,
+        neighborhood: r.neighborhood ?? null,
+        municipality: r.municipality ?? null,
+        phone: r.phone ?? null,
+        lat: r.lat ?? null,
+        lng: r.lng ?? null,
+        geoPrecision: r.geoPrecision ?? null,
+      },
+      coordinator: r.coordFirst != null ? { person: { firstName: r.coordFirst, lastName: r.coordLast } } : null,
+    }));
   }
 
   // «Poner en el mapa» (punto 81): el Admin pone a mano dónde queda la casa de un líder que Google dejó en la

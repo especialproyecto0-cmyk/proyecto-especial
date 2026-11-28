@@ -55,14 +55,20 @@ describe('PedagogyService', () => {
 
   // Punto 81: el mapa de líderes con la dirección limpia (la de Google) y «Poner en el mapa» del Admin
   describe('ubicación de los líderes', () => {
-    it('cada líder trae la dirección limpia para «Buscarlo en Google Maps»', async () => {
+    it('cada líder trae solo lo del mapa y la dirección limpia para «Buscarlo en Google Maps»', async () => {
       const { service, leadersRepository } = buildService();
-      vi.mocked(leadersRepository.find).mockResolvedValue([
-        { personCedula: '1', person: { address: 'KR 31 #64-55 BLOQUE 2' } },
-        { personCedula: '2', person: { address: null } },
-      ] as any);
+      (leadersRepository as any).query = vi.fn().mockResolvedValue([
+        { personCedula: '1', coordinatorCedula: '9', firstName: 'ANA', lastName: 'GÓMEZ', address: 'KR 31 #64-55 BLOQUE 2', lat: 10.9, lng: -74.8, geoPrecision: 'street', coordFirst: 'CARLOS', coordLast: 'PÉREZ' },
+        { personCedula: '2', coordinatorCedula: '9', firstName: 'BETO', lastName: 'RUIZ', address: null, coordFirst: null },
+      ]);
       const list = await service.getLeadersLocations();
       expect(list.map((l) => l.searchAddress)).toEqual(['Carrera 31 64-55', null]);
+      expect(list[0]).toMatchObject({ person: { lat: 10.9, geoPrecision: 'street' }, coordinator: { person: { firstName: 'CARLOS' } } });
+      expect(list[1].coordinator).toBeNull();
+      expect(vi.mocked(leadersRepository.query).mock.calls[0][1]).toEqual([]);
+      await service.getLeadersLocations(['9']);
+      expect(vi.mocked(leadersRepository.query).mock.calls[1][0]).toContain('ANY($1)');
+      expect(vi.mocked(leadersRepository.query).mock.calls[1][1]).toEqual([['9']]);
     });
 
     it('«Poner en el mapa» guarda el punto a mano, con la dirección de ahora', async () => {

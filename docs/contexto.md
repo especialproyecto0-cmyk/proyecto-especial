@@ -3682,8 +3682,34 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       muestra el ejemplo «10» como los demás números (antes decía «Si hay»); la regla no cambia: se puede dejar vacía
       (una esquina, punto 70).
 
+78. **Casos de prueba manuales de toda la app, por módulo y por línea de tiempo de 8 meses** — **Hecho (28 nov 2026)**,
+    con «se necesita probar el flujo manual de toda la app de una campaña… dos separaciones, una por módulo y otra por
+    línea de tiempo simulando los 8 meses» y, sobre el formato, «frases fáciles de entender con el actor, la
+    funcionalidad, la acción y el resultado esperado».
+    - **Dónde está:** una hoja compartida de claude.ai (tipo Sheets, se baja como Excel),
+      https://claude.ai/artifact/NAsBKD6mTC3mEft4Ho474h. Es privada hasta que se comparta desde su menú «Compartir».
+      No va en el repositorio: es donde quien prueba marca el resultado.
+    - **Cada fila:** Actor · Funcionalidad · Acción · Resultado esperado, con frases cortas, más Equipo (Computador,
+      Celular o Los dos) y lo que se marca: Resultado (Sin probar, Pasó, Falló o Bloqueado), Observaciones, Probó y
+      Fecha.
+    - **Pestañas:**
+      - «Cómo usar»: cómo se lee, cómo se marca, las reglas (solo una campaña de prueba; nada de contraseñas, código de
+        seguridad ni datos de personas reales en la hoja) y «Quién es quién» (los 14 roles y quién les crea la cuenta).
+      - «Resumen»: cuántos pasaron, fallaron, quedaron bloqueados o faltan, por módulo y por mes (se cuenta solo).
+      - «Por módulo»: 270 casos en 29 módulos, de la entrada y el Super Admin al día de elecciones, la Edil, el modo
+        discreto y el repaso en el celular.
+      - «Línea de tiempo»: 105 pasos de una campaña Concejal de prueba, en orden y por semana: arranque, digitación,
+        validación en campo, control y cambios del equipo, depuración, alianza con otra campaña y censo nuevo,
+        preparación y día de elecciones, y cierre.
+    - **De dónde salen:** del checklist de la QA (`qa/checklist.json`, 390 puntos), de los roles del §3 y de lo que se
+      confirmó en el código (el censo lo sube el Super Admin y lo cruza el Admin; los puntos de transporte los crea el
+      Super Admin). Al cambiar una pantalla, se ajustan sus casos en la hoja.
+
 ## 10. Historial de entregas
 
+- **28 nov 2026** — Casos de prueba manuales de toda la app (punto 78): una hoja compartida con 270 casos por
+  módulo y 105 pasos de una campaña de 8 meses, cada uno con actor, funcionalidad, acción y resultado esperado, y
+  dónde marcar si pasó. Sin cambios de código.
 - **28 nov 2026** — Por validar 11 y 12 de la fase 4 (punto 53; pantallas), en la rama, con «dale, sigue con las
   pantallas»: los dos eran reales y quedan arreglados. Lo guardado sin señal ya no sigue subiendo con la cuenta de
   otra persona que entra en el mismo equipo mientras sube (n.º 58); lo escogido en Distancia y lo del punto de

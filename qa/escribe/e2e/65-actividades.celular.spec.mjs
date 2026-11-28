@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { settle } from '../../e2e/lib.mjs'
 import { FOTOS } from '../../datos/fotos-prueba.mjs'
-import { RUN, accountFor, enterWith, expectHealthy, loginAs, makeCampaign, makeCoordinator, makeLeader, ok } from '../lib.mjs'
+import { RUN, accountFor, enterWith, expectHealthy, loginAs, makeCampaign, makeCoordinator, makeLeader, ok, shot } from '../lib.mjs'
 
 // «Actividades» en el celular (punto 64), en una campaña nueva solo para esta prueba: el coordinador
 // entrega con la foto de la galería, sin señal queda «Por subir» y sube sola; a la pedagoga que
@@ -51,6 +51,7 @@ test('[act-coord] [act-sinsenal] El coordinador entrega con foto, con y sin señ
   await page.getByRole('button', { name: 'Guardar entrega' }).click()
   await expect(page.getByText('1 de 3')).toBeVisible()
   await expect(page.getByText(pending)).toHaveCount(0)
+  await shot(page, 'coordinador-actividades')
 
   // Sin señal: queda en el celular y sube sola al volver
   await context.setOffline(true)

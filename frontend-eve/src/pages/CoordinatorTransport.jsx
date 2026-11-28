@@ -94,15 +94,16 @@ export default function CoordinatorTransport({ data, onChanged }) {
             <ul className="-mx-4 -mb-4 divide-y divide-hairline border-t border-hairline">
               {data.list.map((c) => (
                 <li key={c.id} className="flex flex-col gap-1.5 px-4 py-3">
-                  <div className="flex items-center gap-3">
+                  {/* Si no caben en el celular, «Editar» y «Quitar» bajan a su línea: el nombre no se corta */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <Plate plate={c.plate} />
-                    <span className="flex-1 min-w-0">
+                    <span className="flex-1 min-w-[10rem]">
                       <b className="block truncate text-[14px] text-ink">{titleName(c.driverName)}</b>
                       {c.driverCedula && <span className="block text-[12px] text-ink-2">C.C. {cedulaLabel(c.driverCedula)}</span>}
                       <span className="block text-[12px] text-ink-2">{phoneLabel(c.driverPhone)}</span>
                     </span>
                     {canEdit && (
-                      <>
+                      <span className="ml-auto flex gap-2">
                         <button
                           type="button"
                           onClick={() => setEditing(c)}
@@ -119,7 +120,7 @@ export default function CoordinatorTransport({ data, onChanged }) {
                         >
                           Quitar
                         </button>
-                      </>
+                      </span>
                     )}
                   </div>
                   {!c.driverCedula && (

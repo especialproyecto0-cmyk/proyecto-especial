@@ -846,6 +846,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Gráfica de cómo funciona hoy** (21 nov 2026, pedida por el usuario): quién hace qué de principio a fin, la
       entrega de un carro en el punto y «Necesito más carros», sacada del código:
       https://claude.ai/artifact/FitLdQkXYwDB2d3yVne6rV (privada).
+    - **Flujo para probar, al día** (28 nov 2026, pedido por el usuario: «hazme un flujo bien explicado como está hecho
+      transporte hoy en la app, para probar… con los actores, por día, la línea de tiempo, un ejemplo»): sacado del
+      código de main, ya con los carros recomendados (punto 65) y los arreglos de los avisos (n.º 45 a 47). Tiene los 7
+      actores, la línea de tiempo de las semanas antes al cierre del día, una mañana de ejemplo en un punto (con los
+      contadores después de cada paso) y 24 pasos para probar con lo que debe pasar:
+      https://claude.ai/artifact/1xoE5161JesfDs5dmWoNYQ (privada).
     - **Aclaración del usuario (19 nov 2026), propuesta sin aprobar:** «Los carros recomendados que crea el
       coordinador pueden ir a cualquier líder, indiferentemente quien lo crea; no van al mismo coordinador; entonces un
       coordinador puede crear los carros que quiera» (el mensaje llegó cortado). Hoy el día ya funciona así: la placa de
@@ -1803,6 +1809,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         la prueba de cada hallazgo de esa tanda y no toca archivos que la otra sesión esté cambiando (el n.º 36, el
         rastro de eliminados, espera a que el punto 77 llegue a main). Los guiones de prueba y los informes completos
         quedan fuera del repositorio, en la carpeta temporal de la sesión.
+      - **Ofrecido (28 nov 2026), sin respuesta todavía:** volver a correr, contra el código ya arreglado, las pruebas en la
+        copia con que se confirmaron los n.º 28 a 47 (guiones en la carpeta temporal de la sesión de
+        `claude/dreamy-mendel-nnvhaw`): ahora deberían fallar todas; si alguna sigue funcionando, un arreglo se puede
+        saltar (como pasó con los n.º 20 y 25). Pendientes del usuario en la misma sesión: los puntos 81 y 82.
       - **Las tandas pasan a la sesión de `claude/ecstatic-maxwell-ky0tyy` (27 nov 2026).** El usuario a esa sesión: «mira
         lo que subió la otra rama, me haces una lista de los hallazgos que encontró y vamos solucionando por partes». Se le
         dio la lista de los 20 y se propuso la **tanda 1 (n.º 28 a 33, cuentas y entrada)**, todo en el servidor: (28) las
@@ -3772,21 +3782,84 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
          ubicar» hasta que alguien los ponga, para que no se vean en un barrio que no es.
       4. En la carga inicial (`geocode-puestos.ts`), no aceptar «solo la vía» si cae lejos del barrio de la dirección.
 
-81. **Observaciones de la prueba manual (línea de tiempo, meses 1 a 8)** — **Anotado (28 nov 2026), sin programar;
-    espera «dale»**. El usuario corrió los pasos M1-18 a M8-10 de la hoja de casos de prueba (punto 78): todos
+81. **Ubicar direcciones con Google: un caso que sale como una zona y no como un punto** — **Propuesta (28 nov 2026)**,
+    sin aprobar. El usuario: «Quisiera validar cómo se saca la lat y long de una dirección actualmente en EVE porque
+    tengo un caso que no se pudo sacar exactamente y me da una circunferencia muy grande y no un punto fijo en google
+    map» (una dirección de carrera con letra, placa con letra, barrio y «BLOQUE 1», en Barranquilla).
+    - **Cómo funciona hoy:** solo con el botón del Admin en Transporte › Distancia al puesto (afiliados; también cada
+      noche) y en Pedagogía › ubicar líderes, con Google prendido para la campaña (cada dirección cuenta en el cupo del
+      mes). EVE no manda la dirección tal cual: `normalizeAddress` (`backend-eve/src/scripts/normalize-address.ts`)
+      pone el tipo de vía en palabras, deja la vía y la placa y **borra todo lo que viene después de la placa** (barrio,
+      bloque, apartamento, «ESQ»), y **quita el «#»** (por ejemplo «KR 31 #64-55 BLOQUE 2» → «Carrera 31 64-55»). Después le suma el
+      barrio de la persona (solo Transporte), el municipio y «Colombia», y le pide a Google solo resultados de
+      Colombia (`shared/google-geocoding.util.ts`). Guarda el primer resultado y qué tan exacto es según lo que Google
+      dice que encontró (`precisionOf`: «La casa», «Solo la calle», «Solo el barrio», «Solo la ciudad»).
+    - **Por qué sale una zona:** lo más probable es que Google no tenga esa placa (urbanización con bloques) y devuelva
+      la calle o el barrio. Puede empeorarlo que EVE le quite el «#»: esa limpieza se hizo para OpenStreetMap y se
+      reusó igual con Google. No se pudo probar con Google desde la sesión (sin servicios de afuera).
+    - **Lo que falta en Pedagogía:** guarda qué tan exacta quedó, pero no lo muestra; el mapa de líderes pone igual a
+      los de «Solo la calle» o «Solo el barrio» como si fueran la casa, y no hay «Poner en el mapa» (Transporte sí lo
+      tiene: «Revisar» › «Poner en el mapa», con «Buscarlo en Google Maps ↗»).
+    - **Propuesta:** (1) mandarle a Google la dirección con el «#» y, en Pedagogía, también el barrio; probarlo antes
+      con unas pocas direcciones reales que hoy salen como zona (cada consulta cuesta) y comparar; (2) en Pedagogía,
+      mostrar qué tan exacta quedó cada ubicación y permitir «Poner en el mapa», como en Transporte. Antes, el usuario
+      prueba en Google Maps tres formas de escribir su caso (la que manda EVE, con «#» y la completa).
+    - **Prueba del usuario (28 nov 2026):** «probé la dirección que tú me diste mapeada … y me da un punto exacto en
+      google maps, ese es un colegio lugar de votación». O sea: la forma limpia de EVE sí la encuentra Google Maps (el
+      «#» no es el problema en este caso). Lo vio en Transporte › Distancia al puesto › «Poner la casa en el mapa», cuyo
+      «Buscarlo en Google Maps ↗» busca la dirección **tal como está escrita** (con barrio y bloque): por eso Google Maps
+      mostraba una zona. Y la ubicación automática no dio el punto porque EVE usa el servicio de direcciones de Google
+      (Geocoding), que no busca lugares como colegios; la app de Google Maps sí. Ojo: el punto que da Google es el
+      colegio; si se toma como la casa y es su puesto, la distancia sale casi en cero.
+    - **Propuesta ajustada:** (1) «Buscarlo en Google Maps ↗» busca la dirección limpia (la que se le manda a Google), y
+      si no la hay, la completa; el «#» se deja como está; (2) Pedagogía: mostrar qué tan exacta quedó y «Poner en el
+      mapa»; (3) por decidir: para las que salen como calle o barrio, preguntarle también al buscador de lugares de
+      Google (cuesta varias veces más por consulta), o seguir poniéndolas a mano.
+
+
+82. **Transporte en el punto: conductor obligatorio, una placa un solo líder y el encargado antes del usuario** —
+    **Propuesta (28 nov 2026)**, sin aprobar. El usuario, probando con el usuario del punto: «el conductor y celular es
+    obligatorio al momento de vincular el carro, siempre se debe tener estos datos guardados, sin embargo se puede ir
+    adelantando poniendo la placa de cada carro; un bug que vi: pude asignar la misma placa a diferentes líderes, esto no
+    tiene sentido que se pueda; también que si creo un carro y luego voy a asignarlo no me precarga la información del
+    conductor»; «el registro de carro se puede repetir porque puede llegar un carro y se puede ir a otro punto»; y en el
+    Admin: «que no se pueda recrear el usuario si no tiene un nombre de encargado antes, ya que en la tabla dice sin
+    asignar pero igual con las credenciales pueden ir agregando carros».
+    - **Cómo está hoy (revisado en el código):** al entregar, conductor y celular son opcionales y van escondidos en «+
+      Conductor y celular (opcional)» (`TransportPointHome.jsx`, `DeliverSheet`); al tocar un carro de «Esperando líder»
+      la pantalla no muestra el conductor que se anotó al llegar (el servidor sí lo conserva si se deja vacío). Una placa
+      ya entregada hoy solo da el aviso «Esta placa ya se entregó hoy a …» y deja entregar otra vez
+      (`transport-day.service.ts`, `record`). Crear el usuario del punto solo pide el día de elecciones, no el encargado
+      (`transport-plan.service.ts`, `createPointUser`), y el nombre del encargado se puede borrar con el usuario creado.
+    - **Propuesta:** (1) entregar pide siempre conductor y celular, a la vista; se llenan solos con lo anotado al llegar
+      o con lo de la lista de recomendados, y se pueden corregir; «Llegó un carro, todavía sin líder» sigue pidiendo solo
+      la placa. El servidor también lo exige. (2) Una placa se entrega a un solo líder en el día, en todos los puntos: si
+      ya salió, no deja entregar y dice a quién, a qué hora y en qué punto (el servidor también lo revisa; sin señal, al
+      subir queda en «Algo no se guardó» con ese motivo). Registrar la llegada sí se repite: el mismo carro puede llegar
+      a un punto e irse a otro; cuando se entrega en uno, sale solo de «Esperando líder» de los demás. (3) Al tocar un
+      carro de «Esperando líder», salen el conductor y el celular que se anotaron. (4) En Admin › Transporte › Puntos,
+      crear el usuario del punto o ponerle contraseña nueva pide primero el nombre del encargado (también el servidor), y
+      el nombre no se puede dejar vacío mientras el punto tenga usuario.
+    - **Preguntas al usuario:** ¿una placa, un solo líder en todo el día sin excepción (no hay segundo viaje)? Pasados
+      los 30 minutos de «Corregir», ¿el Admin puede deshacer una entrega desde «El día» (hoy nadie puede)? Los puntos que
+      ya tienen usuario y no tienen encargado, ¿dejan de poder anotar hasta que el Admin lo ponga?
+
+83. **Observaciones de la prueba manual (línea de tiempo, meses 1 a 8)** — **Anotado (28 nov 2026), sin programar;
+    espera «dale»** (en la rama de esta sesión se llamó punto 81; pasó a 83 al unir main, donde la otra sesión ya usaba
+    el 81 y el 82). El usuario corrió los pasos M1-18 a M8-10 de la hoja de casos de prueba (punto 78): todos
     «Pasó», con estas observaciones. Revisado en el código:
     1. **Contacto nuevo del Visor (M3-09/M3-10):** después de «Guardar contacto» la ventana queda abierta con los datos
        («Guardado. Si quieres, ponle una foto.»; `ContactSheet.jsx`, a propósito para la foto). Propuesta: la foto
        opcional dentro del mismo formulario; al guardar, se cierra y sale «Contacto guardado».
     2. **Crear un punto de transporte (M7-03):** el mapa arranca en Bogotá (`PlatformTransportPoints.jsx`,
        `DEFAULT_CENTER`; los mapas de puntos también parten de `BOGOTA`). Propuesta: arrancar en la ciudad escogida en
-       el formulario (o la última usada), Barranquilla si no hay. **Hecho (28 nov 2026, B1 del punto 82).**
+       el formulario (o la última usada), Barranquilla si no hay. **Hecho (28 nov 2026, B1 del punto 84).**
     3. **«Hora límite» del punto (M7-06):** hoy es solo informativa: la ven los coordinadores en su pantalla de
        Transporte («antes de las 6:30»), sale en la lista y el mapa de puntos del Admin y en el Excel para la empresa;
        no cierra ni avisa nada. El servidor también se la mandaba al encargado del punto, pero su pantalla no la
-       mostraba (corregido: antes decía que salía en su celular; desde el 28 nov la ve, ver B2 del punto 82). Propuesta: un texto de ayuda en el formulario que lo diga; si
-       se quiere, que a esa hora el Admin vea qué puntos siguen esperando carros. **El texto, hecho (28 nov 2026, B2
-       del punto 82).**
+       mostraba (corregido: antes decía que salía en su celular; desde el 28 nov la ve, ver B2 del punto 84).
+       Propuesta: un texto de ayuda en el formulario que lo diga; si se quiere, que a esa hora el Admin vea qué puntos
+       siguen esperando carros. **El texto, hecho (28 nov 2026, B2 del punto 84).**
     4. **Recordatorio de notas del Visor (M1-19):** la nota con «¿Te lo recuerdo?» solo sale en «Para hoy» al abrir
        Mi libreta (solo con día, sin hora); no hay número en el menú ni aviso al celular. Propuesta: el número de lo de
        hoy y lo atrasado en «Mi libreta» del menú y, si se quiere, un aviso al celular en la mañana (como los de
@@ -3800,8 +3873,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     Según el reparto del 23 nov (punto 69), son de la otra sesión (lo que no es seguridad); cualquiera de las dos puede
     tomarlas con «dale».
 
-82. **Plan de trabajo entre las dos sesiones (28 nov 2026)** — con «haz un plan de trabajo para que se repartan el
-    trabajo y empiecen a trabajar, divídanse el trabajo». Lo pendiente son los puntos 79, 80 y 81, más lo que queda de
+84. **Plan de trabajo entre las dos sesiones (28 nov 2026)** — (en la rama de esta sesión se llamó punto 82; la otra
+    sesión lo nombra «el plan del punto 82 de la otra sesión») con «haz un plan de trabajo para que se repartan el
+    trabajo y empiecen a trabajar, divídanse el trabajo». Lo pendiente son los puntos 79, 80 y 83, más lo que queda de
     seguridad. Se reparte por **zonas del código**, para que ninguna sesión toque los archivos de la otra.
     - **Sesión A, la de la rama `claude/dreamy-mendel-nnvhaw`** (pantallas de campo: coordinador y Visor):
       - **A1. El coordinador unificado en el celular (punto 79, maqueta https://claude.ai/artifact/VSStXKZEBYzdhNKk8KQMHB).**
@@ -3812,14 +3886,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         4. El formulario de digitar (`PersonFormFields`, `AddressInput`, `NeighborhoodField`, `CityField`) y
            `ConfirmDialog` (botones en píldora y el rojo de EVE).
         5. QA (las pruebas del coordinador cambian de pantalla), revisión en el celular y entrega.
-      - **A2. El contacto nuevo del Visor se cierra al guardar (punto 81, n.º 1; `ContactSheet.jsx`).**
-      - **A3. El recordatorio de notas del Visor (punto 81, n.º 4):** el número de lo de hoy en «Mi libreta» del menú.
+      - **A2. El contacto nuevo del Visor se cierra al guardar (punto 83, n.º 1; `ContactSheet.jsx`).**
+      - **A3. El recordatorio de notas del Visor (punto 83, n.º 4):** el número de lo de hoy en «Mi libreta» del menú.
         El aviso al celular, solo si el usuario lo pide.
       - **A es dueña de las piezas comunes** (`Page`, `Sheet`, `ConfirmDialog`, `ListControls`, `assignmentsUi`): si B
         necesita cambiar alguna, se lo deja anotado aquí.
     - **Sesión B, esta, la de la rama `claude/ecstatic-maxwell-ky0tyy`** (seguridad, transporte del Admin y del Super
       Admin, mapas y Movimientos):
-      - **B1. El mapa de «Nuevo punto» arranca en la ciudad del punto, no en Bogotá** (punto 81, n.º 2;
+      - **B1. El mapa de «Nuevo punto» arranca en la ciudad del punto, no en Bogotá** (punto 83, n.º 2;
         `PlatformTransportPoints.jsx`, `PlatformPointsMap.jsx`, `TransportPointsMap.jsx`). **Hecho (28 nov 2026):**
         - Un punto nuevo arranca con la ciudad que se está mirando en la lista; si no, la que más puntos tiene; si no
           hay ninguno, Barranquilla.
@@ -3835,7 +3909,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         - En `utils/cityCenter.js` (con su prueba) y la consulta de ciudades de `transport-points.service.ts`.
           Medido: con 20 mil puntos de mentira la lista de ciudades tarda 12,8 ms en vez de 3,8 ms (la plataforma
           tendrá cientos).
-      - **B2. Texto de ayuda para la «Hora límite» del punto** (punto 81, n.º 3; `TransportPointsTab.jsx`). **Hecho
+      - **B2. Texto de ayuda para la «Hora límite» del punto** (punto 83, n.º 3; `TransportPointsTab.jsx`). **Hecho
         (28 nov 2026):** debajo del campo, «Hasta qué hora pueden llegar los líderes a buscar carro. La ven los
         coordinadores y sale en el Excel. Solo informa: no cierra nada.», enlazado al campo para los lectores de
         pantalla. **También en el celular del encargado** (con «sí, que el encargado también vea la hora límite»): en
@@ -3862,7 +3936,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           (`geocode-puestos.ts`).
       - **B4. Movimientos del Super Admin:** filtros por tipo dentro del día y lista con su propio desplazamiento (punto
         81, n.º 5; `PlatformMovements.jsx`).
-      - **B5. Localidades agrupadas por municipio en el Mapa de planeación** (punto 81, n.º 6), cuando el usuario
+      - **B5. Localidades agrupadas por municipio en el Mapa de planeación** (punto 83, n.º 6), cuando el usuario
         confirme dónde lo vio.
       - **B6. Seguridad:** los grupos que quedan de la pasada 1 (costos y que el servidor aguante) y la revisión rápida
         de lo que suba cualquiera de las dos antes de ir a main.
@@ -3886,7 +3960,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **28 nov 2026** — B3, primera parte (punto 82, con «dale, sigue con B3»): los puestos que salían lejos (punto 80).
+- **28 nov 2026** — B3, primera parte (punto 84, con «dale, sigue con B3»): los puestos que salían lejos (punto 80).
   En «Poner el puesto en el mapa», lo naranja dice que lo dejó la carga inicial (solo por la calle), no Google, y
   «Preguntarle a Google» busca ese puesto ya y lo muestra en azul para revisarlo antes de guardar. «Buscar con
   Google» pregunta primero por la dirección y el municipio y después por el nombre, y solo guarda lo exacto en el
@@ -3908,12 +3982,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   - `[act-crear]`: la de Actividades que falla por tiempo con todo corriendo («0 de 2», ya anotada; sin relación).
   Solas otra vez, las de transporte y actividades: 16 bien. Revisado en el celular del encargado (captura en la copia
   de la QA).
-- **28 nov 2026** — B1 y B2 del plan (punto 82), en la rama: el mapa de «Nuevo punto» del Super Admin arranca en
+- **28 nov 2026** — B1 y B2 del plan (punto 84), en la rama: el mapa de «Nuevo punto» del Super Admin arranca en
   la ciudad del punto y la sigue mientras no se haya tocado el mapa (antes siempre en Bogotá); «Ver en el mapa», sin
   puntos ubicados, arranca en la ciudad. Debajo de la «Hora límite de llegada» del punto, el texto que dice qué es y que
   no cierra nada. Prueba nueva en la QA de transporte (falla con el código de antes: el mapa no se iba a Soledad).
   Pruebas: pantallas 888 y servidor 1.316 bien; QA de transporte 10 bien; revisado en el navegador en computador y
   celular. QA completa: corriendo al subir este cambio (los números van en la siguiente entrada).
+- **28 nov 2026** — **Subido a main** con «sube a main lo que hemos hablado para que la otra sesión tenga contexto»
+  (main no había avanzado desde el `d9cd3c6`). Solo `docs/contexto.md`: la página del flujo de Transporte (punto 34),
+  las propuestas de los puntos 81 (ubicar direcciones con Google) y 82 (Transporte en el punto: conductor obligatorio,
+  una placa un solo líder y el encargado antes del usuario), con sus preguntas al usuario, y lo ofrecido en la fase 4
+  (punto 53). QA completa sobre este mismo código: la que mira 5.641 bien y la que escribe 205 bien, 0 fallaron (su
+  copia se borró y `evesim` quedó como estaba). Chequeo de escala con la base grande: 90 revisadas, 0 fallas y 5
+  avisos de los de siempre (Consolidado en el celular, Cumpleaños en computador y celular, Gráficas en el celular y
+  Configuración por sus elementos).
 - **28 nov 2026** — **Subido a main** con «sube a main los cambios de las maquetas, para que el otro Claude tenga
   contexto» (main no había avanzado desde el 30d399f). Sube los «por validar» 6 a 12 de la fase 4 de seguridad
   (n.º 53 a 60: verificar otra campaña e integrar; quitar el censo y el registro de fotos al integrar; la cola sin
@@ -3948,6 +4030,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   arreglados. Lo aprobado para otro destino ya no entra al nuevo; una campaña de origen suspendida no la ve quien la
   verifica, y eliminada se le quita la verificación (restaurada, se vuelve a prender); lo que cambia después de verificar
   (también nacimiento, sexo y foto) vuelve a «por verificar». Medido con la base grande. QA completa: 5.640 + 200 bien; 1 falló por tiempo (Actividades) y repetida pasa.
+- **28 nov 2026** — Página con el flujo de Transporte de hoy para probarlo (actores, día por día, una mañana de
+  ejemplo y 24 pasos con lo esperado), sacada del código de main (punto 34). Solo documentos; el código no cambió.
 - **28 nov 2026** — **Subido a main** con «sube a main para que la otra sesión pueda continuar» (main no había
   avanzado): los «por validar» 1 a 5 de la fase 4 (n.º 48 a 52: el Visor con el código, el auxiliar del Visor, el cupo de
   digitadores y los dos de respaldos). QA completa sobre este mismo código: la que mira 5.636 bien y la que escribe 191

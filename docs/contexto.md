@@ -3846,6 +3846,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **28 nov 2026** — **Subido a main** con «sube a main lo que hemos hablado para que la otra sesión tenga contexto»
+  (main no había avanzado desde el `d9cd3c6`). Solo `docs/contexto.md`: la página del flujo de Transporte (punto 34),
+  las propuestas de los puntos 81 (ubicar direcciones con Google) y 82 (Transporte en el punto: conductor obligatorio,
+  una placa un solo líder y el encargado antes del usuario), con sus preguntas al usuario, y lo ofrecido en la fase 4
+  (punto 53). QA completa sobre este mismo código: la que mira 5.641 bien y la que escribe 205 bien, 0 fallaron (su
+  copia se borró y `evesim` quedó como estaba). Chequeo de escala con la base grande: 90 revisadas, 0 fallas y 5
+  avisos de los de siempre (Consolidado en el celular, Cumpleaños en computador y celular, Gráficas en el celular y
+  Configuración por sus elementos).
 - **28 nov 2026** — **Subido a main** con «sube a main los cambios de las maquetas, para que el otro Claude tenga
   contexto» (main no había avanzado desde el 30d399f). Sube los «por validar» 6 a 12 de la fase 4 de seguridad
   (n.º 53 a 60: verificar otra campaña e integrar; quitar el censo y el registro de fotos al integrar; la cola sin

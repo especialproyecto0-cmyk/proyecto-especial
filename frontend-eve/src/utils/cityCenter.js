@@ -1,6 +1,6 @@
 import { municipalityKey, officialMunicipality } from './municipalities.js'
 
-// Dónde arranca un mapa cuando todavía no hay un punto puesto (punto 81, ítem 1):
+// Dónde arranca un mapa cuando todavía no hay un punto puesto (punto 83, n.º 2):
 // en la ciudad, no en Bogotá. Primero, el centro de los puntos que ya están
 // ubicados en esa ciudad (lo manda el servidor con la lista: la mediana, para que
 // uno mal puesto no lo corra); si no hay, el de esta tabla; y si la ciudad no se

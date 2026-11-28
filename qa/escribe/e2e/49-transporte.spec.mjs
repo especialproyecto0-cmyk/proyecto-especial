@@ -65,7 +65,7 @@ test('[trp-super] Super Admin: crea un punto de la ciudad, lo corrige y lo desac
   await expect(page.getByRole('heading', { name: 'Puntos de transporte' })).toBeVisible()
   const name = `Punto nuevo QA ${RUN}`
   await page.getByRole('button', { name: '+ Nuevo punto' }).click()
-  // El mapa arranca en la ciudad del punto y la sigue mientras no haya punto puesto (punto 81, ítem 1)
+  // El mapa arranca en la ciudad del punto y la sigue mientras no haya punto puesto (punto 83, n.º 2)
   const cityBox = page.getByRole('textbox', { name: 'Ciudad' })
   await cityBox.fill('Soledad')
   await expect.poll(() => mapNear(page, SOLEDAD), { message: 'el mapa se va a Soledad' }).toBe(true)
@@ -116,7 +116,7 @@ test('[trp-dia] [trp-puntos] [trp-usuario] Admin: día de elecciones, sus puntos
 
   await page.getByRole('button', { name: S.A.name }).first().click()
   const sheet = page.getByRole('dialog', { name: S.A.name })
-  // La hora límite dice qué es y que no cierra nada (punto 81, ítem 2)
+  // La hora límite dice qué es y que no cierra nada (punto 83, n.º 3)
   const deadlineBox = sheet.getByLabel('Hora límite de llegada')
   await expect(deadlineBox).toHaveAccessibleName('Hora límite de llegada')
   await expect(deadlineBox).toHaveAccessibleDescription(/Hasta qué hora pueden llegar los líderes a buscar carro.*encargado del punto.*no cierra nada/)

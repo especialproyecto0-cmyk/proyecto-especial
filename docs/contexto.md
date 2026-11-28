@@ -3967,8 +3967,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   municipio del puesto. Pruebas: servidor 1.331 bien (las nuevas de la búsqueda: 6 fallan con el código de antes), pantallas
   889 bien; QA de puestos, Google y costos 11 bien; revisado en el navegador en computador y celular con el Google de
   mentira (lo encontró, lo dejó para revisar sin guardar, y en otro municipio dijo que no lo encontró); el puesto de
-  prueba y lo gastado de Google quedaron como estaban. Revisión rápida de seguridad sin hallazgos. QA completa:
-  corriendo al subirlo.
+  prueba y lo gastado de Google quedaron como estaban. Revisión rápida de seguridad sin hallazgos. QA completa: la que
+  mira 5.671 bien (0 fallaron, 18 saltadas) y la que escribe 205 bien, 0 fallaron.
 - **28 nov 2026** — Con «sí, que el encargado también vea la hora límite»: en el celular del encargado del punto,
   «Cómo va el punto» dice «Los líderes pueden llegar hasta las 6:30 a. m.» cuando el admin puso hora límite (el
   servidor ya se la mandaba). El texto de ayuda del Admin lo dice. Prueba en la QA del encargado (falla sin el cambio).

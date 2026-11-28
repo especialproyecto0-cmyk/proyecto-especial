@@ -202,7 +202,7 @@ function PointForm({ point, cities, filterCity, onClose, onSaved }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
-  // Dónde arranca el mapa sin punto: en la ciudad del punto (punto 81, ítem 1)
+  // Dónde arranca el mapa sin punto: en la ciudad del punto (punto 83, n.º 2)
   const start = cityCenter(form.city, cities)
 
   async function submit(e) {

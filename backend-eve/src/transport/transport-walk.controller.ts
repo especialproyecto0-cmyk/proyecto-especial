@@ -77,6 +77,13 @@ export class TransportWalkController {
     return this.walk.locatePlaces(await this.walk.whoOf(req.user));
   }
 
+  // POST /transport/walk/places/:key/locate — «Preguntarle a Google» por un puesto, sin guardar (punto 80)
+  @Post('places/:key/locate')
+  @Roles('admin')
+  async askPlace(@Req() req: any, @Param('key') key: string) {
+    return this.walk.askPlace(key, await this.walk.whoOf(req.user));
+  }
+
   // PATCH /transport/walk/places/:key   body: { lat, lng } — mover el puesto en el mapa
   @Patch('places/:key')
   @Roles('admin')

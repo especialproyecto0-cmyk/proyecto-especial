@@ -3843,7 +3843,23 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         el texto del Admin dice que la ve el encargado.
       - **B3. Los puestos que salen lejos (punto 80):** primero el texto de la ventana y «Ubicar con Google» con dos
         intentos, revisión antes de guardar y «Intentar otra vez ahora»; después el Mapa de planeación sin los de «Solo
-        la calle» y la carga inicial.
+        la calle» y la carga inicial. **La primera parte, hecha (28 nov 2026, con «dale, sigue con B3»):**
+        - «Poner el puesto en el mapa»: lo naranja dice «donde lo dejó la carga inicial: solo por la calle, puede
+          estar lejos» (antes decía que lo había puesto Google).
+        - «Buscar con Google» (todos los puestos): pregunta primero por la dirección (con el barrio) y el municipio,
+          sin el nombre; si no sale exacto, por el nombre. Como mucho 2 búsquedas por puesto. Solo guarda el que sale
+          exacto **y en el municipio del puesto**: Google dice la ciudad y el municipio de lo que encontró y se
+          compara con el del puesto («Cartagena» = «CARTAGENA DE INDIAS»; `transport/place-search.ts`, con su
+          prueba). Sigue sin repetir en 30 días los que ya buscó.
+        - «Preguntarle a Google» dentro de «Poner el puesto en el mapa»: ya, sin esperar los 30 días, y sin guardar
+          nada solo. Si lo encuentra (exacto y en su municipio), el mapa va allá y lo marca en azul con «Revisa en el
+          mapa que sea la entrada y toca Guardar el puesto»; al guardar queda a mano, solo para la campaña. Si no,
+          dice en ámbar que no lo encontró exacto en ese municipio. Ruta nueva `POST
+          /transport/walk/places/:key/locate`, solo el Admin y solo puestos de afiliados de su campaña; cuenta en lo
+          gastado de Google del mes («Un puesto: …»). La ventana avisa que usa 1 o 2 búsquedas.
+        - De paso: «1 puesto sin ubicar exacto» (decía «1 puestos»).
+        - Falta (segunda parte): el Mapa de planeación sin los de «Solo la calle» y la carga inicial
+          (`geocode-puestos.ts`).
       - **B4. Movimientos del Super Admin:** filtros por tipo dentro del día y lista con su propio desplazamiento (punto
         81, n.º 5; `PlatformMovements.jsx`).
       - **B5. Localidades agrupadas por municipio en el Mapa de planeación** (punto 81, n.º 6), cuando el usuario
@@ -3870,6 +3886,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **28 nov 2026** — B3, primera parte (punto 82, con «dale, sigue con B3»): los puestos que salían lejos (punto 80).
+  En «Poner el puesto en el mapa», lo naranja dice que lo dejó la carga inicial (solo por la calle), no Google, y
+  «Preguntarle a Google» busca ese puesto ya y lo muestra en azul para revisarlo antes de guardar. «Buscar con
+  Google» pregunta primero por la dirección y el municipio y después por el nombre, y solo guarda lo exacto en el
+  municipio del puesto. Pruebas: servidor 1.331 bien (las nuevas de la búsqueda: 6 fallan con el código de antes), pantallas
+  889 bien; QA de puestos, Google y costos 11 bien; revisado en el navegador en computador y celular con el Google de
+  mentira (lo encontró, lo dejó para revisar sin guardar, y en otro municipio dijo que no lo encontró); el puesto de
+  prueba y lo gastado de Google quedaron como estaban. Revisión rápida de seguridad sin hallazgos. QA completa:
+  corriendo al subirlo.
 - **28 nov 2026** — Con «sí, que el encargado también vea la hora límite»: en el celular del encargado del punto,
   «Cómo va el punto» dice «Los líderes pueden llegar hasta las 6:30 a. m.» cuando el admin puso hora límite (el
   servidor ya se la mandaba). El texto de ayuda del Admin lo dice. Prueba en la QA del encargado (falla sin el cambio).

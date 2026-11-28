@@ -244,6 +244,25 @@ describe('Lo que responde Google', () => {
   const quiet = () =>
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
+  it('dice en qué ciudad y municipio quedó (no el departamento), para revisar los puestos', async () => {
+    google({
+      status: 'OK',
+      results: [
+        {
+          types: ['school', 'establishment'],
+          geometry: { location: { lat: 10.92, lng: -74.76 }, location_type: 'ROOFTOP' },
+          address_components: [
+            { long_name: 'Carrera 2F', types: ['route'] },
+            { long_name: 'Soledad', types: ['locality', 'political'] },
+            { long_name: 'Soledad', types: ['administrative_area_level_2', 'political'] },
+            { long_name: 'Atlántico', types: ['administrative_area_level_1', 'political'] },
+          ],
+        },
+      ],
+    });
+    expect(await geocodeAddress('x')).toEqual({ kind: 'found', lat: 10.92, lng: -74.76, precision: 'exact', towns: ['Soledad', 'Soledad'] });
+  });
+
   it('la encontró, no existe, o el problema es la clave / el cupo / muchas por segundo', async () => {
     const warn = quiet();
     google({

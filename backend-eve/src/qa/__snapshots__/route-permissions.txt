@@ -567,6 +567,7 @@ GET    /transport/walk/leaders                                          admin, v
 POST   /transport/walk/pause                                            admin
 GET    /transport/walk/places                                           admin, viewer
 PATCH  /transport/walk/places/:key                                      admin
+POST   /transport/walk/places/:key/locate                               admin
 POST   /transport/walk/places/locate                                    admin
 GET    /transport/walk/report                                           admin, viewer
 GET    /transport/walk/status                                           admin, viewer

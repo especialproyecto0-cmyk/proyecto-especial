@@ -39,14 +39,20 @@ function LocateSheet({ missing, onClose, onDone }) {
   return (
     <Sheet
       title="Buscar los puestos con Google"
-      subtitle={`${n(missing)} puestos sin ubicar exacto`}
+      subtitle={missing === 1 ? '1 puesto sin ubicar exacto' : `${n(missing)} puestos sin ubicar exacto`}
       onClose={working ? () => {} : onClose}
     >
       <div className="space-y-3">
         <ul className="list-disc space-y-1 pl-5 text-[14px] text-ink-2">
-          <li>Google busca cada puesto por su nombre, su dirección y el municipio. Cada búsqueda usa 1 de las 10.000 gratis del mes.</li>
-          <li>Solo queda el que encuentre exacto. Los demás siguen igual y se pueden poner a mano en el mapa.</li>
-          <li>Un puesto que ya se buscó y no salió no se vuelve a buscar en 30 días: así no se gasta dos veces.</li>
+          <li>
+            Google busca cada puesto primero por su dirección y el municipio y, si no lo encuentra exacto, por su nombre. Cada búsqueda usa 1
+            de las 10.000 gratis del mes (como mucho 2 por puesto).
+          </li>
+          <li>Solo queda el que encuentre exacto y en el municipio del puesto. Los demás siguen igual y se pueden poner a mano en el mapa.</li>
+          <li>
+            Un puesto que ya se buscó y no salió no se vuelve a buscar aquí en 30 días: así no se gasta dos veces. Para probar uno ya, usa
+            «Preguntarle a Google» al ponerlo en el mapa.
+          </li>
         </ul>
         {working && (
           <p role="status" className="rounded-card-sm bg-accent/5 px-3.5 py-2.5 text-[14px] text-ink">
@@ -235,12 +241,15 @@ function PlacesPanel({ readOnly = false }) {
             subtitle={`${titleCaseName(moving.name)}${moving.municipality ? ` · ${titleCaseName(moving.municipality)}` : ''}`}
             start={moving.point}
             approximate={moving.status !== 'exact'}
+            approximateNote="En naranja, donde lo dejó la carga inicial: solo por la calle, puede estar lejos."
             help="Busca el puesto en el mapa (acerca con + y arrastra) y toca justo la entrada."
             note={`Al guardarlo se vuelve a medir el camino de ${moving.affiliates === 1 ? 'su afiliado' : `sus ${n(moving.affiliates)} afiliados`} con el próximo «Calcular». Solo cambia para tu campaña.`}
             saveLabel="Guardar el puesto"
             address={moving.address ? [moving.address, moving.municipality && titleCaseName(moving.municipality)].filter(Boolean).join(' · ') : null}
             noAddress={`Sin dirección: solo se sabe el nombre${moving.municipality ? ` y el municipio (${titleCaseName(moving.municipality)})` : ''}. Búscalo por el nombre.`}
             search={searchUrl([moving.name, moving.address, moving.municipality, 'Colombia'])}
+            ask={async () => (await api.post(`/transport/walk/places/${encodeURIComponent(moving.key)}/locate`)).data}
+            askMissing={`Google no lo encontró exacto${moving.municipality ? ` en ${titleCaseName(moving.municipality)}` : ''}. Búscalo con «Buscarlo en Google Maps ↗» y tócalo en el mapa.`}
             onClose={() => setMoving(null)}
             onSave={async (point) => {
               await api.patch(`/transport/walk/places/${encodeURIComponent(moving.key)}`, point)

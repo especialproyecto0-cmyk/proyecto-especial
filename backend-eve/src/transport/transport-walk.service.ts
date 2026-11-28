@@ -10,7 +10,8 @@ import { normalizeAddress } from '../scripts/normalize-address.js';
 import { InMemoryJobs, Jobs, PlatformJobs } from '../jobs/platform-jobs.service.js';
 import { tenantStorage } from '../tenancy/tenant-context.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
-import { GOOGLE_OFF_MESSAGE, GoogleUsageService } from '../google-maps/google-usage.service.js';
+import { GOOGLE_OFF_MESSAGE, GoogleUsageService, type GooglePool } from '../google-maps/google-usage.service.js';
+import { inTown, placeQueries, type PlaceToFind } from './place-search.js';
 import { chunks, dayOf, hourOf, inColombia, PRECISION_TEXT, WALK_KEY_SQL, type HousePrecision } from '../google-maps/google-maps.rules.js';
 import { titleCase } from './transport.rules.js';
 import { CAMPAIGN_PLACES_SQL } from '../voting-places/campaign-places.js';
@@ -560,6 +561,29 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
     return { places: list, counts: { exact: count('exact'), street: count('street'), none: count('none') }, withoutPlace: Number(noKey?.n ?? 0) };
   }
 
+  // Le pregunta a Google por un puesto (punto 80): primero por la dirección con el barrio y el municipio y, si no
+  // sale exacto, por el nombre (como mucho 2 búsquedas, cada una del cupo del mes). Sirve solo si sale exacto y en
+  // el municipio del puesto (ver place-search.ts). stop: por qué no se puede seguir con los demás (la clave, el cupo,
+  // el tope del mes); failed: Google no respondió, el puesto queda para otra vez.
+  private async askGoogle(
+    place: PlaceToFind,
+    pool: GooglePool,
+  ): Promise<{ point: { lat: number; lng: number } | null; stop: string | null; failed: boolean }> {
+    for (const query of placeQueries(place)) {
+      if ((await pool.take(1)) < 1) return { point: null, stop: GEOCODE_STOP.limit, failed: false };
+      const res = await geocodeAddress(query);
+      if (res.kind === 'error') {
+        pool.giveBack(1);
+        if (res.reason === 'key' || res.reason === 'quota') return { point: null, stop: PLACES_STOP_TEXT[res.reason], failed: false };
+        return { point: null, stop: null, failed: true };
+      }
+      if (res.kind === 'found' && res.precision === 'exact' && inTown(res.towns, place.municipality)) {
+        return { point: { lat: res.lat, lng: res.lng }, stop: null, failed: false };
+      }
+    }
+    return { point: null, stop: null, failed: false };
+  }
+
   // Buscar con Google los puestos de la campaña que no están exactos (de a 500)
   async locatePlaces(who: string) {
     const campaignId = this.campaignId();
@@ -577,25 +601,17 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
     let stopped: string | null = null;
     try {
       for (const r of rows) {
-        if ((await pool.take(1)) < 1) {
-          stopped = GEOCODE_STOP.limit;
+        const got = await this.askGoogle(r, pool);
+        if (got.stop) {
+          stopped = got.stop;
           break;
         }
-        const query = [r.name, r.address, r.municipality, 'Colombia'].filter(Boolean).join(', ');
-        const res = await geocodeAddress(query);
-        if (res.kind === 'error') {
-          pool.giveBack(1);
-          if (res.reason === 'key' || res.reason === 'quota') {
-            stopped = PLACES_STOP_TEXT[res.reason];
-            break;
-          }
-          continue;
-        }
-        if (res.kind === 'found' && res.precision === 'exact') {
+        if (got.failed) continue;
+        if (got.point) {
           located++;
           await this.main.query(
             `UPDATE public.voting_places SET lat = $2, lng = $3, precision = 'exacto', "placedBy" = 'Google', "placedAt" = now(), "googleTriedAt" = now() WHERE key = $1`,
-            [r.key, res.lat, res.lng],
+            [r.key, got.point.lat, got.point.lng],
           );
         } else await this.main.query(`UPDATE public.voting_places SET "googleTriedAt" = now() WHERE key = $1`, [r.key]);
       }
@@ -607,6 +623,43 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
         .catch(() => undefined);
     }
     return { tried: rows.length, located, problem: stopped };
+  }
+
+  // «Preguntarle a Google» desde «Poner el puesto en el mapa» (punto 80): ya, sin esperar los 30 días, y SIN
+  // guardar: el admin revisa en el mapa dónde quedó y lo guarda con «Guardar el puesto» (queda a mano, solo para su
+  // campaña). Solo los puestos de los afiliados de la campaña.
+  async askPlace(keyInput: string, who: string): Promise<{ point: { lat: number; lng: number } | null; problem: string | null }> {
+    const campaignId = this.campaignId();
+    if (!(await this.google.campaign(campaignId)).enabled) throw new ForbiddenException(GOOGLE_OFF_MESSAGE);
+    const key = text(keyInput);
+    const [place] = await this.q<{ key: string; name: string; address: string | null; municipality: string | null }>(
+      `SELECT vp.key, vp.name, vp.address, vp.municipality FROM ${CAMPAIGN_PLACES_SQL} vp
+        WHERE vp.key = $1 AND EXISTS (SELECT 1 FROM affiliates a WHERE a."votingPlaceKey" = vp.key)`,
+      [key],
+    );
+    if (!place) throw new NotFoundException('No se encontró ese puesto en la campaña');
+    const pool = this.google.pool('geocode', 2);
+    const before = await this.google.spentUsd();
+    let got: Awaited<ReturnType<TransportWalkService['askGoogle']>> = { point: null, stop: null, failed: false };
+    try {
+      got = await this.askGoogle(place, pool);
+    } finally {
+      await pool.finish().catch(() => undefined);
+      const after = await this.google.spentUsd().catch(() => before);
+      await this.google
+        .record({
+          campaignId,
+          who,
+          kind: 'places',
+          what: `Un puesto: ${got.point ? 'Google lo ubicó (falta que lo guarden)' : 'Google no lo ubicó exacto'}`,
+          geocodes: pool.used,
+          routes: 0,
+          costUsd: Math.max(0, after - before),
+        })
+        .catch(() => undefined);
+    }
+    const problem = got.stop ?? (got.failed ? 'Google no respondió. Vuelve a intentarlo en un rato.' : null);
+    return { point: got.point, problem };
   }
 
   // Mover un puesto en el mapa: queda «manual» SOLO para esta campaña (hallazgo n.º 9: antes se movía para todas, ver

@@ -90,6 +90,13 @@ test('[tra-puesto] Puestos de votación: el puesto sin ubicar se pone en el mapa
   const search = sheet.getByRole('link', { name: 'Buscarlo en Google Maps ↗' })
   await expect(search).toHaveAttribute('href', SEARCH)
   expect(decodeURIComponent((await search.getAttribute('href')) ?? ''), 'busca el puesto por su nombre').toContain(`PUESTO SIN UBICAR QA ${RUN}`)
+  // «Preguntarle a Google» (punto 80): dice lo que cuesta y no guarda nada solo; sin la clave de Google (la QA no la
+  // tiene) dice por qué no pudo, y el puesto sigue sin ubicar
+  await expect(sheet.getByText('«Preguntarle a Google» usa 1 o 2 de las búsquedas gratis del mes y no guarda nada solo.')).toBeVisible()
+  await Promise.all([saved(page, /\/transport\/walk\/places\/.+\/locate$/), sheet.getByRole('button', { name: 'Preguntarle a Google' }).click()])
+  await expect(sheet.getByText(/Google no dejó buscar los puestos/)).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Guardar el puesto' })).toBeDisabled()
+  expect(sqlCopy(`SELECT count(*) FROM campaign_${S.C.id}.voting_place_marks WHERE "placeKey" = '${MISSING}'`), 'preguntar no guarda nada').toBe('0')
   await sheet.locator('.leaflet-container').click({ position: { x: 300, y: 120 } })
   await Promise.all([saved(page, /\/transport\/walk\/places\//, 'PATCH'), sheet.getByRole('button', { name: 'Guardar el puesto' }).click()])
   expect(await closeNotice(page)).toContain('El puesto quedó en ese punto')

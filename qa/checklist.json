@@ -1824,13 +1824,13 @@
    {
     "id": "coo-lideres",
     "what": "Entra como coordinador.",
-    "expect": "Ve sus líderes con el avance de fotos de cada uno.",
+    "expect": "Ve sus líderes con el avance de fotos de cada uno. Arriba, el nombre de la pestaña, el suyo y Salir; abajo (en computador, debajo del encabezado), las pestañas que le habilitaron, con su número.",
     "tag": null
    },
    {
     "id": "coo-filtros",
-    "what": "Usa los filtros (Completos, A medias, Sin empezar, Sin afiliados) y el buscador.",
-    "expect": "La lista cambia bien.",
+    "what": "En «Mis líderes» usa el buscador y los filtros (Completos, A medias, Sin empezar, Sin afiliados) y abre un líder.",
+    "expect": "La lista cambia bien. La lista muestra el nombre y cómo va; al abrir el líder salen la cédula, el celular con «Llamar» y sus afiliados.",
     "tag": null
    },
    {

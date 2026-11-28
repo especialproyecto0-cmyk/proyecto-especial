@@ -27,7 +27,8 @@ test.describe('Coordinador', () => {
     test.skip(!(await tab.count()), 'el Admin no le habilitó «Mis Líderes» al coordinador de prueba')
     await tab.click()
     await settle(page, 500)
-    const leaders = page.getByRole('button', { name: /^▸ / })
+    // Cada líder es una fila que se abre (la lista dice el nombre y cómo va; la cédula y el celular, al abrirlo)
+    const leaders = page.getByRole('list', { name: 'Tus líderes' }).getByRole('button', { expanded: false })
     const all = Number((await page.getByRole('button', { name: /^Todos \d+/ }).innerText()).match(/\d+/)[0])
     await expect(leaders).toHaveCount(all)
     for (const chip of await page.getByRole('button', { name: /^(Completos|A medias|Sin empezar|Sin afiliados) \d+/ }).all()) {
@@ -36,9 +37,12 @@ test.describe('Coordinador', () => {
       await expect(leaders, `«${label}»`).toHaveCount(Number(label.match(/(\d+)\s*$/)[1]))
     }
     await page.getByRole('button', { name: /^Todos \d+/ }).click()
-    const firstName = (await leaders.first().innerText()).replace(/^▸\s*/, '').split('\n')[0].trim()
+    const firstName = (await leaders.first().locator('p').first().innerText()).trim()
     await page.getByPlaceholder(/Buscar líder/).fill(firstName.split(' ')[0])
     await expect(leaders.first()).toContainText(firstName)
+    // Abierto: la cédula y, si tiene celular, «Llamar»
+    await leaders.first().click()
+    await expect(page.getByRole('list', { name: 'Tus líderes' }).getByText(/^CC /).first()).toBeVisible()
     await expectHealthy(page, w)
   })
 

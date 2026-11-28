@@ -1,17 +1,23 @@
 import { useState, useEffect, useCallback } from 'react'
 import api from '../api/axios.js'
-import Header from './Header.jsx'
-import useHeartbeat from '../hooks/useHeartBeat.js'
 import useCopyProtection from '../hooks/useCopyProtection.js'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import useShowMore from '../hooks/useShowMore.js'
 import { chipOptions, applyChip } from '../utils/showMore.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
+import { SearchBox, Stat } from './assignmentsUi.jsx'
+import { Card, NoticeBox, PersonRow, ProgressBar, StatusTag } from './FieldUi.jsx'
 import { matchesWords } from '../utils/search.js'
+import { percentOf, titleCaseName } from '../utils/homeSummary.js'
 
-// switcher: para pasar a «Digitar» o «Lo que no entró», si el Admin se lo habilitó (ver CoordinatorHome)
-function CoordinatorDashboard({ user, onLogout, onSwitchRole, switcher = null }) {
-  useHeartbeat()
+const n = (value) => (value ?? 0).toLocaleString('es-CO')
+const fullName = (person) => titleCaseName(`${person?.firstName ?? ''} ${person?.lastName ?? ''}`)
+
+// «Mis líderes» del coordinador. Va dentro de la página de campo (FieldPage, ver CoordinatorHome):
+// el encabezado, las pestañas y «Ver como» los pone ella. Aquí: cuántos líderes y afiliados tiene,
+// cómo van todos y la lista de sus líderes. La lista muestra el nombre y cómo va cada uno; la cédula,
+// el celular (con «Llamar») y sus afiliados se ven al abrir al líder (punto 79).
+function CoordinatorDashboard({ user }) {
   useCopyProtection()
   const [leaders, setLeaders] = useState([])
   // Avance de cada líder ({ total, uploaded }), contado en el servidor en una
@@ -20,6 +26,8 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole, switcher = null })
   // y 10 MB por minuto con la pantalla quieta.
   const [progressByLeader, setProgressByLeader] = useState({})
   const [loading, setLoading] = useState(true)
+  // No se pudo traer (sin señal o el servidor no respondió): se vuelve a intentar con el refresco
+  const [failed, setFailed] = useState(false)
   const [search, setSearch] = useState('')
   const [chip, setChip] = useState('all')
 
@@ -31,8 +39,9 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole, switcher = null })
       ])
       setLeaders(leadersResponse.data)
       setProgressByLeader(Object.fromEntries(progressResponse.data.map((p) => [p.leaderCedula, p])))
-    } catch (err) {
-      console.error('Error cargando líderes', err)
+      setFailed(false)
+    } catch {
+      setFailed(true)
     } finally {
       setLoading(false)
     }
@@ -51,14 +60,13 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole, switcher = null })
     setRefreshTick((t) => t + 1)
   }, 15_000)
 
-  // Progreso GLOBAL: suma de todos los afiliados de todos los líderes
+  // Avance de todos: la suma de todos los afiliados de todos sus líderes
   const progressList = Object.values(progressByLeader)
   const globalUploaded = progressList.reduce((sum, p) => sum + p.uploaded, 0)
   const globalTotal = progressList.reduce((sum, p) => sum + p.total, 0)
-  const globalPercentage = globalTotal > 0 ? Math.round((globalUploaded / globalTotal) * 100) : 0
-  const globalColors = progressColors(globalPercentage)
+  const globalPercentage = percentOf(globalUploaded, globalTotal)
 
-  // Detectamos cuál líder va peor, para resaltarlo — solo entre los que sí tienen afiliados asignados
+  // El líder que va peor, para resaltarlo: solo entre los que sí tienen afiliados
   const leadersWithProgress = leaders
     .map((leader) => {
       const { total = 0, uploaded = 0 } = progressByLeader[leader.personCedula] || {}
@@ -73,8 +81,8 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole, switcher = null })
       ? leadersWithProgress.find((l) => l.pct === lowestPct)?.cedula
       : null
 
-  // Filtro por nombre o cédula — el resumen de arriba (líderes a cargo, afiliados
-  // totales, progreso general) sigue siendo sobre TODOS, no solo los filtrados
+  // Filtro por nombre o cédula: el resumen de arriba (líderes, afiliados y avance)
+  // sigue siendo sobre TODOS, no solo los filtrados
   const searchedLeaders = leaders.filter((leader) => {
     return matchesWords(search, `${leader.person.firstName} ${leader.person.lastName}`, leader.personCedula)
   })
@@ -86,74 +94,76 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole, switcher = null })
   const { visible: visibleLeaders, remaining, showMore } = useShowMore(filteredLeaders, `${search}|${chip}`)
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-500">Cargando líderes...</div>
+    return (
+      <Card label="Tus líderes">
+        <p role="status" className="text-[14px] text-ink-2">
+          Cargando tus líderes…
+        </p>
+      </Card>
+    )
   }
 
+  const loaded = leaders.length > 0 || !failed
   return (
-    <div className="min-h-screen bg-gray-50 p-4 md:p-6">
-      <div className="max-w-2xl mx-auto">
-        <Header title="Mis Líderes" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
-        {switcher && <div className="mb-4">{switcher}</div>}
+    <>
+      {failed && (
+        <NoticeBox tone={loaded ? 'warn' : 'bad'} icon="📶">
+          {loaded
+            ? 'No se pudo poner al día la lista: lo que ves es de hace un momento. Se vuelve a intentar sola.'
+            : 'No se pudieron traer tus líderes. Revisa la señal: se vuelve a intentar sola en unos segundos.'}
+        </NoticeBox>
+      )}
 
-        <div className="flex gap-3 mb-4">
-          <div className="bg-white rounded-lg shadow p-4 flex-1 text-center">
-            <p className="text-2xl font-bold text-gray-800">{leaders.length}</p>
-            <p className="text-sm text-gray-500">Líderes a tu cargo</p>
+      {loaded && (
+        <Card label="Tu equipo">
+          <div className="grid grid-cols-2 gap-2">
+            <Stat value={leaders.length} label="Líderes a tu cargo" />
+            <Stat value={globalTotal} label="Afiliados en total" />
           </div>
-          <div className="bg-white rounded-lg shadow p-4 flex-1 text-center">
-            <p className="text-2xl font-bold text-gray-800">{globalTotal}</p>
-            <p className="text-sm text-gray-500">Afiliados en total</p>
-          </div>
-        </div>
-
-        {globalTotal > 0 && (
-          <div className="bg-white rounded-lg shadow p-4 mb-4">
-            <div className="flex justify-between items-baseline mb-2">
-              <span className="text-sm text-gray-600">Progreso general de todos tus líderes</span>
-              <span className={`text-2xl font-bold ${globalColors.text}`}>{globalPercentage}%</span>
+          {globalTotal > 0 && (
+            <div className="mt-4">
+              <div className="flex items-baseline justify-between gap-3 mb-1.5">
+                <p className="text-[14px] text-ink-2">Avance de todos tus líderes</p>
+                <p className="font-display text-[22px] font-semibold tracking-title text-ink leading-none">{globalPercentage}%</p>
+              </div>
+              <ProgressBar percent={globalPercentage} label="Avance de todos tus líderes" />
+              <p className="text-[13px] text-ink-2 mt-1.5">
+                {n(globalUploaded)} de {n(globalTotal)} afiliados subidos
+              </p>
             </div>
-            <div className="w-full bg-gray-200 rounded-full h-2.5">
-              <div
-                className={`h-2.5 rounded-full transition-all duration-500 ${globalColors.bar}`}
-                style={{ width: `${globalPercentage}%` }}
-              ></div>
+          )}
+        </Card>
+      )}
+
+      {loaded && (
+        <Card label="Tus líderes">
+          {leaders.length === 0 ? (
+            <p className="text-[14px] text-ink-2">No tienes líderes asignados todavía. Cuando el admin te asigne, te aparecen aquí.</p>
+          ) : (
+            <div className="space-y-3">
+              <SearchBox value={search} onChange={setSearch} placeholder="Buscar líder por nombre o cédula" />
+              <FilterChips options={chips} active={chip} onSelect={setChip} />
+              {filteredLeaders.length === 0 ? (
+                <p className="text-[14px] text-ink-2 py-2">Nadie coincide con esa búsqueda o filtro.</p>
+              ) : (
+                <ul aria-label="Tus líderes" className="-mx-4 divide-y divide-hairline border-t border-hairline">
+                  {visibleLeaders.map((leader) => (
+                    <LeaderItem
+                      key={leader.personCedula}
+                      leader={leader}
+                      progress={progressByLeader[leader.personCedula] || { total: 0, uploaded: 0 }}
+                      refreshTick={refreshTick}
+                      isLowest={leader.personCedula === lowestCedula}
+                    />
+                  ))}
+                </ul>
+              )}
+              <ShowMoreButton remaining={remaining} onClick={showMore} />
             </div>
-            <p className="text-xs text-gray-500 mt-1">{globalUploaded} de {globalTotal} afiliados</p>
-          </div>
-        )}
-
-        <input
-          type="text"
-          placeholder="Buscar líder por nombre o cédula..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
-        />
-
-        <FilterChips options={chips} active={chip} onSelect={setChip} className="mb-3" />
-
-        <div className="space-y-3">
-          {visibleLeaders.map((leader) => (
-            <LeaderCard
-              key={leader.personCedula}
-              leader={leader}
-              progress={progressByLeader[leader.personCedula] || { total: 0, uploaded: 0 }}
-              refreshTick={refreshTick}
-              isLowest={leader.personCedula === lowestCedula}
-            />
-          ))}
-        </div>
-        <ShowMoreButton remaining={remaining} onClick={showMore} />
-
-        {leaders.length === 0 && (
-          <p className="text-center text-gray-500 mt-8">No tienes líderes asignados todavía</p>
-        )}
-
-        {leaders.length > 0 && filteredLeaders.length === 0 && (
-          <p className="text-center text-gray-400 mt-8">Nadie coincide con esa búsqueda o filtro</p>
-        )}
-      </div>
-    </div>
+          )}
+        </Card>
+      )}
+    </>
   )
 }
 
@@ -167,16 +177,9 @@ function leaderProgressChips(progressByLeader) {
   ]
 }
 
-// Misma lógica de colores que usamos en la pantalla del Líder, para que sea consistente
-function progressColors(pct) {
-  if (pct >= 100) return { bar: 'bg-green-500', text: 'text-green-600' }
-  if (pct >= 50) return { bar: 'bg-yellow-500', text: 'text-yellow-600' }
-  return { bar: 'bg-red-500', text: 'text-red-600' }
-}
-
-// Los afiliados de un líder se piden al desplegar su tarjeta (y se ponen al
-// día con cada refresco mientras siga desplegada), no los de todos al entrar.
-function LeaderCard({ leader, progress, refreshTick, isLowest }) {
+// Un líder de la lista. Sus afiliados se piden al abrirlo (y se ponen al día con cada refresco
+// mientras siga abierto), no los de todos al entrar; se muestran de a 20 con «Ver más».
+function LeaderItem({ leader, progress, refreshTick, isLowest }) {
   const [expanded, setExpanded] = useState(false)
   const [affiliates, setAffiliates] = useState(null)
 
@@ -193,104 +196,123 @@ function LeaderCard({ leader, progress, refreshTick, isLowest }) {
   }, [expanded, refreshTick, leader.personCedula])
 
   const { uploaded, total } = progress
-  const percentage = total > 0 ? Math.round((uploaded / total) * 100) : 0
-  const colors = progressColors(percentage)
+  const percentage = percentOf(uploaded, total)
+  const name = fullName(leader.person)
+  const detailId = `lider-${leader.personCedula}`
 
   return (
-    <div className={`bg-white rounded-lg shadow p-4 ${isLowest ? 'border-2 border-red-300' : ''}`}>
+    <li className="px-4 py-3">
       <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={expanded ? detailId : undefined}
         onClick={() => setExpanded(!expanded)}
-        className="w-full flex justify-between items-center mb-2 text-left"
+        className="w-full text-left rounded-card-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
-        <div className="flex items-center gap-2">
-          <span className={`text-gray-400 transition-transform ${expanded ? 'rotate-90' : ''}`}>▸</span>
-          <div>
-            <div className="flex items-center gap-2">
-              <p className="font-medium text-gray-800">
-                {leader.person.firstName} {leader.person.lastName}
-              </p>
-              {isLowest && (
-                <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded font-medium">
-                  ⚠ Necesita atención
-                </span>
-              )}
-            </div>
-            <p className="text-sm text-gray-500">
-              CC {leader.personCedula}
-              {leader.person.phone && ` · Tel: ${leader.person.phone}`}
-            </p>
-            <ReviewStatusBadge status={leader.reviewStatus} />
+        <PersonRow
+          name={name}
+          sub={total > 0 ? `${n(uploaded)} de ${n(total)} subidos` : 'Sin afiliados todavía'}
+          right={<Chevron open={expanded} />}
+        >
+          <div className="flex flex-wrap gap-1.5 mt-1.5">
+            {isLowest && <StatusTag tone="orange">Necesita atención</StatusTag>}
+            <ReviewTag status={leader.reviewStatus} />
           </div>
-        </div>
-
-        <span className="text-sm font-medium text-gray-700">
-          {uploaded} / {total} subidos
-        </span>
+        </PersonRow>
       </button>
+      {total > 0 && <ProgressBar percent={percentage} label={`Avance de ${name}`} className="mt-2.5" />}
 
-      {total > 0 && (
-        <div className="w-full bg-gray-200 rounded-full h-2 mb-2">
-          <div
-            className={`h-2 rounded-full transition-all ${colors.bar}`}
-            style={{ width: `${percentage}%` }}
-          ></div>
-        </div>
-      )}
+      {expanded && <LeaderDetail id={detailId} leader={leader} affiliates={affiliates} />}
+    </li>
+  )
+}
 
-      {expanded && (
-        <div className="mt-3 pt-3 border-t border-gray-100 space-y-2">
-          {affiliates === null && <p className="text-sm text-gray-400">Cargando afiliados...</p>}
-          {affiliates?.length === 0 && (
-            <p className="text-sm text-gray-400">Este líder no tiene afiliados todavía</p>
-          )}
-          {affiliates?.map((affiliate) => (
-            <div key={affiliate.personCedula} className="flex justify-between items-center text-sm">
-              <div>
-                <span className="text-gray-700">
-                  {affiliate.person.firstName} {affiliate.person.lastName}
-                </span>
-                {affiliate.person.phone && (
-                  <span className="text-gray-400"> · {affiliate.person.phone}</span>
-                )}
-              </div>
-              <PhotoStatusBadge status={affiliate.photoStatus} />
-            </div>
-          ))}
-        </div>
-      )}
+function LeaderDetail({ id, leader, affiliates }) {
+  const phone = leader.person.phone
+  const { visible, remaining, showMore } = useShowMore(affiliates ?? [], leader.personCedula)
+  return (
+    <div id={id} className="mt-3 rounded-card-sm bg-field p-3 space-y-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px]">
+        <p className="text-ink-2">
+          CC <span className="text-ink">{leader.personCedula}</span>
+        </p>
+        {phone && (
+          <p className="text-ink-2">
+            Cel. <span className="text-ink">{phone}</span>
+          </p>
+        )}
+        {phone && (
+          <a
+            href={`tel:${phone}`}
+            className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-accent text-white text-[14px] font-medium hover:bg-accent-hover"
+          >
+            <span aria-hidden="true">📞</span> Llamar
+          </a>
+        )}
+      </div>
+
+      <div>
+        <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2 mb-1.5">Sus afiliados</p>
+        {affiliates === null && <p className="text-[14px] text-ink-2">Cargando sus afiliados…</p>}
+        {affiliates?.length === 0 && <p className="text-[14px] text-ink-2">Este líder no tiene afiliados todavía.</p>}
+        {affiliates?.length > 0 && (
+          <ul aria-label={`Afiliados de ${fullName(leader.person)}`} className="divide-y divide-hairline">
+            {visible.map((affiliate) => (
+              <li key={affiliate.personCedula} className="flex items-center gap-3 py-2 text-[14px]">
+                <div className="flex-1 min-w-0">
+                  <p className="text-ink truncate">{fullName(affiliate.person)}</p>
+                  {affiliate.person.phone && <p className="text-[13px] text-ink-2">{affiliate.person.phone}</p>}
+                </div>
+                <PhotoTag status={affiliate.photoStatus} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <ShowMoreButton remaining={remaining} onClick={showMore} />
+      </div>
     </div>
   )
 }
 
-function PhotoStatusBadge({ status }) {
-  const config = {
-    pending: { label: 'Sin foto', style: 'bg-red-100 text-red-700' },
-    uploaded: { label: 'Por validar', style: 'bg-yellow-100 text-yellow-700' },
-    approved: { label: '✓ Validado', style: 'bg-green-100 text-green-700' },
-    rejected: { label: '✗ Rechazado', style: 'bg-red-100 text-red-700' },
-  }
-  const { label, style } = config[status] || config.pending
-
-  return <span className={`text-xs px-2 py-0.5 rounded font-medium ${style}`}>{label}</span>
+function Chevron({ open }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      className={`w-5 h-5 shrink-0 text-ink-2 transition-transform ${open ? 'rotate-90' : ''}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m8 5 5 5-5 5" />
+    </svg>
+  )
 }
 
-function ReviewStatusBadge({ status }) {
-  const styles = {
-    pending: 'bg-yellow-100 text-yellow-700',
-    approved: 'bg-green-100 text-green-700',
-    rejected: 'bg-red-100 text-red-700',
-  }
-  const labels = {
-    pending: 'Pendiente por revisar',
-    approved: 'Aprobado',
-    rejected: 'Rechazado',
-  }
+// La foto del volante de cada afiliado: sin foto (gris), por validar (naranja), validada (verde) o
+// rechazada (rojo)
+const PHOTO_TAGS = {
+  pending: ['gray', 'Sin foto'],
+  uploaded: ['orange', 'Por validar'],
+  approved: ['green', 'Validado'],
+  rejected: ['red', 'Rechazado'],
+}
+function PhotoTag({ status }) {
+  const [tone, label] = PHOTO_TAGS[status] ?? PHOTO_TAGS.pending
+  return <StatusTag tone={tone}>{label}</StatusTag>
+}
 
-  return (
-    <span className={`inline-block text-xs px-2 py-0.5 rounded mt-1 ${styles[status] || styles.pending}`}>
-      {labels[status] || labels.pending}
-    </span>
-  )
+// La revisión del líder (la hace el Admin)
+const REVIEW_TAGS = {
+  pending: ['orange', 'Por revisar'],
+  approved: ['green', 'Aprobado'],
+  rejected: ['red', 'Rechazado'],
+}
+function ReviewTag({ status }) {
+  const [tone, label] = REVIEW_TAGS[status] ?? REVIEW_TAGS.pending
+  return <StatusTag tone={tone}>{label}</StatusTag>
 }
 
 export default CoordinatorDashboard

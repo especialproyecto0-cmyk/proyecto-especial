@@ -3706,8 +3706,46 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       confirmó en el código (el censo lo sube el Super Admin y lo cruza el Admin; los puntos de transporte los crea el
       Super Admin). Al cambiar una pantalla, se ajustan sus casos en la hoja.
 
+79. **El coordinador en el celular: la misma forma en todas las pestañas (propuesta con maqueta)** — **Propuesto (28 nov
+    2026), espera «dale»**, con «hay diferencias de diseño como usuario coordinador… el módulo de transporte y mis líderes
+    cambia completamente el diseño… unificar esto y que se vea uniforme entre pestañas, créame una maqueta de cómo
+    quedaría en la versión mobile».
+    - **Maqueta:** https://claude.ai/artifact/VSStXKZEBYzdhNKk8KQMHB (lienzo de diseño, privado hasta compartirlo). 6
+      pantallas del celular que se recorren tocando las pestañas (Digitar, Lo que no entró, Mis líderes y un líder,
+      Transporte, Actividades) y la hoja «Piezas comunes».
+    - **Lo que se encontró** (dos agentes revisaron el código de cada pestaña; capturas en el celular con la cuenta de la
+      QA):
+      - «Mis líderes» (`CoordinatorDashboard.jsx` + `Header.jsx`) no usa la barra de `Page`, sino otro encabezado que se
+        va al bajar: iniciales, el nombre como está en la base (en mayúsculas), un título de 28 px y «Qué ver» más abajo.
+        Usa colores de Tailwind de antes del rediseño (`gray-50`, `bg-white rounded-lg shadow`, semáforo
+        `green/yellow/red-500`), buscador sin lupa, cédula y celular en la lista, cifras sin punto de miles. Mientras
+        carga, la pantalla queda en blanco, sin encabezado ni Salir.
+      - Transporte y Actividades usan `Page` pero con el título «Coordinador» (no el de la pestaña) y sin «Ver como».
+        Actividades tiene botones cuadrados (`rounded-card-sm`) y avisos con colores sueltos (`amber`, `red`, `blue-50`).
+      - Con 5 pestañas, el selector «Qué ver» se sale de la pantalla («Trans…»).
+      - Dentro de Digitar también hay piezas viejas: los campos del formulario (`PersonFormFields`, `AddressInput`…),
+        `ConfirmDialog` (botones `rounded-lg`, rojo `red-600`), dos estilos de «Ver más», de chips y de avatar.
+    - **La propuesta:**
+      1. Un solo encabezado fijo en todas (el de `Page`): foto, nombre de la pestaña, nombre de la persona y Salir.
+      2. Las pestañas abajo, con ícono y número (como las apps del celular), en vez de «Qué ver»; salen solo las
+         habilitadas y con una sola no hay barra.
+      3. Las mismas piezas en todas: tarjeta (18 px, sombra suave) con rótulo en mayúsculas, fila con foto o iniciales,
+         buscador con lupa y luego filtros, botones en píldora, cuatro tonos de etiqueta (gris, naranja, verde, rojo),
+         una sola caja de aviso (también «Sin señal»), barra de avance siempre azul y «Ver como» en todas.
+      4. Nombres con mayúscula inicial y cifras con punto de miles en todas.
+      5. En «Mis líderes», la lista deja de mostrar la cédula y el celular completos: se ven al abrir al líder, con
+         «Llamar».
+    - Todo con los colores, bordes y letras que EVE ya tiene (`index.css`); no hay piezas nuevas para la app. Solo pantallas
+      (sin cambios en el servidor). Al programarlo: pruebas, QA (las de «Mis líderes», Transporte y Actividades del
+      coordinador cambian de pantalla) y revisión en el celular.
+    - Para decidir: las pestañas abajo (recomendado) o arriba deslizables; y si el ayudante (que usa la misma pantalla)
+      queda igual.
+
 ## 10. Historial de entregas
 
+- **28 nov 2026** — Propuesta con maqueta (punto 79): el coordinador en el celular con la misma forma en todas las
+  pestañas (un encabezado, pestañas abajo, las mismas tarjetas, filas, botones, etiquetas y avisos). Sin cambios de
+  código; espera «dale».
 - **28 nov 2026** — Casos de prueba manuales de toda la app (punto 78): una hoja compartida con 270 casos por
   módulo y 105 pasos de una campaña de 8 meses, cada uno con actor, funcionalidad, acción y resultado esperado, y
   dónde marcar si pasó. Sin cambios de código.

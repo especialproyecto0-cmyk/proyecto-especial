@@ -3960,6 +3960,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **28 nov 2026** — **Subido a main** con «súbelo a main» (main traía solo el contexto de la otra sesión, con sus
+  puntos 81 y 82; los de esta rama pasaron a 83, las observaciones de la prueba manual, y 84, el plan entre las dos
+  sesiones). Sube, del plan: B1 (el mapa de «Nuevo punto» arranca en la ciudad del punto, no en Bogotá), B2 (la ayuda
+  de la hora límite y el encargado del punto la ve en su celular) y la primera parte de B3 (los puestos con Google en
+  dos intentos, solo en su municipio, y «Preguntarle a Google» para revisar antes de guardar). QA completa sobre este
+  mismo código: la que mira 5.671 bien y la que escribe 205 bien, 0 fallaron. Chequeo de escala con la base grande: 90
+  revisadas, 0 fallas y 8 avisos: los 7 de siempre (Consolidado y Cumpleaños en computador y celular, «No
+  encontrados» y Gráficas en el celular, y Configuración por sus elementos) y Gráficas en el computador (pegada 1,0 s,
+  en el límite; nada de esta subida toca informes ni gráficas). Lo de Transporte que cambió, sin avisos: «Puestos de
+  votación» 1,7 s y 3 KB, «Puntos» 1,1 s.
 - **28 nov 2026** — B3, primera parte (punto 84, con «dale, sigue con B3»): los puestos que salían lejos (punto 80).
   En «Poner el puesto en el mapa», lo naranja dice que lo dejó la carga inicial (solo por la calle), no Google, y
   «Preguntarle a Google» busca ese puesto ya y lo muestra en azul para revisarlo antes de guardar. «Buscar con

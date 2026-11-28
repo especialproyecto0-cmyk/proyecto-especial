@@ -1970,7 +1970,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           o de los registros a mano del censo, que solo sube el Super Admin; no llevan nada de ninguna campaña. Lo que una
           campaña cambia de un puesto ya es solo suyo (n.º 9). Lo más que otra campaña puede notar es que existe un puesto
           fuera del catálogo en su ciudad, que es información del censo.
-        - Servidor 1.316 pruebas, lint y compilación bien. QA completa: en curso al subir este cambio a la rama (sus números se anotan al terminar). Quedan 2 «por validar»: las
+        - Servidor 1.316 pruebas, lint y compilación bien. QA completa: la que mira 5.641 bien (0 fallaron, 18 saltadas) y la que escribe 201 bien y 1 que falló por tiempo, sin relación con estos cambios: `[lib-agregar]` (Mi libreta: el botón de la reunión no salió a tiempo con todo corriendo; con todas las de la libreta juntas, las 9 bien). Quedan 2 «por validar»: las
           pantallas (11: protección contra marcos de otro sitio; 12: lo que queda guardado en el celular).
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
@@ -3646,7 +3646,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 - **28 nov 2026** — Por validar 8 a 10 de la fase 4 (punto 53; fotos, puestos y censo), en la rama, con «dale, sigue
   con fotos, puestos y censo»: quitarle el censo ya también borra la distancia a pie (que guardaba dónde queda el
   puesto; n.º 56), y el registro del servidor al integrar fotos ya no lleva la cédula (n.º 57). Los puestos que se arman
-  solos se descartaron: no llevan nada de ninguna campaña. QA completa: en curso al subir este cambio a la rama (sus números se anotan al terminar).
+  solos se descartaron: no llevan nada de ninguna campaña. QA completa: 5.641 + 201 bien; 1 falló por tiempo (la libreta) y repetida pasa.
 - **28 nov 2026** — Por validar 6 y 7 de la fase 4 (punto 53; verificar otra campaña e integrar), en la rama, con
   «dale, sigue con verificar otra campaña e integrar»: los cuatro casos eran reales (n.º 53, 54 y 55) y quedan
   arreglados. Lo aprobado para otro destino ya no entra al nuevo; una campaña de origen suspendida no la ve quien la

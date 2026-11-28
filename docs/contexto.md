@@ -2007,8 +2007,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           `signedInAs`, `mustBeSignedIn` y `forgetKept` con las llaves nuevas y las viejas.
         - Sin medir con la base grande: no cambia nada que muestre, cuente o baje «de todos» (la revisión antes de cada
           envío lee la cuenta guardada en el equipo, sin ir al servidor).
-        - Pantallas 879 pruebas, lint (solo los 2 avisos de siempre) y compilación bien; el servidor no cambió. La QA
-          completa corría al subir este cambio: sus números van en el commit siguiente.
+        - Pantallas 879 pruebas, lint (solo los 2 avisos de siempre) y compilación bien; el servidor no cambió. QA
+          completa: la que mira 5.645 bien (0 fallaron, 18 saltadas) y la que escribe 205 bien (0 fallaron). Las tres
+          pruebas nuevas, en `qa/checklist.json`.
         - Con esto no queda ningún «por validar» de la pasada 1 de seguridad; quedan los grupos de costos y de que el
           servidor aguante, y la pasada 2. Observación para la pasada 2: una respuesta vieja de la cuenta anterior que
           llega tarde con «sesión terminada» puede sacar a quien entró después en la misma pestaña (solo vuelve a entrar;
@@ -3714,7 +3715,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   pantallas»: los dos eran reales y quedan arreglados. Lo guardado sin señal ya no sigue subiendo con la cuenta de
   otra persona que entra en el mismo equipo mientras sube (n.º 58); lo escogido en Distancia y lo del punto de
   transporte se borran al salir y al entrar otra persona (n.º 59), y las pantallas ya no se dejan meter en un marco de
-  otro sitio (`frontend-eve/vercel.json`, n.º 60; falta verlo en Vercel). La QA completa corría al subir este cambio: sus números van en el commit siguiente.
+  otro sitio (`frontend-eve/vercel.json`, n.º 60; falta verlo en Vercel). QA completa: 5.645 + 205 bien, sin fallas.
 - **28 nov 2026** — Por validar 8 a 10 de la fase 4 (punto 53; fotos, puestos y censo), en la rama, con «dale, sigue
   con fotos, puestos y censo»: quitarle el censo ya también borra la distancia a pie (que guardaba dónde queda el
   puesto; n.º 56), y el registro del servidor al integrar fotos ya no lleva la cédula (n.º 57). Los puestos que se arman

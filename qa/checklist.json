@@ -290,6 +290,24 @@
     "what": "A una campaña con «Distancia a pie» ya calculada, quítale el censo (Super Admin › Cruzar).",
     "expect": "Sus afiliados quedan sin puesto y también sin la distancia a pie (que guardaba dónde queda el puesto); al devolverle el censo se vuelve a medir.",
     "tag": "datos"
+   },
+   {
+    "id": "val-cola-otra-persona",
+    "what": "Con algo digitado sin señal subiendo y la señal floja, sal y entra con otra cuenta en el mismo celular (misma pestaña).",
+    "expect": "Lo que faltaba no sale con la cuenta del que entró ni entra a su campaña; queda guardado y sube a la campaña de quien lo digitó cuando vuelve a entrar.",
+    "tag": "datos"
+   },
+   {
+    "id": "val-distancia-salir",
+    "what": "Como Admin, escoge un coordinador en Transporte › Distancia al puesto, sal y entra con el Admin de otra campaña en el mismo equipo.",
+    "expect": "Al salir no queda en el equipo la cédula del coordinador; al Admin de la otra campaña no le sale nada de la primera.",
+    "tag": "datos"
+   },
+   {
+    "id": "val-marcos",
+    "what": "Desde otro sitio, mete EVE en un marco (iframe); revisa los encabezados de la entrada.",
+    "expect": "El navegador no la muestra dentro del marco; la entrada manda X-Frame-Options, frame-ancestors, nosniff, Referrer-Policy y Permissions-Policy.",
+    "tag": "datos"
    }
   ]
  },

@@ -3772,6 +3772,31 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
          ubicar» hasta que alguien los ponga, para que no se vean en un barrio que no es.
       4. En la carga inicial (`geocode-puestos.ts`), no aceptar «solo la vía» si cae lejos del barrio de la dirección.
 
+81. **Observaciones de la prueba manual (línea de tiempo, meses 1 a 8)** — **Anotado (28 nov 2026), sin programar;
+    espera «dale»**. El usuario corrió los pasos M1-18 a M8-10 de la hoja de casos de prueba (punto 78): todos
+    «Pasó», con estas observaciones. Revisado en el código:
+    1. **Contacto nuevo del Visor (M3-09/M3-10):** después de «Guardar contacto» la ventana queda abierta con los datos
+       («Guardado. Si quieres, ponle una foto.»; `ContactSheet.jsx`, a propósito para la foto). Propuesta: la foto
+       opcional dentro del mismo formulario; al guardar, se cierra y sale «Contacto guardado».
+    2. **Crear un punto de transporte (M7-03):** el mapa arranca en Bogotá (`PlatformTransportPoints.jsx`,
+       `DEFAULT_CENTER`; los mapas de puntos también parten de `BOGOTA`). Propuesta: arrancar en la ciudad escogida en
+       el formulario (o la última usada), Barranquilla si no hay.
+    3. **«Hora límite» del punto (M7-06):** hoy es solo informativa: sale en el celular del encargado, en el mapa de
+       puntos y en el Excel para la empresa; no cierra ni avisa nada. Propuesta: un texto de ayuda en el formulario que
+       lo diga; si se quiere, que a esa hora el Admin vea qué puntos siguen esperando carros.
+    4. **Recordatorio de notas del Visor (M1-19):** la nota con «¿Te lo recuerdo?» solo sale en «Para hoy» al abrir
+       Mi libreta (solo con día, sin hora); no hay número en el menú ni aviso al celular. Propuesta: el número de lo de
+       hoy y lo atrasado en «Mi libreta» del menú y, si se quiere, un aviso al celular en la mañana (como los de
+       transporte).
+    5. **Movimientos del Super Admin (M5-04):** el detalle de un día es una lista larga; los filtros (Todo, Cargas,
+       Borrados, Digitación, Integraciones) están arriba del calendario. Propuesta: los filtros por tipo, con cuántos
+       hay, dentro del detalle del día, y la lista con su propio desplazamiento (alto fijo en el computador).
+    6. **Localidades por municipio (M7-07, por confirmar dónde):** el Mapa de planeación agrupa al alejar por
+       localidad («Norte-Centro Histórico») y el filtro de localidad es una lista plana. Propuesta: un nivel más,
+       municipio → localidades: al alejar, una burbuja por municipio; el filtro agrupado, con «Todo Barranquilla».
+    Según el reparto del 23 nov (punto 69), son de la otra sesión (lo que no es seguridad); cualquiera de las dos puede
+    tomarlas con «dale».
+
 ## 10. Historial de entregas
 
 - **28 nov 2026** — **Subido a main** con «sube a main los cambios de las maquetas, para que el otro Claude tenga

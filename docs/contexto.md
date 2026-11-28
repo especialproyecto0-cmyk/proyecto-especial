@@ -1809,6 +1809,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         la prueba de cada hallazgo de esa tanda y no toca archivos que la otra sesión esté cambiando (el n.º 36, el
         rastro de eliminados, espera a que el punto 77 llegue a main). Los guiones de prueba y los informes completos
         quedan fuera del repositorio, en la carpeta temporal de la sesión.
+      - **Ofrecido (28 nov 2026), sin respuesta todavía:** volver a correr, contra el código ya arreglado, las pruebas en la
+        copia con que se confirmaron los n.º 28 a 47 (guiones en la carpeta temporal de la sesión de
+        `claude/dreamy-mendel-nnvhaw`): ahora deberían fallar todas; si alguna sigue funcionando, un arreglo se puede
+        saltar (como pasó con los n.º 20 y 25). Pendientes del usuario en la misma sesión: los puntos 81 y 82.
       - **Las tandas pasan a la sesión de `claude/ecstatic-maxwell-ky0tyy` (27 nov 2026).** El usuario a esa sesión: «mira
         lo que subió la otra rama, me haces una lista de los hallazgos que encontró y vamos solucionando por partes». Se le
         dio la lista de los 20 y se propuso la **tanda 1 (n.º 28 a 33, cuentas y entrada)**, todo en el servidor: (28) las

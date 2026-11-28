@@ -3617,6 +3617,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       con unas pocas direcciones reales que hoy salen como zona (cada consulta cuesta) y comparar; (2) en Pedagogía,
       mostrar qué tan exacta quedó cada ubicación y permitir «Poner en el mapa», como en Transporte. Antes, el usuario
       prueba en Google Maps tres formas de escribir su caso (la que manda EVE, con «#» y la completa).
+    - **Prueba del usuario (28 nov 2026):** «probé la dirección que tú me diste mapeada … y me da un punto exacto en
+      google maps, ese es un colegio lugar de votación». O sea: la forma limpia de EVE sí la encuentra Google Maps (el
+      «#» no es el problema en este caso). Lo vio en Transporte › Distancia al puesto › «Poner la casa en el mapa», cuyo
+      «Buscarlo en Google Maps ↗» busca la dirección **tal como está escrita** (con barrio y bloque): por eso Google Maps
+      mostraba una zona. Y la ubicación automática no dio el punto porque EVE usa el servicio de direcciones de Google
+      (Geocoding), que no busca lugares como colegios; la app de Google Maps sí. Ojo: el punto que da Google es el
+      colegio; si se toma como la casa y es su puesto, la distancia sale casi en cero.
+    - **Propuesta ajustada:** (1) «Buscarlo en Google Maps ↗» busca la dirección limpia (la que se le manda a Google), y
+      si no la hay, la completa; el «#» se deja como está; (2) Pedagogía: mostrar qué tan exacta quedó y «Poner en el
+      mapa»; (3) por decidir: para las que salen como calle o barrio, preguntarle también al buscador de lugares de
+      Google (cuesta varias veces más por consulta), o seguir poniéndolas a mano.
 
 ## 10. Historial de entregas
 

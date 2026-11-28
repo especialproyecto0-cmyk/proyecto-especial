@@ -6,9 +6,20 @@ import { isUnreachable, ownerOf, queueKey, readQueue } from './offlineQueue.js'
 // internet, y sin señal se usa lo guardado. Solo para el digitador y solo lo
 // suyo (nunca los afiliados de las planillas); se borra al salir y cuando
 // entra otra persona. Lo digitado sin subir NO se borra (ver offlineQueue.js).
+// Con la misma llave (keptKey) va lo de cada persona que lleva datos de otras:
+// lo del punto de transporte y a quién escogió en Distancia.
 
 const PREFIX = 'eve:datos:'
 const DRAFT_PREFIX = 'eve:borrador:'
+
+// Lo que se guarda de una persona en este equipo: se borra con forgetKept
+export const keptKey = (owner, name) => `${PREFIX}${owner}:${name}`
+
+// De antes: se guardaba sin dueño y no se borraba al salir (Distancia y el punto de transporte; docs/contexto.md,
+// punto 53, tema 12). Ya no se escribe; se borra donde haya quedado.
+const OLD_KEYS = ['eve.walk']
+const OLD_PREFIXES = ['eve-punto:']
+const isOld = (key) => OLD_KEYS.includes(key) || OLD_PREFIXES.some((prefix) => key?.startsWith(prefix))
 
 // Avisa que no hay señal (lo escucha useOfflineQueue)
 export const NO_SIGNAL_EVENT = 'eve:sin-senal'
@@ -29,7 +40,7 @@ export function keptOwner(storage = globalThis.localStorage) {
 export function keep(owner, name, data, storage = globalThis.localStorage, now = new Date()) {
   if (!owner || !storage) return
   try {
-    storage.setItem(`${PREFIX}${owner}:${name}`, JSON.stringify({ at: now.toISOString(), data }))
+    storage.setItem(keptKey(owner, name), JSON.stringify({ at: now.toISOString(), data }))
   } catch {
     // sin espacio: se sigue con lo que se pudo guardar antes
   }
@@ -39,7 +50,7 @@ export function keep(owner, name, data, storage = globalThis.localStorage, now =
 export function kept(owner, name, storage = globalThis.localStorage) {
   if (!owner || !storage) return null
   try {
-    const value = JSON.parse(storage.getItem(`${PREFIX}${owner}:${name}`) ?? 'null')
+    const value = JSON.parse(storage.getItem(keptKey(owner, name)) ?? 'null')
     return value && 'data' in value ? value : null
   } catch {
     return null
@@ -52,7 +63,7 @@ export function forgetKept(storage = globalThis.localStorage, keepOwner = '') {
   try {
     const mine = keepOwner ? `${PREFIX}${keepOwner}:` : null
     const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i))
-    for (const key of keys) if (key?.startsWith(PREFIX) && !(mine && key.startsWith(mine))) storage.removeItem(key)
+    for (const key of keys) if ((key?.startsWith(PREFIX) && !(mine && key.startsWith(mine))) || isOld(key)) storage.removeItem(key)
   } catch {
     // sin almacenamiento: no había nada guardado
   }

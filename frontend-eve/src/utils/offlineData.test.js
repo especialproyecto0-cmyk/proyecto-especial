@@ -5,6 +5,7 @@ import {
   getKept,
   keep,
   kept,
+  keptKey,
   keptOwner,
   keptSince,
   pendingOnDevice,
@@ -69,6 +70,20 @@ describe('sin internet: lo que el digitador necesita, guardado en el equipo', ()
     forgetKept(storage)
     expect(kept('1:luis', 'leaders', storage)).toBeNull()
     expect(pendingOnDevice(storage)).toBe(1)
+  })
+
+  it('lo de cada persona con datos de otras (Distancia, el punto) se borra igual; lo de antes, sin dueño, también', () => {
+    const storage = memoryStorage({
+      [keptKey('1:ana', 'distancia')]: '{"chosen":["111"]}',
+      [keptKey('2:luis', 'punto-datos')]: '{"leaders":[]}',
+      'eve.walk': '{"chosen":["111"]}',
+      'eve-punto:luis:datos': '{"leaders":[]}',
+      eve_sidebar_collapsed: '1',
+    })
+    forgetKept(storage, '2:luis')
+    expect([...storage.data.keys()].sort()).toEqual([keptKey('2:luis', 'punto-datos'), 'eve_sidebar_collapsed'].sort())
+    forgetKept(storage)
+    expect([...storage.data.keys()]).toEqual(['eve_sidebar_collapsed'])
   })
 })
 

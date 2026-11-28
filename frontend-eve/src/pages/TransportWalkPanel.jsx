@@ -25,6 +25,8 @@ import {
   WALK_STATES,
 } from '../utils/walkDistance.js'
 import { searchMatcher } from '../utils/search.js'
+import { keptKey } from '../utils/offlineData.js'
+import { ownerOf, signedInUser } from '../utils/offlineQueue.js'
 
 // Transporte › Distancia al puesto, a pie como en Google Maps (docs/contexto.md, punto 44;
 // backend transport-walk.service.ts). Para toda la campaña o unos coordinadores: ubica cada
@@ -34,17 +36,19 @@ import { searchMatcher } from '../utils/search.js'
 
 const MapPointSheet = lazy(() => import('./MapPointSheet.jsx'))
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
-const STORE = 'eve.walk'
+// A quién escogió quien está adentro (lleva cédulas de coordinadores): con su dueño, se borra al salir y cuando entra
+// otra persona (ver forgetKept). Antes quedaba en el equipo y le salía al siguiente (docs/contexto.md, punto 53, tema 12).
+const storeKey = () => keptKey(ownerOf(signedInUser()), 'distancia')
 const readStore = () => {
   try {
-    return JSON.parse(localStorage.getItem(STORE) || '{}') ?? {}
+    return JSON.parse(localStorage.getItem(storeKey()) || '{}') ?? {}
   } catch {
     return {}
   }
 }
 const writeStore = (value) => {
   try {
-    localStorage.setItem(STORE, JSON.stringify(value))
+    localStorage.setItem(storeKey(), JSON.stringify(value))
   } catch {
     // sin guardar: la próxima vez arranca como siempre
   }

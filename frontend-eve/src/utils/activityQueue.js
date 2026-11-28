@@ -1,6 +1,6 @@
 import api from '../api/axios.js'
 import { sendPrepared } from './photoUpload.js'
-import { isUnreachable } from './offlineQueue.js'
+import { isUnreachable, mustBeSignedIn } from './offlineQueue.js'
 
 // Las entregas de «Actividades» (punto 64) en fila en ESTE celular (IndexedDB, que aguanta
 // fotos; localStorage no) hasta que el servidor las recibe, como lo del punto de transporte (ver
@@ -74,6 +74,8 @@ export function flushActivityOps(owner) {
     for (const op of ops) {
       if (op.failed) continue
       try {
+        // Antes de cada pedido: que siga adentro quien lo guardó (si no, queda para cuando vuelva; ver signedInAs)
+        mustBeSignedIn(owner)
         let photoPath
         if (op.photo) {
           const ticket = (
@@ -81,6 +83,7 @@ export function flushActivityOps(owner) {
           ).data
           await sendPrepared(ticket, op.photo)
           photoPath = ticket.key
+          mustBeSignedIn(owner)
         }
         if (op.kind === 'correct') {
           await api.patch(`/activities/mine/deliveries/${op.deliveryId}`, {

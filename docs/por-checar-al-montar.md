@@ -615,9 +615,13 @@ reales. Se van tachando a medida que se hacen.
         Google de mentira: mandarían las direcciones a otra parte).
       - `DATABASE_URL` por la dirección privada de Railway (`…railway.internal`): con la pública, la conexión no revisa
         el certificado de la base.
-      - En Vercel, los encabezados de las pantallas: revisar qué manda hoy el sitio y agregar (con `vercel.json`) que
-        otro sitio no pueda meter EVE en un marco, `X-Content-Type-Options: nosniff`, `Referrer-Policy` y
-        `Permissions-Policy` (cámara y ubicación solo para EVE).
+      - En Vercel, los encabezados de las pantallas (n.º 60): ya van en `frontend-eve/vercel.json` (que otro sitio no
+        pueda meter EVE en un marco, `X-Content-Type-Options: nosniff`, `Referrer-Policy` y `Permissions-Policy`:
+        cámara y ubicación solo para EVE, sin micrófono). Después de desplegar, revisar que el sitio los mande: en el
+        navegador, Herramientas de desarrollo › Red › la página › Encabezados de respuesta (`X-Frame-Options:
+        SAMEORIGIN` y `Content-Security-Policy: frame-ancestors 'self'`). Si no salen, revisar que el proyecto de
+        Vercel tenga como raíz `frontend-eve/` (Settings › Build and Deployment › Root Directory): ahí lee el archivo.
+        Revisar también que abran bien la cámara (fotos) y la ubicación (el mapa del pedagogo).
       - `synchronize: true`: antes de cada despliegue con datos reales, revisar que ningún cambio de entidades quite o
         renombre una columna (se borraría con sus datos); mejor pasar a migraciones antes de los datos reales.
       - La lista de variables del contexto (§5) no tiene todas: `ACCOUNT_ACTIVE`, `BULK_HASH_AT_ONCE`,

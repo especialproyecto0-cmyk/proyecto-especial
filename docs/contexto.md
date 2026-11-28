@@ -1972,6 +1972,47 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           fuera del catálogo en su ciudad, que es información del censo.
         - Servidor 1.316 pruebas, lint y compilación bien. QA completa: la que mira 5.641 bien (0 fallaron, 18 saltadas) y la que escribe 201 bien y 1 que falló por tiempo, sin relación con estos cambios: `[lib-agregar]` (Mi libreta: el botón de la reunión no salió a tiempo con todo corriendo; con todas las de la libreta juntas, las 9 bien). Quedan 2 «por validar»: las
           pantallas (11: protección contra marcos de otro sitio; 12: lo que queda guardado en el celular).
+      - **Por validar 11 y 12 (pantallas) hechos, en la rama (28 nov 2026)**, con «dale, sigue con las pantallas». Los
+        dos se confirmaron (n.º 58, 59 y 60):
+        - n.º 58 (tema 12, la cola sin señal): si mientras subía lo guardado sin señal la persona salía y otra entraba en
+          la misma pestaña (con la señal floja, una subida tarda), lo que faltaba seguía subiendo con la cuenta de la que
+          entró. En la copia, un afiliado digitado por el digitador de una campaña entró a otra campaña (el mismo líder
+          estaba en las dos). Pasaba en las cinco colas: digitar (`useOfflineQueue`), actividades (`activityQueue`),
+          fotos de personas (`usePersonPhotoQueue`), la libreta y sus fotos (`notebookSync`) y el punto de transporte
+          (`transportQueue`). Ahora `signedInAs` y `mustBeSignedIn` (`utils/offlineQueue.js`) revisan antes de cada envío
+          (también entre los pasos de una foto: `before` en `utils/photoUpload.js`) que siga adentro quien lo guardó; si
+          no, lo que falta queda guardado como cuando no hay señal y sube cuando esa persona vuelve a entrar, a su
+          campaña.
+        - n.º 59 (tema 12, lo guardado en el equipo): a quién se escogió en Distancia (`eve.walk`, con cédulas de
+          coordinadores) quedaba sin dueño y no se borraba al salir: al Admin de otra campaña que entraba después le
+          salían esas cédulas. Lo del punto de transporte (`eve-punto:…`: líderes, placas y celulares de conductores) solo
+          se borraba con su botón de salir: quedaba si la sesión se cerraba sola o se salía desde «¿Quién usa este
+          celular?». Ahora los dos van en las llaves con dueño de lo que se guarda en el equipo (`keptKey`,
+          `utils/offlineData.js`), que se borran al salir y cuando entra otra persona (`forgetKept`), y las llaves viejas
+          se borran donde hayan quedado. Cambia, a propósito: lo escogido en Distancia ya no se recuerda después de salir,
+          y el encargado del punto vuelve a decir quién usa el celular la primera vez con esta versión.
+        - n.º 60 (tema 11): las pantallas no tenían protección contra marcos de otro sitio (otra página podía meter EVE
+          en un marco invisible para engañar a alguien con clics encima) ni los otros encabezados de seguridad. Nuevo
+          `frontend-eve/vercel.json`, solo con encabezados para todas las rutas: `X-Frame-Options: SAMEORIGIN`,
+          `Content-Security-Policy: frame-ancestors 'self'` (nada más de CSP, para no romper Google Maps ni las fotos),
+          `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (lo que ya hace el
+          navegador; no rompe claves de Google limitadas por sitio) y `Permissions-Policy` (cámara y ubicación solo para
+          EVE, sin micrófono). `vite.config.js` lee el mismo archivo y manda los mismos en local, para probar lo que queda
+          montado. El marco propio para imprimir un PDF (`ExportPreview.jsx`) es del mismo sitio y sigue andando. Falta ver
+          en Vercel que salgan (anotado en `docs/por-checar-al-montar.md`).
+        - Pruebas en la copia, en el navegador (`qa/escribe/e2e/82-pantallas.spec.mjs`): `[val-cola-otra-persona]` (sale
+          y entra otra persona mientras sube: lo que falta no sale con su cuenta ni entra a su campaña, y sube a la suya
+          cuando vuelve quien lo digitó), `[val-distancia-salir]` y `[val-marcos]` (otro sitio mete EVE en un marco y el
+          navegador no la muestra). Las tres fallaban antes y pasan después. Y pruebas de las pantallas para
+          `signedInAs`, `mustBeSignedIn` y `forgetKept` con las llaves nuevas y las viejas.
+        - Sin medir con la base grande: no cambia nada que muestre, cuente o baje «de todos» (la revisión antes de cada
+          envío lee la cuenta guardada en el equipo, sin ir al servidor).
+        - Pantallas 879 pruebas, lint (solo los 2 avisos de siempre) y compilación bien; el servidor no cambió. La QA
+          completa corría al subir este cambio: sus números van en el commit siguiente.
+        - Con esto no queda ningún «por validar» de la pasada 1 de seguridad; quedan los grupos de costos y de que el
+          servidor aguante, y la pasada 2. Observación para la pasada 2: una respuesta vieja de la cuenta anterior que
+          llega tarde con «sesión terminada» puede sacar a quien entró después en la misma pestaña (solo vuelve a entrar;
+          no ve ni sube nada de la otra).
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
         fase 4). Busca sobre todo lo que no se ve área por área: caminos que juntan dos partes (soporte + descargas,
@@ -3643,6 +3684,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **28 nov 2026** — Por validar 11 y 12 de la fase 4 (punto 53; pantallas), en la rama, con «dale, sigue con las
+  pantallas»: los dos eran reales y quedan arreglados. Lo guardado sin señal ya no sigue subiendo con la cuenta de
+  otra persona que entra en el mismo equipo mientras sube (n.º 58); lo escogido en Distancia y lo del punto de
+  transporte se borran al salir y al entrar otra persona (n.º 59), y las pantallas ya no se dejan meter en un marco de
+  otro sitio (`frontend-eve/vercel.json`, n.º 60; falta verlo en Vercel). La QA completa corría al subir este cambio: sus números van en el commit siguiente.
 - **28 nov 2026** — Por validar 8 a 10 de la fase 4 (punto 53; fotos, puestos y censo), en la rama, con «dale, sigue
   con fotos, puestos y censo»: quitarle el censo ya también borra la distancia a pie (que guardaba dónde queda el
   puesto; n.º 56), y el registro del servidor al integrar fotos ya no lleva la cédula (n.º 57). Los puestos que se arman

@@ -1,6 +1,9 @@
 import api from '../api/axios.js'
 import { sendPrepared } from './photoUpload.js'
-import { isUnreachable } from './offlineQueue.js'
+import { isUnreachable, mustBeSignedIn } from './offlineQueue.js'
+
+// Aquí el dueño es el usuario del punto (ver keepOp)
+const asPoint = (user) => user?.username ?? ''
 
 // Lo que anota el punto de transporte, en fila en ESTE celular (IndexedDB, que
 // aguanta fotos; localStorage no) hasta que el servidor lo recibe: entregas
@@ -63,6 +66,8 @@ export function flushOps(owner) {
     const ops = await pendingOps(owner).catch(() => [])
     for (const op of ops) {
       try {
+        // Antes de cada pedido: que siga adentro quien lo guardó (si no, queda para cuando vuelva; ver signedInAs)
+        mustBeSignedIn(owner, asPoint)
         // Ya llegó al servidor (quedó pendiente la foto): no se manda otra vez
         if (!op.sent) {
           if (op.kind === 'undo') await api.delete(op.path)
@@ -71,8 +76,10 @@ export function flushOps(owner) {
           if (op.photo) await keepOp({ ...op, sent: true })
         }
         if (op.photo) {
+          mustBeSignedIn(owner, asPoint)
           const ticket = (await api.get(`/transport/point/deliveries/${op.id}/photo-ticket`)).data
           await sendPrepared(ticket, op.photo)
+          mustBeSignedIn(owner, asPoint)
           await api.post(`/transport/point/deliveries/${op.id}/photo`, { photoPath: ticket.key })
         }
         await forget(op.id)

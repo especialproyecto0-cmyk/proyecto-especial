@@ -10,6 +10,7 @@ import {
   readQueue,
   retryResult,
   settle,
+  signedInAs,
   syncOutcome,
   writeQueue,
 } from '../utils/offlineQueue.js'
@@ -56,6 +57,8 @@ export default function useOfflineQueue(owner, { onUploaded } = {}) {
     let saved = 0
     try {
       for (;;) {
+        // Salió y entró otra persona mientras subía: lo que falta espera a quien lo digitó (ver signedInAs)
+        if (!signedInAs(owner)) break
         const queue = readQueue(owner)
         const next = queue.pending[0]
         if (!next) break

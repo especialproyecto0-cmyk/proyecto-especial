@@ -9,6 +9,16 @@ import { readFileSync } from 'node:fs'
 // mientras alguien la tenía abierta (ver src/utils/appUpdate.js).
 const APP_VERSION = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || `local-${Date.now()}`
 
+// Los encabezados de seguridad de las pantallas: los manda Vercel (vercel.json) y, los mismos, el servidor local, para
+// ver y probar lo que queda montado. Que otro sitio no pueda meter EVE en un marco (para engañar a alguien con clics
+// encima), que el navegador no adivine el tipo de un archivo, que la dirección completa no viaje a otros sitios, y la
+// cámara y la ubicación solo para EVE (docs/contexto.md, punto 53, tema 11).
+const SECURITY_HEADERS = Object.fromEntries(
+  (JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')).headers ?? [])
+    .filter((rule) => rule.source === '/(.*)')
+    .flatMap((rule) => rule.headers.map((h) => [h.key, h.value])),
+)
+
 function versionFile() {
   return {
     name: 'eve-version-file',
@@ -84,5 +94,7 @@ export default defineConfig({
     // poder abrir la app desde el celular por wifi durante desarrollo —
     // "npm run dev" imprime también la URL de red (ej. http://192.168.1.5:5173).
     host: true,
+    headers: SECURITY_HEADERS,
   },
+  preview: { headers: SECURITY_HEADERS },
 })

@@ -6,7 +6,8 @@ import useTransportStream from '../hooks/useTransportStream.js'
 import Sheet from './Sheet.jsx'
 import { LogoutButton } from './AccountControls.jsx'
 import { preparePhoto } from '../utils/photoUpload.js'
-import { isUnreachable } from '../utils/offlineQueue.js'
+import { isUnreachable, ownerOf } from '../utils/offlineQueue.js'
+import { keptKey } from '../utils/offlineData.js'
 import { showError } from '../utils/notice.js'
 import { dropOp, flushOps, keepOp, pendingOps } from '../utils/transportQueue.js'
 import { PUSH_TEXT, enablePush, pushState } from '../utils/webPush.js'
@@ -35,7 +36,9 @@ import { Plate, Progress, inputClass, primaryButton, secondaryButton } from './t
 // carros». Todo funciona sin señal: queda en el celular y sube solo.
 
 const UNDO_MINUTES = 30
-const key = (owner, what) => `eve-punto:${owner}:${what}`
+// Lo del punto en el celular (la lista de líderes y placas, quién lo usa): con su dueño, como lo demás que se guarda
+// en el equipo; se borra al salir y cuando entra otra persona (ver forgetKept en offlineData.js)
+const key = (device, what) => keptKey(device, `punto-${what}`)
 const readJson = (k) => {
   try {
     return JSON.parse(localStorage.getItem(k) ?? 'null')
@@ -54,9 +57,10 @@ const writeJson = (k, v) => {
 export default function TransportPointHome({ user, onLogout }) {
   useHeartbeat()
   const owner = user.username
-  const [who, setWho] = useState(() => localStorage.getItem(key(owner, 'quien')) || '')
-  const [server, setServer] = useState(() => readJson(key(owner, 'estado')))
-  const [data, setData] = useState(() => readJson(key(owner, 'datos')))
+  const device = ownerOf(user)
+  const [who, setWho] = useState(() => localStorage.getItem(key(device, 'quien')) || '')
+  const [server, setServer] = useState(() => readJson(key(device, 'estado')))
+  const [data, setData] = useState(() => readJson(key(device, 'datos')))
   const [ops, setOps] = useState([])
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
@@ -88,22 +92,22 @@ export default function TransportPointHome({ user, onLogout }) {
     try {
       const r = await api.get('/transport/point/state')
       setServer(r.data)
-      writeJson(key(owner, 'estado'), r.data)
+      writeJson(key(device, 'estado'), r.data)
       setError('')
     } catch (err) {
       if (!isUnreachable(err)) setError(err.response?.data?.message || 'No se pudo cargar el punto')
     }
-  }, [owner])
+  }, [device])
 
   const loadData = useCallback(async () => {
     try {
       const r = await api.get('/transport/point/offline-data')
       setData(r.data)
-      writeJson(key(owner, 'datos'), r.data)
+      writeJson(key(device, 'datos'), r.data)
     } catch {
       // Sin señal: se busca con lo que quedó guardado
     }
-  }, [owner])
+  }, [device])
 
   const flush = useCallback(async () => {
     setSending(true)
@@ -146,11 +150,7 @@ export default function TransportPointHome({ user, onLogout }) {
 
   const view = useMemo(() => applyPending(server, ops), [server, ops])
 
-  // Al salir se borra del celular lo del punto (la lista de líderes y placas); lo que no ha subido se queda
-  const logout = () => {
-    for (const what of ['estado', 'datos', 'quien']) localStorage.removeItem(key(owner, what))
-    onLogout()
-  }
+  // Al salir se borra del celular lo del punto (App.jsx, forgetKept); lo que no ha subido se queda
   const logoutMessage = ops.length
     ? `Hay ${ops.length === 1 ? '1 cosa' : `${ops.length} cosas`} sin subir. Si sales, sube cuando vuelvas a entrar en este celular. Mejor espera a tener señal.`
     : undefined
@@ -167,7 +167,7 @@ export default function TransportPointHome({ user, onLogout }) {
         server={server}
         onLogout={onLogout}
         onPick={(name) => {
-          localStorage.setItem(key(owner, 'quien'), name)
+          localStorage.setItem(key(device, 'quien'), name)
           setWho(name)
         }}
       />
@@ -235,7 +235,14 @@ export default function TransportPointHome({ user, onLogout }) {
   }
 
   return (
-    <Shell title={view.point.name} who={who} onChangeWho={() => setWho('')} onLogout={logout} logoutMessage={logoutMessage} pill={syncPill}>
+    <Shell
+      title={view.point.name}
+      who={who}
+      onChangeWho={() => setWho('')}
+      onLogout={onLogout}
+      logoutMessage={logoutMessage}
+      pill={syncPill}
+    >
       {view.settings.practice && (
         <p role="status" className="rounded-card-sm bg-accent/10 px-3 py-2.5 text-[13px] text-ink">
           <b>Modo práctica.</b>{' '}

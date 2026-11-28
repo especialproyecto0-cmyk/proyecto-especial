@@ -3595,6 +3595,29 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       muestra el ejemplo «10» como los demás números (antes decía «Si hay»); la regla no cambia: se puede dejar vacía
       (una esquina, punto 70).
 
+79. **Ubicar direcciones con Google: un caso que sale como una zona y no como un punto** — **Propuesta (28 nov 2026)**,
+    sin aprobar. El usuario: «Quisiera validar cómo se saca la lat y long de una dirección actualmente en EVE porque
+    tengo un caso que no se pudo sacar exactamente y me da una circunferencia muy grande y no un punto fijo en google
+    map» (una dirección de carrera con letra, placa con letra, barrio y «BLOQUE 1», en Barranquilla).
+    - **Cómo funciona hoy:** solo con el botón del Admin en Transporte › Distancia al puesto (afiliados; también cada
+      noche) y en Pedagogía › ubicar líderes, con Google prendido para la campaña (cada dirección cuenta en el cupo del
+      mes). EVE no manda la dirección tal cual: `normalizeAddress` (`backend-eve/src/scripts/normalize-address.ts`)
+      pone el tipo de vía en palabras, deja la vía y la placa y **borra todo lo que viene después de la placa** (barrio,
+      bloque, apartamento, «ESQ»), y **quita el «#»** (por ejemplo «KR 31 #64-55 BLOQUE 2» → «Carrera 31 64-55»). Después le suma el
+      barrio de la persona (solo Transporte), el municipio y «Colombia», y le pide a Google solo resultados de
+      Colombia (`shared/google-geocoding.util.ts`). Guarda el primer resultado y qué tan exacto es según lo que Google
+      dice que encontró (`precisionOf`: «La casa», «Solo la calle», «Solo el barrio», «Solo la ciudad»).
+    - **Por qué sale una zona:** lo más probable es que Google no tenga esa placa (urbanización con bloques) y devuelva
+      la calle o el barrio. Puede empeorarlo que EVE le quite el «#»: esa limpieza se hizo para OpenStreetMap y se
+      reusó igual con Google. No se pudo probar con Google desde la sesión (sin servicios de afuera).
+    - **Lo que falta en Pedagogía:** guarda qué tan exacta quedó, pero no lo muestra; el mapa de líderes pone igual a
+      los de «Solo la calle» o «Solo el barrio» como si fueran la casa, y no hay «Poner en el mapa» (Transporte sí lo
+      tiene: «Revisar» › «Poner en el mapa», con «Buscarlo en Google Maps ↗»).
+    - **Propuesta:** (1) mandarle a Google la dirección con el «#» y, en Pedagogía, también el barrio; probarlo antes
+      con unas pocas direcciones reales que hoy salen como zona (cada consulta cuesta) y comparar; (2) en Pedagogía,
+      mostrar qué tan exacta quedó cada ubicación y permitir «Poner en el mapa», como en Transporte. Antes, el usuario
+      prueba en Google Maps tres formas de escribir su caso (la que manda EVE, con «#» y la completa).
+
 ## 10. Historial de entregas
 
 - **28 nov 2026** — Página con el flujo de Transporte de hoy para probarlo (actores, día por día, una mañana de

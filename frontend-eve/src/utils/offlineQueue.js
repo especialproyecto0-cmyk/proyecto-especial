@@ -23,6 +23,30 @@ export function ownerOf(user) {
 
 export const queueKey = (owner) => `eve:sinSenal:${owner}`
 
+// Quién está adentro en este equipo (el usuario que se guarda al entrar), o null
+export function signedInUser(storage = globalThis.localStorage) {
+  try {
+    return JSON.parse(storage?.getItem('user') ?? 'null')
+  } catch {
+    return null
+  }
+}
+
+// ¿Sigue adentro quien guardó lo que se está subiendo? Todas las colas sin señal lo revisan antes de cada pedido al
+// servidor: si mientras subía salió y entró otra persona en este equipo, lo que falta espera a que vuelva quien lo
+// guardó. Antes seguía subiendo con la cuenta del que entró, a su campaña (docs/contexto.md, punto 53, tema 12).
+// ownerOfUser: cómo se nombra al dueño en esa cola (ownerOf; el punto de transporte usa solo el usuario).
+export function signedInAs(owner, ownerOfUser = ownerOf, storage = globalThis.localStorage) {
+  return Boolean(owner) && ownerOfUser(signedInUser(storage)) === owner
+}
+
+// Lo mismo, para cortar a mitad de una subida de varios pasos. El error no trae respuesta del servidor: cada cola lo
+// toma como «sin señal» y deja lo que falta guardado para después.
+export const OTHER_PERSON = 'Entró otra persona en este equipo: lo guardado se sube cuando vuelva a entrar quien lo guardó.'
+export function mustBeSignedIn(owner, ownerOfUser = ownerOf, storage = globalThis.localStorage) {
+  if (!signedInAs(owner, ownerOfUser, storage)) throw Object.assign(new Error(OTHER_PERSON), { otherPerson: true })
+}
+
 // Lo subido hace más de 7 días ya no se muestra; lo que no entró (error) se
 // queda hasta que lo reintente o lo descarte.
 export function pruneResults(results, now = new Date()) {

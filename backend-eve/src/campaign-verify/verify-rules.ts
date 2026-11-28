@@ -40,17 +40,46 @@ export const VERIFY_EDITABLE = ['firstName', 'lastName', 'phone', 'phone2', 'ema
 export type VerifyEditable = (typeof VERIFY_EDITABLE)[number];
 
 // La huella de los datos de una persona: si cambia después de decidir, vuelve
-// a estar por verificar. Solo los datos de la persona (cambiarla de líder no).
+// a estar por verificar. Todos los datos de la persona que pasan a la campaña
+// destino al integrar y que el verificador ve en la ficha: también el
+// nacimiento, el sexo y la foto de registro (por validar n.º 7 de la fase 4:
+// antes, si se cambiaban después de aprobar, entraban sin verificar).
+// Cambiarla de líder no.
+const FINGERPRINT_COLUMNS = [...VERIFY_EDITABLE, 'birthDate', 'sex', 'photoPath'] as const;
 export const personFingerprintSql = (alias: string) =>
+  `md5(concat_ws('|', ${FINGERPRINT_COLUMNS.map((c) => `coalesce(${alias}."${c}"::text, '')`).join(', ')}))`;
+
+// La huella de antes (solo lo que el verificador corrige): para pasar a la nueva
+// lo ya decidido cuyos datos no han cambiado, sin que vuelva a «por verificar»
+// (ver CampaignVerifyService.onApplicationBootstrap)
+export const personFingerprintV1Sql = (alias: string) =>
   `md5(concat_ws('|', ${VERIFY_EDITABLE.map((c) => `coalesce(${alias}."${c}", '')`).join(', ')}))`;
 
-// Cómo está de verdad: sin fila, o con la huella cambiada, por verificar
-export const effectiveStatusSql = (record: string, person: string) =>
-  `(CASE WHEN ${record}.cedula IS NULL THEN 'pending'
-         WHEN ${record}.status <> 'pending' AND ${record}.fingerprint IS DISTINCT FROM ${personFingerprintSql(person)} THEN 'pending'
+// Pasar a la huella nueva lo ya decidido cuyos datos no cambiaron desde que se decidió (en el esquema de esa campaña)
+export const fingerprintUpgradeSql = (schema: string) =>
+  `UPDATE ${schema}.campaign_verify_records v SET fingerprint = ${personFingerprintSql('p')}
+     FROM ${schema}.persons p WHERE p.cedula = v.cedula AND v.fingerprint = ${personFingerprintV1Sql('p')}`;
+
+// Cómo está de verdad: sin fila, con la huella cambiada, o decidido para otra
+// campaña destino (destination: la de hoy), por verificar. Antes, al pasar la
+// verificación a otro destino, lo aprobado para el de antes entraba al nuevo
+// sin que nadie de ahí lo revisara (por validar n.º 6 de la fase 4). Lo
+// devuelto no mira la huella: sigue devuelto mientras la campaña de origen lo
+// corrige (también la foto nueva) y vuelve con «Ya lo corregí» (correct).
+export const effectiveStatusSql = (record: string, person: string, destination?: string) =>
+  `(CASE WHEN ${record}.cedula IS NULL THEN 'pending'${
+    destination ? `\n         WHEN ${record}.status <> 'pending' AND ${record}."destinationId" IS DISTINCT FROM ${destination} THEN 'pending'` : ''
+  }
+         WHEN ${record}.status NOT IN ('pending', 'returned') AND ${record}.fingerprint IS DISTINCT FROM ${personFingerprintSql(person)} THEN 'pending'
          ELSE ${record}.status END)`;
 
 export const schemaOf = (campaignId: number) => `"campaign_${Math.trunc(campaignId)}"`;
+
+// La campaña destino de hoy de esa campaña de origen (de su esquema, "campaign_N")
+export const currentDestinationSql = (schema: string): string | undefined => {
+  const id = /^"campaign_(\d+)"$/.exec(schema)?.[1];
+  return id ? `(SELECT vs."destinationId" FROM public.campaign_verify_setups vs WHERE vs."sourceId" = ${Number(id)})` : undefined;
+};
 
 // Todas las personas a verificar de la campaña de origen, una vez cada una,
 // con su coordinador (de quién es), su líder y su nivel (0 coordinador, 1
@@ -83,7 +112,7 @@ export const universeSql = (schema: string, coords?: string, cedulas?: string) =
 
 // Cada persona con su estado de verdad (ver effectiveStatusSql)
 export const statusesSql = (schema: string, coords?: string, cedulas?: string) => `
-  SELECT u.cedula, u.coord, u.leader, u.level, ${effectiveStatusSql('v', 'p')} AS status, v."integratedAt", v.reason AS "decidedReason"
+  SELECT u.cedula, u.coord, u.leader, u.level, ${effectiveStatusSql('v', 'p', currentDestinationSql(schema))} AS status, v."integratedAt", v.reason AS "decidedReason"
     FROM (${universeSql(schema, coords, cedulas)}) u
     JOIN ${schema}.persons p ON p.cedula = u.cedula
     LEFT JOIN ${schema}.campaign_verify_records v ON v.cedula = u.cedula`;

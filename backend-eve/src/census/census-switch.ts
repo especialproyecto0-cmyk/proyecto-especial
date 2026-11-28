@@ -15,11 +15,16 @@ export const CROSS_COLUMNS = [
   'votingTable',
 ] as const;
 
-// Deja al afiliado «Sin cruzar»
-export const CLEAR_CROSS = `${CROSS_COLUMNS.map((c) => `"${c}" = NULL`).join(', ')}, "crossStatus" = 'not_crossed', "crossedAt" = NULL`;
+// La distancia a pie hasta su puesto (ver transport-walk.service.ts): walkKey lleva dónde queda el puesto. Sin censo
+// tampoco se guarda: antes se quedaba al quitarle el censo (por validar n.º 8 de la fase 4). Al devolverle el censo y
+// cruzar, se vuelve a medir.
+export const WALK_COLUMNS = ['walkMeters', 'walkSeconds', 'walkKey', 'walkAt'] as const;
 
-// Un afiliado que todavía tiene algo del cruce
-export const STILL_CROSSED = `("crossStatus" <> 'not_crossed' OR ${CROSS_COLUMNS.map((c) => `"${c}" IS NOT NULL`).join(' OR ')})`;
+// Deja al afiliado «Sin cruzar» (y sin la distancia a su puesto)
+export const CLEAR_CROSS = `${[...CROSS_COLUMNS, ...WALK_COLUMNS].map((c) => `"${c}" = NULL`).join(', ')}, "crossStatus" = 'not_crossed', "crossedAt" = NULL`;
+
+// Un afiliado que todavía tiene algo del cruce (o la distancia a su puesto)
+export const STILL_CROSSED = `("crossStatus" <> 'not_crossed' OR ${[...CROSS_COLUMNS, ...WALK_COLUMNS].map((c) => `"${c}" IS NOT NULL`).join(' OR ')})`;
 
 // Si la campaña tiene el censo, leído de la base en ese momento (no de la lista en memoria, que en
 // otro servidor puede ir hasta 10 s atrás). param: el lugar del número de la campaña ($1, $2…).

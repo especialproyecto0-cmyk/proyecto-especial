@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import useVisibleInterval from './useVisibleInterval.js'
 import { forgetPersonPhoto, isNoSignal, keepPersonPhoto, keptPersonPhotos } from '../utils/personPhotoQueue.js'
 import { uploadCoordinatorPersonPhoto } from '../utils/photoUpload.js'
+import { mustBeSignedIn, signedInAs } from '../utils/offlineQueue.js'
 
 // La foto de la persona que pone el coordinador (la suya o la de un líder).
 // save(cedula, file) la sube; sin señal la guarda en este equipo y responde
@@ -36,8 +37,10 @@ export default function usePersonPhotoQueue(owner, { onUploaded } = {}) {
       const kept = await refresh()
       let uploaded = 0
       for (const p of kept) {
+        // Salió y entró otra persona mientras subía: lo que falta espera a quien la guardó (ver signedInAs)
+        if (!signedInAs(owner)) break
         try {
-          await uploadCoordinatorPersonPhoto(p.cedula, p.file)
+          await uploadCoordinatorPersonPhoto(p.cedula, p.file, { before: () => mustBeSignedIn(owner) })
           await forgetPersonPhoto(owner, p.cedula)
           uploaded++
         } catch (err) {

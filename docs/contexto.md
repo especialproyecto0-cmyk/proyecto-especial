@@ -1926,6 +1926,100 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           se dañe lo de siempre. Servidor 1.311 pruebas y pantallas 875, lint y compilación bien. Revisada en el navegador
           (computador y celular, solo mirando) la ventana de restaurar con su texto nuevo. QA completa: la que mira 5.636 bien (0 fallaron, 18 saltadas) y la que escribe 191 bien y 2 que fallaron por tiempo, sin tocar nada de esta tanda: `[act-crear]` («0 de 2» tardó más de 20 s con todo corriendo, como ya había pasado; con todas las de Actividades juntas, las 13 bien) y `[sup-2fa-activar]` (el código de la app cambió en medio; solas, las 4 de los dos pasos del Super Admin bien). Chequeo de escala con la base grande: 90 revisadas, 0 fallas y los 7 avisos de siempre.
           Quedan 7 «por validar»; los siguientes, verificar otra campaña e integrar (6 y 7).
+      - **Por validar 6 y 7 (verificar otra campaña e integrar) hechos, en la rama (28 nov 2026)**, con «dale, sigue con
+        verificar otra campaña e integrar». Probados primero en la copia con el código de antes
+        (`qa/escribe/e2e/80-verificar-integrar.spec.mjs`): **los cuatro casos eran reales**; quedan como n.º 53, 54 y 55.
+        - n.º 53: al pasar la verificación a otro destino, lo aprobado para el de antes entraba al nuevo sin que nadie de
+          ahí lo revisara. Ahora el estado de cada persona (`effectiveStatusSql`/`statusesSql` en `verify-rules.ts`) mira
+          para qué destino se decidió: lo de otro destino vuelve a «por verificar» (la destino de hoy sale de la
+          verificación, `currentDestinationSql`). El aviso de «Nueva verificación» lo dice: «Lo ya decidido se guarda, pero
+          no cuenta para «X»: allá se verifica otra vez».
+        - n.º 54: con la campaña de origen suspendida, su verificador (y el admin de la destino) la seguían viendo y
+          cambiando; eliminada y restaurada, su verificación volvía a quedar abierta sola. Ahora `verifierAccess` y la
+          entrada del admin destino piden que la de origen esté activa (vuelve sola al reactivarla), y la lista del
+          verificador no la muestra; al eliminar una campaña se quita su verificación, como origen y como destino, con su
+          equipo, paquetes y coordinadores fijos (`forgetCampaign`); al arrancar se quitan las de campañas que ya no
+          están. Restaurada, el Super Admin la vuelve a prender.
+        - n.º 55: integrar pasaba nacimiento, sexo y foto de registro como estaban al integrar, aunque hubieran cambiado
+          después de aprobar (la huella solo cubría nombres, teléfonos, correo y dirección). Ahora la huella cubre todo
+          lo que pasa al integrar. Para no devolver a «por verificar» lo ya decidido, al arrancar se pasa a la huella
+          nueva lo que conserva la de antes (`fingerprintUpgradeSql`); lo que ya había cambiado sigue por verificar. Lo
+          devuelto («Devolver para corregir») no mira la huella: sigue devuelto mientras la campaña de origen pone la
+          foto nueva o corrige, y vuelve con «Ya lo corregí» como siempre.
+        - Queda un riesgo pequeño, anotado: si la campaña de origen cambia a alguien justo en los segundos en que se está
+          integrando, entra el cambio (integrar lee lo aprobado y después copia). No se cerró con un candado sobre toda la
+          campaña porque frenaría a la de origen mientras se integra.
+        - Medido con la base grande (291 mil personas en la campaña de origen; solo leyendo): contar el estado de todas
+          tarda lo mismo que antes (0,6–0,7 s); en el peor caso, todas ya decididas (en una transacción que se deshizo),
+          1,2–1,5 s antes y 1,6 s ahora.
+        - Pruebas en la copia: `[val-verif-destino]`, `[val-verif-suspendida]`, `[val-verif-restaurada]` y
+          `[val-verif-huella]` fallaban antes y pasan después; `[val-verif-huella-vieja]` cuida el paso a la huella nueva
+          (con la misma consulta del arranque). Las de verificar que ya había (también devolver por la foto) pasan.
+          Servidor 1.315 pruebas y pantallas 875, lint y compilación bien. Revisado en el navegador (computador y
+          celular) el aviso nuevo. QA completa: la que mira 5.640 bien (0 fallaron, 18 saltadas) y la que escribe 200 bien y 1 que falló por tiempo, sin relación con estos cambios: `[act-crear]` (Actividades: «0 de 2» tardó más de 20 s con todo corriendo; con todas las de Actividades juntas, las 13 bien). Ya falló así en 3 de las últimas 4 QA completas: conviene arreglar esa prueba aparte. Quedan 5 «por validar» (fotos, puestos y censo: 8 a 10;
+          pantallas: 11 y 12).
+      - **Por validar 8 a 10 (fotos, puestos y censo) hechos, en la rama (28 nov 2026)**, con «dale, sigue con fotos,
+        puestos y censo». Dos se confirmaron (n.º 56 y 57) y uno se descartó:
+        - n.º 56 (tema 8): al quitarle el censo a una campaña, sus afiliados quedaban sin puesto ni mesa, pero la
+          distancia a pie seguía guardada, y su llave (`walkKey`) lleva las coordenadas del puesto. No salía en ninguna
+          pantalla (el servidor solo da los metros si hay puesto), pero seguía en la base y en los respaldos. Ahora
+          `CLEAR_CROSS`/`STILL_CROSSED` (`census/census-switch.ts`, lo que usan quitar el censo, integrar y restaurar)
+          también borran `walkMeters`, `walkSeconds`, `walkKey` y `walkAt`; al devolverle el censo y cruzar, se vuelve a
+          medir. Prueba en la copia `[val-censo-distancia]` (`qa/escribe/e2e/81-censo-distancia.spec.mjs`): fallaba antes
+          y pasa después, con las de censo y distancia a pie. Medido con la base grande: contar lo que recorre «Quitarle el
+          censo» (287 mil afiliados) tarda lo mismo, unos 25 ms.
+        - n.º 57 (tema 9): si fallaba copiar una foto al integrar, el registro del servidor anotaba la cédula y el error
+          crudo (con el camino de la foto, que también la lleva). Ahora dice a qué campaña y por qué, con
+          `safeErrorText` (tapa los números) y sin la cédula (`platform/integration-photos.ts`). Prueba del servidor: con
+          una copia que falla, el registro no lleva la cédula ni números largos (fallaba antes, pasa después).
+        - Tema 10, descartado: los puestos que se arman solos (`source = 'derived'`) salen del cruce con el censo oficial
+          o de los registros a mano del censo, que solo sube el Super Admin; no llevan nada de ninguna campaña. Lo que una
+          campaña cambia de un puesto ya es solo suyo (n.º 9). Lo más que otra campaña puede notar es que existe un puesto
+          fuera del catálogo en su ciudad, que es información del censo.
+        - Servidor 1.316 pruebas, lint y compilación bien. QA completa: la que mira 5.641 bien (0 fallaron, 18 saltadas) y la que escribe 201 bien y 1 que falló por tiempo, sin relación con estos cambios: `[lib-agregar]` (Mi libreta: el botón de la reunión no salió a tiempo con todo corriendo; con todas las de la libreta juntas, las 9 bien). Quedan 2 «por validar»: las
+          pantallas (11: protección contra marcos de otro sitio; 12: lo que queda guardado en el celular).
+      - **Por validar 11 y 12 (pantallas) hechos, en la rama (28 nov 2026)**, con «dale, sigue con las pantallas». Los
+        dos se confirmaron (n.º 58, 59 y 60):
+        - n.º 58 (tema 12, la cola sin señal): si mientras subía lo guardado sin señal la persona salía y otra entraba en
+          la misma pestaña (con la señal floja, una subida tarda), lo que faltaba seguía subiendo con la cuenta de la que
+          entró. En la copia, un afiliado digitado por el digitador de una campaña entró a otra campaña (el mismo líder
+          estaba en las dos). Pasaba en las cinco colas: digitar (`useOfflineQueue`), actividades (`activityQueue`),
+          fotos de personas (`usePersonPhotoQueue`), la libreta y sus fotos (`notebookSync`) y el punto de transporte
+          (`transportQueue`). Ahora `signedInAs` y `mustBeSignedIn` (`utils/offlineQueue.js`) revisan antes de cada envío
+          (también entre los pasos de una foto: `before` en `utils/photoUpload.js`) que siga adentro quien lo guardó; si
+          no, lo que falta queda guardado como cuando no hay señal y sube cuando esa persona vuelve a entrar, a su
+          campaña.
+        - n.º 59 (tema 12, lo guardado en el equipo): a quién se escogió en Distancia (`eve.walk`, con cédulas de
+          coordinadores) quedaba sin dueño y no se borraba al salir: al Admin de otra campaña que entraba después le
+          salían esas cédulas. Lo del punto de transporte (`eve-punto:…`: líderes, placas y celulares de conductores) solo
+          se borraba con su botón de salir: quedaba si la sesión se cerraba sola o se salía desde «¿Quién usa este
+          celular?». Ahora los dos van en las llaves con dueño de lo que se guarda en el equipo (`keptKey`,
+          `utils/offlineData.js`), que se borran al salir y cuando entra otra persona (`forgetKept`), y las llaves viejas
+          se borran donde hayan quedado. Cambia, a propósito: lo escogido en Distancia ya no se recuerda después de salir,
+          y el encargado del punto vuelve a decir quién usa el celular la primera vez con esta versión.
+        - n.º 60 (tema 11): las pantallas no tenían protección contra marcos de otro sitio (otra página podía meter EVE
+          en un marco invisible para engañar a alguien con clics encima) ni los otros encabezados de seguridad. Nuevo
+          `frontend-eve/vercel.json`, solo con encabezados para todas las rutas: `X-Frame-Options: SAMEORIGIN`,
+          `Content-Security-Policy: frame-ancestors 'self'` (nada más de CSP, para no romper Google Maps ni las fotos),
+          `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (lo que ya hace el
+          navegador; no rompe claves de Google limitadas por sitio) y `Permissions-Policy` (cámara y ubicación solo para
+          EVE, sin micrófono). `vite.config.js` lee el mismo archivo y manda los mismos en local, para probar lo que queda
+          montado. El marco propio para imprimir un PDF (`ExportPreview.jsx`) es del mismo sitio y sigue andando. Falta ver
+          en Vercel que salgan (anotado en `docs/por-checar-al-montar.md`).
+        - Pruebas en la copia, en el navegador (`qa/escribe/e2e/82-pantallas.spec.mjs`): `[val-cola-otra-persona]` (sale
+          y entra otra persona mientras sube: lo que falta no sale con su cuenta ni entra a su campaña, y sube a la suya
+          cuando vuelve quien lo digitó), `[val-distancia-salir]` y `[val-marcos]` (otro sitio mete EVE en un marco y el
+          navegador no la muestra). Las tres fallaban antes y pasan después. Y pruebas de las pantallas para
+          `signedInAs`, `mustBeSignedIn` y `forgetKept` con las llaves nuevas y las viejas.
+        - Sin medir con la base grande: no cambia nada que muestre, cuente o baje «de todos» (la revisión antes de cada
+          envío lee la cuenta guardada en el equipo, sin ir al servidor).
+        - Pantallas 879 pruebas, lint (solo los 2 avisos de siempre) y compilación bien; el servidor no cambió. QA
+          completa: la que mira 5.645 bien (0 fallaron, 18 saltadas) y la que escribe 205 bien (0 fallaron). Las tres
+          pruebas nuevas, en `qa/checklist.json`.
+        - Con esto no queda ningún «por validar» de la pasada 1 de seguridad; quedan los grupos de costos y de que el
+          servidor aguante, y la pasada 2. Observación para la pasada 2: una respuesta vieja de la cuenta anterior que
+          llega tarde con «sesión terminada» puede sacar a quien entró después en la misma pestaña (solo vuelve a entrar;
+          no ve ni sube nada de la otra).
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
         fase 4). Busca sobre todo lo que no se ve área por área: caminos que juntan dos partes (soporte + descargas,
@@ -3595,7 +3689,96 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       muestra el ejemplo «10» como los demás números (antes decía «Si hay»); la regla no cambia: se puede dejar vacía
       (una esquina, punto 70).
 
-79. **Ubicar direcciones con Google: un caso que sale como una zona y no como un punto** — **Propuesta (28 nov 2026)**,
+78. **Casos de prueba manuales de toda la app, por módulo y por línea de tiempo de 8 meses** — **Hecho (28 nov 2026)**,
+    con «se necesita probar el flujo manual de toda la app de una campaña… dos separaciones, una por módulo y otra por
+    línea de tiempo simulando los 8 meses» y, sobre el formato, «frases fáciles de entender con el actor, la
+    funcionalidad, la acción y el resultado esperado».
+    - **Dónde está:** una hoja compartida de claude.ai (tipo Sheets, se baja como Excel),
+      https://claude.ai/artifact/NAsBKD6mTC3mEft4Ho474h. Es privada hasta que se comparta desde su menú «Compartir».
+      No va en el repositorio: es donde quien prueba marca el resultado.
+    - **Cada fila:** Actor · Funcionalidad · Acción · Resultado esperado, con frases cortas, más Equipo (Computador,
+      Celular o Los dos) y lo que se marca: Resultado (Sin probar, Pasó, Falló o Bloqueado), Observaciones, Probó y
+      Fecha.
+    - **Pestañas:**
+      - «Cómo usar»: cómo se lee, cómo se marca, las reglas (solo una campaña de prueba; nada de contraseñas, código de
+        seguridad ni datos de personas reales en la hoja) y «Quién es quién» (los 14 roles y quién les crea la cuenta).
+      - «Resumen»: cuántos pasaron, fallaron, quedaron bloqueados o faltan, por módulo y por mes (se cuenta solo).
+      - «Por módulo»: 270 casos en 29 módulos, de la entrada y el Super Admin al día de elecciones, la Edil, el modo
+        discreto y el repaso en el celular.
+      - «Línea de tiempo»: 105 pasos de una campaña Concejal de prueba, en orden y por semana: arranque, digitación,
+        validación en campo, control y cambios del equipo, depuración, alianza con otra campaña y censo nuevo,
+        preparación y día de elecciones, y cierre.
+    - **De dónde salen:** del checklist de la QA (`qa/checklist.json`, 390 puntos), de los roles del §3 y de lo que se
+      confirmó en el código (el censo lo sube el Super Admin y lo cruza el Admin; los puntos de transporte los crea el
+      Super Admin). Al cambiar una pantalla, se ajustan sus casos en la hoja.
+
+79. **El coordinador en el celular: la misma forma en todas las pestañas (propuesta con maqueta)** — **Propuesto (28 nov
+    2026), espera «dale»**, con «hay diferencias de diseño como usuario coordinador… el módulo de transporte y mis líderes
+    cambia completamente el diseño… unificar esto y que se vea uniforme entre pestañas, créame una maqueta de cómo
+    quedaría en la versión mobile».
+    - **Maqueta:** https://claude.ai/artifact/VSStXKZEBYzdhNKk8KQMHB (lienzo de diseño, privado hasta compartirlo). 6
+      pantallas del celular que se recorren tocando las pestañas (Digitar, Lo que no entró, Mis líderes y un líder,
+      Transporte, Actividades) y la hoja «Piezas comunes».
+    - **Lo que se encontró** (dos agentes revisaron el código de cada pestaña; capturas en el celular con la cuenta de la
+      QA):
+      - «Mis líderes» (`CoordinatorDashboard.jsx` + `Header.jsx`) no usa la barra de `Page`, sino otro encabezado que se
+        va al bajar: iniciales, el nombre como está en la base (en mayúsculas), un título de 28 px y «Qué ver» más abajo.
+        Usa colores de Tailwind de antes del rediseño (`gray-50`, `bg-white rounded-lg shadow`, semáforo
+        `green/yellow/red-500`), buscador sin lupa, cédula y celular en la lista, cifras sin punto de miles. Mientras
+        carga, la pantalla queda en blanco, sin encabezado ni Salir.
+      - Transporte y Actividades usan `Page` pero con el título «Coordinador» (no el de la pestaña) y sin «Ver como».
+        Actividades tiene botones cuadrados (`rounded-card-sm`) y avisos con colores sueltos (`amber`, `red`, `blue-50`).
+      - Con 5 pestañas, el selector «Qué ver» se sale de la pantalla («Trans…»).
+      - Dentro de Digitar también hay piezas viejas: los campos del formulario (`PersonFormFields`, `AddressInput`…),
+        `ConfirmDialog` (botones `rounded-lg`, rojo `red-600`), dos estilos de «Ver más», de chips y de avatar.
+    - **La propuesta:**
+      1. Un solo encabezado fijo en todas (el de `Page`): foto, nombre de la pestaña, nombre de la persona y Salir.
+      2. Las pestañas abajo, con ícono y número (como las apps del celular), en vez de «Qué ver»; salen solo las
+         habilitadas y con una sola no hay barra.
+      3. Las mismas piezas en todas: tarjeta (18 px, sombra suave) con rótulo en mayúsculas, fila con foto o iniciales,
+         buscador con lupa y luego filtros, botones en píldora, cuatro tonos de etiqueta (gris, naranja, verde, rojo),
+         una sola caja de aviso (también «Sin señal»), barra de avance siempre azul y «Ver como» en todas.
+      4. Nombres con mayúscula inicial y cifras con punto de miles en todas.
+      5. En «Mis líderes», la lista deja de mostrar la cédula y el celular completos: se ven al abrir al líder, con
+         «Llamar».
+    - Todo con los colores, bordes y letras que EVE ya tiene (`index.css`); no hay piezas nuevas para la app. Solo pantallas
+      (sin cambios en el servidor). Al programarlo: pruebas, QA (las de «Mis líderes», Transporte y Actividades del
+      coordinador cambian de pantalla) y revisión en el celular.
+    - Para decidir: las pestañas abajo (recomendado) o arriba deslizables; y si el ayudante (que usa la misma pantalla)
+      queda igual.
+
+80. **Un puesto que sale lejos de donde queda («Poner el puesto en el mapa»)** — **Revisado (28 nov 2026), propuesta
+    sin programar**, con «ayúdame a revisar cómo se saca el punto en el mapa, la diferencia es muy grande entre lo que
+    muestra el mapa y el real que sale en Google Maps» (Col. Miguel Ángel Builes Blq 1, KR 2F #50D-27 Carrizal,
+    Barranquilla, en el Railway de prueba).
+    - **De dónde sale el punto naranja:** la ventana dice «Poner» (no «Mover»), así que el puesto está en «Solo la
+      calle». Esa precisión solo la deja la carga inicial de puestos con OpenStreetMap (`scripts/geocode-puestos.ts`
+      → Excel → `import:puestos`); «Ubicar con Google» solo guarda puestos exactos. La carga busca la dirección
+      normalizada («Carrera 2F 50D-27, Barranquilla»); OpenStreetMap casi no tiene números de casa en Barranquilla, y
+      si no encuentra el punto prueba por el nombre del puesto y al final «solo la vía» («Carrera 2F, Barranquilla»):
+      se queda con el primer resultado dentro del recuadro (rectángulo) del municipio. Ese punto es el centro de una
+      vía, o de otra vía con un nombre parecido, y puede quedar a kilómetros. La normalización quita el barrio
+      («Carrizal»), que ayudaría a no confundirla. No se pudo repetir la consulta a OpenStreetMap desde la sesión (la
+      red no lo deja); lo de «otra vía» es lo más probable, no comprobado.
+    - **Dónde se nota:** Distancia a pie no lo usa (solo mide con puestos exactos o puestos a mano), pero el Mapa de
+      planeación sí lo dibuja en ese punto, con el borde punteado y «Ubicación aproximada».
+    - **Texto equivocado:** la ventana dice «En naranja, donde lo había puesto Google», pero para un puesto ese punto
+      lo puso OpenStreetMap, no Google (el texto es el de las casas de los afiliados).
+    - **Para arreglarlo ya, sin programar:** en Transporte › Puestos de votación, «Poner en el mapa», tocar la entrada
+      (con «Buscarlo en Google Maps ↗» se ve dónde queda) y guardar: queda «A mano», solo para esa campaña. O
+      «Ubicar con Google»: le pregunta a Google con nombre, dirección, municipio y «Colombia», como el enlace de Google
+      Maps que sí lo encontró; solo lo guarda si Google dice que es exacto, y no repite un puesto que intentó en los
+      últimos 30 días.
+    - **Propuesta (espera «dale»):**
+      1. Cambiar el texto: para puestos, «En naranja, donde lo dejó la carga inicial: solo por la calle».
+      2. «Ubicar con Google» para puestos: preguntar primero por la dirección con el barrio y el municipio (sin el
+         nombre del puesto, que puede llevar a otra sede o a otro colegio), y después por el nombre; limitar la
+         búsqueda al municipio; y que el botón deje volver a intentar ya los que el admin pide, sin esperar 30 días.
+      3. En el Mapa de planeación, no dibujar en el mapa los puestos de «Solo la calle»: dejarlos en la lista «Sin
+         ubicar» hasta que alguien los ponga, para que no se vean en un barrio que no es.
+      4. En la carga inicial (`geocode-puestos.ts`), no aceptar «solo la vía» si cae lejos del barrio de la dirección.
+
+81. **Ubicar direcciones con Google: un caso que sale como una zona y no como un punto** — **Propuesta (28 nov 2026)**,
     sin aprobar. El usuario: «Quisiera validar cómo se saca la lat y long de una dirección actualmente en EVE porque
     tengo un caso que no se pudo sacar exactamente y me da una circunferencia muy grande y no un punto fijo en google
     map» (una dirección de carrera con letra, placa con letra, barrio y «BLOQUE 1», en Barranquilla).
@@ -3631,6 +3814,40 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **28 nov 2026** — **Subido a main** con «sube a main los cambios de las maquetas, para que el otro Claude tenga
+  contexto» (main no había avanzado desde el 30d399f). Sube los «por validar» 6 a 12 de la fase 4 de seguridad
+  (n.º 53 a 60: verificar otra campaña e integrar; quitar el censo y el registro de fotos al integrar; la cola sin
+  señal con otra persona, lo guardado en el equipo y los encabezados de las pantallas en `frontend-eve/vercel.json`)
+  y los puntos 78 a 80 para la otra sesión: la hoja de casos de prueba manuales (78), la maqueta del coordinador
+  unificado en el celular, que espera «dale» (79), y por qué un puesto sale lejos en «Poner el puesto en el mapa», con
+  su propuesta (80). QA completa sobre este mismo código: la que mira 5.645 bien y la que escribe 205 bien, sin fallas.
+  Chequeo de escala con la base grande: 90 revisadas, 0 fallas y 8 avisos: los 7 de siempre (Consolidado y Cumpleaños
+  en computador y celular, «No encontrados» y Gráficas en el celular, y Configuración por sus elementos) y Distribución
+  por Puesto en el celular lento (5,2 s contra el aviso de 5 s; carga lo mismo que el Consolidado y nada de esta subida
+  toca los informes). Falta, al montar: ver en Vercel que salgan los encabezados (`docs/por-checar-al-montar.md`).
+- **28 nov 2026** — Revisado por qué un puesto sale lejos en «Poner el puesto en el mapa» (punto 80): el punto es
+  de la carga inicial con OpenStreetMap (solo la calle), no de Google, y el texto de la ventana lo atribuye mal.
+  Propuesta de 4 cambios; sin cambios de código.
+- **28 nov 2026** — Propuesta con maqueta (punto 79): el coordinador en el celular con la misma forma en todas las
+  pestañas (un encabezado, pestañas abajo, las mismas tarjetas, filas, botones, etiquetas y avisos). Sin cambios de
+  código; espera «dale».
+- **28 nov 2026** — Casos de prueba manuales de toda la app (punto 78): una hoja compartida con 270 casos por
+  módulo y 105 pasos de una campaña de 8 meses, cada uno con actor, funcionalidad, acción y resultado esperado, y
+  dónde marcar si pasó. Sin cambios de código.
+- **28 nov 2026** — Por validar 11 y 12 de la fase 4 (punto 53; pantallas), en la rama, con «dale, sigue con las
+  pantallas»: los dos eran reales y quedan arreglados. Lo guardado sin señal ya no sigue subiendo con la cuenta de
+  otra persona que entra en el mismo equipo mientras sube (n.º 58); lo escogido en Distancia y lo del punto de
+  transporte se borran al salir y al entrar otra persona (n.º 59), y las pantallas ya no se dejan meter en un marco de
+  otro sitio (`frontend-eve/vercel.json`, n.º 60; falta verlo en Vercel). QA completa: 5.645 + 205 bien, sin fallas.
+- **28 nov 2026** — Por validar 8 a 10 de la fase 4 (punto 53; fotos, puestos y censo), en la rama, con «dale, sigue
+  con fotos, puestos y censo»: quitarle el censo ya también borra la distancia a pie (que guardaba dónde queda el
+  puesto; n.º 56), y el registro del servidor al integrar fotos ya no lleva la cédula (n.º 57). Los puestos que se arman
+  solos se descartaron: no llevan nada de ninguna campaña. QA completa: 5.641 + 201 bien; 1 falló por tiempo (la libreta) y repetida pasa.
+- **28 nov 2026** — Por validar 6 y 7 de la fase 4 (punto 53; verificar otra campaña e integrar), en la rama, con
+  «dale, sigue con verificar otra campaña e integrar»: los cuatro casos eran reales (n.º 53, 54 y 55) y quedan
+  arreglados. Lo aprobado para otro destino ya no entra al nuevo; una campaña de origen suspendida no la ve quien la
+  verifica, y eliminada se le quita la verificación (restaurada, se vuelve a prender); lo que cambia después de verificar
+  (también nacimiento, sexo y foto) vuelve a «por verificar». Medido con la base grande. QA completa: 5.640 + 200 bien; 1 falló por tiempo (Actividades) y repetida pasa.
 - **28 nov 2026** — Página con el flujo de Transporte de hoy para probarlo (actores, día por día, una mañana de
   ejemplo y 24 pasos con lo esperado), sacada del código de main (punto 34). Solo documentos; el código no cambió.
 - **28 nov 2026** — **Subido a main** con «sube a main para que la otra sesión pueda continuar» (main no había

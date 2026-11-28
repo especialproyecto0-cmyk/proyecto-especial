@@ -46,7 +46,8 @@ export class VerifyTeamService {
     const sources = [];
     for (const r of rows) {
       const campaign = this.tenancy.findCampaign(r.sourceId);
-      if (!campaign || !((r.inTeam && r.mode !== 'manual') || r.pins > 0)) continue;
+      // Una campaña de origen suspendida no le sale a nadie (ver verifierAccess)
+      if (!campaign?.active || !((r.inTeam && r.mode !== 'manual') || r.pins > 0)) continue;
       const packet = await this.packetCounts(r.sourceId, user.username);
       sources.push({ sourceId: r.sourceId, name: campaign.name, packet });
     }
@@ -322,6 +323,10 @@ export class VerifyTeamService {
     if (asAdmin && (!setup?.enabled || setup.destinationId !== this.tenancy.currentCampaignId())) {
       throw new NotFoundException('Esa campaña no se está verificando para la tuya');
     }
+    // El admin de la campaña destino tampoco ve una campaña de origen suspendida (el Super Admin sí)
+    if (asAdmin && !(await this.tenancy.findCampaignFresh(sourceId))?.active) {
+      throw new NotFoundException('Esa campaña no se está verificando para la tuya');
+    }
     if (!setup?.enabled) throw new ConflictException('Primero prende «Verificar antes de integrar»');
     return setup;
   }
@@ -336,7 +341,7 @@ export class VerifyTeamService {
     return {
       sources: rows.flatMap((r) => {
         const c = this.tenancy.findCampaign(r.sourceId);
-        return c ? [{ sourceId: c.id, name: c.name }] : [];
+        return c?.active ? [{ sourceId: c.id, name: c.name }] : [];
       }),
     };
   }

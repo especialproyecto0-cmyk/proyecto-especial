@@ -5,6 +5,7 @@ import {
   dropResult,
   isNetworkError,
   isUnreachable,
+  mustBeSignedIn,
   ownerOf,
   pendingFor,
   pendingText,
@@ -12,6 +13,7 @@ import {
   resultsSummary,
   retryResult,
   settle,
+  signedInAs,
   syncOutcome,
   writeQueue,
 } from './offlineQueue.js'
@@ -144,5 +146,42 @@ describe('digitar sin señal: al subir', () => {
     expect(resultsSummary(results)).toBe('2 entraron · 1 ya estaba · 1 cruce anotado · 1 no entró')
     expect(pendingText(1)).toBe('1 guardado en este equipo')
     expect(pendingText(1200)).toBe('1.200 guardados en este equipo')
+  })
+})
+
+describe('digitar sin señal: se sube solo con la cuenta de quien lo guardó', () => {
+  const signedIn = (user) => {
+    const storage = memoryStorage()
+    if (user) storage.setItem('user', JSON.stringify(user))
+    return storage
+  }
+  const ana = { username: 'ana', campaign: { id: 1 } }
+
+  it('sigue adentro la misma persona de la misma campaña', () => {
+    expect(signedInAs('1:ana', ownerOf, signedIn(ana))).toBe(true)
+    expect(
+      signedInAs('ana', (u) => u?.username ?? '', signedIn(ana)),
+      'el punto de transporte: solo el usuario',
+    ).toBe(true)
+  })
+
+  it('salió, entró otra persona o la misma en otra campaña: no', () => {
+    expect(signedInAs('1:ana', ownerOf, signedIn(null))).toBe(false)
+    expect(signedInAs('1:ana', ownerOf, signedIn({ username: 'luis', campaign: { id: 1 } }))).toBe(false)
+    expect(signedInAs('1:ana', ownerOf, signedIn({ username: 'ana', campaign: { id: 2 } }))).toBe(false)
+    expect(signedInAs('', ownerOf, signedIn(ana)), 'sin dueño').toBe(false)
+  })
+
+  it('a mitad de una subida corta con un error sin respuesta del servidor (cada cola lo deja para después)', () => {
+    expect(() => mustBeSignedIn('1:ana', ownerOf, signedIn(ana))).not.toThrow()
+    let err
+    try {
+      mustBeSignedIn('1:ana', ownerOf, signedIn({ username: 'luis', campaign: { id: 1 } }))
+    } catch (e) {
+      err = e
+    }
+    expect(err.otherPerson).toBe(true)
+    expect(err.response).toBeUndefined()
+    expect(isNetworkError(err), 'como sin señal: queda guardado').toBe(true)
   })
 })

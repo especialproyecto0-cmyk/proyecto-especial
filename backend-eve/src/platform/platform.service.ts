@@ -19,6 +19,7 @@ import { BackupsService } from '../backups/backups.service.js';
 import { MovementsService } from '../movements/movements.service.js';
 import { errorText } from '../backups/backup-format.js';
 import { SensitiveLogService } from '../sensitive-log/sensitive-log.service.js';
+import { CampaignVerifyService } from '../campaign-verify/campaign-verify.service.js';
 import type { DeviceDescription } from '../auth/session-device.js';
 
 export interface CreateCampaignInput {
@@ -56,6 +57,8 @@ export class PlatformService {
     // La verificación en dos pasos del Admin de campaña (punto 48)
     @Optional() private readonly adminTwoFactor?: AdminTwoFactorService,
     @Optional() private readonly twoFactor?: TwoFactorService,
+    // Su verificación se va con ella (ver CampaignVerifyService.forgetCampaign)
+    @Optional() private readonly verify?: CampaignVerifyService,
   ) {}
 
   // Cada campaña con sus totales — contados directo en su espacio.
@@ -233,6 +236,7 @@ export class PlatformService {
     if (by) await this.sensitive?.record({ kind: 'borrado', title: `Eliminó la campaña «${campaign.name}»`, tags: ['Quedó un respaldo'] }, { campaignId: id, superadmin: { username: by } });
     await this.sensitive?.campaignDeleted(id);
     await this.tenancy.deleteCampaign(id);
+    await this.verify?.forgetCampaign(id);
     return { id, name: campaign.name, deleted: true, backupId };
   }
 

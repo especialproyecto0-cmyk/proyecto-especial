@@ -46,8 +46,10 @@ async function sendToAmazon(target, blob) {
 
 // Un intento: pedir el permiso, subir foto y miniatura, y avisarle al servidor.
 // Cada paso dice en qué falló — en campo, con señal débil, cualquiera puede
-// fallar solo (nunca es "la app", es la red).
-async function uploadOnce({ ticket, save }, photo, thumb) {
+// fallar solo (nunca es "la app", es la red). before: lo que se revisa antes de
+// cada pedido al servidor (las colas sin señal: que siga adentro quien la guardó).
+async function uploadOnce({ ticket, save, before }, photo, thumb) {
+  before?.()
   const t = await ticket().catch((err) => {
     const wrapped = new Error(`No se pudo pedir permiso de subida al servidor: ${serverMessage(err)}`)
     wrapped.final = isFinal(err)
@@ -57,6 +59,7 @@ async function uploadOnce({ ticket, save }, photo, thumb) {
   })
   // La miniatura también: si quedara la de una foto anterior, la lista mostraría la vieja
   await Promise.all([sendToAmazon(t.photo, photo), sendToAmazon(t.thumb, thumb)])
+  before?.()
   await save(t.key).catch((err) => {
     const wrapped = new Error(`La foto subió, pero no se pudo confirmar en el servidor: ${serverMessage(err)}`)
     wrapped.final = isFinal(err)
@@ -95,7 +98,7 @@ async function uploadPhoto(label, file, steps) {
     } catch (err) {
       lastError = err
       console.error(`[${label}] intento ${attempt}/${MAX_ATTEMPTS} falló:`, err.message)
-      if (err.final) break
+      if (err.final || err.otherPerson) break
       if (attempt < MAX_ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt))
     }
   }
@@ -126,9 +129,10 @@ export function uploadAffiliatePedagogyPhoto(cedula, roundId, file) {
   })
 }
 
-const meetingPhotoSteps = (meetingId) => ({
+const meetingPhotoSteps = (meetingId, before) => ({
   ticket: () => api.get(`/notebook/meetings/${meetingId}/photo-ticket`).then((res) => res.data),
   save: (key) => api.post(`/notebook/meetings/${meetingId}/photos`, { photoPath: key }),
+  before,
 })
 
 // Una foto de una reunión de «Mi libreta» del Visor
@@ -138,8 +142,8 @@ export function uploadMeetingPhoto(meetingId, file) {
 
 // Una foto de reunión ya achicada (la que quedó guardada sin señal): un intento;
 // si falla por la señal, sigue guardada y se reintenta después
-export function uploadPreparedMeetingPhoto(meetingId, { photo, thumb }) {
-  return uploadOnce(meetingPhotoSteps(meetingId), photo, thumb)
+export function uploadPreparedMeetingPhoto(meetingId, { photo, thumb }, { before } = {}) {
+  return uploadOnce(meetingPhotoSteps(meetingId, before), photo, thumb)
 }
 
 // La foto de un contacto de «Mi libreta» del Visor (una por contacto: la nueva reemplaza la anterior)
@@ -159,12 +163,13 @@ export function uploadCoordinatorDraftPhoto(draftId, file) {
 }
 
 // La foto de la persona que pone el coordinador: la suya o la de uno de sus
-// líderes, solo si no tiene (el servidor responde 409 si ya tiene)
-export function uploadCoordinatorPersonPhoto(cedula, file) {
+// líderes, solo si no tiene (el servidor responde 409 si ya tiene). before: ver uploadOnce
+export function uploadCoordinatorPersonPhoto(cedula, file, { before } = {}) {
   const path = `/coordinator-digit/person-photo/${encodeURIComponent(cedula)}`
   return uploadPhoto(`Foto de la persona ${cedula}`, file, {
     ticket: () => api.get(`${path}/ticket`).then((res) => res.data),
     save: (key) => api.post(path, { photoPath: key }),
+    before,
   })
 }
 

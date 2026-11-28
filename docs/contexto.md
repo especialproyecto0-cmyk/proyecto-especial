@@ -1918,7 +1918,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         - Las pruebas en la copia: `[val-restaurar-acceso]` y `[val-restaurar-numero]` fallaban antes y pasan después;
           `[val-restaurar-eliminada]` (una campaña eliminada vuelve bien) y `[val-restaurar-persona-cuenta]` cuidan que no
           se dañe lo de siempre. Servidor 1.311 pruebas y pantallas 875, lint y compilación bien. Revisada en el navegador
-          (computador y celular, solo mirando) la ventana de restaurar con su texto nuevo. QA completa: en curso al subir este cambio a la rama (sus números se anotan al terminar).
+          (computador y celular, solo mirando) la ventana de restaurar con su texto nuevo. QA completa: la que mira 5.636 bien (0 fallaron, 18 saltadas) y la que escribe 191 bien y 2 que fallaron por tiempo, sin tocar nada de esta tanda: `[act-crear]` («0 de 2» tardó más de 20 s con todo corriendo, como ya había pasado; con todas las de Actividades juntas, las 13 bien) y `[sup-2fa-activar]` (el código de la app cambió en medio; solas, las 4 de los dos pasos del Super Admin bien). Chequeo de escala con la base grande: 90 revisadas, 0 fallas y los 7 avisos de siempre.
           Quedan 7 «por validar»; los siguientes, verificar otra campaña e integrar (6 y 7).
       - **Qué es:** auditoría `deep` de toda la app, dos veces (la segunda desde cero, sin mirar la primera), sobre el
         código ya arreglado. Sale el visto bueno de seguridad para montar con datos reales (`docs/plan-seguridad.md`,
@@ -3591,11 +3591,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **28 nov 2026** — **Subido a main** con «sube a main para que la otra sesión pueda continuar» (main no había
+  avanzado): los «por validar» 1 a 5 de la fase 4 (n.º 48 a 52: el Visor con el código, el auxiliar del Visor, el cupo de
+  digitadores y los dos de respaldos). QA completa sobre este mismo código: la que mira 5.636 bien y la que escribe 191
+  bien; 2 fallaron por tiempo (Actividades y los dos pasos del Super Admin), sin relación con estos cambios, y repetidas
+  pasan. Chequeo de escala con la base grande: 90 revisadas, 0 fallas y los 7 avisos de siempre (Consolidado y
+  Cumpleaños en computador y celular, «No encontrados» y Gráficas en el celular, y Configuración por sus elementos).
 - **27 nov 2026** — Por validar 4 y 5 de la fase 4 (punto 53; respaldos), en la rama, con «dale, sigue con los de
   respaldos»: probados en la copia, los dos eran reales (n.º 51 y 52) y quedan arreglados. Restaurar un respaldo deja los
   datos como estaban pero lo de entrar como hoy (contraseñas, suspensiones, dos pasos y código de seguridad; las cuentas
   que hoy no están vuelven suspendidas), y un archivo con un número de campaña raro ya no se sube ni deja una campaña a
-  medias. Cada arreglo con su prueba en la copia (fallaba antes, pasa después). QA completa: en curso al subir este cambio a la rama (sus números se anotan al terminar).
+  medias. Cada arreglo con su prueba en la copia (fallaba antes, pasa después). QA completa: 5.636 + 191 bien; 2 fallaron por tiempo y solas pasan. Chequeo de escala: 0 fallas, los 7 avisos de siempre.
 - **27 nov 2026** — Por validar 1 a 3 de la fase 4 (punto 53; cuentas y permisos), en la rama, con «dale, empieza por
   cuentas y permisos»: probados en la copia, los tres eran reales (n.º 48, 49 y 50) y quedan arreglados. Al Visor se le
   da contraseña nueva o se le recupera la cuenta solo con el código de seguridad (sus notas son privadas); el auxiliar

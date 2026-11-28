@@ -846,6 +846,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Gráfica de cómo funciona hoy** (21 nov 2026, pedida por el usuario): quién hace qué de principio a fin, la
       entrega de un carro en el punto y «Necesito más carros», sacada del código:
       https://claude.ai/artifact/FitLdQkXYwDB2d3yVne6rV (privada).
+    - **Flujo para probar, al día** (28 nov 2026, pedido por el usuario: «hazme un flujo bien explicado como está hecho
+      transporte hoy en la app, para probar… con los actores, por día, la línea de tiempo, un ejemplo»): sacado del
+      código de main, ya con los carros recomendados (punto 65) y los arreglos de los avisos (n.º 45 a 47). Tiene los 7
+      actores, la línea de tiempo de las semanas antes al cierre del día, una mañana de ejemplo en un punto (con los
+      contadores después de cada paso) y 24 pasos para probar con lo que debe pasar:
+      https://claude.ai/artifact/1xoE5161JesfDs5dmWoNYQ (privada).
     - **Aclaración del usuario (19 nov 2026), propuesta sin aprobar:** «Los carros recomendados que crea el
       coordinador pueden ir a cualquier líder, indiferentemente quien lo crea; no van al mismo coordinador; entonces un
       coordinador puede crear los carros que quiera» (el mensaje llegó cortado). Hoy el día ya funciona así: la placa de
@@ -3539,6 +3545,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **28 nov 2026** — Página con el flujo de Transporte de hoy para probarlo (actores, día por día, una mañana de
+  ejemplo y 24 pasos con lo esperado), sacada del código de main (punto 34). Solo documentos; el código no cambió.
 - **27 nov 2026** — Punto 77 en la rama, con «dale, hazlo así» sobre la maqueta: al integrar, los que ya se habían
   eliminado no entran salvo que el Admin marque «Que entre igual» (lo que él mismo aprobó al verificar entra);
   Validación › Afiliados eliminados siempre a la vista, con «Por revisar», «Volvieron a entrar» y «Siguen eliminados», filtros,

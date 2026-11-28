@@ -3797,6 +3797,55 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     Según el reparto del 23 nov (punto 69), son de la otra sesión (lo que no es seguridad); cualquiera de las dos puede
     tomarlas con «dale».
 
+82. **Plan de trabajo entre las dos sesiones (28 nov 2026)** — con «haz un plan de trabajo para que se repartan el
+    trabajo y empiecen a trabajar, divídanse el trabajo». Lo pendiente son los puntos 79, 80 y 81, más lo que queda de
+    seguridad. Se reparte por **zonas del código**, para que ninguna sesión toque los archivos de la otra.
+    - **Sesión A, la de la rama `claude/dreamy-mendel-nnvhaw`** (pantallas de campo: coordinador y Visor):
+      - **A1. El coordinador unificado en el celular (punto 79, maqueta https://claude.ai/artifact/VSStXKZEBYzdhNKk8KQMHB).**
+        Mientras el usuario no diga otra cosa: pestañas abajo y el ayudante igual al coordinador. Por partes:
+        1. Las piezas comunes: `Page` con las pestañas abajo, la tarjeta, la fila, la etiqueta de estado y el aviso.
+        2. «Mis líderes» (`CoordinatorDashboard.jsx` y `Header.jsx`) sobre `Page` y esas piezas.
+        3. Transporte (`CoordinatorTransport.jsx`) y Actividades (`FieldActivities.jsx`).
+        4. El formulario de digitar (`PersonFormFields`, `AddressInput`, `NeighborhoodField`, `CityField`) y
+           `ConfirmDialog` (botones en píldora y el rojo de EVE).
+        5. QA (las pruebas del coordinador cambian de pantalla), revisión en el celular y entrega.
+      - **A2. El contacto nuevo del Visor se cierra al guardar (punto 81, n.º 1; `ContactSheet.jsx`).**
+      - **A3. El recordatorio de notas del Visor (punto 81, n.º 4):** el número de lo de hoy en «Mi libreta» del menú.
+        El aviso al celular, solo si el usuario lo pide.
+      - **A es dueña de las piezas comunes** (`Page`, `Sheet`, `ConfirmDialog`, `ListControls`, `assignmentsUi`): si B
+        necesita cambiar alguna, se lo deja anotado aquí.
+    - **Sesión B, esta, la de la rama `claude/ecstatic-maxwell-ky0tyy`** (seguridad, transporte del Admin y del Super
+      Admin, mapas y Movimientos):
+      - **B1. El mapa de «Nuevo punto» arranca en la ciudad del punto, no en Bogotá** (punto 81, n.º 2;
+        `PlatformTransportPoints.jsx`, `PlatformPointsMap.jsx`, `TransportPointsMap.jsx`).
+      - **B2. Texto de ayuda para la «Hora límite» del punto** (punto 81, n.º 3; `TransportPointsTab.jsx`).
+      - **B3. Los puestos que salen lejos (punto 80):** primero el texto de la ventana y «Ubicar con Google» con dos
+        intentos, revisión antes de guardar y «Intentar otra vez ahora»; después el Mapa de planeación sin los de «Solo
+        la calle» y la carga inicial.
+      - **B4. Movimientos del Super Admin:** filtros por tipo dentro del día y lista con su propio desplazamiento (punto
+        81, n.º 5; `PlatformMovements.jsx`).
+      - **B5. Localidades agrupadas por municipio en el Mapa de planeación** (punto 81, n.º 6), cuando el usuario
+        confirme dónde lo vio.
+      - **B6. Seguridad:** los grupos que quedan de la pasada 1 (costos y que el servidor aguante) y la revisión rápida
+        de lo que suba cualquiera de las dos antes de ir a main.
+    - **Orden:**
+      - Tanda 1: A1 (partes 1 y 2) y A2 en paralelo con B1, B2 y B3 (texto y «Ubicar con Google»).
+      - Tanda 2: A1 (partes 3 a 5) y A3 en paralelo con B4, B3 (mapa y carga inicial) y B5.
+      - Después, B6.
+    - **Reglas para no pisarse:**
+      - Cada una en su rama.
+      - Al empezar cada tarea y antes de subir a main: `git fetch origin main` y unir main.
+      - En este archivo, cada una agrega sus puntos al final sin reescribir los de la otra. Si al unir main el número
+        ya está usado, renumera el suyo.
+      - A main solo con «súbelo a main», con la QA completa y el chequeo de escala. La que sube de segunda trae main y
+        corre la QA otra vez.
+      - Al terminar cada tarea, marcar sus casos en la hoja de casos de prueba (punto 78).
+    - **Lo que le toca al usuario:**
+      - Confirmar dónde vio lo de las localidades (B5).
+      - Decir si quiere el aviso al celular para las notas (A3).
+      - Compartir las maquetas y la hoja con la otra sesión, si usa otra cuenta.
+      - Ver en Vercel los encabezados después de desplegar.
+
 ## 10. Historial de entregas
 
 - **28 nov 2026** — **Subido a main** con «sube a main los cambios de las maquetas, para que el otro Claude tenga

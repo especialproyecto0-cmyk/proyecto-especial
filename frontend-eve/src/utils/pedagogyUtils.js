@@ -52,3 +52,15 @@ export function myVisitsText(visits, now = new Date()) {
   const day = at.toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) })
   return { title, last: count === 1 ? `Fue el ${day}.` : `La última, el ${day}.` }
 }
+
+// Qué tan exacta quedó la ubicación de una persona (person.geoPrecision; ver google-maps.rules.ts en el
+// servidor). Las aproximadas pueden quedar lejos de la casa: se ven distinto en el mapa y el Admin las
+// puede poner a mano (punto 81).
+export const PRECISION_LABELS = {
+  exact: 'La casa',
+  street: 'Solo la calle',
+  barrio: 'Solo el barrio',
+  city: 'Solo la ciudad',
+  manual: 'Puesta en el mapa',
+}
+export const isApproximate = (person) => ['street', 'barrio', 'city'].includes(person?.geoPrecision)

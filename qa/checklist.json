@@ -2062,6 +2062,12 @@
     "tag": "datos"
    },
    {
+    "id": "ped-ubicar",
+    "what": "En Pedagogía › Líderes › Mapa › Ver Líderes, abre un líder que Google dejó en la calle o el barrio y toca «Poner en el mapa».",
+    "expect": "Sale con borde naranja punteado y «Ubicación: Solo la calle»; «Buscarlo en Google Maps ↗» busca la dirección limpia (sin bloque ni apartamento); al tocar el mapa y guardar queda «Puesta en el mapa». Solo el Admin.",
+    "tag": "datos"
+   },
+   {
     "id": "lib-privada",
     "what": "Entra con otro usuario (Admin, Supervisor u otro Visor) y busca la nota.",
     "expect": "Nadie más la ve: la libreta es solo de ese usuario.",

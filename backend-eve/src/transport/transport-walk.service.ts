@@ -229,6 +229,8 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
           cedula: r.cedula,
           name: fullName(r.firstName, r.lastName),
           address: r.address ?? null,
+          // La dirección limpia, la que se le manda a Google: con ella busca «Buscarlo en Google Maps ↗» (punto 81)
+          searchAddress: r.address ? normalizeAddress(r.address) : null,
           neighborhood: r.neighborhood ?? null,
           municipality: r.municipality ?? null,
           leaderCedula: r.leaderCedula,

@@ -319,6 +319,13 @@ export class PedagogyController {
   // GET /pedagogy/geocode-status?coordinatorCedulas=aaa,bbb — cuántos Líderes
   // con dirección ya tienen coordenadas, para mostrar progreso mientras corre
   // la geocodificación. Sin coordinatorCedulas, cuenta sobre todos los líderes.
+  // PATCH /pedagogy/leaders/:cedula/home   body: { lat, lng } — «Poner en el mapa» la casa de un líder (punto 81)
+  @Patch('leaders/:cedula/home')
+  @Roles('admin')
+  setLeaderHome(@Param('cedula') cedula: string, @Body() body: { lat?: unknown; lng?: unknown }) {
+    return this.pedagogyService.setLeaderHome(cedula, body ?? {});
+  }
+
   @Get('geocode-status')
   @Roles('admin', 'supervisor', 'viewer')
   getGeocodeStatus(@Query('coordinatorCedulas') coordinatorCedulas?: string) {

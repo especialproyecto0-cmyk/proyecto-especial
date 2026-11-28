@@ -32,7 +32,7 @@ function buildService() {
     leaderAssignmentsRepository,
   );
 
-  return { service, leadersRepository, notesRepository, assignmentsRepository, leaderAssignmentsRepository, usersRepository };
+  return { service, leadersRepository, notesRepository, assignmentsRepository, leaderAssignmentsRepository, usersRepository, peopleRepository };
 }
 
 // Query builder de las asignaciones de líderes sueltos (contar y borrar)
@@ -51,6 +51,38 @@ describe('PedagogyService', () => {
   it('should be defined', () => {
     const { service } = buildService();
     expect(service).toBeDefined();
+  });
+
+  // Punto 81: el mapa de líderes con la dirección limpia (la de Google) y «Poner en el mapa» del Admin
+  describe('ubicación de los líderes', () => {
+    it('cada líder trae la dirección limpia para «Buscarlo en Google Maps»', async () => {
+      const { service, leadersRepository } = buildService();
+      vi.mocked(leadersRepository.find).mockResolvedValue([
+        { personCedula: '1', person: { address: 'KR 31 #64-55 BLOQUE 2' } },
+        { personCedula: '2', person: { address: null } },
+      ] as any);
+      const list = await service.getLeadersLocations();
+      expect(list.map((l) => l.searchAddress)).toEqual(['Carrera 31 64-55', null]);
+    });
+
+    it('«Poner en el mapa» guarda el punto a mano, con la dirección de ahora', async () => {
+      const { service, leadersRepository, peopleRepository } = buildService();
+      vi.mocked(leadersRepository.findOne).mockResolvedValue({ personCedula: '1', person: { address: 'KR 31 #64-55' } } as any);
+      const out = await service.setLeaderHome(' 1 ', { lat: 10.97, lng: -74.79 });
+      expect(out).toMatchObject({ ok: true, precision: 'manual' });
+      expect(peopleRepository.update).toHaveBeenCalledWith(
+        { cedula: '1' },
+        expect.objectContaining({ lat: 10.97, lng: -74.79, geoPrecision: 'manual', geocodedAddress: 'KR 31 #64-55', geocodeMisses: 0 }),
+      );
+    });
+
+    it('no acepta un punto fuera de Colombia ni a alguien que no es líder de la campaña', async () => {
+      const { service, leadersRepository, peopleRepository } = buildService();
+      await expect(service.setLeaderHome('1', { lat: 40.4, lng: -3.7 })).rejects.toThrow('Ese punto no está en Colombia');
+      vi.mocked(leadersRepository.findOne).mockResolvedValue(null);
+      await expect(service.setLeaderHome('9', { lat: 10.97, lng: -74.79 })).rejects.toThrow('Ese líder no es de esta campaña');
+      expect(peopleRepository.update).not.toHaveBeenCalled();
+    });
   });
 
   describe('previewDeleteAssignments / deleteAssignments', () => {

@@ -16,6 +16,9 @@ import useConfirm from '../hooks/useConfirm.jsx'
 import { showError, showSuccess } from '../utils/notice.js'
 import { failedSummary } from '../utils/geocodeRetry.js'
 import PedagogoViewsCard from './PedagogoViewsCard.jsx'
+import MapPointSheet from './MapPointSheet.jsx'
+import { searchUrl } from '../utils/walkDistance.js'
+import { isApproximate } from '../utils/pedagogyUtils.js'
 
 const GEOCODE_POLL_MS = 4_000
 
@@ -23,11 +26,14 @@ const GEOCODE_POLL_MS = 4_000
 // para elegir qué ver — dónde está cada Pedagogo ahora mismo (según su
 // último heartbeat con ubicación), o el mismo mapa de Líderes que ve el
 // Pedagogo (con orden sugerido de visita).
-function PedagogyLocationsTab({ coordinators, onOpenLeader }) {
+// canPlace: el Admin pone a mano en el mapa la casa de un líder que Google no ubicó exacta (punto 81)
+function PedagogyLocationsTab({ coordinators, onOpenLeader, canPlace = false }) {
   const [status, setStatus] = useState(null) // { total, geocoded, pending }
   const [starting, setStarting] = useState(false)
   const [mapView, setMapView] = useState('pedagogos') // 'pedagogos' | 'leaders'
   const [leaders, setLeaders] = useState([])
+  const [placing, setPlacing] = useState(null)
+  const [leadersVersion, setLeadersVersion] = useState(0)
   const [loadingLeaders, setLoadingLeaders] = useState(true)
   const [selectedCoordinators, setSelectedCoordinators] = useState([]) // [] = todos
 
@@ -101,7 +107,7 @@ function PedagogyLocationsTab({ coordinators, onOpenLeader }) {
       .get('/pedagogy/leaders-locations', { params })
       .then((res) => setLeaders(res.data))
       .finally(() => setLoadingLeaders(false))
-  }, [mapView, selectedCoordinators])
+  }, [mapView, selectedCoordinators, leadersVersion])
 
   return (
     <div className="space-y-4">
@@ -203,8 +209,35 @@ function PedagogyLocationsTab({ coordinators, onOpenLeader }) {
             <p className="text-sm text-gray-500">Cargando...</p>
           </div>
         ) : (
-          <PedagogyMap leaders={leaders} onOpenLeader={onOpenLeader} useMyLocation={false} showSuggestedOrder={false} />
+          <PedagogyMap
+            leaders={leaders}
+            onOpenLeader={onOpenLeader}
+            useMyLocation={false}
+            showSuggestedOrder={false}
+            onPlace={canPlace ? setPlacing : null}
+          />
         ))}
+
+      {placing && (
+        <MapPointSheet
+          title="Poner la casa en el mapa"
+          subtitle={`${fullName(placing.person)} · ${placing.person.address ?? ''}`}
+          start={placing.person.lat != null ? { lat: placing.person.lat, lng: placing.person.lng } : null}
+          approximate={isApproximate(placing.person)}
+          help="Busca la casa en el mapa (acerca con + y arrastra) y toca justo donde queda."
+          note="El punto queda fijo para este líder. Si después le cambian la dirección, se vuelve a ubicar con Google."
+          saveLabel="Guardar el punto"
+          address={[placing.person.address, placing.person.neighborhood, placing.person.municipality].filter(Boolean).join(' · ') || null}
+          search={placing.person.address ? searchUrl([placing.searchAddress ?? placing.person.address, placing.person.municipality, 'Colombia']) : null}
+          onClose={() => setPlacing(null)}
+          onSave={async (point) => {
+            await api.patch(`/pedagogy/leaders/${encodeURIComponent(placing.personCedula)}/home`, point)
+            setPlacing(null)
+            showSuccess('Queda puesta en el mapa: así la ven los pedagogos.', 'Listo')
+            setLeadersVersion((v) => v + 1)
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -508,7 +541,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
         viewingLeader ? (
           <LeaderNotesView leader={viewingLeader} onBack={() => setViewingLeader(null)} />
         ) : (
-          <PedagogyLocationsTab coordinators={coordinators} onOpenLeader={setViewingLeader} />
+          <PedagogyLocationsTab coordinators={coordinators} onOpenLeader={setViewingLeader} canPlace={canApplyCorrections} />
         )
       )}
 

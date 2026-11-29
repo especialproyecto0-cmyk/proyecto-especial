@@ -4219,6 +4219,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **29 nov 2026** — Seguridad: adelanto de la pasada 2 y hallazgo n.º 67 (con «continua con el tema de seguridad» y
+  «arreglar el n.º 67»), subido a main (main no había avanzado). Mirados uno por uno los tres temas que el crítico de
+  cobertura dejó obligatorios para la pasada 2: lo que el servidor hace antes de pedir la sesión y lo que se acumula en
+  `public` son acotados; el doble clic de otra ventana ya está tapado (n.º 60). Confirmado y arreglado el n.º 67 (bajo):
+  un 401 de un pedido en camino de la cuenta anterior ya no saca a quien entró después en la misma pestaña (`axios.js`,
+  `endsCurrentSession`, con su prueba; sin el arreglo la lógica de antes sacaba a la nueva). Pantallas 911 pruebas
+  (5 nuevas), lint y compilación bien; el servidor no cambió. QA completa: la que mira 5.735 bien (0 fallaron, 18
+  saltadas); la que escribe 212 bien y la falla de reloj conocida en `[adm2-pantallas]`, sola bien. Chequeo de escala
+  con la base grande: 90 revisadas, 0 fallas y 5 avisos, los de siempre. Falta la pasada 2 completa (deep), que es mucho
+  más ancha que estos tres temas.
 - **29 nov 2026** — Seguridad n.º 65 y 66, y dos generando cuentas a la vez (con «dale, arregla los tres y súbelo a
   main»), subido a main (main no había avanzado). Los informes de unos coordinadores: los turnos se reparten entre
   campañas, lo de quien ya se fue no se arma y hay tope de espera (la pantalla cancela al salir y muestra el aviso). La

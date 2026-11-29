@@ -3780,6 +3780,27 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         y «Ver más (faltan 91)».
       - Queda para la tanda 2: Transporte y Actividades por dentro (parte 3), el formulario de digitar y
         `ConfirmDialog` (parte 4) y la QA y la revisión final (parte 5).
+    - **Partes 3 a 5 hechas (28 nov 2026), en la rama `claude/dreamy-mendel-nnvhaw`**, con «continúa con lo que te
+      falta, los 5 puntos termínalos»:
+      - **Transporte** (`CoordinatorTransport.jsx`): «Tus carros» y «Tus carros recomendados» en la tarjeta, el aviso de
+        la lista (abierta o cerrada) y los de «Falta la cédula del conductor» o la placa repetida en la caja de aviso
+        (antes un café suelto), «Editar» y «Quitar» en píldora.
+      - **Actividades** (`FieldActivities.jsx`, también la del pedagogo de líderes): la actividad en la tarjeta con la
+        barra azul, el buscador con lupa antes de los filtros, «Entregar» en píldora, «Por subir» y «✓ Entregada» con la
+        etiqueta naranja y verde, y los avisos (en el celular, no entró, ya la entregó otro, entregada por ti) en la caja
+        de aviso (antes ámbar, rojo, azul y verde sueltos); los botones de las ventanas, en píldora.
+      - **El formulario de digitar** (`PersonFormFields.jsx`, `AddressInput.jsx` con `roomy`, `NeighborhoodField.jsx`,
+        `CityField.jsx`): los campos con el alto, el borde, el fondo y la letra de EVE (antes el gris de Tailwind), el
+        sexo en píldora y los avisos en naranja. Es el mismo formulario de Cargas › Manual, el digitador y el verificador:
+        allí también se ve así. Las listas de barrio y ciudad, con los colores de EVE en toda la app. Los botones
+        «Cámara» y «Galería» (`PersonPhotoPicker.jsx`, `OptionalPhotoField.jsx`), en píldora.
+      - **La ventana de confirmar** (`ConfirmDialog.jsx`, en toda la app): botones en píldora, el rojo de EVE para
+        borrar o quitar (antes `red-600`) y el campo del código con el borde de EVE.
+      - **Revisado en el celular** con las capturas de la QA (`coordinador-transporte`, `coordinador-actividades`) y el
+        formulario de digitar: en Transporte, con los botones en píldora el nombre del conductor se cortaba; ahora
+        «Editar» y «Quitar» bajan a su línea cuando no caben.
+      - **Medido con la base grande** (chequeo de escala completo, celular 4 veces más lento): «Mis líderes» 1,2 s,
+        «Digitar» 1,2 s y «Actividades» del coordinador 1,3 s, sin avisos.
 
 80. **Un puesto que sale lejos de donde queda («Poner el puesto en el mapa»)** — **Revisado (28 nov 2026), propuesta
     sin programar**, con «ayúdame a revisar cómo se saca el punto en el mapa, la diferencia es muy grande entre lo que
@@ -3846,6 +3867,25 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       mapa»; (3) por decidir: para las que salen como calle o barrio, preguntarle también al buscador de lugares de
       Google (cuesta varias veces más por consulta), o seguir poniéndolas a mano.
     - **Reparto (28 nov 2026, «dale»):** la hace la sesión de `claude/dreamy-mendel-nnvhaw`.
+    - **(1) y (2) hechos (28 nov 2026), en la rama `claude/dreamy-mendel-nnvhaw`**, con «continúa con lo que te falta,
+      los 5 puntos termínalos»; (3) sigue por decidir:
+      - **(1)** «Buscarlo en Google Maps ↗» de «Poner la casa en el mapa» (Transporte › Distancia al puesto) busca la
+        dirección limpia (la que se le manda a Google) con el municipio, sin el barrio ni el bloque: así le dio el
+        punto exacto al usuario. El servidor manda esa dirección con cada fila (`searchAddress`, de `normalizeAddress`).
+        Toca `TransportWalkPanel.jsx` y `transport-walk.service.ts` (de la zona de la otra sesión: solo ese campo y ese
+        enlace).
+      - **(2) Pedagogía › Líderes › Mapa › Ver Líderes:** cada líder dice en su globito qué tan exacta quedó su ubicación
+        («Ubicación: Solo la calle · puede estar lejos de la casa»); los aproximados (calle, barrio o ciudad) salen con
+        borde naranja punteado y arriba se cuentan. El Admin tiene «Poner en el mapa» (o «Mover en el mapa») con la misma
+        ventana de Transporte y su «Buscarlo en Google Maps ↗»; queda «Puesta en el mapa» y no se le vuelve a pedir a
+        Google hasta que le cambien la dirección. Ruta nueva `PATCH /pedagogy/leaders/:cedula/home`, solo el Admin (en
+        una Edil no hay Pedagogía), con pruebas; el mapa del pedagogo también muestra los aproximados.
+      - **Medido con la base grande** (3.000 líderes): el mapa de líderes traía la ficha completa de cada líder y de su
+        coordinador, 4,2 MB; ahora solo lo que usa el mapa (`getLeadersLocations` con una consulta propia), 1,2 MB, y abre
+        en 0,4 s en el celular 4 veces más lento (0,14 s en computador); el servidor atendió a otro en 6 ms mientras
+        tanto. En esa base ningún líder está ubicado (sin Google), así que no se midió pintar 3.000 puntos.
+      - **(3)** Sigue por decidir: preguntarle también al buscador de lugares de Google (cuesta más) o seguir
+        poniéndolas a mano.
 
 82. **Transporte en el punto: conductor obligatorio, una placa un solo líder y el encargado antes del usuario** —
     **Propuesta (28 nov 2026)**, sin aprobar. El usuario, probando con el usuario del punto: «el conductor y celular es
@@ -3895,7 +3935,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     4. **Recordatorio de notas del Visor (M1-19):** la nota con «¿Te lo recuerdo?» solo sale en «Para hoy» al abrir
        Mi libreta (solo con día, sin hora); no hay número en el menú ni aviso al celular. Propuesta: el número de lo de
        hoy y lo atrasado en «Mi libreta» del menú y, si se quiere, un aviso al celular en la mañana (como los de
-       transporte).
+       transporte). **El número, hecho (28 nov 2026, A3 del punto 84), en la rama `claude/dreamy-mendel-nnvhaw`;** el
+       aviso al celular, solo si el usuario lo pide.
     5. **Movimientos del Super Admin (M5-04):** el detalle de un día es una lista larga; los filtros (Todo, Cargas,
        Borrados, Digitación, Integraciones) están arriba del calendario. Propuesta: los filtros por tipo, con cuántos
        hay, dentro del detalle del día, y la lista con su propio desplazamiento (alto fijo en el computador).
@@ -3918,13 +3959,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         4. El formulario de digitar (`PersonFormFields`, `AddressInput`, `NeighborhoodField`, `CityField`) y
            `ConfirmDialog` (botones en píldora y el rojo de EVE).
         5. QA (las pruebas del coordinador cambian de pantalla), revisión en el celular y entrega.
-        **Partes 1 y 2 hechas (28 nov 2026), en la rama `claude/dreamy-mendel-nnvhaw`** (lo hecho y lo medido, en el
-        punto 79). Faltan las partes 3 a 5.
+        **Hechas las cinco partes (28 nov 2026), en la rama `claude/dreamy-mendel-nnvhaw`** (lo hecho y lo medido, en
+        el punto 79).
       - **A2. El contacto nuevo del Visor se cierra al guardar (punto 83, n.º 1; `ContactSheet.jsx`).** **Hecho (28 nov
         2026), en la rama `claude/dreamy-mendel-nnvhaw`:** la foto opcional en el mismo formulario; al guardar se cierra
         y la libreta dice «Contacto guardado, con su foto.» o «Contacto guardado.».
       - **A3. El recordatorio de notas del Visor (punto 83, n.º 4):** el número de lo de hoy en «Mi libreta» del menú.
-        El aviso al celular, solo si el usuario lo pide.
+        El aviso al celular, solo si el usuario lo pide. **Hecho (28 nov 2026), en la rama
+        `claude/dreamy-mendel-nnvhaw`:** junto a «Mi libreta» sale cuántos recordatorios hay de hoy o atrasados (todos,
+        no solo los 50 de «Para hoy»: `remindersDue` de `GET /notebook/today`); se pone al día al entrar, al cambiar una
+        nota y cada 5 minutos. En el celular, el botón del menú lleva un punto rojo cuando hay algo pendiente (también
+        para el Admin, con sus números de siempre).
       - **A es dueña de las piezas comunes** (`Page`, `Sheet`, `ConfirmDialog`, `ListControls`, `assignmentsUi`): si B
         necesita cambiar alguna, se lo deja anotado aquí.
     - **Sesión B, esta, la de la rama `claude/ecstatic-maxwell-ky0tyy`** (seguridad, transporte del Admin y del Super
@@ -3996,6 +4041,24 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **29 nov 2026** — Con «continúa con lo que te falta, los 5 puntos termínalos», en la rama (después de unir main con
+  B1, B2 y la primera parte de B3 de la otra sesión):
+  - **A1 partes 3 a 5** (punto 79): Transporte y Actividades del coordinador con las piezas comunes; el formulario de
+    digitar (también en Cargas › Manual, el digitador y el verificador), las listas de barrio y ciudad, los botones de
+    foto y la ventana de confirmar de toda la app, con los colores, bordes y botones en píldora de EVE.
+  - **A3** (punto 83, n.º 4): el número de recordatorios de hoy o atrasados junto a «Mi libreta» y, en el celular, un
+    punto rojo en el botón del menú (sin aviso al celular, que no se pidió).
+  - **Punto 81, (1) y (2):** «Buscarlo en Google Maps ↗» con la dirección limpia; en el mapa de líderes de Pedagogía,
+    qué tan exacta quedó cada ubicación, los aproximados con borde naranja punteado y «Poner en el mapa» para el Admin
+    (ruta nueva, solo el Admin). De paso, el mapa de líderes manda solo lo que usa: de 4,2 MB a 1,2 MB con 3.000
+    líderes. (3) sigue por decidir.
+  - Pruebas: pantallas 895 y servidor 1.334 bien, lint y compilación bien; QA nueva `[lib-numero]` y `[ped-ubicar]`, y
+    capturas del coordinador en Transporte y Actividades. QA completa sobre este mismo código: la que mira 5.677 bien y
+    la que escribe 206 bien, 0 fallaron (en una corrida anterior falló una vez `[act-crear]` esperando «0 de 2», la que
+    ya estaba anotada por tiempo; las 13 de Actividades solas pasaron). Chequeo de escala con la base grande: 90
+    revisadas, 0 fallas y 5 avisos de los de siempre (Consolidado en el celular, Cumpleaños en computador y celular,
+    Gráficas en el celular y Configuración por sus elementos); lo medido de cada cosa, en los puntos 79 y 81. Revisión
+    rápida de seguridad sin hallazgos (`docs/seguridad/hallazgos.md`).
 - **28 nov 2026** — A1 partes 1 y 2 del plan entre las dos sesiones (punto 79), en la rama, con «dale»: el coordinador
   (y su ayudante) con la misma página en todas las pestañas: el encabezado fijo con su foto, el nombre de la pestaña, el
   suyo y Salir; las pestañas abajo en el celular (en computador, debajo del encabezado) con ícono y número, en vez de

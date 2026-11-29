@@ -147,3 +147,47 @@ test('[map-sin] un puesto solo por la calle no se pinta: sale en «Su puesto no 
     sql(`UPDATE public.voting_places SET precision = ${was ? `'${was}'` : 'NULL'} WHERE key = '${place.key.replace(/'/g, "''")}'`)
   }
 })
+
+test('[map-municipios] con puestos en varios municipios: el filtro va por municipio («Todo Barranquilla») y al alejar, una burbuja por municipio', async ({
+  page,
+}) => {
+  const { places } = await getOk('/map/voting-places', 'admin')
+  test.skip(places.length < 3, 'hacen falta al menos tres puestos con ubicación')
+  const [a, b, c] = places
+  const esc = (k) => k.replace(/'/g, "''")
+  const was = sqlCopy(
+    `SELECT string_agg(key || '§' || coalesce(municipality, '') || '§' || coalesce(locality, '') || '§' || lat || '§' || lng, '¶') FROM public.voting_places WHERE key IN ('${esc(a.key)}', '${esc(b.key)}', '${esc(c.key)}')`,
+  )
+  try {
+    // Uno en Soledad y dos localidades en Barranquilla
+    sqlCopy(`UPDATE public.voting_places SET municipality = 'SOLEDAD', locality = NULL, lat = 10.918, lng = -74.765 WHERE key = '${esc(a.key)}'`)
+    sqlCopy(`UPDATE public.voting_places SET municipality = 'BARRANQUILLA', locality = 'LOCALIDAD RIOMAR' WHERE key = '${esc(b.key)}'`)
+    sqlCopy(`UPDATE public.voting_places SET municipality = 'BARRANQUILLA', locality = 'LOCALIDAD SUROCCIDENTE' WHERE key = '${esc(c.key)}'`)
+    const w = await enterAs(page, 'admin')
+    const side = await openList(page)
+    const filter = side.getByLabel('Localidad')
+    await expect(filter.locator('optgroup[label="Soledad"] option')).toHaveText(['Todo Soledad'])
+    await expect(filter.locator('optgroup[label="Barranquilla"] option')).toContainText(['Todo Barranquilla', 'Riomar', 'Suroccidente'])
+    await filter.selectOption({ label: 'Todo Soledad' })
+    await expect(side.getByText(new RegExp(a.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')).first()).toBeVisible()
+    await filter.selectOption({ label: 'Todas' })
+    // Al alejar el mapa: primero por localidad y, más lejos, por municipio
+    const mapTab = page.getByRole('button', { name: 'Mapa', exact: true })
+    if (await mapTab.isVisible()) await mapTab.click()
+    const zoomOut = page.getByRole('button', { name: 'Zoom out' })
+    const byTown = page.getByText('Vista por municipio.')
+    for (let i = 0; i < 6 && !(await byTown.isVisible()); i++) {
+      await zoomOut.click()
+      await settle(page, 400)
+    }
+    await expect(byTown).toBeVisible()
+    await expect(page.locator('.leaflet-tooltip').filter({ hasText: 'Soledad' })).toBeVisible()
+    await expectHealthy(page, w)
+  } finally {
+    for (const row of was.split('¶')) {
+      const [key, municipality, locality, lat, lng] = row.split('§')
+      const text = (v) => (v ? `'${v.replace(/'/g, "''")}'` : 'NULL')
+      sqlCopy(`UPDATE public.voting_places SET municipality = ${text(municipality)}, locality = ${text(locality)}, lat = ${lat}, lng = ${lng} WHERE key = '${esc(key)}'`)
+    }
+  }
+})

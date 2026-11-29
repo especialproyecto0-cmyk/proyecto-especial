@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { R_MAX, R_MIN, cleanLocality, groupByLocality, photoTier, priorityTiers, radiusFor } from './mapEncoding.js'
+import { R_MAX, R_MIN, cleanLocality, groupByLocality, groupByMunicipality, photoTier, priorityTiers, radiusFor } from './mapEncoding.js'
 
 // Cómo se pinta cada puesto en el Mapa de planeación.
 
@@ -37,6 +37,9 @@ describe('mapEncoding', () => {
   it('nombres de localidad legibles', () => {
     expect(cleanLocality('LOCALIDAD NO.1 SUR OCCIDENTE')).toBe('Suroccidente')
     expect(cleanLocality('LOCALIDAD 5 NORTE CENTRO HI')).toBe('Norte Centro Histórico')
+    expect(cleanLocality('LOCALIDAD NORTE CENTRO HISTORICO')).toBe('Norte Centro Histórico')
+    expect(cleanLocality('LOCALIDAD NO. 3 RIOMAR')).toBe('Riomar')
+    expect(cleanLocality('LOCALIDAD NO 3 RIOMAR')).toBe('Riomar')
     expect(cleanLocality('METROPOLITANA')).toBe('Metropolitana')
     expect(cleanLocality('')).toBe('')
     expect(cleanLocality(null)).toBe('')
@@ -59,5 +62,20 @@ describe('mapEncoding', () => {
   it('una localidad sin gente (filtro) no da coordenadas inválidas', () => {
     const [group] = groupByLocality([{ locality: 'RIOMAR', count: 0, lat: 11.01, lng: -74.83 }])
     expect(Number.isFinite(group.lat) && Number.isFinite(group.lng)).toBe(true)
+  })
+})
+
+describe('groupByMunicipality', () => {
+  it('una burbuja por municipio, con sus afiliados y donde está la gente', () => {
+    const groups = groupByMunicipality([
+      { municipality: 'BARRANQUILLA', locality: 'RIOMAR', count: 30, lat: 11.0, lng: -74.8 },
+      { municipality: 'BARRANQUILLA', locality: 'SUROCCIDENTE', count: 10, lat: 10.9, lng: -74.8 },
+      { municipality: 'SOLEDAD', locality: null, count: 5, lat: 10.92, lng: -74.76 },
+    ])
+    expect(groups.map((g) => [g.name, g.count, g.places])).toEqual([
+      ['Barranquilla', 40, 2],
+      ['Soledad', 5, 1],
+    ])
+    expect(groups[0].lat).toBeCloseTo(10.975, 3)
   })
 })

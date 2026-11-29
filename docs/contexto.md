@@ -3871,6 +3871,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     6. **Localidades por municipio (M7-07, por confirmar dónde):** el Mapa de planeación agrupa al alejar por
        localidad («Norte-Centro Histórico») y el filtro de localidad es una lista plana. Propuesta: un nivel más,
        municipio → localidades: al alejar, una burbuja por municipio; el filtro agrupado, con «Todo Barranquilla».
+       **Hecho (29 nov 2026, B5 del punto 84; el usuario confirmó que era el Mapa de planeación).**
     Según el reparto del 23 nov (punto 69), son de la otra sesión (lo que no es seguridad); cualquiera de las dos puede
     tomarlas con «dale».
 
@@ -3952,8 +3953,25 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         tienen algo, más «Todo» y el escogido), que van igual que los de arriba del calendario (`dayCounts` en
         `utils/movements.js`, con su prueba). En el computador la lista del día baja sola dentro de su recuadro (alto
         de 60 % de la pantalla) sin mover la página; en el celular ya iba en su ventana.
-      - **B5. Localidades agrupadas por municipio en el Mapa de planeación** (punto 83, n.º 6), cuando el usuario
-        confirme dónde lo vio.
+      - **B5. Localidades agrupadas por municipio en el Mapa de planeación** (punto 83, n.º 6; el usuario confirmó
+        que lo vio ahí, «2 si ahi»). **Hecho (29 nov 2026):**
+        - Con puestos en más de un municipio, el filtro «Localidad» va agrupado por municipio: cada grupo empieza con
+          «Todo Barranquilla», «Todo Soledad»… y sigue con sus localidades (`localityGroups` e `inLocality` en
+          `utils/mapPlaces.js`; el valor `municipio:<nombre>` filtra todo el municipio). Con uno solo, la lista de
+          siempre.
+        - Al alejar el mapa por debajo del zoom 11, una burbuja por municipio con cuántos afiliados tiene
+          (`groupByMunicipality` en `utils/mapEncoding.js`, la misma cuenta que las localidades); entre 11 y 13, por
+          localidad, como antes. La leyenda dice «Vista por municipio. Acerca el mapa (o toca un municipio) para ver
+          sus localidades.»
+        - Al tocar la burbuja, el círculo o su nombre (antes el nombre no hacía nada, tampoco en las localidades), el
+          mapa se acerca: el municipio a sus localidades y la localidad a sus puestos.
+        - De paso: el nombre «LOCALIDAD NORTE…» salía «Rte…» (la limpieza se comía el «NO» de «NORTE» como si fuera
+          «NO.»); con su prueba.
+        - Medido con una copia de la base grande (287 mil afiliados) con sus 180 puestos ubicados en Barranquilla (5
+          localidades), Soledad y Malambo (la base grande no tiene puestos ubicados, así que su mapa no dibuja nada):
+          chequeo de escala del mapa igual que antes (computador 1,7 s, 11 KB, 1.397 elementos; celular 4× 2,6 s;
+          sin el cambio 1,7 s y 2,8 s); en el celular 4×, «Todo Soledad» filtra en 0,4 s y tocar Barranquilla lleva a
+          sus localidades en 2 s con la animación. El mapa no pide nada nuevo al servidor.
       - **B6. Seguridad:** los grupos que quedan de la pasada 1 (costos y que el servidor aguante) y la revisión rápida
         de lo que suba cualquiera de las dos antes de ir a main.
     - **Orden:**
@@ -3976,6 +3994,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **29 nov 2026** — B5 (punto 84, con «2 si ahi»), en la rama: en el Mapa de planeación, con puestos en varios
+  municipios, el filtro «Localidad» va agrupado por municipio con «Todo Barranquilla», «Todo Soledad»…, y al alejar el
+  mapa sale una burbuja por municipio; al tocarla (el círculo o su nombre) se acerca a sus localidades. Arreglado de
+  paso «Rte…» en lugar de «Norte…». Pantallas 893 pruebas bien; QA del mapa que escribe 6 bien (la nueva falla con la
+  pantalla de antes); revisado en computador y celular; medido con la copia de la base grande (ver B5 en el punto 84).
 - **29 nov 2026** — B4 (punto 84), en la rama: en Movimientos del Super Admin, el detalle del día trae los botones de
   qué ver con cuántos hay de cada cosa, y en el computador la lista del día baja sola dentro de su recuadro. Pantallas
   890 pruebas bien; QA de Movimientos 3 bien (la nueva falla con la pantalla de antes); revisado en computador y celular

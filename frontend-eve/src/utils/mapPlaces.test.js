@@ -4,7 +4,10 @@ import {
   directionsUrl,
   filterPlaces,
   groupAffiliates,
+  inLocality,
   localitiesOf,
+  localityGroups,
+  MUNICIPALITY_PREFIX,
   normalize,
   placeExcelRows,
   placeWhere,
@@ -193,5 +196,27 @@ describe('placeWhere', () => {
     expect(placeWhere(place())).toBe('CRA 38 # 54-120 · Suroccidente · BARRANQUILLA')
     expect(placeWhere(place({ address: null, locality: null }))).toBe('BARRANQUILLA')
     expect(placeWhere(place({ locality: 'BARRANQUILLA' }))).toBe('CRA 38 # 54-120 · Barranquilla')
+  })
+})
+
+describe('localidades agrupadas por municipio (punto 83, n.º 6)', () => {
+  const places = [
+    { municipality: 'BARRANQUILLA', locality: 'LOCALIDAD NO.1 SUR OCCIDENTE' },
+    { municipality: 'BARRANQUILLA', locality: 'RIOMAR' },
+    { municipality: 'SOLEDAD', locality: null },
+    { municipality: 'SOLEDAD', locality: 'SOLEDAD' },
+  ]
+
+  it('el filtro: cada municipio con sus localidades; sin localidades propias, solo el municipio', () => {
+    expect(localityGroups(places)).toEqual([
+      { municipality: 'BARRANQUILLA', label: 'Barranquilla', localities: ['Riomar', 'Suroccidente'] },
+      { municipality: 'SOLEDAD', label: 'Soledad', localities: [] },
+    ])
+  })
+
+  it('«Todo Barranquilla» deja todo el municipio; una localidad, solo esa', () => {
+    expect(places.filter((p) => inLocality(p, `${MUNICIPALITY_PREFIX}BARRANQUILLA`))).toHaveLength(2)
+    expect(places.filter((p) => inLocality(p, 'Riomar'))).toHaveLength(1)
+    expect(places.filter((p) => inLocality(p, `${MUNICIPALITY_PREFIX}soledad`))).toHaveLength(2)
   })
 })

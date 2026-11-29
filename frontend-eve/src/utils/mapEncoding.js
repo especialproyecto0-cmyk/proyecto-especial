@@ -112,9 +112,18 @@ export function activityTier(place) {
 // la Registraduría y con la que se planea en campo, así que agrupar por ellas
 // dice algo; agrupar por cercanía en pantalla, no.
 export function groupByLocality(places) {
+  return groupPlaces(places, (place) => cleanLocality(place.locality) || place.municipality || 'Sin localidad')
+}
+
+// Un nivel más arriba (punto 83, n.º 6): con puestos en varios municipios, al alejar más, una burbuja por municipio
+export function groupByMunicipality(places) {
+  return groupPlaces(places, (place) => (place.municipality ? cleanLocality(place.municipality) : 'Sin municipio'))
+}
+
+function groupPlaces(places, nameOf) {
   const groups = new Map()
   for (const place of places) {
-    const name = cleanLocality(place.locality) || place.municipality || 'Sin localidad'
+    const name = nameOf(place)
     let group = groups.get(name)
     if (!group) {
       group = { name, count: 0, places: 0, latSum: 0, lngSum: 0 }
@@ -146,12 +155,13 @@ export function groupByLocality(places) {
 // mayúsculas, con una numeración que no aporta nada en una etiqueta del mapa y,
 // en un caso, cortados: el campo del DBF tiene 30 caracteres y "NORTE CENTRO
 // HISTORICO" no cabe. Se completa aquí porque "Norte Centro Hi" se lee como un error.
-const TRUNCATED = { 'NORTE CENTRO HI': 'Norte Centro Histórico' }
+const TRUNCATED = { 'NORTE CENTRO HI': 'Norte Centro Histórico', 'NORTE CENTRO HISTORICO': 'Norte Centro Histórico' }
 
 export function cleanLocality(raw) {
   if (!raw) return ''
   const text = String(raw)
-    .replace(/LOCALIDAD\s*(NO\.?)?\s*\d*/i, '')
+    // «LOCALIDAD NO. 5 …», pero sin comerse el «NO» de «LOCALIDAD NORTE…»
+    .replace(/LOCALIDAD\s*(NO\.?(?![A-Z]))?\s*\d*/i, '')
     .replace(/\s+/g, ' ')
     .trim()
   if (!text) return String(raw).trim()

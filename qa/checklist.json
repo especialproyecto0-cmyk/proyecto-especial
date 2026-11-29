@@ -1528,6 +1528,12 @@
     "tag": null
    },
    {
+    "id": "map-municipios",
+    "what": "Con puestos en varios municipios: abre el filtro «Localidad», escoge «Todo Soledad»; después aleja el mapa y toca el nombre de un municipio.",
+    "expect": "El filtro va agrupado por municipio, con «Todo Barranquilla», «Todo Soledad»… y sus localidades. Al alejar, una burbuja por municipio («Vista por municipio»); al tocarla (el círculo o el nombre), el mapa se acerca y salen sus localidades.",
+    "tag": null
+   },
+   {
     "id": "map-varios",
     "what": "«Seleccionar», escoge varios puestos y «Marcar cubiertos» (también «Quitar cubierto»).",
     "expect": "Pide confirmar con los nombres; quedan todos marcados con tu nombre y la hora.",

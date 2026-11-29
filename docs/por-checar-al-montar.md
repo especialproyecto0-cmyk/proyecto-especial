@@ -95,6 +95,10 @@ reales. Se van tachando a medida que se hacen.
       que lee el Excel (medido en la copia de la base grande); «Cruzar» y «Comparar base externa», hasta unos 500 MB.
       Mirar en Railway › servidor › Settings cuánta memoria puede usar. Si es menos de 4 GB, avisar para bajar el tope
       de filas por archivo (propuesta: 150 mil, con «pártelo en varios»). El vigía avisa al 75 % y al 90 %.
+- [ ] **Algo que limite los pedidos delante de EVE** (29 nov 2026, hallazgo de seguridad n.º 66). Con muchos intentos
+      de entrar a la vez desde muchas conexiones, entrar a EVE se vuelve lento para todas las campañas (con 600 a la
+      vez, 11 s). Mirar si Railway (o lo que se ponga delante, por ejemplo Cloudflare) limita cuántos pedidos llegan por
+      conexión o en total, y si se puede prender. Junto con prender `LOGIN_IP_LIMIT=on` cuando se valide la dirección.
 - [ ] **El disco de la base (Railway › Postgres › volume) de 5 GB o más, con aviso al 80 %** (26 nov 2026). Con 287 mil
       afiliados la base pesa unos **420 MB** (medido en la base grande de prueba), más el censo completo (~200 MB), más
       el **diario de cambios de Postgres (WAL)**, que con la configuración de siempre (`max_wal_size` = 1 GB) puede llegar

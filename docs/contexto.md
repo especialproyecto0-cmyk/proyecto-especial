@@ -4126,7 +4126,31 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
             en `por-checar-al-montar.md`; si es menos, propuesta: tope de 150 mil filas por archivo.
           - Descartado: el respaldo de la noche (la campaña grande y dos chicas) sale en unos 10 s, 20,6 MB comprimido, y
             la memoria sube de 187 a 472 MB; los demás esperan como mucho 0,06 s.
-          - Con esto queda terminada la pasada 1 de costos y aguante (área 8).
+          - Con esto queda terminada la pasada 1 de costos y aguante (área 8). **Corrección (29 nov 2026):** quedaban
+            tres temas sin probar de esa lista (generar cuentas en bloque, los turnos de informes y descargas cuando la
+            persona se va, y muchos intentos de entrar desde afuera).
+        - **Tercera vuelta (29 nov 2026, con «sigue con el tema de seguridad»)**, en una copia de la base grande
+          (borrada al final); lo que esperan los demás, medido desde otro proceso. Informe completo fuera del repositorio.
+          **Esperan «dale» para arreglarse:**
+          - n.º 65 (media, provisional): los informes con una parte de los coordinadores (hasta 100) se siguen armando
+            aunque la persona se haya ido, y los turnos (2 para todo el servidor) no tienen tope de espera. Con 30
+            abandonados, un informe chico de otra persona, de cualquier campaña, de 0,02 s a 17 s; la memoria de 150 a
+            820 MB. Propuesta: no armar el de quien ya se fue (se revisa al llegarle el turno y entre partes), uno
+            esperando por persona (el nuevo reemplaza al viejo) y un tope de cuántos esperan en total (con más, «Hay
+            muchos informes armándose. Intenta en unos segundos.»).
+          - n.º 66 (media, provisional): cualquiera en internet, sin cuenta, con muchos intentos de entrar a la vez con
+            usuarios inventados, hace fila para revisar claves (unos 57 por segundo): con 150 a la vez, entrar tarda 3 s;
+            con 600, 11 s. Los que ya están adentro no lo notan. El límite por conexión frena a una sola máquina, pero
+            viene en «solo mirando» y no frena a muchas. Propuesta: con un usuario que no existe, esperar lo mismo que
+            tarda revisar una clave sin hacer el cálculo (sigue sin delatar qué usuarios existen, n.º 17); prender
+            `LOGIN_IP_LIMIT=on` al validar la dirección en Railway; y revisar al montar si se puede limitar delante de
+            Railway (anotado en `por-checar-al-montar.md`).
+          - Descartados: generar cuentas en bloque (dos Admin con 500 cada uno a la vez: 35 s cada uno y los demás
+            esperan como mucho 0,2 s) y las descargas de Excel abandonadas (se cortan solas; la de otra persona, 2,3 s
+            contra 2,0 s).
+          - Observación (no de seguridad): si dos generan cuentas a la vez en la misma campaña, el segundo puede fallar
+            con un error (eligieron el mismo usuario para dos personas). No deja nada a medias; hay que repetirlo.
+            Propuesta: que, si choca, vuelva a elegir el usuario y lo intente otra vez.
         - **Arreglos (29 nov 2026):**
           - n.º 61: el índice de los puestos se arma una sola vez por catálogo (`voting-places/place-match.ts`,
             guardado por catálogo y rehecho si crece) y hay un cruce a la vez por campaña (`CensusService`: el segundo

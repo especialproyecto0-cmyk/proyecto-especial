@@ -4119,7 +4119,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   letras con un arranque que ya no trae las marcas a la memoria. Medido en una copia de la base grande (ver B6 en el
   punto 84). Pruebas: servidor 1.353 y pantallas 899 bien (las nuevas fallan sin el arreglo), lint y compilación bien;
   QA que escribe nueva `[cen-uno]` y el tope en `[pda-marcar]` (con captura en el celular). Revisión rápida de
-  seguridad sin hallazgos.
+  seguridad sin hallazgos. QA completa sobre este mismo código: la que mira 5.704 bien (0 fallaron, 18 saltadas) y la
+  que escribe 209 bien, 0 fallaron.
 - **29 nov 2026** — B5 (punto 84, con «2 si ahi»), en la rama: en el Mapa de planeación, con puestos en varios
   municipios, el filtro «Localidad» va agrupado por municipio con «Todo Barranquilla», «Todo Soledad»…, y al alejar el
   mapa sale una burbuja por municipio; al tocarla (el círculo o su nombre) se acerca a sus localidades. Arreglado de

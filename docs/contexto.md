@@ -4219,6 +4219,18 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **29 nov 2026** — Seguridad n.º 65 y 66, y dos generando cuentas a la vez (con «dale, arregla los tres y súbelo a
+  main»), subido a main (main no había avanzado). Los informes de unos coordinadores: los turnos se reparten entre
+  campañas, lo de quien ya se fue no se arma y hay tope de espera (la pantalla cancela al salir y muestra el aviso). La
+  entrada: con un usuario que no existe se espera sin hacer el cálculo de la clave, y se revisan como mucho 32 a la vez.
+  Generar cuentas: el usuario se elige justo antes de guardar y, si choca, otra vez. Medidas en la copia de la base
+  grande en el punto 84 (B6, tercera vuelta). Pruebas: servidor 1.370 y pantallas 906 bien, lint y compilación bien;
+  QA nueva `[cre-a-la-vez]` (sin el arreglo, 500). QA completa: la que mira 5.730 bien (0 fallaron, 18 saltadas); la
+  que escribe 212 bien y 1 falla de reloj conocida en `[adm2-pantallas]` (activar los dos pasos del Admin justo cuando
+  cambia el código de 30 s; no toca nada de esto), sola dos veces: bien. Chequeo de escala con la base grande: 90
+  revisadas, 0 fallas y 6 avisos, los de siempre (Consolidado en computador 3,3 s y en el celular 4×, Cumpleaños y
+  edades en los dos, Gráficas en el celular 4× y Configuración por elementos); las descargas grandes, los demás
+  esperaron como mucho 44 ms. Revisión rápida de seguridad: sin hallazgos.
 - **29 nov 2026** — Subido a main (con «Dale, aplícalo a Actividades y súbelo a main»; main no había avanzado): el
   punto 82 (transporte en el punto), lo pendiente que sube apenas vuelve la señal en Transporte y en Actividades del
   coordinador, los arreglos de las pruebas de la QA y los documentos desde la subida anterior. QA completa: la que mira

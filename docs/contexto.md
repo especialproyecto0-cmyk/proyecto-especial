@@ -4151,6 +4151,29 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           - Observación (no de seguridad): si dos generan cuentas a la vez en la misma campaña, el segundo puede fallar
             con un error (eligieron el mismo usuario para dos personas). No deja nada a medias; hay que repetirlo.
             Propuesta: que, si choca, vuelva a elegir el usuario y lo intente otra vez.
+        - **Arreglos de la tercera vuelta (29 nov 2026, con «dale, arregla los tres y súbelo a main»):**
+          - n.º 65: `shared/turns.ts` reparte los turnos entre dueños (la campaña): el siguiente turno va a la siguiente
+            campaña que espera, no al siguiente pedido; no arma el trabajo de quien ya se fue (`signal`, también si se fue
+            antes de llegar al informe: con muchos a la vez, revisar la sesión toma su rato); y tiene tope de espera. Los
+            informes acotados esperan como mucho 40 (10 por campaña, que alcanza para una pantalla que pide de a 100
+            coordinadores en una campaña de 1.000); con más, 409 «Hay muchos informes armándose en este momento.
+            Intenta de nuevo en unos segundos.», que la pantalla muestra tal cual. La pantalla cancela lo que pidió al
+            salir (`useCoordinatorAffiliates`, No encontrados). Cambio sobre la propuesta: no «uno esperando por
+            persona», porque la pantalla pide por partes a la vez y guarda lo de antes (cancelar el viejo rompería el
+            informe). Medido en una copia de la base grande: después de 30 abandonados, el informe chico de otra
+            persona de 17,2 s a 0,04 s y la memoria de 824 a ~330 MB; 30 que sí esperan: se arman 12 (el último a los
+            10 s) y 18 reciben el aviso en menos de 1 s.
+          - n.º 66: `auth/login-pace.ts`. Con un usuario que no existe se espera lo que suele tardar revisar una clave (la
+            mediana de las últimas 50, con su fila), sin hacer el cálculo; y como así cada intento falso sale barato, se
+            revisan como mucho 32 entradas a la vez (`LOGIN_AT_ONCE`) y las demás esperan en fila. Medido: entrar con la
+            clave buena con 150 intentos falsos a la vez, de 2,9 s a 0,47 s; con 600, de 11 s a 1,4 s; los que ya están
+            adentro, 19–34 ms (p95). Que no se note qué usuarios existen (n.º 17): 76 ms el que existe con la clave mala
+            y 74 ms el que no.
+          - Dos generando cuentas a la vez (de campo y de equipo, en bloque o sueltas): primero las claves (lo que
+            tarda) y el usuario justo antes de guardar; si otro lo tomó en ese instante (aquí o en otra campaña) o le
+            hizo cuenta a la misma persona, se vuelve a mirar y a elegir, hasta 3 veces; después, 409 «Otra persona
+            estaba creando cuentas al mismo tiempo… Vuelve a intentarlo.». Medido: dos Admin con 500 cada uno a la vez,
+            los dos guardan (antes, el segundo, error 500). QA nueva `[cre-a-la-vez]` (sin el arreglo, 500).
         - **Arreglos (29 nov 2026):**
           - n.º 61: el índice de los puestos se arma una sola vez por catálogo (`voting-places/place-match.ts`,
             guardado por catálogo y rehecho si crece) y hay un cruce a la vez por campaña (`CensusService`: el segundo

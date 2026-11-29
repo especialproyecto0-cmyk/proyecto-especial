@@ -3802,8 +3802,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **Medido con la base grande** (chequeo de escala completo, celular 4 veces más lento): «Mis líderes» 1,2 s,
         «Digitar» 1,2 s y «Actividades» del coordinador 1,3 s, sin avisos.
 
-80. **Un puesto que sale lejos de donde queda («Poner el puesto en el mapa»)** — **Revisado (28 nov 2026), propuesta
-    sin programar**, con «ayúdame a revisar cómo se saca el punto en el mapa, la diferencia es muy grande entre lo que
+80. **Un puesto que sale lejos de donde queda («Poner el puesto en el mapa»)** — **Hecho (29 nov 2026, B3 del punto
+    84, en main)**, con «ayúdame a revisar cómo se saca el punto en el mapa, la diferencia es muy grande entre lo que
     muestra el mapa y el real que sale en Google Maps» (Col. Miguel Ángel Builes Blq 1, KR 2F #50D-27 Carrizal,
     Barranquilla, en el Railway de prueba).
     - **De dónde sale el punto naranja:** la ventana dice «Poner» (no «Mover»), así que el puesto está en «Solo la
@@ -3915,8 +3915,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       ya tienen usuario y no tienen encargado, ¿dejan de poder anotar hasta que el Admin lo ponga?
     - **Reparto (28 nov 2026, «dale»):** la hace la sesión de `claude/ecstatic-maxwell-ky0tyy` (toca `TransportPointsTab.jsx` y Transporte, que son de su zona en el plan entre las dos sesiones); sigue esperando las tres respuestas del usuario.
 
-83. **Observaciones de la prueba manual (línea de tiempo, meses 1 a 8)** — **Anotado (28 nov 2026), sin programar;
-    espera «dale»** (en la rama de esta sesión se llamó punto 81; pasó a 83 al unir main, donde la otra sesión ya usaba
+83. **Observaciones de la prueba manual (línea de tiempo, meses 1 a 8)** — **Hecho (29 nov 2026): los seis, en main
+    (1 y 4 por la otra sesión, A2 y A3; 2, 3, 5 y 6 por esta, B1, B2, B4 y B5 del punto 84)** (en la rama de esta sesión se llamó punto 81; pasó a 83 al unir main, donde la otra sesión ya usaba
     el 81 y el 82). El usuario corrió los pasos M1-18 a M8-10 de la hoja de casos de prueba (punto 78): todos
     «Pasó», con estas observaciones. Revisado en el código:
     1. **Contacto nuevo del Visor (M3-09/M3-10):** después de «Guardar contacto» la ventana queda abierta con los datos

@@ -107,7 +107,9 @@ test('[trp-quien] [trp-entregar] [trp-esperando] [trp-demas] [trp-sinsenal] [trp
   await Promise.all([saved(page, /\/transport\/point\/deliveries$/), page.getByRole('button', { name: 'Entregar igual' }).click()])
   await until(async () => (await live(S.A.id)).deliveries.rows.some((r) => r.plate === 'PLX338' && r.extra), 'queda como «de más»')
 
-  // Sin señal: queda en el celular y sube solo al volver
+  // Sin señal: queda en el celular y sube solo al volver. Antes, que haya terminado de subir la foto de la
+  // entrega anterior: si la señal se va en medio de una subida, esa queda colgada y se reintenta a los 30 s
+  await expect(page.getByText('Todo guardado')).toBeVisible({ timeout: 30_000 })
   await context.setOffline(true)
   await page.getByRole('button', { name: 'Llegó un carro, todavía sin líder' }).click()
   await page.getByPlaceholder('ABC 123').fill('MNB204')

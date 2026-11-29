@@ -3945,6 +3945,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         /transport/plan/live/deliveries/:id/undo` (solo admin).
       - Medido: con 5 mil entregas en un día (simuladas en la base de prueba dentro de una transacción que se deshizo),
         las cuentas de «El día» tardan 7 ms y «Esperando líder» 1 ms en la base.
+    - **Propuesta (29 nov 2026), sin aprobar: que lo pendiente suba apenas vuelve la señal.** Visto en la QA completa
+      (la prueba del celular del punto falló una vez): si la señal se va justo mientras sube una foto, esa subida queda
+      colgada; al volver la señal, el celular ve que «ya hay una subida en curso» y no hace nada hasta su reintento de
+      cada 30 s (o hasta que la colgada se rinda). En el punto, son hasta 30 s (o más) con «Sin señal: N por subir»
+      aunque ya haya señal. Propuesta: al volver la señal, cortar la subida colgada y empezar otra (o, como mínimo,
+      que la que llega mientras hay otra en curso quede en fila para correr apenas termine), con su prueba sin señal
+      en medio de una foto. Viene de antes del punto 82 (`frontend-eve/src/utils/transportQueue.js`, `flushOps`); la
+      prueba se ajustó para esperar «Todo guardado» antes de cortar la señal, que es lo que mide.
 
 83. **Observaciones de la prueba manual (línea de tiempo, meses 1 a 8)** — **Hecho (29 nov 2026): los seis, en main
     (1 y 4 por la otra sesión, A2 y A3; 2, 3, 5 y 6 por esta, B1, B2, B4 y B5 del punto 84)** (en la rama de esta sesión se llamó punto 81; pasó a 83 al unir main, donde la otra sesión ya usaba

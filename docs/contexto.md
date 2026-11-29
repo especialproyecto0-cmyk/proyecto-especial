@@ -4165,7 +4165,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   usuario del punto se crea solo con encargado; y el Admin deshace una entrega desde «El día», con motivo y en el
   Historial. Pruebas: servidor 1.356 y pantallas 899 bien, lint y compilación bien; QA de transporte 12 bien (con
   `[trp-conductor]`, `[trp-placa-dia]`, `[trp-encargado]` y `[trp-deshacer]`; con el código de antes falla); revisado
-  en celular y computador con capturas.
+  en celular y computador con capturas. QA completa: la que mira 5.708 bien (0 fallaron, 18 saltadas) y la que escribe
+  210 bien, 0 fallaron (en una corrida anterior falló una vez la prueba del celular del punto sin señal, por una foto
+  que quedó subiendo al cortar la señal; se ajustó la prueba y quedó la propuesta anotada en el punto 82).
 - **29 nov 2026** — B6, segunda vuelta de seguridad (con «sube a main y continúa»), medida en una copia de la base
   grande: el Excel enorme en Cargas queda «por validar» (n.º 64: usa unos 2,8 GB; depende de la memoria del servidor en
   Railway, anotado en `por-checar-al-montar.md`) y el respaldo de la noche, descartado (20,6 MB y 472 MB de memoria).

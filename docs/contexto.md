@@ -3971,6 +3971,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **29 nov 2026** — B3, segunda parte (punto 84, con «haz lo que sigue, sigue avanzando»), en la rama: el Mapa de
+  planeación ya no pinta los puestos «solo la calle» (van a «Sin ubicar» con su motivo y dónde se ponen), y la carga
+  inicial de puestos solo acepta la vía si queda cerca del barrio de la dirección. Pruebas: servidor 1.338 bien (las
+  nuevas fallan sin el cambio), pantallas 889 bien; QA del mapa y de Distancia 8 bien; revisado en el navegador en
+  computador y celular (el puesto de prueba quedó como estaba). QA completa: la que mira 5.678 bien (0 fallaron, 18
+  saltadas) y la que escribe 206 bien, 0 fallaron. La carga inicial no se pudo correr contra OpenStreetMap (la red no
+  lo deja): probada con sus funciones.
 - **28 nov 2026** — **Subido a main** con «súbelo a main» (main traía solo el contexto de la otra sesión, con sus
   puntos 81 y 82; los de esta rama pasaron a 83, las observaciones de la prueba manual, y 84, el plan entre las dos
   sesiones). Sube, del plan: B1 (el mapa de «Nuevo punto» arranca en la ciudad del punto, no en Bogotá), B2 (la ayuda

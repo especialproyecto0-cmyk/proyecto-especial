@@ -10,7 +10,7 @@ import { RUN, downloaded, enterAs, expectHealthy, makeCoordinator, makeLeader, o
 
 const colombiaToday = () => new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10)
 
-test('[lib-anotar] [lib-privada] [lib-reunion] [lib-lista] [lib-sinsenal] [lib-pc] [lib-ficha] Mi libreta: notas, reunión por grupos y pasar lista sin señal', async ({
+test('[lib-anotar] [lib-numero] [lib-privada] [lib-reunion] [lib-lista] [lib-sinsenal] [lib-pc] [lib-ficha] Mi libreta: notas, reunión por grupos y pasar lista sin señal', async ({
   page,
 }) => {
   // Dos coordinadores con 2 y 1 líderes
@@ -44,6 +44,12 @@ test('[lib-anotar] [lib-privada] [lib-reunion] [lib-lista] [lib-sinsenal] [lib-p
   const today = page.getByRole('region', { name: 'Para hoy' })
   await expect(today.getByText(`Pidió transporte para 20 personas (${RUN})`)).toBeVisible()
   await shot(page, 'libreta-celular')
+  // [lib-numero] El número de lo de hoy y lo atrasado junto a «Mi libreta» (en el celular, un punto rojo en el menú)
+  const due = (await request('GET', '/notebook/today', { role: 'viewer' })).data.remindersDue
+  expect(due, 'cuenta el recordatorio de hoy').toBeGreaterThanOrEqual(1)
+  await page.getByRole('button', { name: 'Abrir menú (hay cosas pendientes)' }).click()
+  await page.getByRole('button', { name: `Mi libreta ${due}`, exact: true }).click()
+  await settle(page, 500)
 
   // Privada: el Admin y el Supervisor no la ven
   for (const role of ['admin', 'supervisor']) {

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { QA_DIR } from '../../lib/env.mjs'
 import { request } from '../../lib/api.mjs'
 import { settle } from '../../e2e/lib.mjs'
-import { PRIVATE, RUN, accountFor, closeNotice, downloaded, enterAs, enterWith, expectHealthy, loginAs, ok, saved, sqlCopy } from '../lib.mjs'
+import { PRIVATE, RUN, accountFor, closeNotice, downloaded, enterAs, enterWith, expectHealthy, loginAs, ok, saved, shot, sqlCopy } from '../lib.mjs'
 import { campaignWithPeople, makePoint, todayCol } from '../transporte.mjs'
 
 // Transporte del día de elecciones (ADR 0002 a 0005), en una campaña nueva solo para esta prueba:
@@ -206,6 +206,7 @@ test('[trp-coord] [trp-recomendados] Carros por coordinador y los carros recomen
   }
   await expect(cp.getByText('Tus carros recomendados · 3')).toBeVisible()
   await expect(cp.getByText('C.C. 52.987.654')).toBeVisible()
+  await shot(cp, 'coordinador-transporte')
   await expect(cp.getByRole('button', { name: '+ Recomendar un carro' }), 'sin tope: puede seguir').toBeVisible()
   // Sin la cédula no se guarda
   const noId = await request('POST', '/transport/mine/trusted', { token: coordAccount.token, body: { plate: 'ZZZ111', driverName: 'Sin Cédula', driverPhone: '3125550166' } })

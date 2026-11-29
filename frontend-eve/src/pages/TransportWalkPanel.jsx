@@ -703,7 +703,9 @@ function WalkPanel({ readOnly = false, onOpenPlaces }) {
                 .filter(Boolean)
                 .join(' · ') || null
             }
-            search={placing.address ? searchUrl([placing.address, placing.neighborhood, placing.municipality, 'Colombia']) : null}
+            // Con la dirección limpia (la que se le manda a Google) y el municipio: con el barrio y el bloque, Google Maps
+            // muestra una zona y no el punto (punto 81)
+            search={placing.address ? searchUrl([placing.searchAddress ?? placing.address, placing.municipality, 'Colombia']) : null}
             onClose={() => setPlacing(null)}
             onSave={async (point) => {
               await api.patch(`/transport/walk/home/${encodeURIComponent(placing.cedula)}`, point)

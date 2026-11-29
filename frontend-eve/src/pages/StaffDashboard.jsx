@@ -10,6 +10,8 @@ import { CampaignContext, CensusContext } from '../hooks/campaignContext.js'
 import NoCensusNotice from './NoCensusNotice.jsx'
 import api from '../api/axios.js'
 import { useNotebookSync } from '../utils/notebookSync.js'
+import { NOTEBOOK_CHANGED } from '../utils/notebook.js'
+import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import { ownerOf } from '../utils/offlineQueue.js'
 
 // Cada sección se carga sola, solo cuando se abre — así un rol no se baja
@@ -86,7 +88,7 @@ function StaffDashboard({ user, onLogout }) {
   // Si el Super Admin le quitó el censo a la campaña (punto 67): sin «Censo electoral» y con el
   // aviso donde hace falta el puesto. Lo trae el «sigo aquí», sin volver a entrar.
   const censusOn = user.campaign?.censusEnabled !== false
-  const [badges, setBadges] = useState({ photos: 0, census: 0, verifyReturns: 0, verify: 0, affiliateReturns: 0, visorContacts: 0 })
+  const [badges, setBadges] = useState({ photos: 0, census: 0, verifyReturns: 0, verify: 0, affiliateReturns: 0, visorContacts: 0, notebook: 0 })
   // Otra campaña verifica esta antes de integrarla: sale «Verificación» (ver
   // VerifyOriginPanel). undefined: todavía no se sabe (el menú espera, para
   // que un enlace directo a #/por-corregir no se pierda)
@@ -164,6 +166,26 @@ function StaffDashboard({ user, onLogout }) {
   // Donde no hay Visor (una Edil) no se pregunta: no sale
   const visorItem = coordinatorsDigit ? visorShown : false
 
+  // «Mi libreta» del Visor: cuántos recordatorios tiene de hoy o atrasados (punto 83, n.º 4). Al entrar,
+  // cuando cambia una nota (también desde una ficha) y cada 5 minutos con la pantalla prendida, por si
+  // cambia el día. «Mi libreta» lo pone al día al abrirla (setNotebookBadge).
+  const isVisor = role === 'viewer'
+  const setNotebookBadge = useCallback((n) => setBadges((b) => ({ ...b, notebook: n })), [])
+  const loadNotebookBadge = useCallback(() => {
+    if (!isVisor) return
+    api
+      .get('/notebook/today')
+      .then((res) => setNotebookBadge(res.data.remindersDue ?? res.data.reminders?.length ?? 0))
+      .catch(() => {})
+  }, [isVisor, setNotebookBadge])
+  useEffect(() => {
+    if (!isVisor) return undefined
+    loadNotebookBadge()
+    window.addEventListener(NOTEBOOK_CHANGED, loadNotebookBadge)
+    return () => window.removeEventListener(NOTEBOOK_CHANGED, loadNotebookBadge)
+  }, [isVisor, loadNotebookBadge])
+  useVisibleInterval(loadNotebookBadge, 5 * 60_000)
+
   // Otras campañas que esta verifica antes de integrarlas (lo prende el Super Admin): sale
   // «Verificar «X»» en Validación. undefined: todavía no se sabe (el menú espera, para que un
   // enlace directo a #/verificar-campana no se pierda). No en una Edil (no verifica a otras).
@@ -184,7 +206,7 @@ function StaffDashboard({ user, onLogout }) {
     ? []
     : menuFor(role, {
         clientMode,
-        badges: isAdmin ? badges : {},
+        badges: isAdmin ? badges : isVisor ? { notebook: badges.notebook } : {},
         campaignType,
         noCensus: !censusOn,
         when: {
@@ -222,7 +244,7 @@ function StaffDashboard({ user, onLogout }) {
 
             {activeItem === 'search' && <ViewerSearchPanel />}
 
-            {activeItem === 'notebook' && <NotebookPanel user={user} />}
+            {activeItem === 'notebook' && <NotebookPanel user={user} onDueCount={setNotebookBadge} />}
 
             {activeItem === 'visorNotebook' && <AdminNotebookPanel />}
 

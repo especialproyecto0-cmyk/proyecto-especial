@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom'
 // (hooks/useConfirm.jsx).
 // Va directo al <body>: el menú lateral se abre con un transform, y un "fixed"
 // adentro quedaría del ancho del menú en vez de cubrir la pantalla.
-// danger: el botón de confirmar en rojo (quitar, borrar).
+// danger: el botón de confirmar en rojo (quitar, borrar). Botones en píldora y el rojo de EVE (punto 79).
 //
 // Para los borrados que piden el código de seguridad, todo pasa aquí mismo:
 // - code: pide el código de la campaña dentro de la ventana (true, o el texto
@@ -89,7 +89,7 @@ function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-text`}
-        className="bg-surface rounded-card p-5 max-w-sm w-full"
+        className="bg-surface rounded-card shadow-card p-5 max-w-sm w-full"
         onClick={(e) => e.stopPropagation()}
       >
         {finished ? (
@@ -104,7 +104,7 @@ function ConfirmDialog({
               type="button"
               autoFocus
               onClick={() => onConfirm(finished.result)}
-              className="mt-5 w-full h-11 px-4 rounded-lg bg-accent hover:bg-accent-hover text-white text-[15px] font-medium"
+              className="mt-5 w-full h-11 px-4 rounded-full bg-accent hover:bg-accent-hover text-white text-[15px] font-semibold"
             >
               Listo
             </button>
@@ -133,7 +133,7 @@ function ConfirmDialog({
                   autoFocus
                   disabled={busy}
                   aria-invalid={!!error}
-                  className="mt-1 w-full h-11 rounded-lg border border-gray-300 px-3 text-base tracking-widest text-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
+                  className="mt-1 w-full h-11 rounded-card-sm border border-hairline bg-field px-3 text-base tracking-widest text-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
                 />
               </label>
             )}
@@ -148,15 +148,15 @@ function ConfirmDialog({
                 autoFocus={!needsCode}
                 disabled={busy}
                 onClick={onCancel}
-                className="h-11 px-4 rounded-lg border border-gray-300 text-[15px] text-ink-2 hover:bg-field disabled:opacity-50"
+                className="h-11 px-4 rounded-full border border-hairline bg-surface text-[15px] font-medium text-ink hover:bg-field disabled:opacity-50"
               >
                 {cancelLabel}
               </button>
               <button
                 type="submit"
                 disabled={busy || (needsCode && !value.trim())}
-                className={`flex-1 h-11 px-4 rounded-lg text-white text-[15px] font-medium disabled:opacity-50 ${
-                  danger ? 'bg-red-600 hover:bg-red-700' : 'bg-accent hover:bg-accent-hover'
+                className={`flex-1 h-11 px-4 rounded-full text-white text-[15px] font-semibold disabled:opacity-50 ${
+                  danger ? 'bg-bad hover:brightness-90' : 'bg-accent hover:bg-accent-hover'
                 }`}
               >
                 {busy ? busyLabel : confirmLabel}

@@ -78,7 +78,7 @@ export default function OptionalPhotoField({ file, onChange, who = 'esta persona
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={disabled}
-          className="w-full h-11 rounded-card-sm border border-dashed border-hairline text-[14px] font-medium text-ink-2 hover:bg-field disabled:opacity-50"
+          className="w-full h-11 rounded-full border border-dashed border-hairline text-[14px] font-medium text-ink-2 hover:bg-field disabled:opacity-50"
         >
           📷 Escoger una foto
         </button>

@@ -295,8 +295,9 @@ export class NotebookService {
     const day = colombiaToday(now);
     const { from, to } = colombiaDayRange(day);
     const reminderParams: unknown[] = [ownerUserId, day];
+    const dueParams: unknown[] = [ownerUserId, day];
     const countParams: unknown[] = [ownerUserId];
-    const [reminders, meetings, [counts]] = await Promise.all([
+    const [reminders, meetings, [counts], [due]] = await Promise.all([
       this.notesRepository.query(
         `SELECT ${NOTE_COLUMNS} FROM notebook_notes n
           WHERE ${notesWhere(scope, 'n.', reminderParams)} AND n."remindOn" IS NOT NULL AND n."remindOn" <= $2::date AND NOT n."remindDone"
@@ -315,8 +316,15 @@ export class NotebookService {
                 (SELECT count(*)::int FROM notebook_contacts WHERE "ownerUserId" = $1) AS contacts`,
         countParams,
       ) as Promise<Array<{ notes: number; meetings: number }>>,
+      // Cuántos recordatorios de hoy o atrasados hay en total (la lista de arriba trae 50 como mucho): el
+      // número de «Mi libreta» en el menú (punto 83, n.º 4)
+      this.notesRepository.query(
+        `SELECT count(*)::int AS n FROM notebook_notes n
+          WHERE ${notesWhere(scope, 'n.', dueParams)} AND n."remindOn" IS NOT NULL AND n."remindOn" <= $2::date AND NOT n."remindDone"`,
+        dueParams,
+      ) as Promise<Array<{ n: number }>>,
     ]);
-    return { today: day, reminders, meetings, counts };
+    return { today: day, reminders, meetings, counts, remindersDue: due?.n ?? reminders.length };
   }
 
   // ---- En la ficha de una persona, en partes (para que abra rápido aunque haya cientos) ----

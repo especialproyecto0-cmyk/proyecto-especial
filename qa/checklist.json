@@ -1842,13 +1842,13 @@
    {
     "id": "coo-lideres",
     "what": "Entra como coordinador.",
-    "expect": "Ve sus líderes con el avance de fotos de cada uno.",
+    "expect": "Ve sus líderes con el avance de fotos de cada uno. Arriba, el nombre de la pestaña, el suyo y Salir; abajo (en computador, debajo del encabezado), las pestañas que le habilitaron, con su número.",
     "tag": null
    },
    {
     "id": "coo-filtros",
-    "what": "Usa los filtros (Completos, A medias, Sin empezar, Sin afiliados) y el buscador.",
-    "expect": "La lista cambia bien.",
+    "what": "En «Mis líderes» usa el buscador y los filtros (Completos, A medias, Sin empezar, Sin afiliados) y abre un líder.",
+    "expect": "La lista cambia bien. La lista muestra el nombre y cómo va; al abrir el líder salen la cédula, el celular con «Llamar» y sus afiliados.",
     "tag": null
    },
    {
@@ -2062,6 +2062,18 @@
     "tag": "datos"
    },
    {
+    "id": "lib-numero",
+    "what": "Con recordatorios para hoy o atrasados, mira el menú (en el celular, el botón del menú).",
+    "expect": "Junto a «Mi libreta» sale cuántos hay; en el celular, el botón del menú tiene un punto rojo. Al marcar «✓ Listo» el número baja.",
+    "tag": "datos"
+   },
+   {
+    "id": "ped-ubicar",
+    "what": "En Pedagogía › Líderes › Mapa › Ver Líderes, abre un líder que Google dejó en la calle o el barrio y toca «Poner en el mapa».",
+    "expect": "Sale con borde naranja punteado y «Ubicación: Solo la calle»; «Buscarlo en Google Maps ↗» busca la dirección limpia (sin bloque ni apartamento); al tocar el mapa y guardar queda «Puesta en el mapa». Solo el Admin.",
+    "tag": "datos"
+   },
+   {
     "id": "lib-privada",
     "what": "Entra con otro usuario (Admin, Supervisor u otro Visor) y busca la nota.",
     "expect": "Nadie más la ve: la libreta es solo de ese usuario.",
@@ -2183,8 +2195,8 @@
    },
    {
     "id": "lib-contactos",
-    "what": "Como Visor, en «Mi libreta» › Contactos toca «+ Contacto»: nombres, apellidos, celular, cédula (prueba una que ya esté en EVE), dónde lo conociste y una nota; después ponle una foto. Agrega a alguien de fuera en una reunión. Prueba también sin señal.",
-    "expect": "Si la cédula ya está en EVE lo dice («Ya está en EVE: afiliado de …», con «Ver su ficha»). Al guardar queda abierto para la foto (Cámara y Galería). Los de fuera de la reunión salen solos en Contactos, con la reunión como dónde lo conoció. Sin señal queda «Guardado en este equipo» y se sube solo al volver la señal.",
+    "what": "Como Visor, en «Mi libreta» › Contactos toca «+ Contacto»: nombres, apellidos, celular, cédula (prueba una que ya esté en EVE), dónde lo conociste y una nota; ponle la foto en el mismo formulario (Cámara o Galería, opcional). Agrega a alguien de fuera en una reunión. Prueba también sin señal.",
+    "expect": "Si la cédula ya está en EVE lo dice («Ya está en EVE: afiliado de …», con «Ver su ficha»). Al guardar la ventana se cierra y la libreta dice «Contacto guardado, con su foto.» (o «Contacto guardado.»); sin señal, que quedó en el equipo. Los de fuera de la reunión salen solos en Contactos, con la reunión como dónde lo conoció. Sin señal queda «Guardado en este equipo» y se sube solo al volver la señal.",
     "tag": null
    },
    {

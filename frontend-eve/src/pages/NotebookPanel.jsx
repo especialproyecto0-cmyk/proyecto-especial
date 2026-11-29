@@ -43,16 +43,17 @@ const noteOf = (createdAt) => {
 // lista de asistencia. ?reunion=<id> abre Pasar lista; ?reunion=nueva, Nueva reunión.
 // Su Auxiliar (punto 60) usa esta misma pantalla, en la libreta de su Visor: ve solo sus notas, no baja
 // Excel ni PDF y cambia o borra solo lo que creó.
-export default function NotebookPanel({ user }) {
+// onDueCount(n): los recordatorios de hoy y atrasados, para el número de «Mi libreta» en el menú
+export default function NotebookPanel({ user, onDueCount }) {
   const aux = user?.role === 'visor_aux'
   return (
     <NotebookAuxContext.Provider value={aux}>
-      <NotebookScreens user={user} />
+      <NotebookScreens user={user} onDueCount={onDueCount} />
     </NotebookAuxContext.Provider>
   )
 }
 
-function NotebookScreens({ user }) {
+function NotebookScreens({ user, onDueCount }) {
   const route = useHashRoute()
   const owner = ownerOf(user)
   const open = route.query.reunion
@@ -79,11 +80,16 @@ function NotebookScreens({ user }) {
       />
     )
   return (
-    <NotebookHome owner={owner} onOpenMeeting={(id, adding) => go(String(id), false, adding ? '1' : null)} onNewMeeting={() => go('nueva')} />
+    <NotebookHome
+      owner={owner}
+      onOpenMeeting={(id, adding) => go(String(id), false, adding ? '1' : null)}
+      onNewMeeting={() => go('nueva')}
+      onDueCount={onDueCount}
+    />
   )
 }
 
-function NotebookHome({ owner, onOpenMeeting, onNewMeeting }) {
+function NotebookHome({ owner, onOpenMeeting, onNewMeeting, onDueCount }) {
   const aux = useNotebookAux()
   const [tab, selectTab] = useUrlTab('ver', TAB_SLUGS, 'notes')
   const [today, setToday] = useState(null)
@@ -109,6 +115,7 @@ function NotebookHome({ owner, onOpenMeeting, onNewMeeting }) {
       .then((res) => {
         setToday(res.data)
         setTodayError('')
+        onDueCount?.(res.data.remindersDue ?? res.data.reminders?.length ?? 0)
       })
       .catch(() =>
         setTodayError(
@@ -117,7 +124,7 @@ function NotebookHome({ owner, onOpenMeeting, onNewMeeting }) {
             : 'No se pudo cargar tu libreta. Intenta de nuevo.',
         ),
       )
-  }, [version])
+  }, [version, onDueCount])
 
   async function done(note) {
     await api.patch(`/notebook/notes/${note.id}`, { remindDone: true }).catch(() => {})
@@ -226,9 +233,11 @@ function NotebookHome({ owner, onOpenMeeting, onNewMeeting }) {
           contact={contactSheet.contact ?? null}
           owner={owner}
           onClose={() => setContactSheet(null)}
-          onSaved={() => {
+          onSaved={(info) => {
             reload()
             if (tab !== 'contacts') selectTab('contacts')
+            // Uno nuevo: la ventana se cierra y aquí se dice cómo quedó
+            if (info?.message) setContactNotice(info.message)
           }}
           onSend={(list) => {
             setContactSheet(null)

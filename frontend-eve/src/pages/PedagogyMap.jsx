@@ -1,12 +1,14 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
-import { fullName } from '../utils/pedagogyUtils.js'
+import { fullName, isApproximate, PRECISION_LABELS } from '../utils/pedagogyUtils.js'
 import { StatusBadge, CoordinatorFilter, PersonSearchList } from './pedagogyShared.jsx'
 
 const STATUS_COLOR = { ok: '#16a34a', revisit: '#ca8a04', flagged: '#dc2626' }
 const NO_STATUS_COLOR = '#9ca3af'
 const MY_LOCATION_COLOR = '#2563eb'
 const SELECTED_RING_COLOR = '#22c55e'
+// Google solo encontró la calle, el barrio o la ciudad: borde naranja punteado (punto 81)
+const APPROXIMATE_RING_COLOR = '#e85d04'
 
 const BARRANQUILLA = [10.98, -74.8]
 
@@ -67,7 +69,16 @@ function googleMapsUrl(start, stops) {
 // de pedagogía) y dónde está él — con un orden sugerido de visita para
 // gastar menos gasolina, y un botón que abre esa ruta directo en Google Maps.
 // openLabel: el botón de cada punto (el Pedagogo con el historial apagado solo agrega su nota)
-function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true, showSuggestedOrder = true, openLabel = 'Ver historial / agregar nota' }) {
+// onPlace(leader): «Poner en el mapa» (el Admin), para los que Google no ubicó exactos (punto 81)
+function PedagogyMap({
+  leaders,
+  onOpenLeader,
+  onBack,
+  useMyLocation = true,
+  showSuggestedOrder = true,
+  openLabel = 'Ver historial / agregar nota',
+  onPlace = null,
+}) {
   const [myLocation, setMyLocation] = useState(null)
   const [locationError, setLocationError] = useState(false)
   const [selectedCoordinators, setSelectedCoordinators] = useState([]) // [] = todos
@@ -147,6 +158,7 @@ function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true, show
     [filteredLeaders],
   )
   const unlocatedCount = filteredLeaders.length - locatedLeaders.length
+  const approximateCount = useMemo(() => locatedLeaders.filter((l) => isApproximate(l.person)).length, [locatedLeaders])
 
   const suggestedOrder = useMemo(() => {
     if (!showSuggestedOrder) return []
@@ -182,6 +194,8 @@ function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true, show
       <p className="text-xs text-gray-500 mb-3">
         {locatedLeaders.length} ubicado{locatedLeaders.length !== 1 ? 's' : ''} en el mapa
         {unlocatedCount > 0 && ` · ${unlocatedCount} sin dirección geocodificada todavía`}
+        {approximateCount > 0 &&
+          ` · ${approximateCount === 1 ? '1 aproximado' : `${approximateCount} aproximados`} (borde naranja punteado: Google solo encontró la calle, el barrio o la ciudad${onPlace ? '; ábrelo y toca «Poner en el mapa»' : ''})`}
         {locationError && ' · No se pudo obtener tu ubicación (revisa el permiso de ubicación del navegador)'}
       </p>
 
@@ -213,6 +227,8 @@ function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true, show
 
             {locatedLeaders.map((leader) => {
               const isSelected = selectedCedula === leader.personCedula
+              const approximate = isApproximate(leader.person)
+              const precision = PRECISION_LABELS[leader.person.geoPrecision]
               return (
                 <CircleMarker
                   key={leader.personCedula}
@@ -223,10 +239,11 @@ function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true, show
                   center={[leader.person.lat, leader.person.lng]}
                   radius={isSelected ? 16 : 9}
                   pathOptions={{
-                    color: isSelected ? SELECTED_RING_COLOR : '#fff',
-                    weight: isSelected ? 5 : 2,
+                    color: isSelected ? SELECTED_RING_COLOR : approximate ? APPROXIMATE_RING_COLOR : '#fff',
+                    weight: isSelected ? 5 : approximate ? 3 : 2,
+                    dashArray: approximate && !isSelected ? '4 3' : undefined,
                     fillColor: colorFor(leader),
-                    fillOpacity: 0.9,
+                    fillOpacity: approximate ? 0.55 : 0.9,
                   }}
                   eventHandlers={{ click: () => setSelectedCedula(leader.personCedula) }}
                 >
@@ -235,6 +252,12 @@ function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true, show
                     <p className="text-xs text-gray-500">{leader.person.address}</p>
                     {leader.person.neighborhood && <p className="text-xs text-gray-500">Barrio {leader.person.neighborhood}</p>}
                     <p className="text-xs text-gray-500 mb-2">{leader.person.phone || 'Sin teléfono'}</p>
+                    {precision && (
+                      <p className={`text-xs mb-2 ${approximate ? 'text-warn font-medium' : 'text-ink-2'}`}>
+                        Ubicación: {precision}
+                        {approximate && ' · puede estar lejos de la casa'}
+                      </p>
+                    )}
                     <StatusBadge status={leader.pedagogyStatus} />
                     <button
                       onClick={() => onOpenLeader(leader)}
@@ -242,6 +265,11 @@ function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true, show
                     >
                       {openLabel}
                     </button>
+                    {onPlace && (
+                      <button onClick={() => onPlace(leader)} className="block mt-1.5 text-xs font-medium text-purple-600 hover:underline">
+                        {approximate ? 'Poner en el mapa' : 'Mover en el mapa'}
+                      </button>
+                    )}
                   </Popup>
                 </CircleMarker>
               )

@@ -15,6 +15,7 @@ import { geocodeBatch, stopCode, stopFromProgress, tallyText } from '../shared/g
 import { GOOGLE_OFF_MESSAGE, GoogleUsageService } from '../google-maps/google-usage.service.js';
 import { FAILED_SQL, NEEDS_FIX_SQL, RETRY_LATER_SQL, RETRY_READY_SQL, nextMisses } from './geocode-retry.js';
 import { normalizeAddress } from '../scripts/normalize-address.js';
+import { inColombia, PRECISION_TEXT } from '../google-maps/google-maps.rules.js';
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { cleanCedulas, cleanIds } from '../shared/id-list.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
@@ -141,6 +142,26 @@ export interface LeaderByNeighborhood {
 
 const NEIGHBORHOOD_LIMIT = 300;
 
+// Un líder en el mapa del Admin (ver getLeadersLocations)
+export interface LeaderLocation {
+  personCedula: string;
+  coordinatorCedula: string;
+  pedagogyStatus: PedagogyStatus | null;
+  searchAddress: string | null;
+  person: {
+    firstName: string;
+    lastName: string;
+    address: string | null;
+    neighborhood: string | null;
+    municipality: string | null;
+    phone: string | null;
+    lat: number | null;
+    lng: number | null;
+    geoPrecision: string | null;
+  };
+  coordinator: { person: { firstName: string; lastName: string } } | null;
+}
+
 @Injectable()
 export class PedagogyService {
   constructor(
@@ -218,12 +239,57 @@ export class PedagogyService {
 
   // Mismo mapa que ve el Pedagogo (leaders + su dirección geocodificada), pero
   // para el Admin: sin acotar a un Pedagogo puntual, opcionalmente por Coordinador.
-  async getLeadersLocations(coordinatorCedulas?: string[]): Promise<Leader[]> {
-    return this.leadersRepository.find({
-      where: coordinatorCedulas && coordinatorCedulas.length > 0 ? { coordinatorCedula: In(coordinatorCedulas) } : {},
-      relations: ['person', 'coordinator', 'coordinator.person'],
-      order: { person: { firstName: 'ASC', lastName: 'ASC' } },
-    });
+  // El mapa de líderes del Admin: solo lo que usa (antes cada líder con su ficha completa y la de su
+  // coordinador: 4,2 MB con 3.000 líderes). searchAddress: la dirección limpia, la misma que se le manda a
+  // Google, para «Buscarlo en Google Maps ↗» al poner el líder en el mapa (punto 81); person.geoPrecision dice
+  // qué tan exacta quedó.
+  async getLeadersLocations(coordinatorCedulas?: string[]): Promise<LeaderLocation[]> {
+    const filter = coordinatorCedulas && coordinatorCedulas.length > 0;
+    const rows: Array<Record<string, any>> = await this.leadersRepository.query(
+      `SELECT l."personCedula", l."coordinatorCedula", l."pedagogyStatus",
+              p."firstName", p."lastName", p.address, p.neighborhood, p.municipality, p.phone, p.lat, p.lng, p."geoPrecision",
+              cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast"
+         FROM leaders l
+         JOIN persons p ON p.cedula = l."personCedula"
+         LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
+        ${filter ? 'WHERE l."coordinatorCedula" = ANY($1)' : ''}
+        ORDER BY p."firstName", p."lastName"`,
+      filter ? [coordinatorCedulas] : [],
+    );
+    return rows.map((r) => ({
+      personCedula: r.personCedula,
+      coordinatorCedula: r.coordinatorCedula,
+      pedagogyStatus: r.pedagogyStatus ?? null,
+      searchAddress: r.address ? normalizeAddress(r.address) : null,
+      person: {
+        firstName: r.firstName,
+        lastName: r.lastName,
+        address: r.address ?? null,
+        neighborhood: r.neighborhood ?? null,
+        municipality: r.municipality ?? null,
+        phone: r.phone ?? null,
+        lat: r.lat ?? null,
+        lng: r.lng ?? null,
+        geoPrecision: r.geoPrecision ?? null,
+      },
+      coordinator: r.coordFirst != null ? { person: { firstName: r.coordFirst, lastName: r.coordLast } } : null,
+    }));
+  }
+
+  // «Poner en el mapa» (punto 81): el Admin pone a mano dónde queda la casa de un líder que Google dejó en la
+  // calle, el barrio o la ciudad (o no encontró). Queda fija («Puesta en el mapa») hasta que le cambien la
+  // dirección; al ubicar no se vuelve a pedir a Google. Igual que la casa de un afiliado en Transporte.
+  async setLeaderHome(cedulaInput: string, body: { lat?: unknown; lng?: unknown }) {
+    const point = inColombia(body?.lat, body?.lng);
+    if (!point) throw new BadRequestException('Ese punto no está en Colombia');
+    const cedula = String(cedulaInput ?? '').trim();
+    const leader = await this.leadersRepository.findOne({ where: { personCedula: cedula }, relations: ['person'] });
+    if (!leader?.person) throw new NotFoundException('Ese líder no es de esta campaña');
+    await this.peopleRepository.update(
+      { cedula },
+      { lat: point.lat, lng: point.lng, geoPrecision: 'manual', geocodedAt: new Date(), geocodedAddress: leader.person.address, geocodeMisses: 0 },
+    );
+    return { ok: true, precision: 'manual' as const, text: PRECISION_TEXT.manual };
   }
 
   // Un pedagogo que el Admin dejó en «Solo Actividades» (Pedagogía › Asignaciones, punto 64): no

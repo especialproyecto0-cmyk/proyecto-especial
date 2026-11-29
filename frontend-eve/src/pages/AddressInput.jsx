@@ -9,7 +9,8 @@ import { VIA_OPTIONS, OTHER, partsFromText, parseAddress, addressText, addressPr
 //
 // value: el texto guardado; onChange(texto, problema): el texto ('' si está
 // vacía o incompleta) y qué le falta (null si está bien o vacía).
-// roomy: campos del mismo alto que los demás de Cargas → Manual (más altos).
+// roomy: campos del mismo alto que los demás de Cargas → Manual y del formulario de digitar (más altos), con
+// la letra, el borde y el fondo de EVE (punto 79).
 function AddressInput({ value, onChange, label = 'Dirección', roomy = false }) {
   const [parts, setParts] = useState(() => partsFromText(value))
   // El último texto que este campo conoce: si llega otro desde afuera (ej.
@@ -41,19 +42,21 @@ function AddressInput({ value, onChange, label = 'Dirección', roomy = false }) 
 
   const problem = addressProblem(parts)
   const text = addressText(parts)
-  const input = `border border-gray-300 rounded ${roomy ? 'px-3 py-2' : 'px-2 py-1.5'} text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400`
+  const input = roomy
+    ? 'h-11 rounded-card-sm border border-hairline bg-field px-3 text-[15px] text-ink focus:outline-none focus:ring-2 focus:ring-accent/40'
+    : 'border border-gray-300 rounded px-2 py-1.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400'
   const named = parts.via === 'AVENIDA' || parts.via === 'AUTOPISTA'
 
   return (
     <div className="mb-3">
-      <span className="text-xs text-gray-500 block mb-1">{label}</span>
+      <span className={roomy ? 'text-[13px] font-medium text-ink-2 block mb-1' : 'text-xs text-gray-500 block mb-1'}>{label}</span>
       {/* En el celular: el tipo de vía arriba y "45B # 23 - 10" juntos abajo. Los
           números se encogen (w-0 + flex) para caber aunque el formulario sea angosto. */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
         <select
           value={parts.mode === 'other' ? OTHER : parts.via}
           onChange={(e) => changeVia(e.target.value)}
-          className={`${input} bg-white w-full sm:w-36 shrink-0`}
+          className={`${input} ${roomy ? '' : 'bg-white'} w-full sm:w-36 shrink-0`}
           aria-label="Tipo de vía"
         >
           {VIA_OPTIONS.map(([v, l]) => (
@@ -72,7 +75,7 @@ function AddressInput({ value, onChange, label = 'Dirección', roomy = false }) 
               aria-label="N° de la vía"
               className={`${input} w-0 min-w-0 ${named ? 'flex-[2]' : 'flex-[1.3]'}`}
             />
-            <span className="text-gray-500 text-sm">#</span>
+            <span className="text-ink-2 text-sm">#</span>
             <input
               value={parts.n2}
               onChange={(e) => update({ n2: e.target.value.toUpperCase() })}
@@ -80,7 +83,7 @@ function AddressInput({ value, onChange, label = 'Dirección', roomy = false }) 
               aria-label="Número después del #"
               className={`${input} w-0 min-w-0 flex-1`}
             />
-            <span className="text-gray-500 text-sm">-</span>
+            <span className="text-ink-2 text-sm">-</span>
             <input
               value={parts.n3}
               onChange={(e) => update({ n3: e.target.value.toUpperCase() })}
@@ -108,15 +111,15 @@ function AddressInput({ value, onChange, label = 'Dirección', roomy = false }) 
             aria-label="Dirección (texto libre)"
             className={`${input} w-full mt-1.5`}
           />
-          <p className="text-xs text-gray-400 mt-1">Solo si no tiene calle, carrera, diagonal…</p>
+          <p className="text-xs text-ink-2 mt-1">Solo si no tiene calle, carrera, diagonal…</p>
         </>
       )}
       {problem ? (
-        <p className="text-xs text-amber-700 mt-1">⚠ {problem}</p>
+        <p className="text-[13px] text-warn mt-1">⚠ {problem}</p>
       ) : (
         text && (
-          <p className="text-xs text-gray-500 mt-1">
-            Queda así: <span className="font-medium text-gray-700">{text}</span>
+          <p className="text-[13px] text-ink-2 mt-1">
+            Queda así: <span className="font-medium text-ink">{text}</span>
           </p>
         )
       )}

@@ -114,7 +114,7 @@ export default function CityField({
           }}
           onBlur={onBlur}
           onKeyDown={onKeyDown}
-          className={`${inputClassName} ${problem ? 'border-amber-400' : ''}`}
+          className={`${inputClassName} ${problem ? 'border-warn' : ''}`}
         />
       </label>
       {shown && (
@@ -122,10 +122,10 @@ export default function CityField({
           id={`${id}-list`}
           role="listbox"
           aria-label="Ciudades"
-          className="mt-1 rounded-lg border border-gray-200 bg-white shadow-md overflow-hidden divide-y divide-gray-100"
+          className="mt-1 rounded-card-sm border border-hairline bg-surface shadow-card-sm overflow-hidden divide-y divide-hairline"
         >
           {options.length === 0 && (
-            <li role="presentation" className="px-3 py-2 text-xs text-gray-500">
+            <li role="presentation" className="px-3 py-2 text-xs text-ink-2">
               No es una ciudad de la lista
             </li>
           )}
@@ -137,7 +137,7 @@ export default function CityField({
               aria-selected={i === current}
               onMouseDown={(e) => e.preventDefault()} // que el campo no pierda el foco antes del clic
               onClick={() => choose(name)}
-              className={`px-3 py-2.5 text-sm cursor-pointer text-gray-800 ${i === current ? 'bg-purple-50' : 'hover:bg-gray-50'}`}
+              className={`px-3 py-2.5 text-sm cursor-pointer text-ink ${i === current ? 'bg-accent/10' : 'hover:bg-field'}`}
             >
               {highlightParts(name, text).map((part, j) =>
                 part.hit ? (
@@ -148,16 +148,16 @@ export default function CityField({
                   <span key={j}>{part.text}</span>
                 ),
               )}
-              {!text.trim() && name === campaignCity && <span className="ml-2 text-xs text-gray-500">la de la campaña</span>}
+              {!text.trim() && name === campaignCity && <span className="ml-2 text-xs text-ink-2">la de la campaña</span>}
             </li>
           ))}
         </ul>
       )}
       {problem && (
-        <p role="alert" className="mt-1 text-xs text-amber-700">
+        <p role="alert" className="mt-1 text-[13px] text-warn">
           ⚠ «{text}» no es una ciudad de la lista.{' '}
           {suggestion ? (
-            <button type="button" onClick={() => choose(suggestion)} className="font-semibold text-purple-700 underline underline-offset-2">
+            <button type="button" onClick={() => choose(suggestion)} className="font-semibold text-accent underline underline-offset-2">
               ¿Quisiste decir {suggestion}?
             </button>
           ) : (

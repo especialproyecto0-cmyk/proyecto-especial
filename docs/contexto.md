@@ -4171,7 +4171,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 - **29 nov 2026** — Transporte, celular del punto (con «Dale»), en la rama: al volver la señal, lo pendiente sube
   enseguida aunque una subida haya quedado colgada (se corta y empieza otra), lo que se pide mientras otra va queda en
   fila, y cada pedido tiene su tiempo máximo. Pantallas 904 pruebas (5 nuevas de `oneAtATime`), lint y compilación
-  bien; QA de transporte 13 bien con la nueva `[trp-sinsenal-foto]` (con la fila de antes falla).
+  bien; QA de transporte 13 bien con la nueva `[trp-sinsenal-foto]` (con la fila de antes falla). QA completa: la que
+  mira 5.713 bien (0 fallaron, 18 saltadas) y la que escribe 211 bien, 0 fallaron.
 - **29 nov 2026** — Punto 82 (transporte en el punto), en la rama, con «sí, dale con tus recomendaciones, una placa un
   líder»: entregar pide siempre el conductor y su celular (llenos con lo de la llegada o los recomendados); una placa
   es para un solo líder en el día en todos los puntos, y el carro sale solo de «Esperando líder» de los demás; el

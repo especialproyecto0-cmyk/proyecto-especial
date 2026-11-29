@@ -4172,6 +4172,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **29 nov 2026** — Subido a main (con «Dale, aplícalo a Actividades y súbelo a main»; main no había avanzado): el
+  punto 82 (transporte en el punto), lo pendiente que sube apenas vuelve la señal en Transporte y en Actividades del
+  coordinador, los arreglos de las pruebas de la QA y los documentos desde la subida anterior. QA completa: la que mira
+  5.713 bien (0 fallaron, 18 saltadas) y la que escribe 212 bien, 0 fallaron. Chequeo de escala con la base grande
+  (`evecarga` rearmada: 266.500 afiliados en la tabla, 3.000 líderes, 300 coordinadores): 90 revisadas, 0 fallas y 5
+  avisos, todos en pantallas que esta entrega no toca (Consolidado y Cumpleaños y edades en el celular 4×, Cumpleaños
+  y edades en el computador por peso, Gráficas en el celular 4× y Configuración por elementos); las descargas
+  grandes, los demás esperaron como mucho 51 ms. Revisión rápida de seguridad: sin hallazgos. `[act-crear]`, que
+  aquí figuraba como «falla por tiempo («0 de 2»)», era la cédula de prueba del otro coordinador (ver arriba): queda
+  arreglada.
 - **29 nov 2026** — Actividades del coordinador (con «Dale, aplícalo a Actividades y súbelo a main»), en la rama: lo
   mismo que en Transporte; al volver la señal, la entrega pendiente sube enseguida aunque su foto haya quedado
   subiendo colgada, y cada pedido tiene su tiempo máximo. Pantallas 904 pruebas, lint y compilación bien; servidor

@@ -4177,6 +4177,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   subiendo colgada, y cada pedido tiene su tiempo máximo. Pantallas 904 pruebas, lint y compilación bien; servidor
   1.356 bien; QA de Actividades 5 bien con la nueva `[act-sinsenal-foto]` (sin el arreglo falla: la entrega no llega
   en 15 s).
+  - Máquina nueva otra vez (el contenedor se renovó): se rearmó el ambiente local (`evesim` con la campaña de prueba y
+    la Edil, `campana-prueba.mjs`, el simulador de Amazon). La primera QA completa falló en cosas del ambiente y de
+    las pruebas, no del cambio; se arreglaron las pruebas para que no dependan de la base de cada quien:
+    - `[map-sin]` buscaba la campaña de prueba por un nombre fijo («QA Concejal»); ahora toma la del Admin de prueba.
+    - `[act-crear]` buscaba «coord 642» y marcaba la primera casilla; el buscador también mira la cédula, y con algunos
+      números de corrida la cédula de prueba del otro coordinador tenía esos números (fallaba 1 de cada 10). Ahora la
+      elige por su nombre.
+    - `[coo-lideres]` no aceptaba el panel del coordinador abierto en «Lo que no entró» sin nada rechazado («Todo lo
+      que has enviado ha entrado…»).
+    - `qa/datos/campana-prueba.mjs`: un llamador solo ve lo que le asignan; si no tiene nada, se le asigna un
+      coordinador antes de registrar las llamadas (sin eso, la QA de Llamadas no tenía llamadas y una ruta daba 403).
+    - Del ambiente: al coordinador de prueba se le prendieron «Mis líderes» y «Lo que no entró», y hay un digitador
+      de afiliados (como en la base de antes); las saltadas volvieron a 18.
+  - QA completa: la que mira 5.713 bien (0 fallaron, 18 saltadas); la que escribe 212 bien, 0 fallaron.
 - **29 nov 2026** — Transporte, celular del punto (con «Dale»), en la rama: al volver la señal, lo pendiente sube
   enseguida aunque una subida haya quedado colgada (se corta y empieza otra), lo que se pide mientras otra va queda en
   fila, y cada pedido tiene su tiempo máximo. Pantallas 904 pruebas (5 nuevas de `oneAtATime`), lint y compilación

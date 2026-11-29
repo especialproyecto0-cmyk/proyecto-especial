@@ -108,7 +108,7 @@ test('[trp-quien] [trp-entregar] [trp-esperando] [trp-demas] [trp-sinsenal] [trp
   await until(async () => (await live(S.A.id)).deliveries.rows.some((r) => r.plate === 'PLX338' && r.extra), 'queda como «de más»')
 
   // Sin señal: queda en el celular y sube solo al volver. Antes, que haya terminado de subir la foto de la
-  // entrega anterior: si la señal se va en medio de una subida, esa queda colgada y se reintenta a los 30 s
+  // entrega anterior: aquí se prueba una llegada sin señal (la foto que queda colgada, en [trp-sinsenal-foto])
   await expect(page.getByText('Todo guardado')).toBeVisible({ timeout: 30_000 })
   await context.setOffline(true)
   await page.getByRole('button', { name: 'Llegó un carro, todavía sin líder' }).click()
@@ -224,4 +224,56 @@ test('[trp-conductor] [trp-placa-dia] [trp-encargado] [trp-deshacer] Una placa u
   // Ahora sí se le entrega al líder que era
   const right = await post(A, { clientId: id(), plate: 'XYZ987', leaderCedula: camila[0], confirm: true, driverName: 'Sara Díaz', driverPhone: '3204445566' })
   expect(right.status, 'la placa quedó libre').toBeLessThan(300)
+})
+
+// Si la señal se va justo mientras sube la foto de una entrega, esa subida puede quedar colgada. Al volver la señal, lo
+// pendiente sube enseguida (se corta la colgada y empieza otra); antes se quedaba esperando a la colgada.
+test('[trp-sinsenal-foto] Si la subida de la foto queda colgada, al volver la señal sube enseguida', async ({ page }) => {
+  test.skip(!process.env.S3_ENDPOINT, 'hace falta el simulador de fotos')
+  const w = await enterWith(page, S.point.token, S.point.user)
+  await page.goto('/')
+  await settle(page, 800)
+  await page.getByText('Soy otra persona').click()
+  await page.getByLabel('Tu nombre').fill('Daniel Rincón')
+  await page.getByRole('button', { name: 'Empezar' }).click()
+  await expect(page.getByText('Todo guardado')).toBeVisible({ timeout: 30_000 })
+
+  // La subida de la foto a Amazon no responde (como cuando la señal se va en medio)
+  const amazon = new URL(process.env.S3_ENDPOINT).host
+  let stuck = true
+  let held = 0
+  await page.route(
+    (url) => url.host === amazon,
+    async (route) => {
+      if (route.request().method() !== 'POST' || !stuck) return route.continue()
+      held++
+      // Nunca responde: como una conexión que se murió sin avisar (la que quedó así, queda así)
+      await new Promise(() => {})
+    },
+  )
+  await page.getByRole('button', { name: 'Entregar carro' }).click()
+  await page.getByLabel('Buscar líder por nombre o cédula').fill('elena')
+  await page.getByRole('button', { name: /Elena Qa/ }).click()
+  await page.locator('#deliver-plate').fill('SDF456')
+  await page.locator('input[type=file]').setInputFiles(carPhoto())
+  await expect(page.getByAltText('Foto del carro')).toBeVisible()
+  const driver = page.getByRole('region', { name: '4. Conductor' })
+  await driver.getByLabel('Nombre').fill('Rosa Peña')
+  await driver.getByLabel('Celular').fill('3012223344')
+  await page.getByRole('button', { name: /^Entregar a Elena/ }).click()
+  await expect.poll(() => held, { message: 'la foto empezó a subir y quedó colgada' }).toBeGreaterThan(0)
+  await expect(page.getByText(/1 por subir|Subiendo 1/)).toBeVisible()
+
+  // La conexión quedó pegada (con señal débil el celular no siempre se entera de que se fue) y vuelve: al avisar que
+  // volvió, corta la subida colgada y la hace otra vez enseguida, sin esperar el reintento de cada 30 s
+  stuck = false
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(page.getByText('Todo guardado')).toBeVisible({ timeout: 15_000 })
+  await expect
+    .poll(async () => (await live(S.A.id)).deliveries.rows.find((r) => r.plate === 'SDF456')?.hasPhoto, {
+      message: 'la entrega llegó con su foto',
+      timeout: 10_000,
+    })
+    .toBe(true)
+  await expectHealthy(page, w, { allowApi: [/sin respuesta/] })
 })

@@ -1456,6 +1456,12 @@
     "tag": null
    },
    {
+    "id": "trp-sinsenal-foto",
+    "what": "En el celular del punto, entrega un carro con foto y apaga los datos mientras sube; después préndelos.",
+    "expect": "Apenas vuelve la señal, lo pendiente sube solo y dice «Todo guardado» en segundos (no se queda en «Sin señal: 1 por subir» esperando).",
+    "tag": "datos"
+   },
+   {
     "id": "trp-conductor",
     "what": "Entrega un carro recomendado, uno que llegó sin conductor y uno nuevo.",
     "expect": "«4 · Conductor» siempre a la vista: con el recomendado sale lleno («De la lista de recomendados. Si cambió, corrígelo.»); sin conductor no deja entregar hasta escribir nombre y celular. En «Esperando líder» sale el conductor de cada carro.",

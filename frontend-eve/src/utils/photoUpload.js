@@ -31,11 +31,11 @@ const isFinal = (err) => err.response?.status >= 400 && err.response?.status < 5
 
 // Sube un archivo directo a Amazon con el permiso firmado por el servidor.
 // El archivo va de último en el formulario (Amazon lo exige).
-async function sendToAmazon(target, blob) {
+async function sendToAmazon(target, blob, signal) {
   const form = new FormData()
   for (const [name, value] of Object.entries(target.fields)) form.append(name, value)
   form.append('file', blob)
-  const res = await fetch(target.url, { method: 'POST', body: form }).catch((err) => {
+  const res = await fetch(target.url, { method: 'POST', body: form, signal }).catch((err) => {
     throw new Error(`No se pudo conectar con Amazon: ${err.message}`)
   })
   if (!res.ok) {
@@ -82,7 +82,9 @@ export async function preparePhoto(file) {
 }
 
 // Sube una foto ya preparada con un permiso que ya se pidió (la carga en bloque pide de a varios)
-export const sendPrepared = (ticket, { photo, thumb }) => Promise.all([sendToAmazon(ticket.photo, photo), sendToAmazon(ticket.thumb, thumb)])
+// signal: para cortar la subida (la fila sin señal del punto la corta si quedó colgada)
+export const sendPrepared = (ticket, { photo, thumb }, { signal } = {}) =>
+  Promise.all([sendToAmazon(ticket.photo, photo, signal), sendToAmazon(ticket.thumb, thumb, signal)])
 
 // Comprime la foto en el navegador y la manda DIRECTO a Amazon (no pasa por
 // nuestro servidor), privada: para verla hace falta una dirección firmada que

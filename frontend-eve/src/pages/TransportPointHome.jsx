@@ -110,17 +110,21 @@ export default function TransportPointHome({ user, onLogout }) {
     }
   }, [device])
 
-  const flush = useCallback(async () => {
-    setSending(true)
-    try {
-      const res = await flushOps(owner)
-      for (const f of res.failed) showError('Algo no se guardó', { response: { data: { message: f.message } } })
-      if (res.sent > 0 || res.failed.length) await load()
-    } finally {
-      await refreshOps()
-      setSending(false)
-    }
-  }, [owner, load, refreshOps])
+  // restart: al volver la señal, cortar la subida que quedó colgada y empezar otra (ver transportQueue.js)
+  const flush = useCallback(
+    async ({ restart = false } = {}) => {
+      setSending(true)
+      try {
+        const res = await flushOps(owner, { restart })
+        for (const f of res.failed) showError('Algo no se guardó', { response: { data: { message: f.message } } })
+        if (res.sent > 0 || res.failed.length) await load()
+      } finally {
+        await refreshOps()
+        setSending(false)
+      }
+    },
+    [owner, load, refreshOps],
+  )
 
   useEffect(() => {
     let alive = true
@@ -137,7 +141,8 @@ export default function TransportPointHome({ user, onLogout }) {
         .catch(() => undefined)
     }, 30_000)
     const refreshData = setInterval(loadData, 10 * 60_000)
-    const onOnline = () => flush()
+    // Volvió la señal: lo pendiente sube ya, aunque una subida haya quedado colgada cuando se fue
+    const onOnline = () => flush({ restart: true })
     window.addEventListener('online', onOnline)
     return () => {
       alive = false

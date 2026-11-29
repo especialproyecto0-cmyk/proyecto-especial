@@ -3945,7 +3945,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         /transport/plan/live/deliveries/:id/undo` (solo admin).
       - Medido: con 5 mil entregas en un día (simuladas en la base de prueba dentro de una transacción que se deshizo),
         las cuentas de «El día» tardan 7 ms y «Esperando líder» 1 ms en la base.
-    - **Propuesta (29 nov 2026), sin aprobar: que lo pendiente suba apenas vuelve la señal.** Visto en la QA completa
+    - **Que lo pendiente suba apenas vuelve la señal — Hecho (29 nov 2026, con «Dale»), en la rama.** Al volver la
+      señal, el celular del punto corta la subida que quedó colgada y empieza otra enseguida; si piden subir mientras
+      otra va, queda en fila y corre apenas termina; y cada pedido tiene su tiempo máximo (30 s al servidor, 2 min la
+      foto a Amazon), para que una conexión muerta sin aviso no la deje colgada para siempre. Todo se puede mandar
+      otra vez sin duplicarse (cada cosa lleva su id). Pieza nueva `utils/oneAtATime.js` (una a la vez, con fila y con
+      cortar; con sus pruebas), y `transportQueue.js`, `photoUpload.js` (`sendPrepared` con `signal`) y
+      `TransportPointHome.jsx` (al volver la señal, `restart`). QA nueva `[trp-sinsenal-foto]`: la subida de la foto
+      queda sin respuesta y al avisar que volvió la señal dice «Todo guardado» enseguida; con la fila de antes falla.
+      Las Actividades del coordinador (`activityQueue.js`) tienen el mismo patrón: queda para cuando se apruebe.
+      Lo que se había visto: Visto en la QA completa
       (la prueba del celular del punto falló una vez): si la señal se va justo mientras sube una foto, esa subida queda
       colgada; al volver la señal, el celular ve que «ya hay una subida en curso» y no hace nada hasta su reintento de
       cada 30 s (o hasta que la colgada se rinda). En el punto, son hasta 30 s (o más) con «Sin señal: N por subir»
@@ -4159,6 +4168,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **29 nov 2026** — Transporte, celular del punto (con «Dale»), en la rama: al volver la señal, lo pendiente sube
+  enseguida aunque una subida haya quedado colgada (se corta y empieza otra), lo que se pide mientras otra va queda en
+  fila, y cada pedido tiene su tiempo máximo. Pantallas 904 pruebas (5 nuevas de `oneAtATime`), lint y compilación
+  bien; QA de transporte 13 bien con la nueva `[trp-sinsenal-foto]` (con la fila de antes falla).
 - **29 nov 2026** — Punto 82 (transporte en el punto), en la rama, con «sí, dale con tus recomendaciones, una placa un
   líder»: entregar pide siempre el conductor y su celular (llenos con lo de la llegada o los recomendados); una placa
   es para un solo líder en el día en todos los puntos, y el carro sale solo de «Esperando líder» de los demás; el

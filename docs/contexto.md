@@ -3888,7 +3888,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         poniéndolas a mano.
 
 82. **Transporte en el punto: conductor obligatorio, una placa un solo líder y el encargado antes del usuario** —
-    **Propuesta (28 nov 2026)**, sin aprobar. El usuario, probando con el usuario del punto: «el conductor y celular es
+    **Hecho (29 nov 2026), en la rama**, con «sí, dale con tus recomendaciones, una placa un líder» (ver abajo
+    «Decidido y hecho»). El usuario, probando con el usuario del punto: «el conductor y celular es
     obligatorio al momento de vincular el carro, siempre se debe tener estos datos guardados, sin embargo se puede ir
     adelantando poniendo la placa de cada carro; un bug que vi: pude asignar la misma placa a diferentes líderes, esto no
     tiene sentido que se pueda; también que si creo un carro y luego voy a asignarlo no me precarga la información del
@@ -3913,7 +3914,37 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Preguntas al usuario:** ¿una placa, un solo líder en todo el día sin excepción (no hay segundo viaje)? Pasados
       los 30 minutos de «Corregir», ¿el Admin puede deshacer una entrega desde «El día» (hoy nadie puede)? Los puntos que
       ya tienen usuario y no tienen encargado, ¿dejan de poder anotar hasta que el Admin lo ponga?
-    - **Reparto (28 nov 2026, «dale»):** la hace la sesión de `claude/ecstatic-maxwell-ky0tyy` (toca `TransportPointsTab.jsx` y Transporte, que son de su zona en el plan entre las dos sesiones); sigue esperando las tres respuestas del usuario.
+    - **Reparto (28 nov 2026, «dale»):** la hace la sesión de `claude/ecstatic-maxwell-ky0tyy` (toca `TransportPointsTab.jsx` y Transporte, que son de su zona en el plan entre las dos sesiones).
+    - **Decidido (29 nov 2026):** una placa, un solo líder en todo el día, sin excepción; pasados los 30 minutos de
+      «Corregir», el Admin puede deshacer una entrega desde «El día», con motivo y en el Historial; los puntos que ya
+      tienen usuario y no tienen encargado **no** se bloquean (bloquear en pleno día dejaría un punto sin poder
+      anotar): salen en rojo para el Admin.
+    - **Hecho (29 nov 2026):**
+      - (1) Entregar pide siempre el conductor y su celular, en «4 · Conductor», a la vista: salen llenos con lo
+        anotado al llegar o con la lista de recomendados («Lo que se anotó al llegar.» / «De la lista de
+        recomendados. Si cambió, corrígelo.») y se pueden corregir; sin ellos no deja entregar. El servidor también lo
+        exige («Escribe el nombre del conductor para entregar el carro» / «… el celular …»), así que lo guardado sin
+        señal con una versión vieja queda en «Algo no se guardó» con ese motivo. «Llegó un carro, todavía sin líder»
+        sigue pidiendo solo la placa.
+      - (2) Una placa se entrega a un solo líder en el día (desde la medianoche de Colombia), en todos los puntos: con
+        señal, la ventana lo dice en rojo antes de entregar y no deja; el servidor lo revisa siempre («La placa KFM 482
+        ya se entregó hoy a … a las 7:05 a. m. en … Una placa es para un solo líder en el día; si fue un error, pídele
+        al admin que la deshaga.»). Llegar sí se repite: cuando se entrega en un punto, el carro sale solo de
+        «Esperando líder» de los demás (en el celular del punto, en «El día» y en las cuentas del Admin); si el Admin
+        deshace esa entrega, vuelve a salir. `transport-day.service.ts` (`plateTaken`, `waitingAt`) y
+        `transport.rules.ts` (`colombiaDayStart`, `colombiaClock`, `plateTakenText`, con sus pruebas).
+      - (3) En «Esperando líder» sale el conductor y su celular de cada carro, y al entregarlo, ya llenos.
+      - (4) En Admin › Transporte › Puntos, «Crear usuario del punto» y «Poner contraseña nueva» piden primero el
+        nombre del encargado guardado (también el servidor: «Escribe primero el nombre del encargado del punto: el
+        usuario es para él.»), y con usuario el encargado no puede quedar vacío. Los que ya tenían usuario sin
+        encargado siguen anotando y salen en rojo: «Sin encargado: ponlo (ya tiene usuario)».
+      - (5) En Admin › Transporte › El día, cada entrega tiene «Deshacer» (solo el Admin; el Visor no): pide el motivo
+        (con «Se entregó al líder equivocado», «Se anotó la placa equivocada», «El carro no se fue con ese líder») y el
+        carro vuelve a «Esperando líder» en su punto con su placa, su conductor y su foto; queda en el Historial
+        («Deshizo la entrega de la placa … a …», con el punto y el motivo). Ruta nueva `POST
+        /transport/plan/live/deliveries/:id/undo` (solo admin).
+      - Medido: con 5 mil entregas en un día (simuladas en la base de prueba dentro de una transacción que se deshizo),
+        las cuentas de «El día» tardan 7 ms y «Esperando líder» 1 ms en la base.
 
 83. **Observaciones de la prueba manual (línea de tiempo, meses 1 a 8)** — **Hecho (29 nov 2026): los seis, en main
     (1 y 4 por la otra sesión, A2 y A3; 2, 3, 5 y 6 por esta, B1, B2, B4 y B5 del punto 84)** (en la rama de esta sesión se llamó punto 81; pasó a 83 al unir main, donde la otra sesión ya usaba
@@ -4120,6 +4151,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **29 nov 2026** — Punto 82 (transporte en el punto), en la rama, con «sí, dale con tus recomendaciones, una placa un
+  líder»: entregar pide siempre el conductor y su celular (llenos con lo de la llegada o los recomendados); una placa
+  es para un solo líder en el día en todos los puntos, y el carro sale solo de «Esperando líder» de los demás; el
+  usuario del punto se crea solo con encargado; y el Admin deshace una entrega desde «El día», con motivo y en el
+  Historial. Pruebas: servidor 1.356 y pantallas 899 bien, lint y compilación bien; QA de transporte 12 bien (con
+  `[trp-conductor]`, `[trp-placa-dia]`, `[trp-encargado]` y `[trp-deshacer]`; con el código de antes falla); revisado
+  en celular y computador con capturas.
 - **29 nov 2026** — B6, segunda vuelta de seguridad (con «sube a main y continúa»), medida en una copia de la base
   grande: el Excel enorme en Cargas queda «por validar» (n.º 64: usa unos 2,8 GB; depende de la memoria del servidor en
   Railway, anotado en `por-checar-al-montar.md`) y el respaldo de la noche, descartado (20,6 MB y 472 MB de memoria).

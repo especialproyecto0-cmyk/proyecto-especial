@@ -1456,6 +1456,30 @@
     "tag": null
    },
    {
+    "id": "trp-conductor",
+    "what": "Entrega un carro recomendado, uno que llegó sin conductor y uno nuevo.",
+    "expect": "«4 · Conductor» siempre a la vista: con el recomendado sale lleno («De la lista de recomendados. Si cambió, corrígelo.»); sin conductor no deja entregar hasta escribir nombre y celular. En «Esperando líder» sale el conductor de cada carro.",
+    "tag": "datos"
+   },
+   {
+    "id": "trp-placa-dia",
+    "what": "Entrega en un punto una placa que también estaba esperando en otro; después intenta entregarla otra vez a otro líder.",
+    "expect": "Sale sola de «Esperando líder» del otro punto. La segunda vez no deja: en rojo, «Esta placa ya se entregó hoy a … a las … en …», y que si fue un error lo deshaga el admin.",
+    "tag": "datos"
+   },
+   {
+    "id": "trp-encargado",
+    "what": "En Transporte › Puntos, crea el usuario de un punto sin encargado; después borra el encargado de un punto que ya tiene usuario.",
+    "expect": "«Crear usuario del punto» no deja hasta guardar el nombre del encargado; con usuario, el encargado no puede quedar vacío. Un punto con usuario y sin encargado sale en rojo: «Sin encargado: ponlo (ya tiene usuario)».",
+    "tag": "datos"
+   },
+   {
+    "id": "trp-deshacer",
+    "what": "En Transporte › El día, abre un punto y toca «Deshacer» en una entrega de hace más de 30 minutos.",
+    "expect": "Pide el motivo (con opciones rápidas); el carro vuelve a «Esperando líder» con su conductor y su foto, la placa queda libre y queda en el Historial con el motivo. El Visor no ve «Deshacer».",
+    "tag": "datos"
+   },
+   {
     "id": "trp-demas",
     "what": "Entrega a un líder cuyo coordinador ya completó sus carros.",
     "expect": "Pregunta antes y queda marcado «de más».",

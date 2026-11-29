@@ -6,6 +6,7 @@ import { Roles } from '../auth/roles.decorator.js';
 import { TransportDayService, PointUser } from './transport-day.service.js';
 import { TransportEventsService } from './transport-events.service.js';
 import { TransportPushService } from './transport-push.service.js';
+import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
 
 const pointUser = (req: any): PointUser => ({ userId: req.user.userId, username: req.user.username, transportPointId: req.user.transportPointId });
 
@@ -108,6 +109,24 @@ export class TransportDayController {
   @Roles('admin', 'viewer')
   deliveries(@Param('pointId', ParseIntPipe) pointId: number, @Query('offset') offset: string) {
     return this.day.deliveriesPage(pointId, offset);
+  }
+
+  // Deshacer una entrega pasados los 30 minutos del punto (punto 82): solo el admin, con el motivo, y queda en el Historial
+  @Post('plan/live/deliveries/:id/undo')
+  @Roles('admin')
+  @Sensitive({
+    after: ({ res }) => ({
+      kind: 'borrado',
+      title: `Deshizo la entrega de la placa ${res.plateLabel}${res.leaderName ? ` a ${res.leaderName}` : ''}`,
+      tags: ['Transporte', 'El carro vuelve a «Esperando líder»'],
+      facts: [
+        ['Punto', res.pointName],
+        ['Motivo', res.reason],
+      ],
+    }),
+  })
+  adminUndo(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body('reason') reason: unknown) {
+    return this.day.adminUndo(id, reason, req.user.username);
   }
 
   @Post('plan/live/requests/:id/reply')

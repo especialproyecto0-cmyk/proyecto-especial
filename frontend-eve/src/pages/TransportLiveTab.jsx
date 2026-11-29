@@ -240,6 +240,7 @@ export default function TransportLiveTab({ readOnly }) {
           version={version}
           onClose={() => setOpen(null)}
           onReply={readOnly ? null : () => setReplying(point)}
+          canUndo={!readOnly}
         />
       )}
       {replying && (
@@ -290,9 +291,10 @@ function PushCard() {
 }
 
 // El detalle de un punto: por coordinador, quién anota, los que esperan y las entregas con su foto
-function PointLiveSheet({ point, version, onClose, onReply }) {
+function PointLiveSheet({ point, version, onClose, onReply, canUndo }) {
   const [detail, setDetail] = useState(null)
   const [photo, setPhoto] = useState(null)
+  const [undoing, setUndoing] = useState(null)
   const load = useCallback(() => {
     api
       .get(`/transport/plan/live/points/${point.pointId}`)
@@ -388,6 +390,16 @@ function PointLiveSheet({ point, version, onClose, onReply }) {
                         {d.note && ` · «${d.note}»`}
                       </span>
                     </span>
+                    {canUndo && (
+                      <button
+                        type="button"
+                        onClick={() => setUndoing(d)}
+                        aria-label={`Deshacer la entrega de ${d.plateLabel} a ${titleName(d.leaderName)}`}
+                        className="min-h-[36px] shrink-0 rounded-full border border-hairline px-3 text-[13px] font-semibold text-ink-2 hover:bg-field"
+                      >
+                        Deshacer
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -412,6 +424,17 @@ function PointLiveSheet({ point, version, onClose, onReply }) {
           </div>
         </div>
       )}
+      {undoing && (
+        <UndoSheet
+          delivery={undoing}
+          pointName={point.name}
+          onClose={() => setUndoing(null)}
+          onDone={() => {
+            setUndoing(null)
+            load()
+          }}
+        />
+      )}
       {photo && (
         <Sheet
           title={`${photo.plateLabel} → ${titleName(photo.leaderName)}`}
@@ -427,6 +450,70 @@ function PointLiveSheet({ point, version, onClose, onReply }) {
           )}
         </Sheet>
       )}
+    </Sheet>
+  )
+}
+
+const UNDO_REASONS = ['Se entregó al líder equivocado', 'Se anotó la placa equivocada', 'El carro no se fue con ese líder']
+
+// Deshacer una entrega a cualquier hora (el punto solo puede en los primeros 30 minutos; punto 82): el carro vuelve a
+// «Esperando líder» en su punto y la placa queda libre. Con el motivo, que queda en el Historial.
+function UndoSheet({ delivery, pointName, onClose, onDone }) {
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function undo() {
+    setBusy(true)
+    try {
+      await api.post(`/transport/plan/live/deliveries/${delivery.id}/undo`, { reason: reason.trim() })
+      showSuccess(`La placa ${delivery.plateLabel} volvió a «Esperando líder» en ${pointName}`)
+      onDone()
+    } catch (err) {
+      showError('No se pudo deshacer la entrega', err)
+      setBusy(false)
+    }
+  }
+  return (
+    <Sheet
+      title="Deshacer la entrega"
+      subtitle={`${delivery.plateLabel} → ${titleName(delivery.leaderName)} · ${timeLabel(delivery.deliveredAt)}`}
+      onClose={onClose}
+      overFicha
+    >
+      <div className="space-y-3">
+        <p className="text-[14px] text-ink">
+          El carro vuelve a «Esperando líder» en {pointName}, con su placa, su conductor y su foto, y el punto lo puede entregar al
+          líder que era. Queda en el Historial con tu nombre y el motivo.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {UNDO_REASONS.map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => setReason(r)}
+              className="rounded-full border border-hairline bg-surface px-3 py-1.5 text-[13px] text-ink"
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+        <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
+          ¿Por qué se deshace?
+          <input type="text" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} className={inputClass} />
+        </label>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={onClose} className={secondaryButton}>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            disabled={busy || reason.trim().length < 3}
+            onClick={undo}
+            className="min-h-[44px] rounded-full bg-bad px-5 text-[15px] font-semibold text-white disabled:opacity-40"
+          >
+            {busy ? 'Deshaciendo…' : 'Deshacer la entrega'}
+          </button>
+        </div>
+      </div>
     </Sheet>
   )
 }

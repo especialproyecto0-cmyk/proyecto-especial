@@ -4067,7 +4067,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         - n.º 63: la nota de «Marcar para eliminar» sin tope: con 150 notas de 4 MB el servidor tarda 12 s en
           arrancar y llega a 3 GB. Propuesta: tope de 500 letras y copiar al espejo solo lo que falta, por partes.
         - Descartado: la búsqueda con palabras cortas (0,3 s; los demás esperan como mucho 31 ms).
-        - Segunda vuelta: el Excel enorme y la memoria del respaldo.
+        - **Segunda vuelta (29 nov 2026, con «sube a main y continúa»)**, en la misma copia:
+          - n.º 64, por validar: un Excel de 300 mil filas y 20 columnas en Cargas › Afiliados (64 MB) tarda 43 s y usa
+            unos 2,8 GB entre el servidor y el proceso que lee el Excel; no se cae y los demás esperan como mucho 2,2 s
+            (casi siempre menos de 0,02 s). Depende de la memoria del servidor en Railway: con 4 GB o más aguanta. Anotado
+            en `por-checar-al-montar.md`; si es menos, propuesta: tope de 150 mil filas por archivo.
+          - Descartado: el respaldo de la noche (la campaña grande y dos chicas) sale en unos 10 s, 20,6 MB comprimido, y
+            la memoria sube de 187 a 472 MB; los demás esperan como mucho 0,06 s.
+          - Con esto queda terminada la pasada 1 de costos y aguante (área 8).
         - **Arreglos (29 nov 2026):**
           - n.º 61: el índice de los puestos se arma una sola vez por catálogo (`voting-places/place-match.ts`,
             guardado por catálogo y rehecho si crece) y hay un cruce a la vez por campaña (`CensusService`: el segundo
@@ -4113,6 +4120,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **29 nov 2026** — B6, segunda vuelta de seguridad (con «sube a main y continúa»), medida en una copia de la base
+  grande: el Excel enorme en Cargas queda «por validar» (n.º 64: usa unos 2,8 GB; depende de la memoria del servidor en
+  Railway, anotado en `por-checar-al-montar.md`) y el respaldo de la noche, descartado (20,6 MB y 472 MB de memoria).
+  Solo documentos; no cambia el código.
 - **29 nov 2026** — **Subido a main** con «sube a main y continúa» (main no había avanzado desde la subida de A1, A2,
   A3 y el punto 81 de la otra sesión, que ya estaba unida a esta rama). Sube, del plan entre las dos sesiones (punto
   84): B3 segunda parte (el Mapa de planeación sin los puestos «solo la calle» y la carga inicial con el barrio), B4

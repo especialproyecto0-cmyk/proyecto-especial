@@ -4041,6 +4041,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - A main solo con «súbelo a main», con la QA completa y el chequeo de escala. La que sube de segunda trae main y
         corre la QA otra vez.
       - Al terminar cada tarea, marcar sus casos en la hoja de casos de prueba (punto 78).
+    - **Seguridad, pasada 2 (29 nov 2026):** con «avanza en la seguridad mejor» y «sí, dale» (unos 60 revisores), la
+      sesión de `claude/dreamy-mendel-nnvhaw` hace la pasada 2 de la fase 4 (la `run-4`, desde cero). Paso 0 hecho: las
+      pruebas locales de la pasada 1 contra el código de hoy (los arreglos n.º 28 a 52 se sostienen; ver
+      `docs/seguridad/hallazgos.md`). La auditoría no arregla: lo que encuentre se explica con su propuesta. Lo que
+      quede de la pasada 1 en B6 (costos y que el servidor aguante) lo revisa también esta pasada; B6 sigue con sus
+      arreglos, si los tiene en curso, y la revisión rápida de lo que suba.
     - **Lo que le toca al usuario:**
       - Confirmar dónde vio lo de las localidades (B5). **Confirmado (29 nov 2026):** en el Mapa de planeación, el
         filtro «Localidad» (ver punto 83, n.º 6).

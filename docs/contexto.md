@@ -3932,8 +3932,19 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           /transport/walk/places/:key/locate`, solo el Admin y solo puestos de afiliados de su campaña; cuenta en lo
           gastado de Google del mes («Un puesto: …»). La ventana avisa que usa 1 o 2 búsquedas.
         - De paso: «1 puesto sin ubicar exacto» (decía «1 puestos»).
-        - Falta (segunda parte): el Mapa de planeación sin los de «Solo la calle» y la carga inicial
-          (`geocode-puestos.ts`).
+        - **Segunda parte, hecha (29 nov 2026, con «haz lo que sigue, sigue avanzando»):**
+          - Mapa de planeación: los puestos que la carga inicial dejó «Solo la calle» ya no se pintan (podían salir
+            a kilómetros, en un barrio que no es). Sus afiliados cuentan en «Puesto sin ubicar» (antes «Sin coords») y
+            salen en «Sin ubicar › Su puesto no está en el mapa» con «· solo la calle» y «Se ponen en Transporte ›
+            Puestos de votación». Tampoco salen entre los colegios sin afiliados. Puesto a mano o por Google, se
+            pinta otra vez. Se quitaron el borde punteado y «aprox.» (ya no hay puestos aproximados en el mapa).
+            En `map/map-rows.ts` (`placeDrawable`) y `map/map.service.ts`, con sus pruebas.
+          - Carga inicial (`scripts/geocode-puestos.ts`): cuando OpenStreetMap solo encuentra la vía, se busca
+            también el barrio que trae la dirección después del número («KR 2F #50D-27 CARRIZAL BLOQUE 1» →
+            «CARRIZAL», `barrioHint` en `normalize-address.ts`) y la vía solo se acepta a 1,5 km o menos del barrio
+            (`puesto-street.ts`); si queda más lejos, el puesto queda «no encontrado» y lo dice al correr. Sin barrio
+            o si OpenStreetMap no lo encuentra, como antes. No se pudo correr aquí contra OpenStreetMap (la red no lo
+            deja): queda probado con las funciones y pendiente de la próxima carga.
       - **B4. Movimientos del Super Admin:** filtros por tipo dentro del día y lista con su propio desplazamiento (punto
         81, n.º 5; `PlatformMovements.jsx`).
       - **B5. Localidades agrupadas por municipio en el Mapa de planeación** (punto 83, n.º 6), cuando el usuario

@@ -1,4 +1,4 @@
-import { normalizeAddress, streetOnly } from './normalize-address.js';
+import { barrioHint, normalizeAddress, streetOnly } from './normalize-address.js';
 
 describe('normalizeAddress', () => {
   it.each([
@@ -51,5 +51,20 @@ describe('streetOnly', () => {
     ['Avenida MURILLO 43-20', 'Avenida MURILLO'],
   ])('%s -> %s', (input, expected) => {
     expect(streetOnly(input)).toBe(expected);
+  });
+});
+
+describe('barrioHint', () => {
+  it('el barrio que viene después del número', () => {
+    expect(barrioHint('KR 2F #50D-27 CARRIZAL BLOQUE 1')).toBe('CARRIZAL');
+    expect(barrioHint('CL 45 # 23-10 B/ LAS NIEVES')).toBe('LAS NIEVES');
+    expect(barrioHint('CRA 38 NO 74-179 BARRIO EL PRADO')).toBe('EL PRADO');
+  });
+
+  it('sin barrio: solo el número, una esquina o palabras de bloque y piso', () => {
+    expect(barrioHint('KR 31 #64-55')).toBeNull();
+    expect(barrioHint('CL 17 KR 8 ESQ')).toBeNull();
+    expect(barrioHint('CL 70 B #27-36 PISO 2')).toBeNull();
+    expect(barrioHint('COLEGIO SIN DIRECCION')).toBeNull();
   });
 });

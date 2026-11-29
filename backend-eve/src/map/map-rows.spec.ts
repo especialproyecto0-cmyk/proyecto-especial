@@ -125,6 +125,18 @@ describe('toMapResponse', () => {
     expect(map.summary).toEqual({ total: 64, located: 47, noCensus: 12, noCoordinates: 5, places: 2, covered: 1 });
   });
 
+  it('un puesto solo por la calle no se pinta: va con los sin ubicar (punto 80); puesto a mano o por Google, sí', () => {
+    const map = toMapResponse([
+      place({ key: 'A', count: 40 }),
+      place({ key: 'CALLE', precision: 'calle', count: 9 }),
+      place({ key: 'MANO', precision: 'manual', count: 3 }),
+      place({ key: 'GOOGLE', precision: 'exacto', count: 2 }),
+    ]);
+    expect(map.places.map((p) => p.key)).toEqual(['A', 'MANO', 'GOOGLE']);
+    expect(map.unlocated).toEqual({ noCensus: 0, noCoordinates: 9 });
+    expect(map.summary).toMatchObject({ total: 54, located: 45, noCoordinates: 9, places: 3 });
+  });
+
   it('sin votantes del censo, la cobertura queda en null; los números que llegan como texto se vuelven números', () => {
     const [p] = toMapResponse([place({ registeredVoters: null, count: '3', approved: '1', uploaded: '2', recentUploads: '0' })]).places;
     expect(p).toMatchObject({ count: 3, approved: 1, uploaded: 2, recentUploads: 0, registeredVoters: null, coveragePercent: null });

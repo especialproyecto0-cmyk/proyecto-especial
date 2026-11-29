@@ -176,6 +176,19 @@ describe('MapService: «Cubierto» y la nota, de cada campaña (punto 55)', () =
     expect(query.mock.calls[1][1]).toEqual(['1001']);
   });
 
+  it('los puestos solo por la calle (punto 80): no salen entre los sin afiliados y sí en «Sin ubicar», con su motivo', async () => {
+    const { service, query } = buildService(false);
+    await service.emptyPlaces(coordinator, {});
+    expect(sql(query.mock.calls[0])).toContain(`vp.precision IS DISTINCT FROM 'calle'`);
+    query.mockResolvedValueOnce([{ total: 1 }]);
+    query.mockResolvedValueOnce([
+      { cedula: '7', firstName: 'ANA', lastName: 'GIL', photoStatus: 'pending', placeKey: 'P1', placeName: 'COL. UNO', placeAddress: 'KR 2F', placeMunicipality: 'BARRANQUILLA', placePrecision: 'calle' },
+    ]);
+    const list = await service.unlocatedAffiliates(coordinator, {}, 'noCoordinates', 25, 0);
+    expect(sql(query.mock.calls[1])).toContain(`vp.precision = 'calle'`);
+    expect(list.affiliates[0].place).toMatchObject({ key: 'P1', approximate: true });
+  });
+
   it('el Excel del puesto: solo ese puesto, con el filtro del rol después; cuenta y después lee de a partes', async () => {
     const { service, query, manager } = buildService(false);
     query.mockResolvedValueOnce([{ total: 1 }]);

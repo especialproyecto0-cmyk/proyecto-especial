@@ -659,8 +659,9 @@ function MapPlanner({ user }) {
                         kind="noCoordinates"
                         total={data.unlocated.noCoordinates}
                         params={params}
-                        title="Puesto sin coordenadas"
+                        title="Su puesto no está en el mapa"
                         titleClass="text-amber-700"
+                        help="Puestos sin ubicar o que la carga inicial dejó solo por la calle (podrían salir lejos de donde quedan). Se ponen en Transporte › Puestos de votación."
                         render={(a) => (
                           <>
                             <PersonLink cedula={a.cedula}>
@@ -668,6 +669,7 @@ function MapPlanner({ user }) {
                             </PersonLink>{' '}
                             <span className="text-gray-400">
                               · {a.place?.name}, {a.place?.municipality} · mesa {a.mesa ?? '—'}
+                              {a.place?.approximate && ' · solo la calle'}
                             </span>
                           </>
                         )}
@@ -736,11 +738,10 @@ function MapPlanner({ user }) {
                     radius={radiusFor(place.count, maxCount)}
                     pathOptions={{
                       // El relleno lleva el dato; el borde lleva el estado. Oscuro grueso
-                      // = ya cubierto; punteado = ubicación solo aproximada (por calle);
-                      // azul = el puesto abierto.
+                      // = ya cubierto; azul = el puesto abierto. Los de solo la calle ya no
+                      // llegan al mapa (punto 80).
                       color: lit ? COLOR_OPEN : place.covered ? COLOR_COVERED : '#ffffff',
                       weight: lit ? 4 : place.covered ? 3 : 1.5,
-                      dashArray: place.precision === 'calle' ? '3 3' : undefined,
                       fillColor: colorOf(place),
                       fillOpacity: 0.78,
                     }}
@@ -919,8 +920,8 @@ const PLACES_STEP = 100
 const MANY_MARKERS = 400
 
 // El resumen de arriba: los números filtran la lista y el mapa al tocarlos (punto 55);
-// tocarlo otra vez quita el filtro. «Sin censo» y «Sin coords» abren la lista de los
-// que no se pueden pintar.
+// tocarlo otra vez quita el filtro. «Sin censo» y «Puesto sin ubicar» abren la lista de los
+// que no se pueden pintar (los puestos solo por la calle cuentan como sin ubicar, punto 80).
 function Summary({ summary, covered, cover, onPick }) {
   const n = (value) => value.toLocaleString('es-CO')
   const cells = [
@@ -928,7 +929,7 @@ function Summary({ summary, covered, cover, onPick }) {
     { kind: 'covered', label: 'Cubiertos', value: `${n(covered)}/${n(summary.places)}`, color: 'text-green-700' },
     { kind: 'uncovered', label: 'Sin cubrir', value: n(summary.places - covered), color: 'text-gray-900' },
     { kind: 'unlocated', label: 'Sin censo', value: n(summary.noCensus), color: 'text-red-600' },
-    { kind: 'unlocated', label: 'Sin coords', value: n(summary.noCoordinates), color: 'text-amber-700' },
+    { kind: 'unlocated', label: 'Puesto sin ubicar', value: n(summary.noCoordinates), color: 'text-amber-700' },
   ]
   // Dos filas: los tres de los puestos arriba y los dos de los que no se pintan abajo (con una
   // ciudad grande, «300/1.200» no cabía en cinco columnas)
@@ -958,7 +959,7 @@ function Summary({ summary, covered, cover, onPick }) {
 // del mapa, se miraran o no.
 const UNLOCATED_PAGE = 100
 
-function UnlocatedList({ kind, total, params, title, titleClass, render }) {
+function UnlocatedList({ kind, total, params, title, titleClass, help, render }) {
   const [affiliates, setAffiliates] = useState(null) // null = todavía cargando la primera página
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState(false)
@@ -997,6 +998,7 @@ function UnlocatedList({ kind, total, params, title, titleClass, render }) {
       <p className={`text-xs font-medium mb-1 ${titleClass}`}>
         {title} ({total})
       </p>
+      {help && <p className="mb-1 text-xs text-gray-500">{help}</p>}
       {error && <p className="text-xs text-red-600">No se pudo cargar la lista</p>}
       {!error && affiliates === null && <p className="text-xs text-gray-500">Cargando…</p>}
       {loaded.map((a) => (
@@ -1059,7 +1061,7 @@ function Legend({ colorBy, showLocalities, places, showEmpty }) {
           )}
           <div className="pt-1 border-t border-gray-100 space-y-1 text-gray-500">
             <p>El tamaño del círculo es la cantidad de afiliados.</p>
-            <p>Borde negro grueso: puesto cubierto. Borde punteado: ubicación aproximada.</p>
+            <p>Borde negro grueso: puesto cubierto. Los puestos ubicados solo por la calle no salen: están en «Sin ubicar».</p>
             {showEmpty && <p>Gris punteado: colegio sin afiliados.</p>}
           </div>
         </>
@@ -1090,11 +1092,6 @@ function PlaceRow({ place, color, selecting, selected, onToggle, onOpen }) {
         {!place.empty && place.registeredVoters > 0 && (
           <span className="text-gray-600">
             {place.coveragePercent} % de {place.registeredVoters.toLocaleString('es-CO')} votantes
-          </span>
-        )}
-        {place.precision === 'calle' && (
-          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800" title="Ubicación aproximada: solo se encontró la calle">
-            aprox.
           </span>
         )}
         {place.covered && <span className="font-semibold text-green-700">Cubierto</span>}

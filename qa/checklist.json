@@ -1553,8 +1553,8 @@
    },
    {
     "id": "map-sin",
-    "what": "Revisa “Sin coords” y “Sin censo”.",
-    "expect": "Lista de los que no se pueden ubicar.",
+    "what": "Revisa “Puesto sin ubicar” y “Sin censo”.",
+    "expect": "Lista de los que no se pueden ubicar. Los puestos que la carga inicial dejó «solo la calle» no se pintan en el mapa: salen en «Su puesto no está en el mapa» con «· solo la calle» y el texto de que se ponen en Transporte › Puestos de votación; puestos a mano o por Google, sí se pintan.",
     "tag": null
    },
    {

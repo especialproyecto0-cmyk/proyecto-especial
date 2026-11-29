@@ -72,10 +72,11 @@ export default function FieldActivities({ user, activities, grouped = false, onC
     onQueueChanged?.(queue.length)
   }, [queue.length, onQueueChanged])
 
-  const flush = useCallback(async () => {
+  // restart: al volver la señal, cortar la subida que quedó colgada y empezar otra (ver activityQueue.js)
+  const flush = useCallback(async ({ restart = false } = {}) => {
     const ops = await refreshPending()
     if (ops.length === 0) return
-    const out = await flushActivityOps(owner)
+    const out = await flushActivityOps(owner, { restart })
     await refreshPending()
     if (out.sent > 0 || out.failed.length > 0) {
       load()
@@ -90,8 +91,9 @@ export default function FieldActivities({ user, activities, grouped = false, onC
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- al abrir se sube lo que quedó en el celular
     flush()
+    // Volvió la señal: lo pendiente sube ya, aunque una subida haya quedado colgada cuando se fue
     const online = () => {
-      flush()
+      flush({ restart: true })
       load()
     }
     window.addEventListener('online', online)

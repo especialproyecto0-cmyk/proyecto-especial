@@ -2612,6 +2612,12 @@
     "what": "El Admin cierra una actividad (y la puede volver a abrir).",
     "expect": "Cerrada no sale en los celulares ni deja entregar; queda todo lo hecho; una con entregas no se borra.",
     "tag": null
+   },
+   {
+    "id": "act-sinsenal-foto",
+    "what": "En el celular del coordinador, entrega con foto y apaga los datos mientras sube; después préndelos.",
+    "expect": "Apenas vuelve la señal, lo pendiente sube solo en segundos (no se queda «en el celular» esperando el siguiente intento).",
+    "tag": "datos"
    }
   ]
  },

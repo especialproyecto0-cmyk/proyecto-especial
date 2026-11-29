@@ -3953,7 +3953,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       cortar; con sus pruebas), y `transportQueue.js`, `photoUpload.js` (`sendPrepared` con `signal`) y
       `TransportPointHome.jsx` (al volver la señal, `restart`). QA nueva `[trp-sinsenal-foto]`: la subida de la foto
       queda sin respuesta y al avisar que volvió la señal dice «Todo guardado» enseguida; con la fila de antes falla.
-      Las Actividades del coordinador (`activityQueue.js`) tienen el mismo patrón: queda para cuando se apruebe.
+      Las Actividades del coordinador (`activityQueue.js`) tenían el mismo patrón: **arreglado igual (29 nov 2026,
+      con «Dale, aplícalo a Actividades y súbelo a main»)**: `flushActivityOps` va con `oneAtATime`, cada pedido con
+      su tiempo máximo y `FieldActivities.jsx` corta la colgada al volver la señal. QA nueva `[act-sinsenal-foto]`
+      (la foto de una entrega queda sin respuesta; al volver la señal, la entrega llega al servidor en menos de
+      15 s); con la fila de antes falla.
       Lo que se había visto: Visto en la QA completa
       (la prueba del celular del punto falló una vez): si la señal se va justo mientras sube una foto, esa subida queda
       colgada; al volver la señal, el celular ve que «ya hay una subida en curso» y no hace nada hasta su reintento de
@@ -4168,6 +4172,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **29 nov 2026** — Actividades del coordinador (con «Dale, aplícalo a Actividades y súbelo a main»), en la rama: lo
+  mismo que en Transporte; al volver la señal, la entrega pendiente sube enseguida aunque su foto haya quedado
+  subiendo colgada, y cada pedido tiene su tiempo máximo. Pantallas 904 pruebas, lint y compilación bien; servidor
+  1.356 bien; QA de Actividades 5 bien con la nueva `[act-sinsenal-foto]` (sin el arreglo falla: la entrega no llega
+  en 15 s).
 - **29 nov 2026** — Transporte, celular del punto (con «Dale»), en la rama: al volver la señal, lo pendiente sube
   enseguida aunque una subida haya quedado colgada (se corta y empieza otra), lo que se pide mientras otra va queda en
   fila, y cada pedido tiene su tiempo máximo. Pantallas 904 pruebas (5 nuevas de `oneAtATime`), lint y compilación

@@ -4113,6 +4113,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **29 nov 2026** — **Subido a main** con «sube a main y continúa» (main no había avanzado desde la subida de A1, A2,
+  A3 y el punto 81 de la otra sesión, que ya estaba unida a esta rama). Sube, del plan entre las dos sesiones (punto
+  84): B3 segunda parte (el Mapa de planeación sin los puestos «solo la calle» y la carga inicial con el barrio), B4
+  (Movimientos con qué ver y cuántos hay dentro del día), B5 (localidades agrupadas por municipio) y los arreglos de
+  seguridad n.º 61, 62 y 63 (B6). QA completa sobre este mismo código (después solo cambiaron documentos): la que mira
+  5.704 bien y la que escribe 209 bien, 0 fallaron. Chequeo de escala con la base grande: 90 revisadas, 0 fallas y 9
+  avisos de los de siempre (Consolidado, Cumpleaños y «No encontrados» en computador y celular, Gráficas en el
+  celular, Configuración por sus elementos y Afiliados en computador con 3,1 s, apenas sobre los 3 s; nada de esta
+  subida los toca). Revisión rápida de seguridad sin hallazgos (sin rutas nuevas ni cambios de permisos; el SQL nuevo
+  del mapa solo usa un valor fijo del código).
 - **29 nov 2026** — Arreglos de seguridad n.º 61, 62 y 63 (B6 del punto 84, con «continúa»), en la rama: «Cruzar» ya
   no congela el servidor (el índice de los puestos se arma una vez y hay un cruce a la vez por campaña), «Comparar base
   externa» trae solo lo que se muestra y va de a una, y la explicación de «Marcar para eliminar» tiene tope de 500

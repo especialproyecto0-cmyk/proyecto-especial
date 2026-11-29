@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { settle } from '../../e2e/lib.mjs'
-import { request } from '../../lib/api.mjs'
+import { request, session } from '../../lib/api.mjs'
 import { EDIL_ADMIN } from '../../lib/env.mjs'
 import { RUN, closeNotice, enterAs, expectHealthy, getOk, ok, saved, sqlCopy } from '../lib.mjs'
 
@@ -118,7 +118,8 @@ test('[map-sin] un puesto solo por la calle no se pinta: sale en «Su puesto no 
   const place = before.places[0]
   const sql = (q) => sqlCopy(q)
   const was = sql(`SELECT coalesce(precision, '') FROM public.voting_places WHERE key = '${place.key.replace(/'/g, "''")}'`)
-  const campaign = sql(`SELECT id FROM public.campaigns WHERE name = 'QA Concejal'`)
+  // La campaña del Admin de prueba (cada base de prueba le pone su nombre)
+  const campaign = Number((await session('admin')).user.campaign.id)
   const marks = `campaign_${campaign}.voting_place_marks`
   const hadMark = sql(`SELECT count(*) FROM ${marks} WHERE "placeKey" = '${place.key.replace(/'/g, "''")}'`) !== '0'
   try {

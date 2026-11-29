@@ -282,7 +282,8 @@ test('[act-crear] [act-admin] [act-borrar] En el computador: crear, ver cómo va
   await page.getByRole('button', { name: 'Crear y abrir' }).click()
   await expect(page.getByText('Elige al menos un coordinador.')).toBeVisible()
   await page.getByLabel('Buscar coordinador').fill(`coord ${F}2`)
-  await page.getByRole('checkbox').first().check()
+  // Por su nombre: el buscador también mira la cédula, y la de prueba del otro coordinador puede tener esos números
+  await page.getByRole('checkbox', { name: new RegExp(`^Coord ${F}2 `, 'i') }).check()
   await page.getByRole('button', { name: 'Crear y abrir' }).click()
   await expect(page.getByRole('heading', { name: `Camisetas ${RUN}` })).toBeVisible()
   await expect(page.getByText('0 de 2')).toBeVisible()

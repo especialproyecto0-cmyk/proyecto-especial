@@ -3979,7 +3979,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 - **29 nov 2026** — B4 (punto 84), en la rama: en Movimientos del Super Admin, el detalle del día trae los botones de
   qué ver con cuántos hay de cada cosa, y en el computador la lista del día baja sola dentro de su recuadro. Pantallas
   890 pruebas bien; QA de Movimientos 3 bien (la nueva falla con la pantalla de antes); revisado en computador y celular
-  (capturas de la QA en la copia). QA completa: corriendo al subirlo.
+  (capturas de la QA en la copia). QA completa: la que mira 5.679 bien (0 fallaron, 18 saltadas) y la que escribe 206
+  bien, 0 fallaron.
 - **29 nov 2026** — B3, segunda parte (punto 84, con «haz lo que sigue, sigue avanzando»), en la rama: el Mapa de
   planeación ya no pinta los puestos «solo la calle» (van a «Sin ubicar» con su motivo y dónde se ponen), y la carga
   inicial de puestos solo acepta la vía si queda cerca del barrio de la dirección. Pruebas: servidor 1.338 bien (las

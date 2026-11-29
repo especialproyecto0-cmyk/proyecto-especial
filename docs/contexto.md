@@ -4054,7 +4054,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           sin el cambio 1,7 s y 2,8 s); en el celular 4×, «Todo Soledad» filtra en 0,4 s y tocar Barranquilla lleva a
           sus localidades en 2 s con la animación. El mapa no pide nada nuevo al servidor.
       - **B6. Seguridad:** los grupos que quedan de la pasada 1 (costos y que el servidor aguante) y la revisión rápida
-        de lo que suba cualquiera de las dos antes de ir a main.
+        de lo que suba cualquiera de las dos antes de ir a main. **Primera vuelta hecha (29 nov 2026, con «Si dale»),
+        en una copia local de la base grande; espera «dale» para arreglar** (`docs/seguridad/hallazgos.md`, n.º 61 a
+        63):
+        - n.º 61: «Cruzar» con 287 mil afiliados deja el servidor sin atender a nadie unos 43 s (a los demás se les
+          corta la conexión); tres a la vez, 2 min 27 s y 930 MB. La causa: el puesto de cada afiliado se busca
+          armando otra vez el índice de todos los puestos (61 s con 180 puestos; armándolo una vez, 0,4 s). También
+          pasa al prender el censo, al integrar y solo en la Edil después de cada carga. Propuesta: el índice una vez
+          y un cruce a la vez por campaña.
+        - n.º 62: «Comparar base externa» con un archivo de toda la campaña: la memoria del servidor de 181 MB a 1,4
+          GB (dos a la vez, 2,3 GB). Propuesta: SQL directo con solo lo que se muestra, por partes, y una a la vez.
+        - n.º 63: la nota de «Marcar para eliminar» sin tope: con 150 notas de 4 MB el servidor tarda 12 s en
+          arrancar y llega a 3 GB. Propuesta: tope de 500 letras y copiar al espejo solo lo que falta, por partes.
+        - Descartado: la búsqueda con palabras cortas (0,3 s; los demás esperan como mucho 31 ms).
+        - Segunda vuelta: el Excel enorme y la memoria del respaldo.
     - **Orden:**
       - Tanda 1: A1 (partes 1 y 2) y A2 en paralelo con B1, B2 y B3 (texto y «Ubicar con Google»).
       - Tanda 2: A1 (partes 3 a 5) y A3 en paralelo con B4, B3 (mapa y carga inicial) y B5.

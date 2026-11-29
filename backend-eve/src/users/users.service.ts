@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -98,6 +98,8 @@ const AUX_ONLY_FROM_VISORS = 'Los auxiliares del Visor se crean en Credenciales 
 // fase 4). En bloque no entran: se restablecen de a una.
 export const CODE_TO_RESET: ReadonlyArray<UserRole> = ['admin', 'viewer'];
 export const resetNeedsCode = (role: string) => (CODE_TO_RESET as readonly string[]).includes(role);
+
+const NO_ACCOUNT = 'Esta persona no tiene credenciales';
 
 @Injectable()
 export class UsersService {
@@ -543,9 +545,8 @@ export class UsersService {
   // cédula y vuelven con «Generar credenciales»).
   async deleteByPersonCedula(personCedula: string) {
     const user = await this.usersRepository.findOneBy({ personCedula });
-    if (!user) {
-      throw new Error('Esta persona no tiene credenciales');
-    }
+    // Sin cuenta: «no está» (404), no un error del servidor (pasada 2 de la fase 4, paso 0)
+    if (!user) throw new NotFoundException(NO_ACCOUNT);
     if (user.role === 'admin') throw new ForbiddenException(ADMIN_NOT_REMOVABLE);
     if (this.removed && isRecoverable(user.role)) {
       await this.removed.archive(user);
@@ -575,9 +576,7 @@ export class UsersService {
       where: { personCedula },
       relations: ['person'],
     });
-    if (!user) {
-      throw new Error('Esta persona no tiene credenciales');
-    }
+    if (!user) throw new NotFoundException(NO_ACCOUNT);
 
     if (resetNeedsCode(user.role) && !trusted) {
       // Con el contador de intentos del código (5 malos: 15 minutos de espera)
@@ -631,7 +630,7 @@ export class UsersService {
 
     return cedulas.map((personCedula) => {
       const user = byCedula.get(personCedula);
-      if (!user) return { personCedula, success: false, message: 'Esta persona no tiene credenciales' };
+      if (!user) return { personCedula, success: false, message: NO_ACCOUNT };
       const base = { personCedula, firstName: user.person?.firstName, lastName: user.person?.lastName, role: user.role, username: user.username };
       if (resetNeedsCode(user.role)) {
         const who = user.role === 'admin' ? 'Es Admin' : 'Es Visor';

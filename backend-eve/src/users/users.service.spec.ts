@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { BadRequestException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { NOT_A_COORDINATOR, NOT_A_LEADER, ONLY_FIELD_ACCOUNTS, UsersService, resetNeedsCode } from './users.service.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
@@ -105,6 +105,15 @@ describe('UsersService', () => {
       expect(remove).not.toHaveBeenCalled();
       vi.mocked(usersRepo.findOneBy).mockResolvedValueOnce({ id: 2, personCedula: '2', role: 'leader' } as User);
       await expect(service.deleteByPersonCedula('2')).resolves.toMatchObject({ deleted: true, recoverable: false });
+    });
+
+    it('sin cuenta: «no está» (404), no un error del servidor', async () => {
+      const usersRepo = mockRepository<User>();
+      const service = new UsersService(usersRepo, mockRepository<Person>());
+      vi.mocked(usersRepo.findOneBy).mockResolvedValueOnce(null);
+      await expect(service.deleteByPersonCedula('9')).rejects.toThrow(NotFoundException);
+      vi.mocked(usersRepo.findOne).mockResolvedValueOnce(null);
+      await expect(service.resetPassword('9')).rejects.toThrow(NotFoundException);
     });
   });
 

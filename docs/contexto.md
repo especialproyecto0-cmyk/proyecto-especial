@@ -4080,6 +4080,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - A main solo con «súbelo a main», con la QA completa y el chequeo de escala. La que sube de segunda trae main y
         corre la QA otra vez.
       - Al terminar cada tarea, marcar sus casos en la hoja de casos de prueba (punto 78).
+    - **Nota para la otra sesión (29 nov 2026):** dos pruebas de la libreta (`qa/escribe/e2e/44-libreta-visor.spec.mjs`)
+      fallan según la hora: `[lib-anotar]` entre las 11 p. m. y la medianoche de Colombia (la reunión nueva arranca
+      «en una hora» y cae mañana, y la prueba la espera de hoy) y `[lib-agregar]` entre la medianoche y la 1 a. m. (la
+      crea «hace una hora» y la busca en «Hoy»). Propuesta: crearlas a una hora fija de hoy (el mediodía, o la hora
+      de ahora si ya pasó). De paso, un detalle real pero raro: si se pasa lista en una reunión que es de mañana, la
+      ficha dice «1 de 1, fue 100 %» y la tira de reuniones sale vacía («Las últimas 0»): la tira solo trae las de
+      hasta hoy y la próxima solo si nadie ha llegado (`notebook.service.ts`, `personSummary`). No se tocó: es su zona.
     - **Lo que le toca al usuario:**
       - Confirmar dónde vio lo de las localidades (B5).
       - Decir si quiere el aviso al celular para las notas (A3).
@@ -4093,6 +4100,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   mapa sale una burbuja por municipio; al tocarla (el círculo o su nombre) se acerca a sus localidades. Arreglado de
   paso «Rte…» en lugar de «Norte…». Pantallas 893 pruebas bien; QA del mapa que escribe 6 bien (la nueva falla con la
   pantalla de antes); revisado en computador y celular; medido con la copia de la base grande (ver B5 en el punto 84).
+  Después se unió main (A1, A2, A3 y el punto 81 de la otra sesión): pantallas 899 y servidor 1.341 bien, lint y
+  compilación bien. QA completa: la que mira 5.692 bien (0 fallaron, 18 saltadas); la que escribe 207 bien y 1 falló
+  (`[lib-anotar]`), que dependía de la hora: corrida a las 11:32 p. m. de Colombia, la reunión nueva («en una hora»)
+  cayó mañana. Sola a las 12:02 a. m. pasó esa y falló `[lib-agregar]` (su reunión es de «hace una hora» y la busca en
+  «Hoy»); a la 1:05 a. m. las 5 de la libreta pasaron. Ver la nota para la otra sesión en el punto 84.
 - **29 nov 2026** — B4 (punto 84), en la rama: en Movimientos del Super Admin, el detalle del día trae los botones de
   qué ver con cuántos hay de cada cosa, y en el computador la lista del día baja sola dentro de su recuadro. Pantallas
   890 pruebas bien; QA de Movimientos 3 bien (la nueva falla con la pantalla de antes); revisado en computador y celular

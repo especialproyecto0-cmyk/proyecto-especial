@@ -20,6 +20,9 @@ export const PEDAGOGY_STATUS_CHIPS = [
 // — estructurado a propósito (no nota libre), para que el Admin filtre y
 // entienda el panorama sin leer caso por caso. Mismos valores que
 // PedagogyFlagReason en affiliate.entity.ts.
+// Lo más larga que puede ser la explicación de «Marcar para eliminar» (el servidor tiene el mismo tope, n.º 63)
+export const AFFILIATE_FLAG_COMMENT_MAX = 500
+
 export const AFFILIATE_FLAG_REASONS = [
   { value: 'fallecio', label: 'Falleció' },
   { value: 'no_vive_aqui', label: 'No vive en la ciudad / no vive ahí' },

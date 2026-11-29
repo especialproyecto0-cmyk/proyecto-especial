@@ -4055,8 +4055,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           sus localidades en 2 s con la animación. El mapa no pide nada nuevo al servidor.
       - **B6. Seguridad:** los grupos que quedan de la pasada 1 (costos y que el servidor aguante) y la revisión rápida
         de lo que suba cualquiera de las dos antes de ir a main. **Primera vuelta hecha (29 nov 2026, con «Si dale»),
-        en una copia local de la base grande; espera «dale» para arreglar** (`docs/seguridad/hallazgos.md`, n.º 61 a
-        63):
+        en una copia local de la base grande; los tres arreglados en la rama con «continúa» (29 nov 2026), ver abajo**
+        (`docs/seguridad/hallazgos.md`, n.º 61 a 63):
         - n.º 61: «Cruzar» con 287 mil afiliados deja el servidor sin atender a nadie unos 43 s (a los demás se les
           corta la conexión); tres a la vez, 2 min 27 s y 930 MB. La causa: el puesto de cada afiliado se busca
           armando otra vez el índice de todos los puestos (61 s con 180 puestos; armándolo una vez, 0,4 s). También
@@ -4068,6 +4068,24 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           arrancar y llega a 3 GB. Propuesta: tope de 500 letras y copiar al espejo solo lo que falta, por partes.
         - Descartado: la búsqueda con palabras cortas (0,3 s; los demás esperan como mucho 31 ms).
         - Segunda vuelta: el Excel enorme y la memoria del respaldo.
+        - **Arreglos (29 nov 2026):**
+          - n.º 61: el índice de los puestos se arma una sola vez por catálogo (`voting-places/place-match.ts`,
+            guardado por catálogo y rehecho si crece) y hay un cruce a la vez por campaña (`CensusService`: el segundo
+            recibe 409 «Ya se está cruzando el censo de esta campaña. Espera a que termine y vuelve a mirar el
+            resultado.»; vale para el Admin, el Super Admin y la Edil). El cruce solo de la Edil, si encuentra otro,
+            espera a que termine y vuelve a cruzar (`auto-cross.service.ts`). En la copia grande: un «Cruzar» de 57 s
+            a 14 s, y los demás esperan como mucho 0,7 s (antes 43 s, con la conexión cortada); tres a la vez, uno
+            cruza (12 s) y los otros dos reciben el aviso enseguida.
+          - n.º 62: «Comparar base externa» trae solo lo que muestra la pantalla, con SQL directo y por partes, y hace
+            una comparación a la vez (`Turns`, el mismo turno de los informes; con tres esperando, la siguiente recibe
+            409 «Hay otras comparaciones esperando su turno. Intenta de nuevo en unos minutos.»). En la copia grande
+            (287 mil cédulas de la campaña más 100 mil de afuera): de 22,8 s y 1,4 GB a 6,3 s y 441 MB; dos a la vez,
+            de 39 s y 2,3 GB a 9,4 s y 680 MB; los demás esperan como mucho 0,2 s.
+          - n.º 63: la explicación de «Marcar para eliminar» con tope de 500 letras en la pantalla (el campo no deja
+            escribir más y desde las 400 muestra «N de 500 letras») y en el servidor («La explicación puede tener hasta
+            500 letras (tiene N).»). Al arrancar, el espejo de las marcas se arma con una sola consulta dentro de la
+            base y solo escribe lo que falta o cambió. En la copia grande con 150 notas de 4 MB: el arranque de 12 s y
+            3 GB a 2 s y 182 MB. Las notas largas que ya existieran no se recortan (no debería haber ninguna).
     - **Orden:**
       - Tanda 1: A1 (partes 1 y 2) y A2 en paralelo con B1, B2 y B3 (texto y «Ubicar con Google»).
       - Tanda 2: A1 (partes 3 a 5) y A3 en paralelo con B4, B3 (mapa y carga inicial) y B5.
@@ -4095,6 +4113,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **29 nov 2026** — Arreglos de seguridad n.º 61, 62 y 63 (B6 del punto 84, con «continúa»), en la rama: «Cruzar» ya
+  no congela el servidor (el índice de los puestos se arma una vez y hay un cruce a la vez por campaña), «Comparar base
+  externa» trae solo lo que se muestra y va de a una, y la explicación de «Marcar para eliminar» tiene tope de 500
+  letras con un arranque que ya no trae las marcas a la memoria. Medido en una copia de la base grande (ver B6 en el
+  punto 84). Pruebas: servidor 1.353 y pantallas 899 bien (las nuevas fallan sin el arreglo), lint y compilación bien;
+  QA que escribe nueva `[cen-uno]` y el tope en `[pda-marcar]` (con captura en el celular). Revisión rápida de
+  seguridad sin hallazgos.
 - **29 nov 2026** — B5 (punto 84, con «2 si ahi»), en la rama: en el Mapa de planeación, con puestos en varios
   municipios, el filtro «Localidad» va agrupado por municipio con «Todo Barranquilla», «Todo Soledad»…, y al alejar el
   mapa sale una burbuja por municipio; al tocarla (el círculo o su nombre) se acerca a sus localidades. Arreglado de

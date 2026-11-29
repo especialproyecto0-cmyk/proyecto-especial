@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, Optional } from '@nestjs/common';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { CensusService } from './census.service.js';
 import { DataVersions } from '../tenancy/data-versions.js';
@@ -51,6 +51,13 @@ export class AutoCrossService {
           // Corre después de la petición: lo anota él (ver data-versions.ts)
           await this.dataVersions?.bump([campaignId]);
         } catch (err) {
+          if (err instanceof ConflictException) {
+            // Ya la está cruzando el Admin o el Super Admin (n.º 61): al terminar ese, se cruza otra
+            // vez, porque ese pudo empezar antes de esta carga.
+            this.again.add(campaignId);
+            await this.census.crossDone(campaignId);
+            continue;
+          }
           // Sin censo cargado todavía (o sin divipol): queda "sin cruzar"
           // hasta que el Super Admin lo cargue y se vuelva a cruzar.
           this.logger.warn(`Campaña ${campaignId}: no se pudo cruzar — ${(err as Error).message}`);

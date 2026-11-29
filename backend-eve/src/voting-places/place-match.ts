@@ -36,8 +36,17 @@ export function isDerivedKey(key: string): boolean {
   return key.startsWith('X|');
 }
 
-const catalogIndex = (catalog: PlaceCatalogEntry[]) =>
-  new Map(catalog.map((p) => [`${normalizePlaceText(p.municipality)}|${normalizePlaceText(p.name)}`, p.key]));
+// El índice se arma una sola vez por catálogo (n.º 61): «Cruzar» busca el puesto de cada afiliado, y armarlo en cada
+// búsqueda dejaba el servidor sin atender a nadie (un minuto con 287 mil afiliados y 180 puestos). Si al catálogo se
+// le agregan puestos, cambia su largo y se vuelve a armar.
+const indexes = new WeakMap<PlaceCatalogEntry[], { size: number; index: Map<string, string> }>();
+const catalogIndex = (catalog: PlaceCatalogEntry[]) => {
+  const saved = indexes.get(catalog);
+  if (saved && saved.size === catalog.length) return saved.index;
+  const index = new Map(catalog.map((p) => [`${normalizePlaceText(p.municipality)}|${normalizePlaceText(p.name)}`, p.key]));
+  indexes.set(catalog, { size: catalog.length, index });
+  return index;
+};
 
 // Llave divipol si el puesto está en el catálogo; si no, la derivada. Devuelve null
 // cuando el afiliado no tiene puesto — ese no cruzó con el censo y no se le inventa nada.

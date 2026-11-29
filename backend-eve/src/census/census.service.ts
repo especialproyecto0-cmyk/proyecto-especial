@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, ForbiddenException, Optional } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, ForbiddenException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { DBFFile } from 'dbffile';
@@ -41,6 +41,8 @@ interface CrossResult {
     table: string | null;
     key: string | null; // enlace a voting_places, para el mapa (ver place-match.ts)
 }
+
+export const CROSS_BUSY_MESSAGE = 'Ya se está cruzando el censo de esta campaña. Espera a que termine y vuelve a mirar el resultado.';
 
 @Injectable()
 export class CensusService {
@@ -256,7 +258,30 @@ export class CensusService {
     // skipVoterCounts: el cruce automático de una campaña Edil (después de cada
     // carga) no recalcula los votantes por puesto — eso es del censo, igual
     // para todas, y ya lo deja hecho el cruce completo.
+    // Un cruce a la vez por campaña (n.º 61): el Admin con «Cruzar» (dos clics o dos pestañas), el Super Admin al
+    // prender el censo o al cruzar, y el cruce solo de la Edil. El segundo recibe 409 y el de la Edil espera
+    // (crossDone) y vuelve a cruzar. Es de este proceso: EVE corre en un solo servidor.
+    private readonly crossing = new Map<number, Promise<unknown>>();
+
     async crossAffiliates(options: { skipVoterCounts?: boolean } = {}): Promise<{ total: number; found: number; notFound: number; extraApplied: number }> {
+        const campaignId = tenantStorage.getStore()?.campaignId;
+        if (campaignId === undefined) return this.runCross(options);
+        if (this.crossing.has(campaignId)) throw new ConflictException(CROSS_BUSY_MESSAGE);
+        const run = this.runCross(options);
+        this.crossing.set(campaignId, run);
+        try {
+            return await run;
+        } finally {
+            this.crossing.delete(campaignId);
+        }
+    }
+
+    // Cuando termina (bien o mal) el cruce que va en esa campaña; enseguida si no hay ninguno
+    async crossDone(campaignId: number): Promise<void> {
+        await this.crossing.get(campaignId)?.catch(() => undefined);
+    }
+
+    private async runCross(options: { skipVoterCounts?: boolean }): Promise<{ total: number; found: number; notFound: number; extraApplied: number }> {
         await this.assertCensusOn();
         if (!(await ensureCensusFile(DIVIPOL_PATH))) {
             throw new BadRequestException('Falta el archivo divipol.DBF. Súbelo primero.');

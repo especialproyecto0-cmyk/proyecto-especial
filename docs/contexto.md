@@ -3938,7 +3938,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
        Mi libreta (solo con día, sin hora); no hay número en el menú ni aviso al celular. Propuesta: el número de lo de
        hoy y lo atrasado en «Mi libreta» del menú y, si se quiere, un aviso al celular en la mañana (como los de
        transporte). **El número, hecho (28 nov 2026, A3 del punto 84), en la rama `claude/dreamy-mendel-nnvhaw`;** el
-       aviso al celular, solo si el usuario lo pide.
+       aviso al celular, **no** (29 nov 2026, el usuario: «no hagas eso del visor»): basta con el número en el menú.
     5. **Movimientos del Super Admin (M5-04):** el detalle de un día es una lista larga; los filtros (Todo, Cargas,
        Borrados, Digitación, Integraciones) están arriba del calendario. Propuesta: los filtros por tipo, con cuántos
        hay, dentro del detalle del día, y la lista con su propio desplazamiento (alto fijo en el computador).
@@ -4044,7 +4044,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Lo que le toca al usuario:**
       - Confirmar dónde vio lo de las localidades (B5). **Confirmado (29 nov 2026):** en el Mapa de planeación, el
         filtro «Localidad» (ver punto 83, n.º 6).
-      - Decir si quiere el aviso al celular para las notas (A3).
+      - Decir si quiere el aviso al celular para las notas (A3). **Dijo que no (29 nov 2026).**
       - Compartir las maquetas y la hoja con la otra sesión, si usa otra cuenta.
       - Ver en Vercel los encabezados después de desplegar.
 

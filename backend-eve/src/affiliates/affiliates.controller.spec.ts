@@ -9,6 +9,8 @@ import type { DataVersions } from '../tenancy/data-versions.js';
 import type { DataSource } from 'typeorm';
 import type { Request, Response } from 'express';
 import { gunzipSync } from 'node:zlib';
+import { EventEmitter } from 'node:events';
+import { TurnLeft } from '../shared/turns.js';
 
 // RolesGuard REAL contra los @Roles(...) del controlador.
 function canAccess(handler: (...args: never[]) => unknown, role: string): boolean {
@@ -225,7 +227,12 @@ describe('AffiliatesController', () => {
     const controller = new AffiliatesController(service as unknown as AffiliatesService, versions as unknown as DataVersions);
     const ask = async (query: Record<string, string>) => {
       let body: unknown = null;
-      const res = { setHeader: vi.fn(), end: (b: Buffer) => (body = JSON.parse(gunzipSync(b).toString())), json: (b: unknown) => (body = b) } as unknown as Response;
+      const res = {
+        setHeader: vi.fn(),
+        once: vi.fn(),
+        end: (b: Buffer) => (body = JSON.parse(gunzipSync(b).toString())),
+        json: (b: unknown) => (body = b),
+      } as unknown as Response;
       const req = { headers: { 'accept-encoding': 'gzip' }, query } as unknown as Request;
       await tenantStorage.run({ campaignId: 1, dataSource: {} as DataSource }, () => controller.reportData(req, res));
       return (body as { columns: string[] }).columns;
@@ -236,6 +243,45 @@ describe('AffiliatesController', () => {
     expect(await ask({ v: '2', set: 'conteos', coordinators: '11,22,33', status: 'not_found' })).toEqual(['aparte']);
     expect(service.reportSetData).toHaveBeenCalledWith('conteos');
     expect(service.reportScopedData).toHaveBeenCalledTimes(2);
+  });
+
+  it('GET /affiliates/report-data?coordinators=: si se va antes de que se arme, no se arma ni se responde (hallazgo n.º 65)', async () => {
+    let left: AbortSignal | undefined;
+    const service = {
+      coversAllCoordinators: vi.fn().mockResolvedValue(false),
+      reportScopedData: vi.fn((_scope: unknown, _set: unknown, signal: AbortSignal) => {
+        left = signal;
+        return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new TurnLeft())));
+      }),
+    };
+    const versions = { current: vi.fn().mockResolvedValue('3') };
+    const controller = new AffiliatesController(service as unknown as AffiliatesService, versions as unknown as DataVersions);
+    const res = Object.assign(new EventEmitter(), { writableFinished: false, headersSent: false, json: vi.fn(), destroy: vi.fn() });
+    const req = { headers: {}, query: { v: '2', coordinators: '11' } } as unknown as Request;
+    const asked = tenantStorage.run({ campaignId: 1, dataSource: {} as DataSource }, () => controller.reportData(req, res as unknown as Response));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(left?.aborted).toBe(false);
+    res.emit('close');
+    await asked;
+    expect(left?.aborted).toBe(true);
+    expect(res.json).not.toHaveBeenCalled();
+    expect(res.destroy).toHaveBeenCalled();
+  });
+
+  it('GET /affiliates/report-data?coordinators=: si ya se había ido antes de llegar, tampoco se arma (hallazgo n.º 65)', async () => {
+    const service = {
+      coversAllCoordinators: vi.fn().mockResolvedValue(false),
+      reportScopedData: vi.fn((_scope: unknown, _set: unknown, signal: AbortSignal) =>
+        signal.aborted ? Promise.reject(new TurnLeft()) : Promise.resolve({ v: 2, columns: [], rows: [] }),
+      ),
+    };
+    const versions = { current: vi.fn().mockResolvedValue('3') };
+    const controller = new AffiliatesController(service as unknown as AffiliatesService, versions as unknown as DataVersions);
+    const res = Object.assign(new EventEmitter(), { writableFinished: false, headersSent: false, json: vi.fn(), destroy: vi.fn() });
+    const req = { headers: {}, query: { v: '2', coordinators: '11' }, socket: { destroyed: true } } as unknown as Request;
+    await tenantStorage.run({ campaignId: 1, dataSource: {} as DataSource }, () => controller.reportData(req, res as unknown as Response));
+    expect(res.json).not.toHaveBeenCalled();
+    expect(res.destroy).toHaveBeenCalled();
   });
 
   it('GET /affiliates/report-data: Informes recibe lo armado hace un rato aunque haya cambios; Exportar (?fresh=1), al día', async () => {

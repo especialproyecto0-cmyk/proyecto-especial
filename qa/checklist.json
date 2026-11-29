@@ -1636,6 +1636,12 @@
     "tag": "datos"
    },
    {
+    "id": "cre-a-la-vez",
+    "what": "Dos personas generan credenciales al mismo tiempo (en dos computadores), para líderes con el mismo nombre.",
+    "expect": "Las dos ven sus cuentas, cada líder con su usuario distinto; ninguna recibe un error.",
+    "tag": "datos"
+   },
+   {
     "id": "cre-filtros",
     "what": "Filtra por rol (también «Ayudante de coordinador» y «Digitador») y por coordinador.",
     "expect": "La lista y lo que se exporta respetan el filtro. Cada ayudante dice de qué coordinador es («de …»).",

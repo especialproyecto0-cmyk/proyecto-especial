@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { BadRequestException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
-import { NOT_A_COORDINATOR, NOT_A_LEADER, ONLY_FIELD_ACCOUNTS, UsersService, resetNeedsCode } from './users.service.js';
+import { ACCOUNTS_AT_THE_SAME_TIME, NOT_A_COORDINATOR, NOT_A_LEADER, ONLY_FIELD_ACCOUNTS, UsersService, resetNeedsCode } from './users.service.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { mockRepository } from '../../test/mock-repository.js';
@@ -44,7 +44,8 @@ describe('UsersService', () => {
       vi.mocked(peopleRepo.find).mockResolvedValue([person]);
       vi.mocked(usersRepo.find)
         .mockResolvedValueOnce([]) // existingUsers: nadie tiene cuenta todavía
-        .mockResolvedValueOnce([]); // allUsers: ningún username tomado
+        .mockResolvedValueOnce([]) // allUsers: ningún username tomado
+        .mockResolvedValueOnce([]); // justo antes de guardar: todavía nadie
       vi.mocked(usersRepo.create).mockImplementation((data) => data as User);
       vi.mocked(usersRepo.save).mockResolvedValue(undefined as never);
 
@@ -61,6 +62,88 @@ describe('UsersService', () => {
       // Una sola fila (antes salía dos veces con el mismo usuario y contraseña), con sus dos roles
       expect(result).toHaveLength(1);
       expect(result[0]).toMatchObject({ personCedula: '44154202', success: true, roles: ['coordinator', 'leader'] });
+    });
+
+    // Dos generando a la vez (revisión del 29 nov 2026): el usuario se elige justo antes de guardar y, si choca, otra vez
+    describe('dos generando a la vez', () => {
+      const duplicate = () => Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' });
+      const setup = () => {
+        const usersRepo = mockRepository<User>();
+        const peopleRepo = mockRepository<Person>();
+        vi.mocked(peopleRepo.find).mockResolvedValue([{ cedula: '44154202', firstName: 'Adriana', lastName: 'Ramos' } as Person]);
+        vi.mocked(usersRepo.create).mockImplementation((data) => data as User);
+        return { usersRepo, peopleRepo, service: new UsersService(usersRepo, peopleRepo) };
+      };
+
+      it('si otro tomó el usuario en ese instante, elige otro y guarda', async () => {
+        const { usersRepo, service } = setup();
+        let first = '';
+        vi.mocked(usersRepo.find)
+          .mockResolvedValueOnce([]) // quién ya tenía cuenta
+          .mockResolvedValueOnce([]) // usuarios ocupados, primera vuelta
+          .mockResolvedValueOnce([]) // justo antes de guardar, primera vuelta
+          .mockImplementationOnce(async () => [{ username: first } as User]) // segunda vuelta: el otro se lo llevó
+          .mockResolvedValueOnce([]);
+        vi.mocked(usersRepo.save)
+          .mockImplementationOnce(async (users) => {
+            first = (users as unknown as User[])[0].username;
+            throw duplicate();
+          })
+          .mockResolvedValueOnce(undefined as never);
+        const [result] = await service.bulkGenerateCredentials([{ personCedula: '44154202', role: 'coordinator' }]);
+        expect(usersRepo.save).toHaveBeenCalledTimes(2);
+        expect(result).toMatchObject({ personCedula: '44154202', success: true });
+        expect(result.username).not.toBe(first);
+      });
+
+      it('si otro le hizo la cuenta a la misma persona en ese instante, lo dice sin error', async () => {
+        const { usersRepo, service } = setup();
+        vi.mocked(usersRepo.find)
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([{ personCedula: '44154202' } as User]);
+        vi.mocked(usersRepo.save).mockRejectedValueOnce(duplicate());
+        const [result] = await service.bulkGenerateCredentials([{ personCedula: '44154202', role: 'coordinator' }]);
+        expect(result).toMatchObject({ personCedula: '44154202', success: false, message: 'Esta persona ya tiene credenciales' });
+      });
+
+      it('si choca tres veces seguidas, pide volver a intentarlo (no un error del servidor)', async () => {
+        const { usersRepo, service } = setup();
+        vi.mocked(usersRepo.find).mockResolvedValue([]);
+        vi.mocked(usersRepo.save).mockRejectedValue(duplicate());
+        await expect(service.bulkGenerateCredentials([{ personCedula: '44154202', role: 'coordinator' }])).rejects.toThrow(ACCOUNTS_AT_THE_SAME_TIME);
+        expect(usersRepo.save).toHaveBeenCalledTimes(3);
+      });
+
+      it('una cuenta suelta: si otro tomó el usuario en ese instante, elige otro y guarda', async () => {
+        const { usersRepo, peopleRepo, service } = setup();
+        vi.mocked(peopleRepo.findOneBy).mockResolvedValue({ cedula: '44154202', firstName: 'Adriana', lastName: 'Ramos' } as Person);
+        const saved: string[] = [];
+        // La cuenta de la persona: no tiene. El usuario: libre la primera vez; la segunda, ya lo tiene el otro
+        vi.mocked(usersRepo.findOneBy).mockImplementation(async (where) => {
+          const w = where as { username?: string };
+          return (w.username && saved.includes(w.username) ? ({ username: w.username } as User) : null) as never;
+        });
+        vi.mocked(usersRepo.save)
+          .mockImplementationOnce(async (user) => {
+            saved.push((user as unknown as User).username);
+            throw duplicate();
+          })
+          .mockImplementationOnce(async (user) => user as never);
+        const result = await service.generateCredentials('44154202', 'coordinator');
+        expect(usersRepo.save).toHaveBeenCalledTimes(2);
+        expect(result.username).not.toBe(saved[0]);
+      });
+
+      it('otro error de la base no se repite', async () => {
+        const { usersRepo, service } = setup();
+        vi.mocked(usersRepo.find).mockResolvedValue([]);
+        vi.mocked(usersRepo.save).mockRejectedValue(new Error('se cayó la base'));
+        await expect(service.bulkGenerateCredentials([{ personCedula: '44154202', role: 'coordinator' }])).rejects.toThrow('se cayó la base');
+        expect(usersRepo.save).toHaveBeenCalledTimes(1);
+      });
     });
 
     // Hallazgo n.º 29: aquí solo la gente de campo, y solo quien lo es en la campaña

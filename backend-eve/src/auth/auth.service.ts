@@ -2,7 +2,6 @@ import { Injectable, ForbiddenException, Optional, UnauthorizedException } from 
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcrypt';
 import { UsersService } from '../users/users.service.js';
 import { UserRole } from '../users/user.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
@@ -18,13 +17,10 @@ import { DeviceInfo, LoginSessions, tracksSessions } from './login-sessions.serv
 import { AdminTwoFactorService, type AdminTicket } from './admin-two-factor.service.js';
 import { SensitiveLogService } from '../sensitive-log/sensitive-log.service.js';
 import { describeDevice } from './session-device.js';
+import { checkPassword, LOGIN_TURNS, pretendCheck } from './login-pace.js';
 
 export const CAMPAIGN_SUSPENDED = 'Esta campaña está suspendida. Contacta a tu proveedor.';
 const passwordText = (value: unknown) => (typeof value === 'string' ? value : '');
-// Una clave cifrada de mentira (con el mismo costo que las de verdad), para comparar cuando el
-// usuario no existe y que la respuesta tarde lo mismo. Se arma una vez.
-let dummy: Promise<string> | null = null;
-const dummyHash = () => (dummy ??= bcrypt.hash('eve-usuario-que-no-existe', 10));
 
 type CampaignUser = NonNullable<Awaited<ReturnType<UsersService['findByUsername']>>>;
 
@@ -58,15 +54,20 @@ export class AuthService {
   // usuario son únicos entre todas). El Super Admin no es de ninguna.
   // from: desde qué conexión de internet llega (ver clientConnection).
   // device: el equipo, para «Dónde tienes tu sesión abierta» (ver LoginSessions).
-  async login(username: string, password: string, from?: Connection, device?: DeviceInfo) {
+  // Como mucho LOGIN_AT_ONCE entradas revisándose a la vez en todo el servidor; las demás, en fila (hallazgo n.º 66)
+  login(username: string, password: string, from?: Connection, device?: DeviceInfo) {
+    return LOGIN_TURNS.run(() => this.loginNow(username, password, from, device));
+  }
+
+  private async loginNow(username: string, password: string, from?: Connection, device?: DeviceInfo) {
     const location = await this.tenancy.locateUsername(username ?? '');
 
-    // Los que no existen también cuentan: la pantalla responde igual. Y tardan lo mismo: se
-    // compara contra una clave de mentira, para que el tiempo no delate qué usuarios existen
-    // (hallazgo n.º 17 de docs/seguridad/hallazgos.md).
+    // Los que no existen también cuentan: la pantalla responde igual. Y tardan lo mismo: esperan lo que suele
+    // tardar revisar una clave, para que el tiempo no delate qué usuarios existen (hallazgo n.º 17), pero sin hacer el
+    // cálculo, que ocupaba los hilos de los que entran de verdad (n.º 66; ver login-pace.ts).
     return this.attempts.guard(username, async () => {
       if (!location) {
-        await bcrypt.compare(passwordText(password), await dummyHash());
+        await pretendCheck();
         throw new UnauthorizedException('Usuario o contraseña incorrectos');
       }
 
@@ -74,7 +75,7 @@ export class AuthService {
       // de la verificación en dos pasos (o activarla). Ver two-factor.service.ts.
       if (location.kind === 'platform') {
         const { admin } = location;
-        if (!(await bcrypt.compare(password ?? '', admin.passwordHash))) {
+        if (!(await checkPassword(password ?? '', admin.passwordHash))) {
           throw new UnauthorizedException('Usuario o contraseña incorrectos');
         }
         return this.twoFactor.afterPassword(admin);
@@ -89,11 +90,11 @@ export class AuthService {
     const user = await this.usersService.findByUsername(username);
 
     if (!user) {
-      await bcrypt.compare(passwordText(password), await dummyHash());
+      await pretendCheck();
       throw new UnauthorizedException('Usuario o contraseña incorrectos');
     }
 
-    const passwordMatches = await bcrypt.compare(passwordText(password), user.passwordHash);
+    const passwordMatches = await checkPassword(passwordText(password), user.passwordHash);
 
     if (!passwordMatches) {
       throw new UnauthorizedException('Usuario o contraseña incorrectos');

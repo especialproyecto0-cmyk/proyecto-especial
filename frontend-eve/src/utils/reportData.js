@@ -149,13 +149,17 @@ export const scopedPath = ({ coordinators = null, status = null, set = null } = 
     .filter(Boolean)
     .join('&')
 
-export async function getScopedAffiliates(api, { coordinators = null, status = null, set = null } = {}) {
+// signal: al salir de la pantalla se cancela, y el servidor no arma lo que ya nadie va a ver (hallazgo n.º 65)
+export async function getScopedAffiliates(api, { coordinators = null, status = null, set = null, signal } = {}) {
   const parts = []
   if (coordinators) for (let i = 0; i < coordinators.length; i += SCOPE_PART) parts.push(coordinators.slice(i, i + SCOPE_PART))
   else parts.push(null)
   const [leadersRes, ...reports] = await Promise.all([
-    api.get('/leaders'),
-    ...parts.map((part) => api.get(scopedPath({ coordinators: part, status, set }))),
+    api.get('/leaders', { signal }),
+    ...parts.map((part) => api.get(scopedPath({ coordinators: part, status, set }), { signal })),
   ])
   return reports.flatMap((res) => hydrateAffiliates(res.data, leadersRes.data))
 }
+
+// Con muchos informes armándose a la vez, el servidor dice que se intente en unos segundos (hallazgo n.º 65)
+export const scopedLoadError = (err, fallback) => (err?.response?.status === 409 && err.response.data?.message) || fallback

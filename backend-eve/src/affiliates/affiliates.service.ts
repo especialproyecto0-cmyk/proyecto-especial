@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { EntryOptions, enteredByColumns, entryHow, fillMissingPersonFields } from '../shared/entry-options.js';
 import { MovementsService } from '../movements/movements.service.js';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -34,7 +34,8 @@ import {
 } from './affiliate-report-data.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 import { findInParts, sumInParts } from '../shared/in-parts.js';
-import { Turns } from '../shared/turns.js';
+import { TurnLeft, Turns, TurnsBusy } from '../shared/turns.js';
+import { tenantStorage } from '../tenancy/tenant-context.js';
 import { AffiliateRemovalsService } from './affiliate-removals.service.js';
 import type { RemovalReason, RemovalSource } from './affiliate-removal.entity.js';
 import { safeError } from '../shared/safe-error.js';
@@ -72,7 +73,10 @@ const BATCH_SIZE = 2000;
 
 // Informes por coordinadores (punto 68): cuántos se arman a la vez en este servidor; los demás esperan su turno.
 // Con la base grande, 2 a la vez no hacen esperar a los demás más de un momento (hallazgo n.º 24, punto 72).
-export const SCOPED_REPORT_TURNS = new Turns(2);
+// Hallazgo n.º 65: los turnos se reparten entre campañas, lo de quien ya se fue no se arma, y esperan como mucho 40 (10
+// de una misma campaña: una pantalla pide de a 100 coordinadores, así que alcanza para una campaña de 1.000).
+export const SCOPED_REPORT_TURNS = new Turns(2, { waiting: 40, perOwner: 10 });
+export const SCOPED_REPORT_BUSY = 'Hay muchos informes armándose en este momento. Intenta de nuevo en unos segundos.';
 
 // Lo que puede decidir el Admin o el Revisor sobre una foto — 'uploaded' es
 // "volver a por validar".
@@ -296,17 +300,29 @@ export class AffiliatesService {
 
   // Solo lo que va a ver un listado (punto 68): los afiliados de unos coordinadores, o solo los no encontrados.
   // Al día (sin la memoria compartida: cada pedido es distinto y chico). Se arman por turnos (hallazgo n.º 24).
-  async reportScopedData(scope: ReportScope, set: ReportSet | null): Promise<CompactReport> {
-    return SCOPED_REPORT_TURNS.run(async () => {
-      const columns = set ? REPORT_SETS[set] : REPORT_COLUMNS;
-      const query = (coordinators?: string[]) => {
-        const { sql, params } = reportSql(columns, { ...scope, coordinators });
-        return this.affiliatesRepository.manager.query(sql, params) as Promise<Record<string, unknown>[]>;
-      };
-      const rows = scope.coordinators ? await findInParts(scope.coordinators, query) : await query();
-      const data = compactReport(rows, columns);
-      return set ? { ...data, set } : data;
-    });
+  // `left`: se aborta si quien lo pidió se va (cerró la pantalla o la conexión); entonces no se arma (hallazgo n.º 65).
+  async reportScopedData(scope: ReportScope, set: ReportSet | null, left?: AbortSignal): Promise<CompactReport> {
+    const owner = String(tenantStorage.getStore()?.campaignId ?? '');
+    try {
+      return await SCOPED_REPORT_TURNS.run(
+        async (signal) => {
+          const columns = set ? REPORT_SETS[set] : REPORT_COLUMNS;
+          const query = (coordinators?: string[]) => {
+            if (signal?.aborted) throw new TurnLeft();
+            const { sql, params } = reportSql(columns, { ...scope, coordinators });
+            return this.affiliatesRepository.manager.query(sql, params) as Promise<Record<string, unknown>[]>;
+          };
+          const rows = scope.coordinators ? await findInParts(scope.coordinators, query) : await query();
+          if (signal?.aborted) throw new TurnLeft();
+          const data = compactReport(rows, columns);
+          return set ? { ...data, set } : data;
+        },
+        { owner, signal: left },
+      );
+    } catch (err) {
+      if (err instanceof TurnsBusy) throw new ConflictException(SCOPED_REPORT_BUSY);
+      throw err;
+    }
   }
 
   // ¿Son todos los coordinadores de la campaña? Entonces sirve lo de toda la campaña, armado una vez para todos

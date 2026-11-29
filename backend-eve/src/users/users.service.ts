@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -86,6 +86,25 @@ function assertBulkSize(list: unknown): void {
     throw new BadRequestException(
       `Son muchas de una vez (hasta ${BULK_ACCOUNTS_MAX}). Recarga la página: la versión nueva las manda de a partes.`,
     );
+}
+// Dos que generan cuentas a la vez (en esta campaña o en otra) pueden elegir el mismo usuario, o la misma persona: la
+// base no deja guardar el segundo (23505). Antes eso era un error para quien generaba; ahora se cifra primero, se elige
+// el usuario justo antes de guardar y, si choca, se vuelve a elegir (observación de la revisión del 29 nov 2026).
+const SAVE_ROUNDS = 3;
+const isDuplicate = (err: unknown) => {
+  const e = err as { code?: unknown; driverError?: { code?: unknown } } | null;
+  return (e?.code ?? e?.driverError?.code) === '23505';
+};
+export const ACCOUNTS_AT_THE_SAME_TIME = 'Otra persona estaba creando cuentas al mismo tiempo y no se pudieron guardar. Vuelve a intentarlo.';
+async function untilSaved<T>(save: () => Promise<T>): Promise<T> {
+  for (let round = 1; ; round++) {
+    try {
+      return await save();
+    } catch (err) {
+      if (!isDuplicate(err)) throw err;
+      if (round >= SAVE_ROUNDS) throw new ConflictException(ACCOUNTS_AT_THE_SAME_TIME);
+    }
+  }
 }
 // Lo mismo un Ayudante de coordinador (ver CoordinatorHelpersService)
 const HELPER_ONLY_FROM_COORDINATORS = 'Los ayudantes se crean en Digitadores › Coordinadores';
@@ -195,6 +214,15 @@ export class UsersService {
     return candidate;
   }
 
+  // Los usuarios ocupados ahora mismo: los de esta campaña y los de las demás
+  private async takenUsernames(): Promise<Set<string>> {
+    const [mine, elsewhere] = await Promise.all([
+      this.usersRepository.find({ select: ['username'] }),
+      this.tenancy?.usernamesTakenElsewhere() ?? new Set<string>(),
+    ]);
+    return new Set([...mine.map((u) => u.username), ...elsewhere]);
+  }
+
   // Misma idea, pero resuelta en memoria contra un Set — para
   // bulkGenerateCredentials, donde consultar la base de datos un par de veces
   // POR CANDIDATO (con cientos de ellos) era la causa real de la demora.
@@ -230,20 +258,24 @@ export class UsersService {
     }
 
     // Si ya tiene usuario, no generamos uno nuevo (evita duplicar/perder acceso existente)
-    const existing = await this.usersRepository.findOneBy({ personCedula });
-    if (existing) {
-      throw new Error('Esta persona ya tiene credenciales');
-    }
+    const hasAccount = async () => {
+      if (await this.usersRepository.findOneBy({ personCedula })) throw new Error('Esta persona ya tiene credenciales');
+    };
+    await hasAccount();
 
     const usernameBase = STAFF_ROLE_USERNAME_TAG[role]
       ? this.staffUsernameBase(person.firstName, role)
       : this.usernameBase(person.firstName, person.lastName);
-    const username = await this.generateUniqueUsername(usernameBase);
     const plainPassword = this.generateRandomPassword();
     const passwordHash = await bcrypt.hash(plainPassword, 10);
 
-    const user = this.usersRepository.create({ personCedula, username, passwordHash, role });
-    await this.usersRepository.save(user);
+    // El usuario, justo antes de guardar (y otra vez si otro lo tomó en ese instante)
+    const username = await untilSaved(async () => {
+      await hasAccount();
+      const free = await this.generateUniqueUsername(usernameBase);
+      await this.usersRepository.save(this.usersRepository.create({ personCedula, username: free, passwordHash, role }));
+      return free;
+    });
 
     // Aquí es la ÚNICA vez que la contraseña en texto plano existe — nunca se vuelve a poder recuperar
     return {
@@ -347,33 +379,31 @@ export class UsersService {
     const rows = people.map((row) => ({ firstName: (row.firstName ?? '').trim(), lastName: (row.lastName ?? '').trim() }));
     const valid = rows.filter((r) => r.firstName && r.lastName);
 
-    const [allUsers, elsewhere, ids] = await Promise.all([
-      this.usersRepository.find({ select: ['username'] }),
-      this.tenancy?.usernamesTakenElsewhere() ?? new Set<string>(),
-      this.freshSyntheticIds(prefix, valid.length),
-    ]);
-    const takenUsernames = new Set([...allUsers.map((u) => u.username), ...elsewhere]);
-
-    const prepared = valid.map((row, i) => {
-      const username = this.pickUniqueUsername(this.staffUsernameBase(row.firstName, role), takenUsernames);
-      takenUsernames.add(username);
-      return { ...row, personCedula: ids[i], username, password: this.generateRandomPassword() };
-    });
+    // Primero las claves (lo que tarda); los ids y los usuarios, justo antes de guardar (y otra vez si chocan)
+    const prepared = valid.map((row) => ({ ...row, personCedula: '', username: '', password: this.generateRandomPassword() }));
     const hashes = await hashMany(prepared.map((p) => p.password));
 
     if (prepared.length > 0) {
-      const persons = prepared.map((p) => this.peopleRepository.create({ cedula: p.personCedula, firstName: p.firstName, lastName: p.lastName }));
-      await this.peopleRepository.save(persons, { chunk: ROWS_PER_INSERT });
-      try {
-        await this.usersRepository.save(
-          prepared.map((p, i) => this.usersRepository.create({ personCedula: p.personCedula, username: p.username, passwordHash: hashes[i], role })),
-          { chunk: ROWS_PER_INSERT },
-        );
-      } catch (err) {
-        // Sin sus cuentas, esas personas sintéticas no le sirven a nadie
-        await this.peopleRepository.delete({ cedula: In(prepared.map((p) => p.personCedula)) });
-        throw err;
-      }
+      await untilSaved(async () => {
+        const [takenUsernames, ids] = await Promise.all([this.takenUsernames(), this.freshSyntheticIds(prefix, prepared.length)]);
+        prepared.forEach((p, i) => {
+          p.personCedula = ids[i];
+          p.username = this.pickUniqueUsername(this.staffUsernameBase(p.firstName, role), takenUsernames);
+          takenUsernames.add(p.username);
+        });
+        const persons = prepared.map((p) => this.peopleRepository.create({ cedula: p.personCedula, firstName: p.firstName, lastName: p.lastName }));
+        await this.peopleRepository.save(persons, { chunk: ROWS_PER_INSERT });
+        try {
+          await this.usersRepository.save(
+            prepared.map((p, i) => this.usersRepository.create({ personCedula: p.personCedula, username: p.username, passwordHash: hashes[i], role })),
+            { chunk: ROWS_PER_INSERT },
+          );
+        } catch (err) {
+          // Sin sus cuentas, esas personas sintéticas no le sirven a nadie
+          await this.peopleRepository.delete({ cedula: In(prepared.map((p) => p.personCedula)) });
+          throw err;
+        }
+      });
     }
 
     // Los que ya existieron con ese rol y se eliminaron: se crean igual, y la pantalla
@@ -428,10 +458,9 @@ export class UsersService {
     assertBulkSize(candidates);
     const cedulas = candidates.map((c) => c.personCedula);
 
-    const [people, existingUsers, allUsers, coordinators, leaders] = await Promise.all([
+    const [people, existingUsers, coordinators, leaders] = await Promise.all([
       this.peopleRepository.find({ where: { cedula: In(cedulas) } }),
       this.usersRepository.find({ where: { personCedula: In(cedulas) } }),
-      this.usersRepository.find({ select: ['username'] }),
       this.coordinatorsRepository?.find({ where: { personCedula: In(cedulas) }, select: ['personCedula'] }),
       this.leadersRepository?.find({ where: { personCedula: In(cedulas) }, select: ['personCedula'] }),
     ]);
@@ -442,8 +471,6 @@ export class UsersService {
     };
     const peopleByCedula = new Map(people.map((p) => [p.cedula, p]));
     const alreadyHasAccount = new Set(existingUsers.map((u) => u.personCedula));
-    const takenUsernames = new Set(allUsers.map((u) => u.username));
-    for (const username of (await this.tenancy?.usernamesTakenElsewhere()) ?? []) takenUsernames.add(username);
 
     interface Prepared {
       candidate: GenerateCredentialsInput;
@@ -500,26 +527,39 @@ export class UsersService {
         continue;
       }
       seenInBatch.add(candidate.personCedula);
-
-      const username = this.pickUniqueUsername(this.usernameBase(person.firstName, person.lastName), takenUsernames);
-      takenUsernames.add(username);
-      prepared.push({ candidate, person, username, plainPassword: this.generateRandomPassword() });
+      // El usuario se elige justo antes de guardar (abajo)
+      prepared.push({ candidate, person, username: '', plainPassword: this.generateRandomPassword() });
     }
 
     const hashes = await hashMany(prepared.map((p) => p.plainPassword));
+    const hashOf = new Map(prepared.map((p, i) => [p, hashes[i]]));
 
-    const newUsers = prepared.map((p, i) =>
-      this.usersRepository.create({
-        personCedula: p.candidate.personCedula,
-        username: p.username,
-        passwordHash: hashes[i],
-        role: p.candidate.role,
-      }),
-    );
-    // De a ROWS_PER_INSERT cuentas por consulta (ver in-parts.ts)
-    if (newUsers.length > 0) await this.usersRepository.save(newUsers, { chunk: ROWS_PER_INSERT });
+    // Los usuarios, justo antes de guardar; si otro tomó alguno en ese instante (o le hizo cuenta a la misma persona),
+    // se vuelve a mirar y a elegir. De a ROWS_PER_INSERT cuentas por consulta (ver in-parts.ts)
+    let toSave = prepared;
+    if (toSave.length > 0) {
+      await untilSaved(async () => {
+        const [takenUsernames, nowWithAccount] = await Promise.all([
+          this.takenUsernames(),
+          this.usersRepository.find({ where: { personCedula: In(toSave.map((p) => p.candidate.personCedula)) }, select: ['personCedula'] }),
+        ]);
+        const taken = new Set(nowWithAccount.map((u) => u.personCedula));
+        for (const p of toSave.filter((x) => taken.has(x.candidate.personCedula))) {
+          outcomes.set(p.candidate.personCedula, { personCedula: p.candidate.personCedula, success: false, message: 'Esta persona ya tiene credenciales' });
+        }
+        toSave = toSave.filter((p) => !taken.has(p.candidate.personCedula));
+        for (const p of toSave) {
+          p.username = this.pickUniqueUsername(this.usernameBase(p.person.firstName, p.person.lastName), takenUsernames);
+          takenUsernames.add(p.username);
+        }
+        const newUsers = toSave.map((p) =>
+          this.usersRepository.create({ personCedula: p.candidate.personCedula, username: p.username, passwordHash: hashOf.get(p), role: p.candidate.role }),
+        );
+        if (newUsers.length > 0) await this.usersRepository.save(newUsers, { chunk: ROWS_PER_INSERT });
+      });
+    }
 
-    prepared.forEach((p) => {
+    toSave.forEach((p) => {
       outcomes.set(p.candidate.personCedula, {
         personCedula: p.candidate.personCedula,
         firstName: p.person.firstName,

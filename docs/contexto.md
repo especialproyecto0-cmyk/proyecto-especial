@@ -3885,7 +3885,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         en 0,4 s en el celular 4 veces más lento (0,14 s en computador); el servidor atendió a otro en 6 ms mientras
         tanto. En esa base ningún líder está ubicado (sin Google), así que no se midió pintar 3.000 puntos.
       - **(3)** Sigue por decidir: preguntarle también al buscador de lugares de Google (cuesta más) o seguir
-        poniéndolas a mano.
+        poniéndolas a mano. **29 nov 2026:** el usuario dice «ya transporte funciona bien»; por ahora no se usa el
+        buscador de lugares, se siguen poniendo a mano (con la dirección limpia en Google Maps). Se vuelve a mirar
+        con los datos reales si quedan muchas como zona.
 
 82. **Transporte en el punto: conductor obligatorio, una placa un solo líder y el encargado antes del usuario** —
     **Propuesta (28 nov 2026)**, sin aprobar. El usuario, probando con el usuario del punto: «el conductor y celular es
@@ -3943,6 +3945,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     6. **Localidades por municipio (M7-07, por confirmar dónde):** el Mapa de planeación agrupa al alejar por
        localidad («Norte-Centro Histórico») y el filtro de localidad es una lista plana. Propuesta: un nivel más,
        municipio → localidades: al alejar, una burbuja por municipio; el filtro agrupado, con «Todo Barranquilla».
+       **Confirmado por el usuario (29 nov 2026):** «el mapa de planeación salen todas las ciudades si hay colegios
+       ahí, la idea es que uno pueda especificar el municipio… ya tiene algo como localidad pero sale todo ahí,
+       Soledad, etc.». Es el filtro «Localidad» de `MapPlanner.jsx`: una sola lista donde salen las localidades de
+       Barranquilla mezcladas con Soledad y los otros municipios. Lo que quiere: escoger primero el municipio y después,
+       si quiere, la localidad.
     Según el reparto del 23 nov (punto 69), son de la otra sesión (lo que no es seguridad); cualquiera de las dos puede
     tomarlas con «dale».
 
@@ -4018,7 +4025,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **B4. Movimientos del Super Admin:** filtros por tipo dentro del día y lista con su propio desplazamiento (punto
         81, n.º 5; `PlatformMovements.jsx`).
       - **B5. Localidades agrupadas por municipio en el Mapa de planeación** (punto 83, n.º 6), cuando el usuario
-        confirme dónde lo vio.
+        confirme dónde lo vio. **Ya lo confirmó (29 nov 2026):** el filtro «Localidad» del Mapa de planeación; quiere
+        escoger primero el municipio.
       - **B6. Seguridad:** los grupos que quedan de la pasada 1 (costos y que el servidor aguante) y la revisión rápida
         de lo que suba cualquiera de las dos antes de ir a main.
     - **Orden:**
@@ -4034,7 +4042,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         corre la QA otra vez.
       - Al terminar cada tarea, marcar sus casos en la hoja de casos de prueba (punto 78).
     - **Lo que le toca al usuario:**
-      - Confirmar dónde vio lo de las localidades (B5).
+      - Confirmar dónde vio lo de las localidades (B5). **Confirmado (29 nov 2026):** en el Mapa de planeación, el
+        filtro «Localidad» (ver punto 83, n.º 6).
       - Decir si quiere el aviso al celular para las notas (A3).
       - Compartir las maquetas y la hoja con la otra sesión, si usa otra cuenta.
       - Ver en Vercel los encabezados después de desplegar.

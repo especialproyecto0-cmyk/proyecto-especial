@@ -36,6 +36,21 @@ export const MARKS = [
 
 export const KIND_TEXT = { carga: 'Carga de Excel', borrado: 'Borrado', integracion: 'Integración', restauracion: 'Restauración' }
 
+// Cuántos hay de cada cosa en un día, para los botones de su detalle (punto 83, n.º 5): lo hecho de una vez por
+// tipo, y lo uno por uno (cada persona que digitó o borró ese día, más lo reconstruido)
+export function dayCounts(detail) {
+  const movements = detail?.movements ?? []
+  const of = (kinds) => movements.filter((m) => kinds.includes(m.kind)).length
+  const oneByOne = (detail?.activity?.length ?? 0) + (detail?.reconstructed?.length ?? 0)
+  return {
+    all: movements.length + oneByOne,
+    carga: of(['carga']),
+    borrado: of(['borrado']),
+    digitacion: oneByOne,
+    integracion: of(['integracion', 'restauracion']),
+  }
+}
+
 export const signed = (value, sign) => `${sign}${n(value)}`
 
 // Lo que entró y salió un día, según el botón

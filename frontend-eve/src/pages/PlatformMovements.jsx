@@ -13,6 +13,7 @@ import {
   activityText,
   chartPoints,
   closingText,
+  dayCounts,
   dayTitle,
   exportRange,
   monthCalendar,
@@ -271,7 +272,7 @@ function PlatformMovements({ campaigns, focusCampaignId, loading = false }) {
           {!phone && (
             <section aria-label="Lo que pasó ese día" className={`${card} min-w-0`}>
               {day ? (
-                <DayDetail detail={detail} error={detailError} filter={filter} onRetry={loadDay} />
+                <DayDetail detail={detail} error={detailError} filter={filter} onFilter={setFilter} onRetry={loadDay} />
               ) : (
                 <p className="text-[14px] text-ink-2">Toca un día del calendario para ver qué pasó.</p>
               )}
@@ -282,7 +283,7 @@ function PlatformMovements({ campaigns, focusCampaignId, loading = false }) {
 
       {phone && sheetOpen && day && (
         <Sheet title={dayTitle(day, data?.today)} subtitle={campaign?.name} onClose={() => setSheetOpen(false)} wide>
-          <DayDetail detail={detail} error={detailError} filter={filter} onRetry={loadDay} hideTitle />
+          <DayDetail detail={detail} error={detailError} filter={filter} onFilter={setFilter} onRetry={loadDay} hideTitle />
         </Sheet>
       )}
     </div>
@@ -416,7 +417,29 @@ function Legend() {
   )
 }
 
-function DayDetail({ detail, error, filter, onRetry, hideTitle = false }) {
+// Qué ver de un día, con cuántos hay de cada cosa (punto 83, n.º 5): los mismos de arriba del calendario, aquí
+// junto a la lista. Solo los que tienen algo, más «Todo» y el escogido.
+function DayFilter({ counts, value, onChange }) {
+  return (
+    <div role="group" aria-label="Qué ver de este día" className="flex flex-wrap gap-1.5">
+      {FILTERS.filter(([id]) => id === 'all' || id === value || counts[id] > 0).map(([id, text]) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={value === id}
+          onClick={() => onChange(id)}
+          className={`min-h-9 px-3 rounded-full text-[13px] font-medium border ${
+            value === id ? 'bg-ink text-surface border-ink' : 'bg-surface text-ink-2 border-hairline hover:text-ink'
+          }`}
+        >
+          {text} · {counts[id].toLocaleString('es-CO')}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function DayDetail({ detail, error, filter, onFilter, onRetry, hideTitle = false }) {
   if (error)
     return (
       <div className="space-y-2">
@@ -436,6 +459,7 @@ function DayDetail({ detail, error, filter, onRetry, hideTitle = false }) {
   const activity = oneByOne ? detail.activity : []
   const rebuilt = oneByOne ? detail.reconstructed : []
   const nothing = movements.length === 0 && activity.length === 0 && rebuilt.length === 0
+  const counts = dayCounts(detail)
 
   return (
     <div className="space-y-4" data-testid="detalle-dia">
@@ -447,76 +471,84 @@ function DayDetail({ detail, error, filter, onRetry, hideTitle = false }) {
           {detail.totals.reconstructed && <span className="ml-1.5 text-[12px] text-ink-2">(reconstruido)</span>}
         </p>
       )}
+      {counts.all > 0 && <DayFilter counts={counts} value={filter} onChange={onFilter} />}
 
-      {nothing && (
-        <p className="rounded-card-sm bg-field px-4 py-6 text-center text-[14px] text-ink-2">
-          {filter === 'all'
-            ? detail.day === detail.today
-              ? 'Hoy todavía no hay movimientos.'
-              : 'Este día no hubo movimientos.'
-            : 'Este día no hubo de lo que escogiste arriba.'}
-        </p>
-      )}
-
-      {movements.length > 0 && (
-        <div>
-          <h4 className="text-[13px] font-semibold uppercase tracking-wide text-ink-2 mb-2">Lo que se hizo de una vez</h4>
-          <ul className="space-y-2">
-            {movements.map((m) => (
-              <li key={m.id} className="rounded-card-sm border border-hairline p-3">
-                <div className="flex items-start gap-2">
-                  <div className="flex-1 min-w-0">
-                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-2">
-                      <span>{timeText(m.at)}</span>
-                      <span className={`rounded-badge px-2 py-0.5 font-medium ${KIND_TONE[m.kind] ?? 'bg-field text-ink'}`}>
-                        {KIND_TEXT[m.kind] ?? m.kind}
-                      </span>
-                    </p>
-                    <p className="text-[15px] font-semibold text-ink mt-1">{m.title}</p>
-                    <p className="text-[13px] text-ink-2 break-words">
-                      {[whoText(m), m.fileName ? `«${m.fileName}»` : null].filter(Boolean).join(' · ')}
-                    </p>
-                    <p className="text-[14px] text-ink mt-1">{m.summary}</p>
-                    {m.detail && <p className="text-[13px] text-ink-2">{m.detail}</p>}
-                  </div>
-                  <Numbers added={m.added} removed={m.removed} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {activity.length > 0 && (
-        <div>
-          <h4 className="text-[13px] font-semibold uppercase tracking-wide text-ink-2 mb-2">Uno por uno, durante el día</h4>
-          <ul className="divide-y divide-hairline">
-            {activity.map((l) => (
-              <li key={`${l.how}-${l.actorName}`} className="py-2 flex items-start gap-2">
-                <p className="flex-1 min-w-0 text-[14px] text-ink">{activityText(l)}</p>
-                <Numbers added={l.added} removed={l.removed} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {rebuilt.length > 0 && (
-        <div>
-          <h4 className="text-[13px] font-semibold uppercase tracking-wide text-ink-2 mb-1">Reconstruido</h4>
-          <p className="text-[12.5px] text-ink-2 mb-2">
-            Lo que hoy tiene fecha de registro de este día (no incluye lo que se borró después).
+      {/* En el computador, la lista del día baja sola sin mover la página (en el celular ya va en su ventana) */}
+      <div
+        className={hideTitle ? 'space-y-4' : 'space-y-4 max-h-[60vh] overflow-y-auto pr-1 -mr-1'}
+        tabIndex={hideTitle ? undefined : 0}
+        aria-label={hideTitle ? undefined : 'Lo de este día'}
+      >
+        {nothing && (
+          <p className="rounded-card-sm bg-field px-4 py-6 text-center text-[14px] text-ink-2">
+            {filter === 'all'
+              ? detail.day === detail.today
+                ? 'Hoy todavía no hay movimientos.'
+                : 'Este día no hubo movimientos.'
+              : 'Este día no hubo de lo que escogiste arriba.'}
           </p>
-          <ul className="divide-y divide-hairline">
-            {rebuilt.map((l) => (
-              <li key={`r-${l.actorName}`} className="py-2 flex items-start gap-2">
-                <p className="flex-1 min-w-0 text-[14px] text-ink">{activityText(l)}</p>
-                <Numbers added={l.added} removed={l.removed} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+        )}
+
+        {movements.length > 0 && (
+          <div>
+            <h4 className="text-[13px] font-semibold uppercase tracking-wide text-ink-2 mb-2">Lo que se hizo de una vez</h4>
+            <ul className="space-y-2">
+              {movements.map((m) => (
+                <li key={m.id} className="rounded-card-sm border border-hairline p-3">
+                  <div className="flex items-start gap-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-2">
+                        <span>{timeText(m.at)}</span>
+                        <span className={`rounded-badge px-2 py-0.5 font-medium ${KIND_TONE[m.kind] ?? 'bg-field text-ink'}`}>
+                          {KIND_TEXT[m.kind] ?? m.kind}
+                        </span>
+                      </p>
+                      <p className="text-[15px] font-semibold text-ink mt-1">{m.title}</p>
+                      <p className="text-[13px] text-ink-2 break-words">
+                        {[whoText(m), m.fileName ? `«${m.fileName}»` : null].filter(Boolean).join(' · ')}
+                      </p>
+                      <p className="text-[14px] text-ink mt-1">{m.summary}</p>
+                      {m.detail && <p className="text-[13px] text-ink-2">{m.detail}</p>}
+                    </div>
+                    <Numbers added={m.added} removed={m.removed} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {activity.length > 0 && (
+          <div>
+            <h4 className="text-[13px] font-semibold uppercase tracking-wide text-ink-2 mb-2">Uno por uno, durante el día</h4>
+            <ul className="divide-y divide-hairline">
+              {activity.map((l) => (
+                <li key={`${l.how}-${l.actorName}`} className="py-2 flex items-start gap-2">
+                  <p className="flex-1 min-w-0 text-[14px] text-ink">{activityText(l)}</p>
+                  <Numbers added={l.added} removed={l.removed} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {rebuilt.length > 0 && (
+          <div>
+            <h4 className="text-[13px] font-semibold uppercase tracking-wide text-ink-2 mb-1">Reconstruido</h4>
+            <p className="text-[12.5px] text-ink-2 mb-2">
+              Lo que hoy tiene fecha de registro de este día (no incluye lo que se borró después).
+            </p>
+            <ul className="divide-y divide-hairline">
+              {rebuilt.map((l) => (
+                <li key={`r-${l.actorName}`} className="py-2 flex items-start gap-2">
+                  <p className="flex-1 min-w-0 text-[14px] text-ink">{activityText(l)}</p>
+                  <Numbers added={l.added} removed={l.removed} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

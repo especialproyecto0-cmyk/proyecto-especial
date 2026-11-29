@@ -3866,7 +3866,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
        transporte).
     5. **Movimientos del Super Admin (M5-04):** el detalle de un día es una lista larga; los filtros (Todo, Cargas,
        Borrados, Digitación, Integraciones) están arriba del calendario. Propuesta: los filtros por tipo, con cuántos
-       hay, dentro del detalle del día, y la lista con su propio desplazamiento (alto fijo en el computador).
+       hay, dentro del detalle del día, y la lista con su propio desplazamiento (alto fijo en el computador). **Hecho (29 nov 2026, B4 del
+       punto 84).**
     6. **Localidades por municipio (M7-07, por confirmar dónde):** el Mapa de planeación agrupa al alejar por
        localidad («Norte-Centro Histórico») y el filtro de localidad es una lista plana. Propuesta: un nivel más,
        municipio → localidades: al alejar, una burbuja por municipio; el filtro agrupado, con «Todo Barranquilla».
@@ -3946,7 +3947,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
             o si OpenStreetMap no lo encuentra, como antes. No se pudo correr aquí contra OpenStreetMap (la red no lo
             deja): queda probado con las funciones y pendiente de la próxima carga.
       - **B4. Movimientos del Super Admin:** filtros por tipo dentro del día y lista con su propio desplazamiento (punto
-        81, n.º 5; `PlatformMovements.jsx`).
+        83, n.º 5; `PlatformMovements.jsx`). **Hecho (29 nov 2026):** en el detalle del día, los botones de qué ver con
+        cuántos hay de cada cosa («Todo · 6», «Cargas de Excel · 2», «Borrados · 2», «Uno por uno · 2»; solo los que
+        tienen algo, más «Todo» y el escogido), que van igual que los de arriba del calendario (`dayCounts` en
+        `utils/movements.js`, con su prueba). En el computador la lista del día baja sola dentro de su recuadro (alto
+        de 60 % de la pantalla) sin mover la página; en el celular ya iba en su ventana.
       - **B5. Localidades agrupadas por municipio en el Mapa de planeación** (punto 83, n.º 6), cuando el usuario
         confirme dónde lo vio.
       - **B6. Seguridad:** los grupos que quedan de la pasada 1 (costos y que el servidor aguante) y la revisión rápida
@@ -3971,6 +3976,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **29 nov 2026** — B4 (punto 84), en la rama: en Movimientos del Super Admin, el detalle del día trae los botones de
+  qué ver con cuántos hay de cada cosa, y en el computador la lista del día baja sola dentro de su recuadro. Pantallas
+  890 pruebas bien; QA de Movimientos 3 bien (la nueva falla con la pantalla de antes); revisado en computador y celular
+  (capturas de la QA en la copia). QA completa: corriendo al subirlo.
 - **29 nov 2026** — B3, segunda parte (punto 84, con «haz lo que sigue, sigue avanzando»), en la rama: el Mapa de
   planeación ya no pinta los puestos «solo la calle» (van a «Sin ubicar» con su motivo y dónde se ponen), y la carga
   inicial de puestos solo acepta la vía si queda cerca del barrio de la dirección. Pruebas: servidor 1.338 bien (las

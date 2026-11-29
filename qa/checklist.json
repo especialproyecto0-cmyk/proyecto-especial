@@ -2388,7 +2388,7 @@
    {
     "id": "sup-mov-dia",
     "what": "Toca un día del calendario (en el celular, uno de la lista).",
-    "expect": "Sale cada movimiento con su hora, quién, el archivo, lo que dio («1.200 afiliados nuevos · 30 ya estaban…») y el motivo; debajo, lo uno por uno por persona («Pedro Pérez digitó 85 afiliados») y cuántos había al cierre. En el computador va al lado; en el celular, en una ventana.",
+    "expect": "Sale cada movimiento con su hora, quién, el archivo, lo que dio («1.200 afiliados nuevos · 30 ya estaban…») y el motivo; debajo, lo uno por uno por persona («Pedro Pérez digitó 85 afiliados») y cuántos había al cierre. Arriba de la lista del día, los botones de qué ver con cuántos hay de cada cosa («Borrados · 2», «Uno por uno · 3»), los mismos de arriba del calendario. En el computador va al lado y la lista del día baja sola sin mover la página; en el celular, en una ventana.",
     "tag": null
    },
    {

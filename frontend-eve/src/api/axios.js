@@ -13,6 +13,12 @@ const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:3000',
 })
 
+// El pase con que salió un pedido, para comparar al volver (hallazgo n.º 67)
+const tokenOf = (config) => {
+  const header = config?.headers?.Authorization
+  return typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7) : null
+}
+
 // Interceptor: antes de CADA petición, si hay un token guardado,
 // lo agrega automáticamente al header Authorization (salvo que la petición
 // traiga el suyo: al salir, App.jsx avisa con el pase de antes, ver closeOnServer)
@@ -21,6 +27,9 @@ api.interceptors.request.use((config) => {
   if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  // Con cuál salió: si entra otra persona en la misma pestaña, un 401 que llega
+  // tarde de la anterior no la saca (hallazgo n.º 67)
+  config.__eveToken = tokenOf(config)
   return config
 })
 
@@ -38,19 +47,32 @@ function saveLogoutReason(serverMessage) {
   }
 }
 
+// ¿Este 401 saca a quien está usando la app ahora? No, si:
+// - es de entrar/salir (login, código del Super Admin, logout, quitar avisos): no es una sesión que terminó;
+// - salió con un pase que ya no es el de ahora: es de una sesión anterior de la misma pestaña, y no saca a quien
+//   entró después (hallazgo n.º 67).
+export function endsCurrentSession({ url, status, requestToken, currentToken }) {
+  if (status !== 401) return false
+  const isLogin = /\/auth\/(login(\/|$)|logout$)|\/transport\/push\/unsubscribe$/.test(url ?? '')
+  if (isLogin) return false
+  return requestToken === currentToken
+}
+
 // Interceptor de RESPUESTA: si el backend responde 401 (token vencido, o el
 // Admin le quitó el acceso a esta persona), la sacamos de la app de inmediato
 // — borramos el token guardado y recargamos, lo que la manda de vuelta al login.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    // Un 401 al ENTRAR es "usuario o contraseña incorrectos" — lo muestra la
-    // pantalla de entrada; no es una sesión que terminó.
-    // También el código de la verificación en dos pasos del Super Admin (/auth/login/…),
-    // y el aviso de salir (/auth/logout): ya está saliendo. Lo mismo al quitar los avisos
-    // al celular al salir (/transport/push/unsubscribe, con el pase de antes).
-    const isLogin = /\/auth\/(login(\/|$)|logout$)|\/transport\/push\/unsubscribe$/.test(error.config?.url ?? '')
-    if (error.response && error.response.status === 401 && !isLogin) {
+    const ends =
+      error.response &&
+      endsCurrentSession({
+        url: error.config?.url,
+        status: error.response.status,
+        requestToken: error.config?.__eveToken ?? null,
+        currentToken: localStorage.getItem('token'),
+      })
+    if (ends) {
       // Hay que borrar los DOS. App.jsx decide si hay sesion leyendo 'user', no
       // el token: si solo borramos el token, al recargar vuelve a montar el
       // dashboard, el heartbeat sale sin Authorization, el backend responde 401

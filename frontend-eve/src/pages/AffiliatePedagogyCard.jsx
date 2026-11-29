@@ -1,4 +1,4 @@
-import { fullName, AFFILIATE_FLAG_REASONS, AFFILIATE_FLAG_REASON_LABEL } from '../utils/pedagogyUtils.js'
+import { fullName, AFFILIATE_FLAG_COMMENT_MAX, AFFILIATE_FLAG_REASONS, AFFILIATE_FLAG_REASON_LABEL } from '../utils/pedagogyUtils.js'
 import { affiliateContact, highlightParts, takenText } from '../utils/affiliateSearch.js'
 import PhotoThumb from './PhotoThumb.jsx'
 
@@ -139,14 +139,22 @@ function FlagForm({ affiliate, reason, comment, saving, error, onReason, onComme
         })}
       </div>
       {reason === 'otro' && (
-        <input
-          type="text"
-          placeholder="Explica brevemente"
-          aria-label="Explica brevemente el motivo"
-          value={comment}
-          onChange={(e) => onComment(e.target.value)}
-          className="mt-2 w-full h-11 border border-gray-300 rounded-lg px-3 text-[16px] focus:outline-none focus:ring-2 focus:ring-red-300"
-        />
+        <>
+          <input
+            type="text"
+            placeholder="Explica brevemente"
+            aria-label="Explica brevemente el motivo"
+            value={comment}
+            maxLength={AFFILIATE_FLAG_COMMENT_MAX}
+            onChange={(e) => onComment(e.target.value)}
+            className="mt-2 w-full h-11 border border-gray-300 rounded-lg px-3 text-[16px] focus:outline-none focus:ring-2 focus:ring-red-300"
+          />
+          {comment.length >= AFFILIATE_FLAG_COMMENT_MAX - 100 && (
+            <p className="mt-1 text-right text-[12px] text-ink-2" aria-live="polite">
+              {comment.length} de {AFFILIATE_FLAG_COMMENT_MAX} letras
+            </p>
+          )}
+        </>
       )}
       {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
       <div className="flex gap-2 mt-3">

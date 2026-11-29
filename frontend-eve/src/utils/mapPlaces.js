@@ -61,7 +61,7 @@ export function filterPlaces(places, { cover = 'all', locality = '', search = ''
   return places.filter((p) => {
     if (cover === 'covered' && !p.covered) return false
     if (cover === 'uncovered' && p.covered) return false
-    if (locality && localityOf(p) !== locality) return false
+    if (locality && !inLocality(p, locality)) return false
     if (match && !match(p.name, p.address, p.municipality)) return false
     return true
   })
@@ -91,6 +91,33 @@ export function sortPlaces(places, order = 'count') {
 // Las localidades de los puestos, para el filtro
 export function localitiesOf(places) {
   return [...new Set(places.map(localityOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))
+}
+
+// El filtro de localidad (punto 83, n.º 6): «municipio:BARRANQUILLA» es todo el municipio; si no, una localidad
+export const MUNICIPALITY_PREFIX = 'municipio:'
+export function inLocality(place, value) {
+  if (value.startsWith(MUNICIPALITY_PREFIX)) return normalize(place.municipality) === normalize(value.slice(MUNICIPALITY_PREFIX.length))
+  return localityOf(place) === value
+}
+
+// Las localidades agrupadas por municipio, para el filtro: [{ municipality, label, localities }]. Las de un
+// municipio sin localidades (o que se llaman como él) no se repiten: basta «Todo Soledad».
+export function localityGroups(places) {
+  const groups = new Map()
+  for (const place of places) {
+    if (!place.municipality) continue
+    const key = normalize(place.municipality)
+    let group = groups.get(key)
+    if (!group) {
+      group = { municipality: place.municipality, label: cleanLocality(place.municipality), localities: new Set() }
+      groups.set(key, group)
+    }
+    const locality = localityOf(place)
+    if (locality && normalize(locality) !== key) group.localities.add(locality)
+  }
+  return [...groups.values()]
+    .map((g) => ({ ...g, localities: [...g.localities].sort((a, b) => a.localeCompare(b, 'es')) }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'es'))
 }
 
 // «Lo marcó Ana Pérez · ayer a las 4:10 p. m.» — quién cambió «Cubierto» por última vez.

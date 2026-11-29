@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { settle } from '../../e2e/lib.mjs'
 import { request } from '../../lib/api.mjs'
 import { EDIL_ADMIN } from '../../lib/env.mjs'
-import { RUN, closeNotice, enterAs, expectHealthy, getOk, ok, saved } from '../lib.mjs'
+import { RUN, closeNotice, enterAs, expectHealthy, getOk, ok, saved, sqlCopy } from '../lib.mjs'
 
 // Mapa de planeación más completo (docs/contexto.md, punto 55): «Cubierto» de a varios con
 // confirmación, la nota del puesto (la escriben Admin, supervisor y coordinador; la ven todos los
@@ -110,4 +110,84 @@ test('[map-aislado] «Cubierto» y la nota son de cada campaña: lo que hace la 
   expect(mine.note ?? '', 'la Concejal no ve la nota de la Edil').not.toContain('Nota de la Edil')
   await ok('PUT', `${at(key)}/note`, 'edil_admin', { note: '' })
   await ok('PATCH', `${at(key)}/covered`, 'admin', { covered: false })
+})
+
+test('[map-sin] un puesto solo por la calle no se pinta: sale en «Su puesto no está en el mapa»; puesto a mano, vuelve', async ({ page }) => {
+  const before = await getOk('/map/voting-places', 'admin')
+  test.skip(!before.places.length, 'sin puestos con ubicación')
+  const place = before.places[0]
+  const sql = (q) => sqlCopy(q)
+  const was = sql(`SELECT coalesce(precision, '') FROM public.voting_places WHERE key = '${place.key.replace(/'/g, "''")}'`)
+  const campaign = sql(`SELECT id FROM public.campaigns WHERE name = 'QA Concejal'`)
+  const marks = `campaign_${campaign}.voting_place_marks`
+  const hadMark = sql(`SELECT count(*) FROM ${marks} WHERE "placeKey" = '${place.key.replace(/'/g, "''")}'`) !== '0'
+  try {
+    // Como lo deja la carga inicial cuando OpenStreetMap solo encontró la vía
+    sql(`UPDATE public.voting_places SET precision = 'calle' WHERE key = '${place.key.replace(/'/g, "''")}'`)
+    const map = await getOk('/map/voting-places', 'admin')
+    expect(map.places.some((p) => p.key === place.key), 'el de solo la calle no se pinta').toBe(false)
+    expect(map.unlocated.noCoordinates, 'sus afiliados pasan a sin ubicar').toBe(before.unlocated.noCoordinates + place.count)
+
+    const w = await enterAs(page, 'admin')
+    const side = await openList(page)
+    await side.getByRole('button', { name: /^Sin ubicar \(\d+\)/ }).click()
+    await expect(side.getByText(/^Su puesto no está en el mapa/)).toBeVisible()
+    await expect(side.getByText(/Se ponen en Transporte › Puestos de votación/)).toBeVisible()
+    await expect(side.getByText(/· solo la calle/).first()).toBeVisible()
+    await expectHealthy(page, w)
+
+    // Puesto a mano por la campaña: vuelve al mapa
+    await ok('PATCH', `/transport/walk/places/${encodeURIComponent(place.key)}`, 'admin', { lat: place.lat, lng: place.lng })
+    const after = await getOk('/map/voting-places', 'admin')
+    expect(after.places.some((p) => p.key === place.key), 'puesto a mano, se pinta otra vez').toBe(true)
+  } finally {
+    // Deja la marca de la campaña como estaba: sin punto a mano (cubierto y la nota no se tocan)
+    if (hadMark) sql(`UPDATE ${marks} SET lat = NULL, lng = NULL, "placedBy" = NULL, "placedAt" = NULL WHERE "placeKey" = '${place.key.replace(/'/g, "''")}'`)
+    else sql(`DELETE FROM ${marks} WHERE "placeKey" = '${place.key.replace(/'/g, "''")}'`)
+    sql(`UPDATE public.voting_places SET precision = ${was ? `'${was}'` : 'NULL'} WHERE key = '${place.key.replace(/'/g, "''")}'`)
+  }
+})
+
+test('[map-municipios] con puestos en varios municipios: el filtro va por municipio («Todo Barranquilla») y al alejar, una burbuja por municipio', async ({
+  page,
+}) => {
+  const { places } = await getOk('/map/voting-places', 'admin')
+  test.skip(places.length < 3, 'hacen falta al menos tres puestos con ubicación')
+  const [a, b, c] = places
+  const esc = (k) => k.replace(/'/g, "''")
+  const was = sqlCopy(
+    `SELECT string_agg(key || '§' || coalesce(municipality, '') || '§' || coalesce(locality, '') || '§' || lat || '§' || lng, '¶') FROM public.voting_places WHERE key IN ('${esc(a.key)}', '${esc(b.key)}', '${esc(c.key)}')`,
+  )
+  try {
+    // Uno en Soledad y dos localidades en Barranquilla
+    sqlCopy(`UPDATE public.voting_places SET municipality = 'SOLEDAD', locality = NULL, lat = 10.918, lng = -74.765 WHERE key = '${esc(a.key)}'`)
+    sqlCopy(`UPDATE public.voting_places SET municipality = 'BARRANQUILLA', locality = 'LOCALIDAD RIOMAR' WHERE key = '${esc(b.key)}'`)
+    sqlCopy(`UPDATE public.voting_places SET municipality = 'BARRANQUILLA', locality = 'LOCALIDAD SUROCCIDENTE' WHERE key = '${esc(c.key)}'`)
+    const w = await enterAs(page, 'admin')
+    const side = await openList(page)
+    const filter = side.getByLabel('Localidad')
+    await expect(filter.locator('optgroup[label="Soledad"] option')).toHaveText(['Todo Soledad'])
+    await expect(filter.locator('optgroup[label="Barranquilla"] option')).toContainText(['Todo Barranquilla', 'Riomar', 'Suroccidente'])
+    await filter.selectOption({ label: 'Todo Soledad' })
+    await expect(side.getByText(new RegExp(a.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')).first()).toBeVisible()
+    await filter.selectOption({ label: 'Todas' })
+    // Al alejar el mapa: primero por localidad y, más lejos, por municipio
+    const mapTab = page.getByRole('button', { name: 'Mapa', exact: true })
+    if (await mapTab.isVisible()) await mapTab.click()
+    const zoomOut = page.getByRole('button', { name: 'Zoom out' })
+    const byTown = page.getByText('Vista por municipio.')
+    for (let i = 0; i < 6 && !(await byTown.isVisible()); i++) {
+      await zoomOut.click()
+      await settle(page, 400)
+    }
+    await expect(byTown).toBeVisible()
+    await expect(page.locator('.leaflet-tooltip').filter({ hasText: 'Soledad' })).toBeVisible()
+    await expectHealthy(page, w)
+  } finally {
+    for (const row of was.split('¶')) {
+      const [key, municipality, locality, lat, lng] = row.split('§')
+      const text = (v) => (v ? `'${v.replace(/'/g, "''")}'` : 'NULL')
+      sqlCopy(`UPDATE public.voting_places SET municipality = ${text(municipality)}, locality = ${text(locality)}, lat = ${lat}, lng = ${lng} WHERE key = '${esc(key)}'`)
+    }
+  }
 })

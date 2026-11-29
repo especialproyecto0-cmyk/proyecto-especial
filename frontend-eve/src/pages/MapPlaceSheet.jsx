@@ -84,7 +84,6 @@ export default function MapPlaceSheet({ place, params, color, canCover, hasPhoto
           <span>{place.name}</span>
         </h3>
         {where && <p className="text-sm text-gray-600">{where}</p>}
-        {place.precision === 'calle' && <p className="text-xs text-amber-700">Ubicación aproximada: solo se encontró la calle</p>}
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">

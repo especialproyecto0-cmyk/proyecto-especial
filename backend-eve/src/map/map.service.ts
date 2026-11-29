@@ -7,6 +7,7 @@ import { VotingPlace } from '../voting-places/voting-place.entity.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import { LEADERS_ONLY_NAME_MESSAGE } from '../affiliates/affiliates.service.js';
 import {
+  APPROXIMATE_PLACE,
   toMapAffiliate,
   toMapResponse,
   toPlaceSummary,
@@ -259,7 +260,7 @@ export class MapService {
     const where =
       kind === 'noCensus'
         ? 'vp.key IS NULL'
-        : 'vp.key IS NOT NULL AND (vp.lat IS NULL OR vp.lng IS NULL)';
+        : `vp.key IS NOT NULL AND (vp.lat IS NULL OR vp.lng IS NULL OR vp.precision = '${APPROXIMATE_PLACE}')`;
 
     const [{ total }] = await this.query<{ total: number }>(
       `SELECT count(*)::int AS total
@@ -271,9 +272,12 @@ export class MapService {
     );
 
     const page = Math.min(Math.max(limit, 1), MAX_PAGE);
-    const rows = await this.query<AffiliateSqlRow & { placeKey: string | null; placeName: string | null; placeAddress: string | null; placeMunicipality: string | null }>(
+    const rows = await this.query<
+      AffiliateSqlRow & { placeKey: string | null; placeName: string | null; placeAddress: string | null; placeMunicipality: string | null; placePrecision: string | null }
+    >(
       `SELECT ${AFFILIATE_COLUMNS},
-              vp.key AS "placeKey", vp.name AS "placeName", vp.address AS "placeAddress", vp.municipality AS "placeMunicipality"
+              vp.key AS "placeKey", vp.name AS "placeName", vp.address AS "placeAddress", vp.municipality AS "placeMunicipality",
+              vp.precision AS "placePrecision"
          FROM affiliates a
          ${AFFILIATE_JOINS}
          LEFT JOIN ${CAMPAIGN_PLACES_SQL} vp ON vp.key = a."votingPlaceKey"
@@ -296,6 +300,8 @@ export class MapService {
             address: r.placeAddress ?? '',
             municipality: r.placeMunicipality ?? '',
             count: 0,
+            // Tiene punto, pero solo por la calle: por eso no se pinta
+            ...(r.placePrecision === APPROXIMATE_PLACE ? { approximate: true } : {}),
           },
         };
       }),
@@ -355,7 +361,7 @@ export class MapService {
               ${MARK_COLUMNS}, vp."registeredVoters", 0 AS count, 0 AS approved, 0 AS uploaded, 0 AS "recentUploads"
          FROM ${CAMPAIGN_PLACES_SQL} vp
          LEFT JOIN voting_place_marks m ON m."placeKey" = vp.key
-        WHERE vp.lat IS NOT NULL AND vp.lng IS NOT NULL
+        WHERE vp.lat IS NOT NULL AND vp.lng IS NOT NULL AND vp.precision IS DISTINCT FROM '${APPROXIMATE_PLACE}'
           AND vp.municipality IN (SELECT municipality FROM towns)
           AND NOT EXISTS (SELECT 1 FROM mine WHERE mine.key = vp.key)
         ORDER BY vp.name, vp.key`,

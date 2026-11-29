@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { settle } from '../../e2e/lib.mjs'
 import { FOTOS } from '../../datos/fotos-prueba.mjs'
 import { request } from '../../lib/api.mjs'
-import { RUN, enterAs, expectHealthy, fullName, getOk, loginAs, makeCoordinator, makeLeader, ok, saved } from '../lib.mjs'
+import { RUN, enterAs, expectHealthy, fullName, getOk, loginAs, makeCoordinator, makeLeader, ok, saved, shot } from '../lib.mjs'
 
 // Lo de campo que cambia datos: el mapa (puesto cubierto), el llamador, los pedagogos.
 
@@ -157,6 +157,8 @@ test('[pda-marcar] El pedagogo de afiliados marca uno para eliminar con un motiv
   page,
   browser,
 }) => {
+  // En el celular, que es donde trabaja el pedagogo de afiliados
+  await page.setViewportSize({ width: 390, height: 844 })
   const w = await enterAs(page, 'pedagogo_afiliados')
   await page.goto('/')
   await settle(page, 1000)
@@ -172,6 +174,21 @@ test('[pda-marcar] El pedagogo de afiliados marca uno para eliminar con un motiv
   await page.getByRole('button', { name: '🚩 Marcar para eliminar' }).first().click()
   const form = page.locator('fieldset').filter({ has: page.locator('legend', { hasText: /^Motivo para eliminar a / }) })
   const name = (await form.locator('legend').innerText()).replace('Motivo para eliminar a ', '').trim()
+  // n.º 63: la explicación tiene tope (500 letras) en la pantalla y en el servidor
+  await form.getByText('Otro', { exact: true }).click()
+  const why = form.getByRole('textbox', { name: 'Explica brevemente el motivo' })
+  await why.fill('x'.repeat(600))
+  await expect(why).toHaveValue('x'.repeat(500))
+  await expect(form.getByText('500 de 500 letras')).toBeVisible()
+  await why.scrollIntoViewIfNeeded()
+  await shot(page, 'pda-marcar-tope-celular')
+  await why.fill('')
+  const long = await request('PATCH', '/affiliate-pedagogy/affiliates/1/flag', {
+    role: 'pedagogo_afiliados',
+    body: { roundId: 1, reason: 'otro', comment: 'x'.repeat(501) },
+  })
+  expect(long.status).toBe(400)
+  expect(long.data.message).toBe('La explicación puede tener hasta 500 letras (tiene 501).')
   await form.getByText('Falleció', { exact: true }).click()
   const done = saved(page, /\/affiliate-pedagogy\/affiliates\/\d+\/flag$/, 'PATCH')
   await form.getByRole('button', { name: '🚩 Marcar' }).click()

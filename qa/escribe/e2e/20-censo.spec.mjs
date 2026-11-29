@@ -127,6 +127,20 @@ test('[cen-cruzar] El Admin cruza los afiliados contra el censo', async ({ page 
   await expectHealthy(page, w)
 })
 
+// n.º 61: «Cruzar» con 287 mil afiliados dejaba el servidor sin atender a nadie casi un minuto, y dos a la vez lo repetían
+test('[cen-uno] Dos «Cruzar» a la vez en la misma campaña: uno cruza y el otro dice que ya se está cruzando', async () => {
+  test.skip(!shared.leader, 'necesita el censo de [cen-subir]')
+  const both = await Promise.all([1, 2].map(() => request('POST', '/census/cross', { role: 'admin' })))
+  const statuses = both.map((r) => r.status).sort()
+  expect(statuses[0], 'uno cruza').toBeLessThan(300)
+  expect(statuses[1], 'el otro no').toBe(409)
+  expect(both.find((r) => r.status === 409).data.message).toBe(
+    'Ya se está cruzando el censo de esta campaña. Espera a que termine y vuelve a mirar el resultado.',
+  )
+  const again = await request('POST', '/census/cross', { role: 'admin' })
+  expect(again.status, 'al terminar, se puede cruzar otra vez').toBeLessThan(300)
+})
+
 test('[cen-mano] El Super Admin agrega un registro a mano al censo y se aplica al cruzar', async ({ page, browser }) => {
   test.skip(!shared.leader, 'necesita el censo de [cen-subir]')
   const w = await enterAs(page, 'superadmin')

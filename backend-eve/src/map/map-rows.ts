@@ -54,9 +54,10 @@ export interface MapPlaceSummary extends MapPlaceInfo {
   coveragePercent: number | null;
 }
 
-// Un puesto que existe pero al que aún no se le sacó lat/lng.
+// Un puesto que existe pero que no se pinta: sin lat/lng, o solo por la calle (approximate)
 export interface UnlocatedPlace extends MapPlaceInfo {
   count: number;
+  approximate?: boolean;
 }
 
 export interface MapResponse {
@@ -124,7 +125,14 @@ export interface PlaceCountRow {
   recentUploads: string | number;
 }
 
-// Los puestos que se pintan (los que tienen coordenadas) y los totales, de las mismas filas
+// Un puesto se pinta solo si está bien ubicado. Los de «Solo la calle» (la carga inicial con
+// OpenStreetMap encontró la vía, no el colegio) pueden quedar a kilómetros: no se pintan, van con
+// los «Sin ubicar» hasta que alguien los ponga (Transporte › Puestos de votación; punto 80)
+export const APPROXIMATE_PLACE = 'calle';
+export const placeDrawable = (row: { lat: number | null; lng: number | null; precision: string | null }) =>
+  row.lat != null && row.lng != null && row.precision !== APPROXIMATE_PLACE;
+
+// Los puestos que se pintan (los bien ubicados) y los totales, de las mismas filas
 export function toMapResponse(rows: PlaceCountRow[]): MapResponse {
   const places: MapPlaceSummary[] = [];
   let total = 0;
@@ -137,7 +145,7 @@ export function toMapResponse(rows: PlaceCountRow[]): MapResponse {
       noCensus += count;
       continue;
     }
-    if (row.lat == null || row.lng == null) {
+    if (!placeDrawable(row)) {
       noCoordinates += count;
       continue;
     }

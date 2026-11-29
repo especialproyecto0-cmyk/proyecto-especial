@@ -58,6 +58,24 @@ describe('matchPlaceKey', () => {
   it('no inventa llave si no hay nombre de puesto', () => {
     expect(matchPlaceKey(catalogo, 'BARRANQUILLA', null)).toBeNull();
   });
+
+  // n.º 61: «Cruzar» lo llama una vez por afiliado. Antes armaba el índice de todo el catálogo en cada llamada
+  // (con 287 mil afiliados y 180 puestos, un minuto con el servidor sin atender a nadie).
+  it('con un catálogo grande y muchos afiliados, arma el índice una sola vez', () => {
+    const grande = Array.from({ length: 600 }, (_, i) => ({ key: `k${i}`, municipality: 'BARRANQUILLA', name: `INSTITUCIÓN NÚMERO ${i}` }));
+    const desde = Date.now();
+    let encontrados = 0;
+    for (let i = 0; i < 20_000; i++) if (matchPlaceKey(grande, 'Barranquilla', `institucion numero ${i % 600}`) === `k${i % 600}`) encontrados++;
+    expect(encontrados).toBe(20_000);
+    expect(Date.now() - desde).toBeLessThan(2_000);
+  });
+
+  it('si al catálogo se le agrega un puesto después, también lo encuentra', () => {
+    const lista = [...catalogo];
+    expect(matchPlaceKey(lista, 'GALAPA', 'IE MUNDO FELIZ')).toBe('X|GALAPA|IE MUNDO FELIZ');
+    lista.push({ key: '08-296-01-01', municipality: 'GALAPA', name: 'IE MUNDO FELIZ' });
+    expect(matchPlaceKey(lista, 'GALAPA', 'IE MUNDO FELIZ')).toBe('08-296-01-01');
+  });
 });
 
 describe('isDerivedKey', () => {

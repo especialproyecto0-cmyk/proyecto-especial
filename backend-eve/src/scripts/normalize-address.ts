@@ -78,3 +78,24 @@ export function normalizeAddress(raw: string): string {
 export function streetOnly(normalized: string): string {
   return normalized.split(' con ')[0].match(/^\S+ \S+(?: (?:Sur|Norte|Este|Oeste))?/)?.[0] ?? normalized;
 }
+
+// El barrio que viene después del número, para revisar dónde cae la vía (punto 80):
+// "KR 2F #50D-27 CARRIZAL BLOQUE 1" -> "CARRIZAL"; "CL 45 # 23-10 B/ LAS NIEVES" -> "LAS NIEVES".
+// Sin las palabras de bloque, piso, local, esquina… ni lo que tenga números; null si no queda nada.
+const BARRIO_PREFIX = /^(B\/|BRR\.?|BARRIO|URB\.?|URBANIZACION|URBANIZACIÓN)\s*/i;
+const NOT_BARRIO = /^(BLOQUE|BLQ|BL|PISO|LOCAL|LC|APTO|APT|AP|INT|INTERIOR|TORRE|ESQ|ESQUINA|ETAPA|SECTOR|MZ|MANZANA|LOTE|LT|CASA|OF|OFICINA|SEDE|KM|VIA|VÍA|Y)$/i;
+export function barrioHint(raw: string): string | null {
+  const clean = raw.replace(/\s+/g, ' ').trim();
+  const main = parseViaWithId(clean);
+  if (!main || parseViaWithId(main.rest)) return null;
+  const afterSeparator = main.rest.replace(SEPARATOR, '');
+  const number = afterSeparator.match(NUMBER);
+  if (!number) return null;
+  const words: string[] = [];
+  for (const word of afterSeparator.slice(number[0].length).trim().replace(BARRIO_PREFIX, '').split(' ')) {
+    if (!word || NOT_BARRIO.test(word) || /\d/.test(word)) break;
+    words.push(word.replace(/[^\p{L}.'-]/gu, ''));
+  }
+  const barrio = words.filter(Boolean).join(' ');
+  return barrio.length >= 3 ? barrio : null;
+}

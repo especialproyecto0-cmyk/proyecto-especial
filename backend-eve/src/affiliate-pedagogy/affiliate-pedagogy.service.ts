@@ -1,7 +1,7 @@
 import { Injectable, Optional, OnModuleInit, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PedagogoLocation, pedagogoLocation } from '../pedagogy/pedagogo-location.js';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Not, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { photoThumbUrl, photoUploadTicket, photoViewUrl, roundPhotoKey } from '../storage/photo-storage.js';
 import { AffiliatePedagogyRound } from './affiliate-pedagogy-round.entity.js';
@@ -14,7 +14,7 @@ import { Leader } from '../leaders/leader.entity.js';
 import { User, PublicUser, publicUser } from '../users/user.entity.js';
 import { AffiliateRemovalsService } from '../affiliates/affiliate-removals.service.js';
 import { cleanIds } from '../shared/id-list.js';
-import { inParts, ROWS_PER_INSERT, sumInParts } from '../shared/in-parts.js';
+import { sumInParts } from '../shared/in-parts.js';
 import { namedParams, numberedParams, personFieldCondition, personSearchCondition } from '../people/person-search.js';
 
 const FLAG_REASONS: PedagogyFlagReason[] = ['fallecio', 'no_vive_aqui', 'otro_compromiso', 'no_ubicado', 'otro'];
@@ -97,6 +97,9 @@ export interface NeighborhoodSuggestion {
 
 const SUGGESTION_LIMIT = 50;
 
+// Lo más larga que puede ser la explicación de «Marcar para eliminar» (n.º 63)
+export const FLAG_COMMENT_MAX = 500;
+
 @Injectable()
 export class AffiliatePedagogyService implements OnModuleInit {
   constructor(
@@ -124,24 +127,23 @@ export class AffiliatePedagogyService implements OnModuleInit {
     await this.tenancy?.forEachCampaign(() => this.backfillFlagMirror());
   }
 
+  // Todo dentro de la base, en una sola consulta (n.º 63): antes traía a la memoria del servidor cada afiliado
+  // marcado con su nota completa (con muchas notas largas, varios GB al arrancar). Solo escribe lo que falta o
+  // cambió; los que no tienen quién los marcó se saltan (el espejo lo exige).
   private async backfillFlagMirror(): Promise<void> {
-    const flaggedNow = await this.affiliatesRepository.find({ where: { pedagogyFlagReason: Not(IsNull()) } });
-    if (flaggedNow.length === 0) return;
-
-    // Por partes (ver in-parts.ts)
-    for (const part of inParts(flaggedNow, ROWS_PER_INSERT)) {
-      await this.flagsRepository.upsert(
-        part.map((a) => ({
-          affiliateCedula: a.personCedula,
-          reason: a.pedagogyFlagReason as PedagogyFlagReason,
-          comment: a.pedagogyFlagComment,
-          flaggedAt: a.pedagogyFlaggedAt as Date,
-          flaggedByCedula: a.pedagogyFlaggedByCedula as string,
-          flaggedRoundId: a.pedagogyFlaggedRoundId,
-        })),
-        ['affiliateCedula'],
-      );
-    }
+    await this.flagsRepository.manager.query(
+      `INSERT INTO affiliate_pedagogy_flags ("affiliateCedula", reason, comment, "flaggedAt", "flaggedByCedula", "flaggedRoundId")
+       SELECT a."personCedula", a."pedagogyFlagReason", a."pedagogyFlagComment", COALESCE(a."pedagogyFlaggedAt", now()),
+              a."pedagogyFlaggedByCedula", a."pedagogyFlaggedRoundId"
+         FROM affiliates a
+        WHERE a."pedagogyFlagReason" IS NOT NULL AND a."pedagogyFlaggedByCedula" IS NOT NULL
+       ON CONFLICT ("affiliateCedula") DO UPDATE
+          SET reason = EXCLUDED.reason, comment = EXCLUDED.comment, "flaggedAt" = EXCLUDED."flaggedAt",
+              "flaggedByCedula" = EXCLUDED."flaggedByCedula", "flaggedRoundId" = EXCLUDED."flaggedRoundId"
+        WHERE (affiliate_pedagogy_flags.reason, affiliate_pedagogy_flags.comment, affiliate_pedagogy_flags."flaggedAt",
+               affiliate_pedagogy_flags."flaggedByCedula", affiliate_pedagogy_flags."flaggedRoundId")
+              IS DISTINCT FROM (EXCLUDED.reason, EXCLUDED.comment, EXCLUDED."flaggedAt", EXCLUDED."flaggedByCedula", EXCLUDED."flaggedRoundId")`,
+    );
   }
 
   // ---- Rondas (Admin) ----
@@ -601,6 +603,11 @@ export class AffiliatePedagogyService implements OnModuleInit {
     if (!FLAG_REASONS.includes(reason)) {
       throw new BadRequestException('Motivo inválido');
     }
+    // Con tope (n.º 63): sin él, cada nota podía ser de varios MB
+    const trimmedComment = typeof comment === 'string' ? comment.trim() || null : null;
+    if (trimmedComment && trimmedComment.length > FLAG_COMMENT_MAX) {
+      throw new BadRequestException(`La explicación puede tener hasta ${FLAG_COMMENT_MAX} letras (tiene ${trimmedComment.length}).`);
+    }
     const affiliate = await this.affiliatesRepository.findOneBy({ personCedula: affiliateCedula });
     if (!affiliate) {
       throw new NotFoundException('Afiliado no encontrado');
@@ -613,7 +620,6 @@ export class AffiliatePedagogyService implements OnModuleInit {
     }
 
     const flaggedAt = new Date();
-    const trimmedComment = comment?.trim() || null;
     await this.affiliatesRepository.update(affiliateCedula, {
       pedagogyFlagReason: reason,
       pedagogyFlagComment: trimmedComment,

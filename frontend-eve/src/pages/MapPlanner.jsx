@@ -19,13 +19,24 @@ import {
   activityTier,
   ACTIVITY_TIER,
   groupByLocality,
+  groupByMunicipality,
   cleanLocality,
 } from '../utils/mapEncoding.js'
 import { showError, showSuccess } from '../utils/notice.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import MapPlaceSearch from './MapPlaceSearch.jsx'
 import MapPlaceSheet from './MapPlaceSheet.jsx'
-import { ORDERS, directionsUrl, downloadPlacesExcel, filterPlaces, localitiesOf, placeWhere, sortPlaces } from '../utils/mapPlaces.js'
+import {
+  MUNICIPALITY_PREFIX,
+  ORDERS,
+  directionsUrl,
+  downloadPlacesExcel,
+  filterPlaces,
+  localitiesOf,
+  localityGroups,
+  placeWhere,
+  sortPlaces,
+} from '../utils/mapPlaces.js'
 import { sinceText } from '../utils/sinceText.js'
 import { refreshEvery, updatedText } from '../utils/mapRefresh.js'
 
@@ -44,6 +55,8 @@ const COLOR_EMPTY = '#e5e5ea'
 // Debajo de este zoom se muestran burbujas por localidad en vez de los 159 puestos:
 // a nivel ciudad los círculos individuales se encinan y no se puede leer nada.
 const LOCALITY_ZOOM = 13
+// Y más lejos todavía, con puestos en varios municipios: una burbuja por municipio (punto 83, n.º 6)
+const MUNICIPALITY_ZOOM = 11
 
 function MapPlanner({ user }) {
   // Guardamos la respuesta junto con los filtros que la produjeron; así "cargando" y "error"
@@ -206,6 +219,8 @@ function MapPlanner({ user }) {
   const allPlaces = useMemo(() => [...(data?.places ?? []), ...emptyPlaces], [data, emptyPlaces])
   const byKey = useMemo(() => new Map(allPlaces.map((p) => [p.key, p])), [allPlaces])
   const localityOptions = useMemo(() => localitiesOf(data?.places ?? []), [data])
+  // Con varios municipios, el filtro va agrupado por municipio, con «Todo Barranquilla» (punto 83, n.º 6)
+  const localityByTown = useMemo(() => localityGroups(data?.places ?? []), [data])
   // La lista y el mapa, con los filtros y el orden escogidos
   const listPlaces = useMemo(
     () => sortPlaces(filterPlaces(showEmpty ? allPlaces : (data?.places ?? []), { cover, locality, search }), order),
@@ -240,6 +255,7 @@ function MapPlanner({ user }) {
   const tiers = useMemo(() => (data ? priorityTiers(data.places) : new Map()), [data])
   const maxCount = useMemo(() => Math.max(1, ...visiblePlaces.map((p) => p.count)), [visiblePlaces])
   const localities = useMemo(() => groupByLocality(visiblePlaces), [visiblePlaces])
+  const municipalities = useMemo(() => groupByMunicipality(visiblePlaces), [visiblePlaces])
 
   const colorOf = useCallback(
     (place) => {
@@ -254,7 +270,10 @@ function MapPlanner({ user }) {
 
   // Al buscar o con un puesto abierto mostramos siempre los puestos, aunque el mapa esté
   // alejado: quien busca o abre un puesto quiere ver ese puesto, no su localidad.
-  const showLocalities = zoom < LOCALITY_ZOOM && !search.trim() && !openPlace && localities.length > 1
+  const grouping = !search.trim() && !openPlace
+  const showMunicipalities = grouping && zoom < MUNICIPALITY_ZOOM && municipalities.length > 1
+  const showLocalities = grouping && !showMunicipalities && zoom < LOCALITY_ZOOM && localities.length > 1
+  const bubbles = showMunicipalities ? municipalities : localities
 
   // Abrir la ficha: el mapa va al puesto (en el celular, la ficha ocupa la pantalla)
   function openSheet(place) {
@@ -457,11 +476,22 @@ function MapPlanner({ user }) {
                           className="mt-1 w-full text-sm font-normal text-gray-900 border border-gray-300 rounded-md px-2 py-1.5"
                         >
                           <option value="">Todas</option>
-                          {localityOptions.map((l) => (
-                            <option key={l} value={l}>
-                              {l}
-                            </option>
-                          ))}
+                          {localityByTown.length > 1
+                            ? localityByTown.map((g) => (
+                                <optgroup key={g.municipality} label={g.label}>
+                                  <option value={`${MUNICIPALITY_PREFIX}${g.municipality}`}>Todo {g.label}</option>
+                                  {g.localities.map((l) => (
+                                    <option key={l} value={l}>
+                                      {l}
+                                    </option>
+                                  ))}
+                                </optgroup>
+                              ))
+                            : localityOptions.map((l) => (
+                                <option key={l} value={l}>
+                                  {l}
+                                </option>
+                              ))}
                         </select>
                       </label>
                     )}
@@ -641,7 +671,14 @@ function MapPlanner({ user }) {
                 </div>
               )}
 
-              {data && <Legend colorBy={colorBy} showLocalities={showLocalities} places={data.places} showEmpty={showEmpty} />}
+              {data && (
+                <Legend
+                  colorBy={colorBy}
+                  grouped={showMunicipalities ? 'municipio' : showLocalities ? 'localidad' : null}
+                  places={data.places}
+                  showEmpty={showEmpty}
+                />
+              )}
 
               {data && data.unlocated.noCensus + data.unlocated.noCoordinates > 0 && (
                 <div id="map-unlocated" className="bg-white rounded-lg shadow">
@@ -659,8 +696,9 @@ function MapPlanner({ user }) {
                         kind="noCoordinates"
                         total={data.unlocated.noCoordinates}
                         params={params}
-                        title="Puesto sin coordenadas"
+                        title="Su puesto no está en el mapa"
                         titleClass="text-amber-700"
+                        help="Puestos sin ubicar o que la carga inicial dejó solo por la calle (podrían salir lejos de donde quedan). Se ponen en Transporte › Puestos de votación."
                         render={(a) => (
                           <>
                             <PersonLink cedula={a.cedula}>
@@ -668,6 +706,7 @@ function MapPlanner({ user }) {
                             </PersonLink>{' '}
                             <span className="text-gray-400">
                               · {a.place?.name}, {a.place?.municipality} · mesa {a.mesa ?? '—'}
+                              {a.place?.approximate && ' · solo la calle'}
                             </span>
                           </>
                         )}
@@ -710,22 +749,35 @@ function MapPlanner({ user }) {
             <ZoomWatch onZoom={setZoom} />
             <ResizeOnShow show={phoneView === 'map'} />
 
-            {showLocalities &&
-              localities.map((loc) => (
-                <CircleMarker
-                  key={loc.name}
-                  center={[loc.lat, loc.lng]}
-                  radius={radiusFor(loc.count, Math.max(...localities.map((l) => l.count)))}
-                  pathOptions={{ color: '#004590', fillColor: '#0066cc', fillOpacity: 0.5, weight: 2 }}
-                  eventHandlers={{ click: () => setFlyTarget({ lat: loc.lat, lng: loc.lng, at: Date.now(), zoom: LOCALITY_ZOOM + 1 }) }}
-                >
-                  <Tooltip direction="top" offset={[0, -6]} permanent>
-                    <span className="font-semibold">{cleanLocality(loc.name)}</span> · {loc.count.toLocaleString('es-CO')}
-                  </Tooltip>
-                </CircleMarker>
-              ))}
+            {(showMunicipalities || showLocalities) &&
+              bubbles.map((loc) => {
+                // El municipio se abre en sus localidades; la localidad, en sus puestos. Con el
+                // círculo o con su nombre, que en el celular es lo que más se toca.
+                const open = {
+                  click: () =>
+                    setFlyTarget({
+                      lat: loc.lat,
+                      lng: loc.lng,
+                      at: Date.now(),
+                      zoom: showMunicipalities ? MUNICIPALITY_ZOOM + 1 : LOCALITY_ZOOM + 1,
+                    }),
+                }
+                return (
+                  <CircleMarker
+                    key={loc.name}
+                    center={[loc.lat, loc.lng]}
+                    radius={radiusFor(loc.count, Math.max(...bubbles.map((l) => l.count)))}
+                    pathOptions={{ color: '#004590', fillColor: '#0066cc', fillOpacity: 0.5, weight: 2 }}
+                    eventHandlers={open}
+                  >
+                    <Tooltip direction="top" offset={[0, -6]} permanent interactive eventHandlers={open}>
+                      <span className="font-semibold">{cleanLocality(loc.name)}</span> · {loc.count.toLocaleString('es-CO')}
+                    </Tooltip>
+                  </CircleMarker>
+                )
+              })}
 
-            {!showLocalities &&
+            {!showLocalities && !showMunicipalities &&
               visiblePlaces.map((place) => {
                 const lit = place.key === openKey || place.key === peekKey
                 return (
@@ -736,11 +788,10 @@ function MapPlanner({ user }) {
                     radius={radiusFor(place.count, maxCount)}
                     pathOptions={{
                       // El relleno lleva el dato; el borde lleva el estado. Oscuro grueso
-                      // = ya cubierto; punteado = ubicación solo aproximada (por calle);
-                      // azul = el puesto abierto.
+                      // = ya cubierto; azul = el puesto abierto. Los de solo la calle ya no
+                      // llegan al mapa (punto 80).
                       color: lit ? COLOR_OPEN : place.covered ? COLOR_COVERED : '#ffffff',
                       weight: lit ? 4 : place.covered ? 3 : 1.5,
-                      dashArray: place.precision === 'calle' ? '3 3' : undefined,
                       fillColor: colorOf(place),
                       fillOpacity: 0.78,
                     }}
@@ -754,7 +805,7 @@ function MapPlanner({ user }) {
               })}
 
             {/* Los colegios sin afiliados: chicos, grises y punteados */}
-            {!showLocalities &&
+            {!showLocalities && !showMunicipalities &&
               visibleEmpty.map((place) => {
                 const lit = place.key === openKey || place.key === peekKey
                 return (
@@ -919,8 +970,8 @@ const PLACES_STEP = 100
 const MANY_MARKERS = 400
 
 // El resumen de arriba: los números filtran la lista y el mapa al tocarlos (punto 55);
-// tocarlo otra vez quita el filtro. «Sin censo» y «Sin coords» abren la lista de los
-// que no se pueden pintar.
+// tocarlo otra vez quita el filtro. «Sin censo» y «Puesto sin ubicar» abren la lista de los
+// que no se pueden pintar (los puestos solo por la calle cuentan como sin ubicar, punto 80).
 function Summary({ summary, covered, cover, onPick }) {
   const n = (value) => value.toLocaleString('es-CO')
   const cells = [
@@ -928,7 +979,7 @@ function Summary({ summary, covered, cover, onPick }) {
     { kind: 'covered', label: 'Cubiertos', value: `${n(covered)}/${n(summary.places)}`, color: 'text-green-700' },
     { kind: 'uncovered', label: 'Sin cubrir', value: n(summary.places - covered), color: 'text-gray-900' },
     { kind: 'unlocated', label: 'Sin censo', value: n(summary.noCensus), color: 'text-red-600' },
-    { kind: 'unlocated', label: 'Sin coords', value: n(summary.noCoordinates), color: 'text-amber-700' },
+    { kind: 'unlocated', label: 'Puesto sin ubicar', value: n(summary.noCoordinates), color: 'text-amber-700' },
   ]
   // Dos filas: los tres de los puestos arriba y los dos de los que no se pintan abajo (con una
   // ciudad grande, «300/1.200» no cabía en cinco columnas)
@@ -958,7 +1009,7 @@ function Summary({ summary, covered, cover, onPick }) {
 // del mapa, se miraran o no.
 const UNLOCATED_PAGE = 100
 
-function UnlocatedList({ kind, total, params, title, titleClass, render }) {
+function UnlocatedList({ kind, total, params, title, titleClass, help, render }) {
   const [affiliates, setAffiliates] = useState(null) // null = todavía cargando la primera página
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState(false)
@@ -997,6 +1048,7 @@ function UnlocatedList({ kind, total, params, title, titleClass, render }) {
       <p className={`text-xs font-medium mb-1 ${titleClass}`}>
         {title} ({total})
       </p>
+      {help && <p className="mb-1 text-xs text-gray-500">{help}</p>}
       {error && <p className="text-xs text-red-600">No se pudo cargar la lista</p>}
       {!error && affiliates === null && <p className="text-xs text-gray-500">Cargando…</p>}
       {loaded.map((a) => (
@@ -1017,7 +1069,7 @@ function UnlocatedList({ kind, total, params, title, titleClass, render }) {
 // La leyenda no es decorativa: sin ella el color sería un código privado. Cuando
 // el canal elegido no tiene variación todavía (fotos: hoy 19 aprobadas de 33.271)
 // se dice, en vez de mostrar 159 círculos del mismo tono sin explicación.
-function Legend({ colorBy, showLocalities, places, showEmpty }) {
+function Legend({ colorBy, grouped, places, showEmpty }) {
   const rows =
     colorBy === 'activity'
       ? ['caliente', 'tibia', 'fria'].map((k) => ({ key: k, ...ACTIVITY_TIER[k] }))
@@ -1036,9 +1088,14 @@ function Legend({ colorBy, showLocalities, places, showEmpty }) {
 
   return (
     <div className="bg-white rounded-lg shadow p-3 text-xs space-y-2">
-      {showLocalities ? (
+      {grouped ? (
         <p className="text-gray-600">
-          Vista por localidad. <span className="text-gray-400">Acerca el mapa para ver los puestos uno a uno.</span>
+          Vista por {grouped}.{' '}
+          <span className="text-gray-400">
+            {grouped === 'municipio'
+              ? 'Acerca el mapa (o toca un municipio) para ver sus localidades.'
+              : 'Acerca el mapa para ver los puestos uno a uno.'}
+          </span>
         </p>
       ) : (
         <>
@@ -1059,7 +1116,7 @@ function Legend({ colorBy, showLocalities, places, showEmpty }) {
           )}
           <div className="pt-1 border-t border-gray-100 space-y-1 text-gray-500">
             <p>El tamaño del círculo es la cantidad de afiliados.</p>
-            <p>Borde negro grueso: puesto cubierto. Borde punteado: ubicación aproximada.</p>
+            <p>Borde negro grueso: puesto cubierto. Los puestos ubicados solo por la calle no salen: están en «Sin ubicar».</p>
             {showEmpty && <p>Gris punteado: colegio sin afiliados.</p>}
           </div>
         </>
@@ -1090,11 +1147,6 @@ function PlaceRow({ place, color, selecting, selected, onToggle, onOpen }) {
         {!place.empty && place.registeredVoters > 0 && (
           <span className="text-gray-600">
             {place.coveragePercent} % de {place.registeredVoters.toLocaleString('es-CO')} votantes
-          </span>
-        )}
-        {place.precision === 'calle' && (
-          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800" title="Ubicación aproximada: solo se encontró la calle">
-            aprox.
           </span>
         )}
         {place.covered && <span className="font-semibold text-green-700">Cubierto</span>}

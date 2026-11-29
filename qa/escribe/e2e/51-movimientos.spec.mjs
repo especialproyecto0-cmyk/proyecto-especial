@@ -167,6 +167,16 @@ test('[sup-mov-calendario] [sup-mov-dia] [sup-mov-excel] El Super Admin lo ve en
   await expect(detail.getByText(/^Ahora: 2 afiliados/)).toBeVisible()
   await panelShot(page, 'mov-pc-dia')
 
+  // Dentro del día, qué ver con cuántos hay de cada cosa, y la lista baja sola (punto 83, n.º 5)
+  const dayPills = detail.getByRole('group', { name: 'Qué ver de este día' })
+  await expect(dayPills.getByRole('button', { name: /^Borrados · 2$/ })).toBeVisible()
+  await expect(detail.getByLabel('Lo de este día')).toHaveCSS('overflow-y', 'auto')
+  await dayPills.getByRole('button', { name: /^Uno por uno · \d+$/ }).click()
+  await expect(detail.getByText('Lo que se hizo de una vez')).toHaveCount(0)
+  await expect(detail.getByText(/digitó 1 afiliado$/)).toBeVisible()
+  await expect(panel.getByRole('tab', { name: 'Uno por uno' }), 'el de arriba del calendario va igual').toHaveAttribute('aria-selected', 'true')
+  await dayPills.getByRole('button', { name: /^Todo · \d+$/ }).click()
+
   // Solo los borrados
   await panel.getByRole('tab', { name: 'Borrados' }).click()
   await expect(detail.getByText('Subió un Excel de afiliados')).toHaveCount(0)

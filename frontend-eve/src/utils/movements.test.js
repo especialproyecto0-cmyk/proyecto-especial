@@ -13,6 +13,7 @@ import {
   monthSummaryText,
   movementsFileName,
   whoText,
+  dayCounts,
 } from './movements.js'
 
 const kinds = {
@@ -92,6 +93,16 @@ describe('Movimientos: la curva y el día', () => {
     expect(points.map((p) => `${p.label}:${p.value}`)).toEqual(['1 nov:100', '2 nov:100', '3 nov:140', '4 nov:140'])
     expect(points[0].rebuilt).toBe(true)
     expect(chartPoints([], '2026-11-04')).toEqual([])
+  })
+
+  it('cuántos hay de cada cosa en el día, para sus botones', () => {
+    const detail = {
+      movements: [{ kind: 'carga' }, { kind: 'carga' }, { kind: 'borrado' }, { kind: 'restauracion' }],
+      activity: [{ actorName: 'ANA' }, { actorName: 'PEDRO' }],
+      reconstructed: [{ actorName: 'LUIS' }],
+    }
+    expect(dayCounts(detail)).toEqual({ all: 7, carga: 2, borrado: 1, digitacion: 3, integracion: 1 })
+    expect(dayCounts({ movements: [] })).toEqual({ all: 0, carga: 0, borrado: 0, digitacion: 0, integracion: 0 })
   })
 
   it('quién, lo uno por uno y el total al cierre', () => {

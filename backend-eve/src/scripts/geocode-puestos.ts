@@ -16,7 +16,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import * as XLSX from 'xlsx';
 import { readDbfRecords } from './dbf.js';
-import { normalizeAddress, streetOnly } from './normalize-address.js';
+import { barrioHint, normalizeAddress, streetOnly } from './normalize-address.js';
+import { distanceKm, streetNearBarrio, STREET_NEAR_BARRIO_KM } from './puesto-street.js';
 
 const DBF_DIR = resolve(process.env.DBF_DIR ?? '..');
 const DEP = process.env.DEP ?? '03';
@@ -128,14 +129,6 @@ function isPointResult(r: NominatimResult): boolean {
   return ['amenity', 'building', 'office', 'leisure', 'place'].includes(r.category);
 }
 
-function distanceKm(a: NominatimResult, b: NominatimResult): number {
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(Number(b.lat) - Number(a.lat));
-  const dLon = toRad(Number(b.lon) - Number(a.lon));
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(Number(a.lat))) * Math.cos(toRad(Number(b.lat))) * Math.sin(dLon / 2) ** 2;
-  return 6371 * 2 * Math.asin(Math.sqrt(h));
-}
-
 // Recuadro del municipio, para descartar resultados que Nominatim resuelve en otra ciudad
 type BBox = { south: number; north: number; west: number; east: number };
 
@@ -171,12 +164,23 @@ async function geocode(p: Puesto, box: BBox): Promise<Geocoded> {
     }
   }
 
-  // Último recurso: solo la vía ("Calle 70B, Barranquilla"). Queda como precisión "calle".
+  // Último recurso: solo la vía ("Calle 70B, Barranquilla"). Queda como precisión "calle". Puede ser
+  // otra vía con un nombre parecido, a kilómetros (punto 80): si la dirección trae el barrio y
+  // OpenStreetMap lo encuentra, solo se acepta cerca de él; si queda lejos, el puesto queda «no
+  // encontrado» (se pone después en Transporte › Puestos de votación).
   if (!chosen) {
     const byStreet = (await searchInside(`${streetOnly(p.addressNormalized)}, ${city}`))[0] ?? null;
     if (byStreet) {
-      chosen = byStreet;
-      matchedBy = 'via';
+      const barrio = barrioHint(p.address);
+      const barrioHit = barrio ? ((await searchInside(`${barrio}, ${city}`))[0] ?? null) : null;
+      if (streetNearBarrio(byStreet, barrioHit)) {
+        chosen = byStreet;
+        matchedBy = 'via';
+      } else {
+        console.log(
+          `  La vía de ${p.name} quedó a ${distanceKm(byStreet, barrioHit!).toFixed(1)} km del barrio ${barrio} (más de ${STREET_NEAR_BARRIO_KM} km): no se acepta.`,
+        );
+      }
     }
   }
 

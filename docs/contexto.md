@@ -3941,15 +3941,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
        aviso al celular, **no** (29 nov 2026, el usuario: «no hagas eso del visor»): basta con el número en el menú.
     5. **Movimientos del Super Admin (M5-04):** el detalle de un día es una lista larga; los filtros (Todo, Cargas,
        Borrados, Digitación, Integraciones) están arriba del calendario. Propuesta: los filtros por tipo, con cuántos
-       hay, dentro del detalle del día, y la lista con su propio desplazamiento (alto fijo en el computador).
+       hay, dentro del detalle del día, y la lista con su propio desplazamiento (alto fijo en el computador). **Hecho (29 nov 2026, B4 del
+       punto 84).**
     6. **Localidades por municipio (M7-07, por confirmar dónde):** el Mapa de planeación agrupa al alejar por
        localidad («Norte-Centro Histórico») y el filtro de localidad es una lista plana. Propuesta: un nivel más,
        municipio → localidades: al alejar, una burbuja por municipio; el filtro agrupado, con «Todo Barranquilla».
-       **Confirmado por el usuario (29 nov 2026):** «el mapa de planeación salen todas las ciudades si hay colegios
-       ahí, la idea es que uno pueda especificar el municipio… ya tiene algo como localidad pero sale todo ahí,
-       Soledad, etc.». Es el filtro «Localidad» de `MapPlanner.jsx`: una sola lista donde salen las localidades de
-       Barranquilla mezcladas con Soledad y los otros municipios. Lo que quiere: escoger primero el municipio y después,
-       si quiere, la localidad.
+       **Hecho (29 nov 2026, B5 del punto 84; el usuario confirmó que era el Mapa de planeación).**
     Según el reparto del 23 nov (punto 69), son de la otra sesión (lo que no es seguridad); cualquiera de las dos puede
     tomarlas con «dale».
 
@@ -4020,15 +4017,77 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           /transport/walk/places/:key/locate`, solo el Admin y solo puestos de afiliados de su campaña; cuenta en lo
           gastado de Google del mes («Un puesto: …»). La ventana avisa que usa 1 o 2 búsquedas.
         - De paso: «1 puesto sin ubicar exacto» (decía «1 puestos»).
-        - Falta (segunda parte): el Mapa de planeación sin los de «Solo la calle» y la carga inicial
-          (`geocode-puestos.ts`).
+        - **Segunda parte, hecha (29 nov 2026, con «haz lo que sigue, sigue avanzando»):**
+          - Mapa de planeación: los puestos que la carga inicial dejó «Solo la calle» ya no se pintan (podían salir
+            a kilómetros, en un barrio que no es). Sus afiliados cuentan en «Puesto sin ubicar» (antes «Sin coords») y
+            salen en «Sin ubicar › Su puesto no está en el mapa» con «· solo la calle» y «Se ponen en Transporte ›
+            Puestos de votación». Tampoco salen entre los colegios sin afiliados. Puesto a mano o por Google, se
+            pinta otra vez. Se quitaron el borde punteado y «aprox.» (ya no hay puestos aproximados en el mapa).
+            En `map/map-rows.ts` (`placeDrawable`) y `map/map.service.ts`, con sus pruebas.
+          - Carga inicial (`scripts/geocode-puestos.ts`): cuando OpenStreetMap solo encuentra la vía, se busca
+            también el barrio que trae la dirección después del número («KR 2F #50D-27 CARRIZAL BLOQUE 1» →
+            «CARRIZAL», `barrioHint` en `normalize-address.ts`) y la vía solo se acepta a 1,5 km o menos del barrio
+            (`puesto-street.ts`); si queda más lejos, el puesto queda «no encontrado» y lo dice al correr. Sin barrio
+            o si OpenStreetMap no lo encuentra, como antes. No se pudo correr aquí contra OpenStreetMap (la red no lo
+            deja): queda probado con las funciones y pendiente de la próxima carga.
       - **B4. Movimientos del Super Admin:** filtros por tipo dentro del día y lista con su propio desplazamiento (punto
-        81, n.º 5; `PlatformMovements.jsx`).
-      - **B5. Localidades agrupadas por municipio en el Mapa de planeación** (punto 83, n.º 6), cuando el usuario
-        confirme dónde lo vio. **Ya lo confirmó (29 nov 2026):** el filtro «Localidad» del Mapa de planeación; quiere
-        escoger primero el municipio.
+        83, n.º 5; `PlatformMovements.jsx`). **Hecho (29 nov 2026):** en el detalle del día, los botones de qué ver con
+        cuántos hay de cada cosa («Todo · 6», «Cargas de Excel · 2», «Borrados · 2», «Uno por uno · 2»; solo los que
+        tienen algo, más «Todo» y el escogido), que van igual que los de arriba del calendario (`dayCounts` en
+        `utils/movements.js`, con su prueba). En el computador la lista del día baja sola dentro de su recuadro (alto
+        de 60 % de la pantalla) sin mover la página; en el celular ya iba en su ventana.
+      - **B5. Localidades agrupadas por municipio en el Mapa de planeación** (punto 83, n.º 6; el usuario confirmó
+        que lo vio ahí, «2 si ahi»). **Hecho (29 nov 2026):**
+        - Con puestos en más de un municipio, el filtro «Localidad» va agrupado por municipio: cada grupo empieza con
+          «Todo Barranquilla», «Todo Soledad»… y sigue con sus localidades (`localityGroups` e `inLocality` en
+          `utils/mapPlaces.js`; el valor `municipio:<nombre>` filtra todo el municipio). Con uno solo, la lista de
+          siempre.
+        - Al alejar el mapa por debajo del zoom 11, una burbuja por municipio con cuántos afiliados tiene
+          (`groupByMunicipality` en `utils/mapEncoding.js`, la misma cuenta que las localidades); entre 11 y 13, por
+          localidad, como antes. La leyenda dice «Vista por municipio. Acerca el mapa (o toca un municipio) para ver
+          sus localidades.»
+        - Al tocar la burbuja, el círculo o su nombre (antes el nombre no hacía nada, tampoco en las localidades), el
+          mapa se acerca: el municipio a sus localidades y la localidad a sus puestos.
+        - De paso: el nombre «LOCALIDAD NORTE…» salía «Rte…» (la limpieza se comía el «NO» de «NORTE» como si fuera
+          «NO.»); con su prueba.
+        - Medido con una copia de la base grande (287 mil afiliados) con sus 180 puestos ubicados en Barranquilla (5
+          localidades), Soledad y Malambo (la base grande no tiene puestos ubicados, así que su mapa no dibuja nada):
+          chequeo de escala del mapa igual que antes (computador 1,7 s, 11 KB, 1.397 elementos; celular 4× 2,6 s;
+          sin el cambio 1,7 s y 2,8 s); en el celular 4×, «Todo Soledad» filtra en 0,4 s y tocar Barranquilla lleva a
+          sus localidades en 2 s con la animación. El mapa no pide nada nuevo al servidor.
       - **B6. Seguridad:** los grupos que quedan de la pasada 1 (costos y que el servidor aguante) y la revisión rápida
-        de lo que suba cualquiera de las dos antes de ir a main.
+        de lo que suba cualquiera de las dos antes de ir a main. **Primera vuelta hecha (29 nov 2026, con «Si dale»),
+        en una copia local de la base grande; los tres arreglados en la rama con «continúa» (29 nov 2026), ver abajo**
+        (`docs/seguridad/hallazgos.md`, n.º 61 a 63):
+        - n.º 61: «Cruzar» con 287 mil afiliados deja el servidor sin atender a nadie unos 43 s (a los demás se les
+          corta la conexión); tres a la vez, 2 min 27 s y 930 MB. La causa: el puesto de cada afiliado se busca
+          armando otra vez el índice de todos los puestos (61 s con 180 puestos; armándolo una vez, 0,4 s). También
+          pasa al prender el censo, al integrar y solo en la Edil después de cada carga. Propuesta: el índice una vez
+          y un cruce a la vez por campaña.
+        - n.º 62: «Comparar base externa» con un archivo de toda la campaña: la memoria del servidor de 181 MB a 1,4
+          GB (dos a la vez, 2,3 GB). Propuesta: SQL directo con solo lo que se muestra, por partes, y una a la vez.
+        - n.º 63: la nota de «Marcar para eliminar» sin tope: con 150 notas de 4 MB el servidor tarda 12 s en
+          arrancar y llega a 3 GB. Propuesta: tope de 500 letras y copiar al espejo solo lo que falta, por partes.
+        - Descartado: la búsqueda con palabras cortas (0,3 s; los demás esperan como mucho 31 ms).
+        - Segunda vuelta: el Excel enorme y la memoria del respaldo.
+        - **Arreglos (29 nov 2026):**
+          - n.º 61: el índice de los puestos se arma una sola vez por catálogo (`voting-places/place-match.ts`,
+            guardado por catálogo y rehecho si crece) y hay un cruce a la vez por campaña (`CensusService`: el segundo
+            recibe 409 «Ya se está cruzando el censo de esta campaña. Espera a que termine y vuelve a mirar el
+            resultado.»; vale para el Admin, el Super Admin y la Edil). El cruce solo de la Edil, si encuentra otro,
+            espera a que termine y vuelve a cruzar (`auto-cross.service.ts`). En la copia grande: un «Cruzar» de 57 s
+            a 14 s, y los demás esperan como mucho 0,7 s (antes 43 s, con la conexión cortada); tres a la vez, uno
+            cruza (12 s) y los otros dos reciben el aviso enseguida.
+          - n.º 62: «Comparar base externa» trae solo lo que muestra la pantalla, con SQL directo y por partes, y hace
+            una comparación a la vez (`Turns`, el mismo turno de los informes; con tres esperando, la siguiente recibe
+            409 «Hay otras comparaciones esperando su turno. Intenta de nuevo en unos minutos.»). En la copia grande
+            (287 mil cédulas de la campaña más 100 mil de afuera): de 22,8 s y 1,4 GB a 6,3 s y 441 MB; dos a la vez,
+            de 39 s y 2,3 GB a 9,4 s y 680 MB; los demás esperan como mucho 0,2 s.
+          - n.º 63: la explicación de «Marcar para eliminar» con tope de 500 letras en la pantalla (el campo no deja
+            escribir más y desde las 400 muestra «N de 500 letras») y en el servidor («La explicación puede tener hasta
+            500 letras (tiene N).»). Al arrancar, el espejo de las marcas se arma con una sola consulta dentro de la
+            base y solo escribe lo que falta o cambió. En la copia grande con 150 notas de 4 MB: el arranque de 12 s y
+            3 GB a 2 s y 182 MB. Las notas largas que ya existieran no se recortan (no debería haber ninguna).
     - **Orden:**
       - Tanda 1: A1 (partes 1 y 2) y A2 en paralelo con B1, B2 y B3 (texto y «Ubicar con Google»).
       - Tanda 2: A1 (partes 3 a 5) y A3 en paralelo con B4, B3 (mapa y carga inicial) y B5.
@@ -4047,6 +4106,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `docs/seguridad/hallazgos.md`). La auditoría no arregla: lo que encuentre se explica con su propuesta. Lo que
       quede de la pasada 1 en B6 (costos y que el servidor aguante) lo revisa también esta pasada; B6 sigue con sus
       arreglos, si los tiene en curso, y la revisión rápida de lo que suba.
+    - **Nota para la otra sesión (29 nov 2026):** dos pruebas de la libreta (`qa/escribe/e2e/44-libreta-visor.spec.mjs`)
+      fallan según la hora: `[lib-anotar]` entre las 11 p. m. y la medianoche de Colombia (la reunión nueva arranca
+      «en una hora» y cae mañana, y la prueba la espera de hoy) y `[lib-agregar]` entre la medianoche y la 1 a. m. (la
+      crea «hace una hora» y la busca en «Hoy»). Propuesta: crearlas a una hora fija de hoy (el mediodía, o la hora
+      de ahora si ya pasó). De paso, un detalle real pero raro: si se pasa lista en una reunión que es de mañana, la
+      ficha dice «1 de 1, fue 100 %» y la tira de reuniones sale vacía («Las últimas 0»): la tira solo trae las de
+      hasta hoy y la próxima solo si nadie ha llegado (`notebook.service.ts`, `personSummary`). No se tocó: es su zona.
     - **Lo que le toca al usuario:**
       - Confirmar dónde vio lo de las localidades (B5). **Confirmado (29 nov 2026):** en el Mapa de planeación, el
         filtro «Localidad» (ver punto 83, n.º 6).
@@ -4056,6 +4122,46 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **29 nov 2026** — **Subido a main** con «sube a main y continúa» (main no había avanzado desde la subida de A1, A2,
+  A3 y el punto 81 de la otra sesión, que ya estaba unida a esta rama). Sube, del plan entre las dos sesiones (punto
+  84): B3 segunda parte (el Mapa de planeación sin los puestos «solo la calle» y la carga inicial con el barrio), B4
+  (Movimientos con qué ver y cuántos hay dentro del día), B5 (localidades agrupadas por municipio) y los arreglos de
+  seguridad n.º 61, 62 y 63 (B6). QA completa sobre este mismo código (después solo cambiaron documentos): la que mira
+  5.704 bien y la que escribe 209 bien, 0 fallaron. Chequeo de escala con la base grande: 90 revisadas, 0 fallas y 9
+  avisos de los de siempre (Consolidado, Cumpleaños y «No encontrados» en computador y celular, Gráficas en el
+  celular, Configuración por sus elementos y Afiliados en computador con 3,1 s, apenas sobre los 3 s; nada de esta
+  subida los toca). Revisión rápida de seguridad sin hallazgos (sin rutas nuevas ni cambios de permisos; el SQL nuevo
+  del mapa solo usa un valor fijo del código).
+- **29 nov 2026** — Arreglos de seguridad n.º 61, 62 y 63 (B6 del punto 84, con «continúa»), en la rama: «Cruzar» ya
+  no congela el servidor (el índice de los puestos se arma una vez y hay un cruce a la vez por campaña), «Comparar base
+  externa» trae solo lo que se muestra y va de a una, y la explicación de «Marcar para eliminar» tiene tope de 500
+  letras con un arranque que ya no trae las marcas a la memoria. Medido en una copia de la base grande (ver B6 en el
+  punto 84). Pruebas: servidor 1.353 y pantallas 899 bien (las nuevas fallan sin el arreglo), lint y compilación bien;
+  QA que escribe nueva `[cen-uno]` y el tope en `[pda-marcar]` (con captura en el celular). Revisión rápida de
+  seguridad sin hallazgos. QA completa sobre este mismo código: la que mira 5.704 bien (0 fallaron, 18 saltadas) y la
+  que escribe 209 bien, 0 fallaron.
+- **29 nov 2026** — B5 (punto 84, con «2 si ahi»), en la rama: en el Mapa de planeación, con puestos en varios
+  municipios, el filtro «Localidad» va agrupado por municipio con «Todo Barranquilla», «Todo Soledad»…, y al alejar el
+  mapa sale una burbuja por municipio; al tocarla (el círculo o su nombre) se acerca a sus localidades. Arreglado de
+  paso «Rte…» en lugar de «Norte…». Pantallas 893 pruebas bien; QA del mapa que escribe 6 bien (la nueva falla con la
+  pantalla de antes); revisado en computador y celular; medido con la copia de la base grande (ver B5 en el punto 84).
+  Después se unió main (A1, A2, A3 y el punto 81 de la otra sesión): pantallas 899 y servidor 1.341 bien, lint y
+  compilación bien. QA completa: la que mira 5.692 bien (0 fallaron, 18 saltadas); la que escribe 207 bien y 1 falló
+  (`[lib-anotar]`), que dependía de la hora: corrida a las 11:32 p. m. de Colombia, la reunión nueva («en una hora»)
+  cayó mañana. Sola a las 12:02 a. m. pasó esa y falló `[lib-agregar]` (su reunión es de «hace una hora» y la busca en
+  «Hoy»); a la 1:05 a. m. las 5 de la libreta pasaron. Ver la nota para la otra sesión en el punto 84.
+- **29 nov 2026** — B4 (punto 84), en la rama: en Movimientos del Super Admin, el detalle del día trae los botones de
+  qué ver con cuántos hay de cada cosa, y en el computador la lista del día baja sola dentro de su recuadro. Pantallas
+  890 pruebas bien; QA de Movimientos 3 bien (la nueva falla con la pantalla de antes); revisado en computador y celular
+  (capturas de la QA en la copia). QA completa: la que mira 5.679 bien (0 fallaron, 18 saltadas) y la que escribe 206
+  bien, 0 fallaron.
+- **29 nov 2026** — B3, segunda parte (punto 84, con «haz lo que sigue, sigue avanzando»), en la rama: el Mapa de
+  planeación ya no pinta los puestos «solo la calle» (van a «Sin ubicar» con su motivo y dónde se ponen), y la carga
+  inicial de puestos solo acepta la vía si queda cerca del barrio de la dirección. Pruebas: servidor 1.338 bien (las
+  nuevas fallan sin el cambio), pantallas 889 bien; QA del mapa y de Distancia 8 bien; revisado en el navegador en
+  computador y celular (el puesto de prueba quedó como estaba). QA completa: la que mira 5.678 bien (0 fallaron, 18
+  saltadas) y la que escribe 206 bien, 0 fallaron. La carga inicial no se pudo correr contra OpenStreetMap (la red no
+  lo deja): probada con sus funciones.
 - **29 nov 2026** — **Subido a main** con «súbelo a main» (main no había avanzado desde el `c659fc9`, la subida de B1,
   B2 y la primera parte de B3 de la otra sesión, que ya estaba unida a esta rama). Sube, del plan entre las dos
   sesiones (punto 84): A1 (el coordinador con la misma página en todas las pestañas, las pestañas abajo, «Mis

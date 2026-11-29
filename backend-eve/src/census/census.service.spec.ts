@@ -8,7 +8,7 @@ import { VotingPlace } from '../voting-places/voting-place.entity.js';
 import { CensusExtraRecord } from './census-extra-record.entity.js';
 import { CensusRecord } from './census-record.entity.js';
 import { readDbfRecords } from '../scripts/dbf.js';
-import { ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { tenantStorage } from '../tenancy/tenant-context.js';
 import { CENSUS_OFF_MESSAGE } from './census-switch.js';
 
@@ -405,6 +405,35 @@ describe('CensusService', () => {
       expect(sql).toContain(`AND COALESCE((SELECT c."censusEnabled" FROM public.campaigns c WHERE c.id = $11), true)`);
       expect(values).toHaveLength(11);
       expect(values[10]).toBe(4);
+    });
+
+    // n.º 61: dos «Cruzar» a la vez en la misma campaña (dos clics, dos pestañas, el Admin y el cruce solo de la Edil)
+    it('un cruce a la vez por campaña: el segundo dice que espere; otra campaña sí cruza; al terminar se puede otra vez', async () => {
+      oneDivipol();
+      const { service, affiliatesManagerQuery } = buildService({ affiliateRows: [{ personCedula: 'A100' }], censusRecords: records });
+      let release!: () => void;
+      affiliatesManagerQuery.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
+      const first = inCampaign(4, () => service.crossAffiliates());
+      await vi.waitFor(() => expect(affiliatesManagerQuery).toHaveBeenCalledTimes(1));
+      await expect(inCampaign(4, () => service.crossAffiliates())).rejects.toThrow(ConflictException);
+      await expect(inCampaign(4, () => service.crossAffiliates())).rejects.toThrow('Ya se está cruzando el censo de esta campaña');
+      await expect(inCampaign(5, () => service.crossAffiliates())).resolves.toMatchObject({ total: 1, found: 1 });
+      let done = false;
+      void service.crossDone(4).then(() => (done = true));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(done).toBe(false);
+      release();
+      await expect(first).resolves.toMatchObject({ total: 1, found: 1 });
+      await vi.waitFor(() => expect(done).toBe(true));
+      await expect(inCampaign(4, () => service.crossAffiliates())).resolves.toMatchObject({ total: 1 });
+    });
+
+    it('si el cruce falla, la campaña queda libre para volver a cruzar', async () => {
+      oneDivipol();
+      const { service, affiliatesManagerQuery } = buildService({ affiliateRows: [{ personCedula: 'A100' }], censusRecords: records });
+      affiliatesManagerQuery.mockRejectedValueOnce(new Error('se cayó la base'));
+      await expect(inCampaign(4, () => service.crossAffiliates())).rejects.toThrow('se cayó la base');
+      await expect(inCampaign(4, () => service.crossAffiliates())).resolves.toMatchObject({ total: 1 });
     });
 
     it('el Super Admin (sin campaña en su pedido) no pasa por la revisión', async () => {

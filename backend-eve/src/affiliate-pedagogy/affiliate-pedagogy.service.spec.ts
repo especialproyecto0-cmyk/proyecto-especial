@@ -451,3 +451,51 @@ describe('AffiliatePedagogyService — afiliados de un líder', () => {
     ]);
   });
 });
+
+// n.º 63: la explicación de «Marcar para eliminar» no tenía tope, y al arrancar se traían a la memoria todas las
+// marcas con su nota completa (con muchas notas largas, varios GB)
+describe('AffiliatePedagogyService — la nota de «Marcar para eliminar»', () => {
+  function build() {
+    const flagsRepository = mockRepository();
+    const affiliatesRepository = mockRepository();
+    const tenancy = { forEachCampaign: vi.fn(async (fn: () => Promise<void>) => fn()) };
+    const service = new AffiliatePedagogyService(
+      mockRepository(),
+      mockRepository(),
+      mockRepository(),
+      flagsRepository as never,
+      affiliatesRepository as never,
+      mockRepository(),
+      mockRepository(),
+      mockRepository(),
+      tenancy as never,
+    );
+    return { service, flagsRepository, affiliatesRepository };
+  }
+
+  it('con más de 500 letras no se guarda, y lo dice', async () => {
+    const { service, affiliatesRepository } = build();
+    await expect(service.flagAffiliate('111', 1, '900', 'otro', 'x'.repeat(501))).rejects.toThrow(
+      'La explicación puede tener hasta 500 letras (tiene 501).',
+    );
+    expect(affiliatesRepository.findOneBy).not.toHaveBeenCalled();
+  });
+
+  it('con 500 (o con espacios de más alrededor) sigue; si no es texto, va sin nota en vez de romperse', async () => {
+    const { service, affiliatesRepository } = build();
+    vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue(null);
+    await expect(service.flagAffiliate('111', 1, '900', 'otro', `  ${'x'.repeat(500)}  `)).rejects.toThrow('Afiliado no encontrado');
+    await expect(service.flagAffiliate('111', 1, '900', 'otro', { mucho: 'texto' } as never)).rejects.toThrow('Afiliado no encontrado');
+    expect(affiliatesRepository.findOneBy).toHaveBeenCalledTimes(2);
+  });
+
+  it('al arrancar, el espejo de las marcas se arma dentro de la base: no trae afiliados ni notas al servidor', async () => {
+    const { service, flagsRepository, affiliatesRepository } = build();
+    await service.onModuleInit();
+    expect(affiliatesRepository.find).not.toHaveBeenCalled();
+    expect(flagsRepository.upsert).not.toHaveBeenCalled();
+    const sql = vi.mocked(flagsRepository.manager.query).mock.calls[0][0] as string;
+    expect(sql).toMatch(/INSERT INTO affiliate_pedagogy_flags[\s\S]*SELECT[\s\S]*FROM affiliates a/);
+    expect(sql).toContain('IS DISTINCT FROM');
+  });
+});

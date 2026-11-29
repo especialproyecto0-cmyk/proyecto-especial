@@ -820,6 +820,12 @@
     "tag": "datos"
    },
    {
+    "id": "cen-uno",
+    "what": "Toca «Cruzar Censo» en dos pestañas casi al mismo tiempo.",
+    "expect": "Una cruza; la otra dice «Ya se está cruzando el censo de esta campaña. Espera a que termine y vuelve a mirar el resultado.». Mientras cruza, los demás siguen trabajando sin esperas.",
+    "tag": "datos"
+   },
+   {
     "id": "cen-mano",
     "what": "Agrega registros a mano al censo.",
     "expect": "Quedan guardados y se aplican al cruzar.",
@@ -1528,6 +1534,12 @@
     "tag": null
    },
    {
+    "id": "map-municipios",
+    "what": "Con puestos en varios municipios: abre el filtro «Localidad», escoge «Todo Soledad»; después aleja el mapa y toca el nombre de un municipio.",
+    "expect": "El filtro va agrupado por municipio, con «Todo Barranquilla», «Todo Soledad»… y sus localidades. Al alejar, una burbuja por municipio («Vista por municipio»); al tocarla (el círculo o el nombre), el mapa se acerca y salen sus localidades.",
+    "tag": null
+   },
+   {
     "id": "map-varios",
     "what": "«Seleccionar», escoge varios puestos y «Marcar cubiertos» (también «Quitar cubierto»).",
     "expect": "Pide confirmar con los nombres; quedan todos marcados con tu nombre y la hora.",
@@ -1553,8 +1565,8 @@
    },
    {
     "id": "map-sin",
-    "what": "Revisa “Sin coords” y “Sin censo”.",
-    "expect": "Lista de los que no se pueden ubicar.",
+    "what": "Revisa “Puesto sin ubicar” y “Sin censo”.",
+    "expect": "Lista de los que no se pueden ubicar. Los puestos que la carga inicial dejó «solo la calle» no se pintan en el mapa: salen en «Su puesto no está en el mapa» con «· solo la calle» y el texto de que se ponen en Transporte › Puestos de votación; puestos a mano o por Google, sí se pintan.",
     "tag": null
    },
    {
@@ -2015,8 +2027,8 @@
    },
    {
     "id": "pda-marcar",
-    "what": "Marca un afiliado para eliminar con un motivo.",
-    "expect": "Aparece en Marcados para eliminar del Admin.",
+    "what": "Marca un afiliado para eliminar con un motivo; con «Otro», escribe una explicación muy larga.",
+    "expect": "Aparece en Marcados para eliminar del Admin. La explicación no pasa de 500 letras: desde las 400 dice cuántas lleva («N de 500 letras»).",
     "tag": "datos"
    }
   ]
@@ -2400,7 +2412,7 @@
    {
     "id": "sup-mov-dia",
     "what": "Toca un día del calendario (en el celular, uno de la lista).",
-    "expect": "Sale cada movimiento con su hora, quién, el archivo, lo que dio («1.200 afiliados nuevos · 30 ya estaban…») y el motivo; debajo, lo uno por uno por persona («Pedro Pérez digitó 85 afiliados») y cuántos había al cierre. En el computador va al lado; en el celular, en una ventana.",
+    "expect": "Sale cada movimiento con su hora, quién, el archivo, lo que dio («1.200 afiliados nuevos · 30 ya estaban…») y el motivo; debajo, lo uno por uno por persona («Pedro Pérez digitó 85 afiliados») y cuántos había al cierre. Arriba de la lista del día, los botones de qué ver con cuántos hay de cada cosa («Borrados · 2», «Uno por uno · 3»), los mismos de arriba del calendario. En el computador va al lado y la lista del día baja sola sin mover la página; en el celular, en una ventana.",
     "tag": null
    },
    {

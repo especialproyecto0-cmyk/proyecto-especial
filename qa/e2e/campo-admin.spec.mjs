@@ -375,7 +375,7 @@ test.describe('Pantallas de campo y validación (Admin)', () => {
     if (await unlocated.count()) {
       const n = num((await unlocated.innerText()).match(/\((\d+)\)/)[1])
       await unlocated.click()
-      await expect(side.getByText(/Cédula no encontrada en el censo|Puesto sin coordenadas/).first()).toBeVisible()
+      await expect(side.getByText(/Cédula no encontrada en el censo|Su puesto no está en el mapa/).first()).toBeVisible()
       expect(n).toBeGreaterThan(0)
     }
     // Los dos Excel del mapa: el de afiliados (uno por fila) y el de puestos (uno por fila, punto 55)

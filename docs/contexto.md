@@ -4041,6 +4041,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **29 nov 2026** — **Subido a main** con «súbelo a main» (main no había avanzado desde el `c659fc9`, la subida de B1,
+  B2 y la primera parte de B3 de la otra sesión, que ya estaba unida a esta rama). Sube, del plan entre las dos
+  sesiones (punto 84): A1 (el coordinador con la misma página en todas las pestañas, las pestañas abajo, «Mis
+  líderes», Transporte, Actividades, el formulario de digitar y la ventana de confirmar), A2 (el contacto nuevo del
+  Visor con la foto en el formulario) y A3 (el número de «Mi libreta»), y el punto 81 (1) y (2) (Google Maps con la
+  dirección limpia; en Pedagogía, qué tan exacta quedó cada líder y «Poner en el mapa»). QA completa sobre este mismo
+  código (después solo cambiaron documentos): la que mira 5.677 bien y la que escribe 206 bien, 0 fallaron. Chequeo de
+  escala con la base grande: 90 revisadas, 0 fallas y 5 avisos de los de siempre (Consolidado en el celular,
+  Cumpleaños en computador y celular, Gráficas en el celular y Configuración por sus elementos; nada de esta subida
+  los toca). Revisión rápida de seguridad sin hallazgos.
 - **29 nov 2026** — Con «continúa con lo que te falta, los 5 puntos termínalos», en la rama (después de unir main con
   B1, B2 y la primera parte de B3 de la otra sesión):
   - **A1 partes 3 a 5** (punto 79): Transporte y Actividades del coordinador con las piezas comunes; el formulario de

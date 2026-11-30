@@ -3867,8 +3867,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       mapa»; (3) por decidir: para las que salen como calle o barrio, preguntarle también al buscador de lugares de
       Google (cuesta varias veces más por consulta), o seguir poniéndolas a mano.
     - **Reparto (28 nov 2026, «dale»):** la hace la sesión de `claude/dreamy-mendel-nnvhaw`.
+    - **(3) decidido (30 nov 2026), con «punto 81 como me recomiendes, como sea mejor»: no se usa el buscador de
+      lugares de Google; las que salen como calle o barrio se siguen poniendo a mano.** Por qué: ese buscador devuelve
+      el lugar (un colegio, una iglesia, un conjunto), no la casa, y si el lugar es el puesto la distancia sale casi en
+      cero (alguien que necesita transporte quedaría como que no); cuesta varias veces más por consulta, del cupo de
+      todas las campañas; y con (1) y (2) ya es rápido a mano. No hay nada que programar.
     - **(1) y (2) hechos (28 nov 2026), en la rama `claude/dreamy-mendel-nnvhaw`**, con «continúa con lo que te falta,
-      los 5 puntos termínalos»; (3) sigue por decidir:
+      los 5 puntos termínalos»; (3) decidido arriba:
       - **(1)** «Buscarlo en Google Maps ↗» de «Poner la casa en el mapa» (Transporte › Distancia al puesto) busca la
         dirección limpia (la que se le manda a Google) con el municipio, sin el barrio ni el bloque: así le dio el
         punto exacto al usuario. El servidor manda esa dirección con cada fila (`searchAddress`, de `normalizeAddress`).
@@ -4348,7 +4353,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   - **Punto 81, (1) y (2):** «Buscarlo en Google Maps ↗» con la dirección limpia; en el mapa de líderes de Pedagogía,
     qué tan exacta quedó cada ubicación, los aproximados con borde naranja punteado y «Poner en el mapa» para el Admin
     (ruta nueva, solo el Admin). De paso, el mapa de líderes manda solo lo que usa: de 4,2 MB a 1,2 MB con 3.000
-    líderes. (3) sigue por decidir.
+    líderes. (3) decidido el 30 nov: se siguen poniendo a mano (ver el punto 81).
   - Pruebas: pantallas 895 y servidor 1.334 bien, lint y compilación bien; QA nueva `[lib-numero]` y `[ped-ubicar]`, y
     capturas del coordinador en Transporte y Actividades. QA completa sobre este mismo código: la que mira 5.677 bien y
     la que escribe 206 bien, 0 fallaron (en una corrida anterior falló una vez `[act-crear]` esperando «0 de 2», la que

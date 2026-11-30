@@ -4267,9 +4267,25 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       cuántas impresoras y páginas; OPS o nómina; si los puestos y la estantería llevan precio; si se incluye lo mensual de
       la oficina (agua, aseo, cafetería, papelería, comida, internet) e imprevistos; si los 10 meses son enero a octubre de
       2027.
+    - **Respuestas del usuario (30 nov 2026):** EVE $4 M al mes; en los $1 M de servidores dejar claro que es un caso
+      extremo, que se piensa gastar ~$600 mil al mes en promedio y que lo que sobre se devuelve al final; dos impresoras,
+      ~$300 mil al mes de alquiler; la persona por OPS ($2,8 M); los puestos de trabajo «por definir», los pone la campaña,
+      sin nombres; estantería ~$400 mil; digitación = pagos + comida de los digitadores (promedio); 6 mouse a $27 mil; sin
+      aseo, tinto ni internet (la oficina ya tiene); 10 % de imprevistos; enero a octubre de 2027.
+    - **Páginas y resmas de la campaña pasada:** un solo pago de páginas en la caja menor (13.080 a $20, 12 nov 2025):
+      ~2.616 al mes en 5 meses. Resmas: lo seguro ~$182 mil (5 oficio por $151.469 y 1 carta por $30.400) y una compra de
+      $285.900 en enero que mezcla una caja de resmas con café.
+    - **Borrador 1 del Excel (30 nov 2026, «Presupuesto-oficina-sistemas-2027.xlsx», entregado, no está en el
+      repositorio):** hojas «Presupuesto», «Mes a mes» y «Campaña pasada», con fórmulas. Compras $7,01 M (3 portátiles,
+      6 mouse, 6 USB a ~$25 mil, disco de 1 TB $300 mil pendiente, estantería $400 mil, puestos por definir); cada mes
+      $10,63 M (EVE $4 M, OPS $2,8 M, impresoras $300 mil, páginas ~$65 mil, 6 resmas ~$182 mil, digitación $3,28 M);
+      $113,3 M en los 10 meses con las compras; imprevistos 10 % $11,33 M; **total $124,6 M** (~$12,5 M al mes; enero
+      ~$19,4 M por las compras). Las resmas las agregó Claude a partir de las páginas: el usuario decide si se quedan.
 
 ## 10. Historial de entregas
 
+- **30 nov 2026** — Punto 85: borrador 1 del Excel «Presupuesto oficina de sistemas 2027» con las respuestas del
+  usuario (total $124,6 M con 10 % de imprevistos). Entregado al usuario; no toca la app.
 - **30 nov 2026** — Punto 85 (nuevo): análisis de la caja menor y de las necesidades de la campaña pasada y del
   inventario de la oficina, para el presupuesto de la oficina de sistemas; digitación ~$2,6 M al mes en promedio. Quedan
   preguntas para el usuario antes de armar el Excel. No toca la app.

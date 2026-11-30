@@ -4243,8 +4243,36 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - Compartir las maquetas y la hoja con la otra sesión, si usa otra cuenta.
       - Ver en Vercel los encabezados después de desplegar.
 
+85. **Presupuesto de la oficina de sistemas (campaña 2027)** — **En armado (30 nov 2026)**, con el usuario; no toca la app.
+    El usuario mandó tres Excel (no están en el repositorio): el inventario de la oficina (corte 20 nov 2026), la caja menor
+    de la campaña pasada y la lista de necesidades de la campaña pasada. Pidió analizarlos, decir cuánto se gastó en
+    digitación en promedio y armar juntos el Excel final «Presupuesto oficina de sistemas» para presentar.
+    - **Digitación en la campaña pasada** (solo lo que pasó por la caja menor, del 23 sep 2025 al 23 feb 2026):
+      $13,0 millones en 176 pagos, 15 personas (5 hicieron el 86 %). Por mes: octubre $1,59 M, noviembre $2,79 M,
+      diciembre $2,01 M, enero $5,66 M (turnos de día y noche antes de las elecciones). **Promedio: ~$2,6 M al mes** en los
+      5 meses, ~$3,0 M en los 4 meses completos. El día se pagaba a $55.000 (a veces $50–60 mil) y el día y noche a
+      $100–110 mil. Aparte, la comida del equipo: $3,41 M, casi toda en enero y febrero.
+    - **El resto de la caja menor:** $43,2 M de salidas de $43,75 M de fondos. De eso, $11,25 M fueron préstamos y pagos a
+      personas que no son gastos de la oficina; lo de la oficina fue ~$31,9 M (~$6,4 M al mes con la digitación). Equipos
+      $3,85 M (un portátil de $1.999.030), papelería y cafetería $3,65 M, el software de la campaña $600 mil al mes,
+      apoyo de oficina por días $2,29 M, impresoras $1,01 M ($150 mil por impresora y 13.080 páginas a $20), aseo $50 mil
+      el día ($1,0 M) y el botellón de agua a $18 mil.
+    - **Inventario de hoy:** 18 cosas (1 monitor, 2 UPS, 5 teclados y papelería); la columna «Necesitamos» está vacía.
+      No hay computadores, mouse, impresoras, USB ni disco.
+    - **Lo que pidió el usuario para esta campaña** (10 meses): 3 portátiles de ~$2 M; 6 USB; alquiler de impresora a
+      $150 mil y páginas a $25; una persona de tiempo completo los 10 meses (un mínimo o un OPS de $2,8 M); EVE a $4 M
+      ($1 M para los servidores y $3 M para el soporte de EVE, entre el usuario y su socio, que garantiza que funcione los 10
+      meses); 6 puestos de trabajo (los resuelve el socio); una estantería; un disco duro de 1 TB si el socio no lo tiene.
+    - **Preguntas abiertas** (30 nov 2026): si los $4 M son al mes; si se incluye la digitación y con cuántas personas;
+      cuántas impresoras y páginas; OPS o nómina; si los puestos y la estantería llevan precio; si se incluye lo mensual de
+      la oficina (agua, aseo, cafetería, papelería, comida, internet) e imprevistos; si los 10 meses son enero a octubre de
+      2027.
+
 ## 10. Historial de entregas
 
+- **30 nov 2026** — Punto 85 (nuevo): análisis de la caja menor y de las necesidades de la campaña pasada y del
+  inventario de la oficina, para el presupuesto de la oficina de sistemas; digitación ~$2,6 M al mes en promedio. Quedan
+  preguntas para el usuario antes de armar el Excel. No toca la app.
 - **30 nov 2026** — Excel de costos ajustado a un presupuesto de ~$500.000 a ~$600.000 al mes (punto 35): Google
   repartido en lo gratis, reserva fija de $320.000 y columna «Presupuesto al mes»; los precios de los servicios quedan
   como estaban. Solo el Excel (entregado al usuario) y este documento; no toca la app.

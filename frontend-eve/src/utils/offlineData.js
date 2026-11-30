@@ -16,9 +16,10 @@ const DRAFT_PREFIX = 'eve:borrador:'
 export const keptKey = (owner, name) => `${PREFIX}${owner}:${name}`
 
 // De antes: se guardaba sin dueño y no se borraba al salir (Distancia y el punto de transporte; docs/contexto.md,
-// punto 53, tema 12). Ya no se escribe; se borra donde haya quedado.
+// punto 53, tema 12), o con dueño pero fuera de esta limpieza (las reuniones de la libreta, hallazgo n.º 68). Ya no
+// se escribe; se borra donde haya quedado.
 const OLD_KEYS = ['eve.walk']
-const OLD_PREFIXES = ['eve-punto:']
+const OLD_PREFIXES = ['eve-punto:', 'eve:libreta:reuniones:']
 const isOld = (key) => OLD_KEYS.includes(key) || OLD_PREFIXES.some((prefix) => key?.startsWith(prefix))
 
 // Avisa que no hay señal (lo escucha useOfflineQueue)

@@ -24,6 +24,7 @@ import {
   writeCachedMeeting,
   writePending,
 } from './notebook.js'
+import { forgetKept } from './offlineData.js'
 
 // Sábado 8 nov 2026, 10 p. m. en Colombia (ya es domingo en UTC)
 const NOW = new Date('2026-11-09T03:00:00Z')
@@ -210,6 +211,38 @@ describe('Sin señal', () => {
     }
     expect(readCachedMeeting('1:visor', 1, storage)).toBeNull()
     expect(readCachedMeeting('1:visor', 4, storage)).toMatchObject({ meeting: { id: 4 }, photos: [] })
+  })
+
+  // Hallazgo n.º 68: lo guardado de las reuniones (con cédulas y celulares) se borra al salir y cuando entra otra persona
+  it('las reuniones guardadas se borran al salir y al entrar otra persona; lo que falta subir, no', () => {
+    const data = new Map()
+    const storage = {
+      get length() {
+        return data.size
+      },
+      key: (i) => [...data.keys()][i] ?? null,
+      getItem: (k) => (data.has(k) ? data.get(k) : null),
+      setItem: (k, v) => data.set(k, String(v)),
+      removeItem: (k) => data.delete(k),
+    }
+    const detail = { meeting: { id: 1 }, attendees: [{ cedula: '1000000001', name: 'ANA', phone: '3000000000' }], guests: [], photos: [] }
+    const pending = { marks: [{ meetingId: 1, cedula: '1000000001', here: true, at: '2026-11-08T20:00:00.000Z' }], guests: [] }
+
+    writeCachedMeeting('1:visor', detail, storage)
+    writePending('1:visor', pending, storage)
+    forgetKept(storage) // salir
+    expect(readCachedMeeting('1:visor', 1, storage)).toBeNull()
+    expect(readPending('1:visor', storage).marks).toHaveLength(1) // se sube cuando vuelva
+
+    writeCachedMeeting('1:visor', detail, storage)
+    forgetKept(storage, '2:digitador') // entra otra persona
+    expect(readCachedMeeting('1:visor', 1, storage)).toBeNull()
+
+    // Una copia guardada como antes (con la llave que no se borraba) también se borra
+    storage.setItem('eve:libreta:reuniones:1:visor', JSON.stringify({ 1: { detail } }))
+    forgetKept(storage)
+    expect(storage.getItem('eve:libreta:reuniones:1:visor')).toBeNull()
+    expect(readPending('1:visor', storage).marks).toHaveLength(1)
   })
 })
 

@@ -110,17 +110,21 @@ export default function TransportPointHome({ user, onLogout }) {
     }
   }, [device])
 
-  const flush = useCallback(async () => {
-    setSending(true)
-    try {
-      const res = await flushOps(owner)
-      for (const f of res.failed) showError('Algo no se guardó', { response: { data: { message: f.message } } })
-      if (res.sent > 0 || res.failed.length) await load()
-    } finally {
-      await refreshOps()
-      setSending(false)
-    }
-  }, [owner, load, refreshOps])
+  // restart: al volver la señal, cortar la subida que quedó colgada y empezar otra (ver transportQueue.js)
+  const flush = useCallback(
+    async ({ restart = false } = {}) => {
+      setSending(true)
+      try {
+        const res = await flushOps(owner, { restart })
+        for (const f of res.failed) showError('Algo no se guardó', { response: { data: { message: f.message } } })
+        if (res.sent > 0 || res.failed.length) await load()
+      } finally {
+        await refreshOps()
+        setSending(false)
+      }
+    },
+    [owner, load, refreshOps],
+  )
 
   useEffect(() => {
     let alive = true
@@ -137,7 +141,8 @@ export default function TransportPointHome({ user, onLogout }) {
         .catch(() => undefined)
     }, 30_000)
     const refreshData = setInterval(loadData, 10 * 60_000)
-    const onOnline = () => flush()
+    // Volvió la señal: lo pendiente sube ya, aunque una subida haya quedado colgada cuando se fue
+    const onOnline = () => flush({ restart: true })
     window.addEventListener('online', onOnline)
     return () => {
       alive = false
@@ -348,7 +353,15 @@ export default function TransportPointHome({ user, onLogout }) {
           {view.waiting.map((w) => (
             <div key={w.clientId} className="flex items-center gap-2.5 border-t border-hairline py-2 first:border-t-0">
               <Plate plate={w.plate} />
-              <span className="flex-1 text-[13px] text-ink-2">Desde las {timeLabel(w.arrivedAt)}</span>
+              <span className="flex-1 min-w-0 text-[13px] text-ink-2">
+                Desde las {timeLabel(w.arrivedAt)}
+                {w.driverName && (
+                  <span className="block truncate">
+                    {titleName(w.driverName)}
+                    {w.driverPhone ? ` · ${phoneLabel(w.driverPhone)}` : ''}
+                  </span>
+                )}
+              </span>
               <button
                 type="button"
                 onClick={() => setSheet({ kind: 'deliver', waiting: w })}
@@ -579,9 +592,10 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
   const [plate, setPlate] = useState(waiting ? plateLabel(waiting.plate) : '')
   const [photo, setPhoto] = useState(null)
   const [preparing, setPreparing] = useState(false)
-  const [showDriver, setShowDriver] = useState(false)
-  const [driverName, setDriverName] = useState('')
-  const [driverPhone, setDriverPhone] = useState('')
+  // El conductor y su celular, siempre (punto 82): se llenan solos con lo anotado al llegar o con la lista de
+  // recomendados, y se pueden corregir
+  const [typedName, setTypedName] = useState(null)
+  const [typedPhone, setTypedPhone] = useState(null)
   const [busy, setBusy] = useState(false)
   const fileRef = useRef(null)
   useEffect(() => () => photo?.url && URL.revokeObjectURL(photo.url), [photo])
@@ -616,12 +630,23 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
   const alreadyToday = seen?.plate === normalized ? seen.delivered : []
   const trusted = normalized ? (data?.trusted ?? []).find((t) => t[0] === normalized) : null
   const waitingHere = normalized && !waiting ? view.waiting.find((w) => w.plate === normalized) : null
+  // Lo que se sabe del conductor de esta placa: lo de la llegada o lo de la lista de recomendados
+  const knownName = (waiting ?? waitingHere)?.driverName ?? trusted?.[1] ?? ''
+  const knownPhone = (waiting ?? waitingHere)?.driverPhone ?? trusted?.[2] ?? ''
+  // Hasta que lo escriban, lo que se sabe; después, lo que escribieron
+  const driverName = typedName ?? (knownName ? titleName(knownName) : '')
+  const driverPhone = typedPhone ?? knownPhone
+  const driverTouched = typedName !== null || typedPhone !== null
+  const phoneDigits = driverPhone.replace(/\D/g, '')
+  const driverOk = driverName.trim().length >= 3 && phoneDigits.length >= 7 && phoneDigits.length <= 10
+  // Una placa es para un solo líder en el día (punto 82): con señal se sabe antes de entregar
   const chosen = manual
     ? manualName.trim().length >= 3 && manualCoord
       ? { cedula: null, name: manualName.trim().toUpperCase(), coordinatorCedula: manualCoord, coordinator: coords.get(manualCoord) }
       : null
     : leader
-  const ready = chosen && normalized && photo && !busy
+  const taken = alreadyToday[0] ?? null
+  const ready = chosen && normalized && !taken && driverOk && photo && !busy
 
   async function searchOthers() {
     try {
@@ -678,8 +703,8 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
         leaderName: chosen.cedula ? undefined : chosen.name,
         coordinatorCedula: chosen.coordinatorCedula,
         leaderDisplay: chosen.name,
-        driverName: driverName || undefined,
-        driverPhone: driverPhone || undefined,
+        driverName: driverName.trim(),
+        driverPhone: phoneDigits,
         note: note ?? undefined,
         waitingClientId: waiting?.clientId ?? waitingHere?.clientId ?? undefined,
         confirm: true,
@@ -825,14 +850,11 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
               </span>
             )}
           </div>
-          {alreadyToday.length > 0 && (
-            <p role="status" className="rounded-card-sm bg-warn/10 px-3 py-2 text-[13px] text-[#6B3A00]">
-              Esta placa ya se entregó hoy a {titleName(alreadyToday[0].leaderName ?? 'un líder')} ({timeLabel(alreadyToday[0].deliveredAt)}
-              {alreadyToday[0].here ? '' : ', en otro punto'})
-              {alreadyToday.length > 1
-                ? ` y ${alreadyToday.length - 1 === 1 ? 'una vez más' : `${alreadyToday.length - 1} veces más`}`
-                : ''}
-              . Revisa que no sea el mismo carro.
+          {taken && (
+            <p role="alert" className="rounded-card-sm bg-bad/10 px-3 py-2 text-[13px] text-bad">
+              <b>Esta placa ya se entregó hoy</b> a {titleName(taken.leaderName ?? 'otro líder')} a las {timeLabel(taken.deliveredAt)}
+              {taken.here ? ' en este punto' : taken.pointName ? ` en ${taken.pointName}` : ' en otro punto'}. Una placa es para un solo
+              líder en el día. Si fue un error, pídele al admin que la deshaga.
             </p>
           )}
         </section>
@@ -871,30 +893,33 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
           )}
         </section>
 
-        {showDriver || !trusted ? (
-          showDriver ? (
-            <div className="grid grid-cols-2 gap-2">
-              <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
-                Conductor
-                <input type="text" value={driverName} onChange={(e) => setDriverName(e.target.value)} className={inputClass} />
-              </label>
-              <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
-                Celular
-                <input
-                  type="tel"
-                  inputMode="tel"
-                  value={driverPhone}
-                  onChange={(e) => setDriverPhone(e.target.value)}
-                  className={inputClass}
-                />
-              </label>
-            </div>
-          ) : (
-            <button type="button" onClick={() => setShowDriver(true)} className="text-[14px] font-semibold text-accent">
-              + Conductor y celular (opcional)
-            </button>
-          )
-        ) : null}
+        <section aria-label="4. Conductor" className="space-y-1.5">
+          <p className="text-[13px] font-bold text-accent">4 · Conductor</p>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
+              Nombre
+              <input
+                type="text"
+                value={driverName}
+                onChange={(e) => setTypedName(e.target.value)}
+                className={inputClass}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
+              Celular
+              <input
+                type="tel"
+                inputMode="tel"
+                value={driverPhone}
+                onChange={(e) => setTypedPhone(e.target.value)}
+                className={inputClass}
+              />
+            </label>
+          </div>
+          {knownName && !driverTouched && (
+            <p className="text-[12px] text-ink-2">{(waiting ?? waitingHere)?.driverName ? 'Lo que se anotó al llegar.' : 'De la lista de recomendados.'} Si cambió, corrígelo.</p>
+          )}
+        </section>
 
         <button
           type="button"
@@ -910,9 +935,13 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
               ? 'Escoge el líder.'
               : !normalized
                 ? 'Escribe la placa: 3 letras y 3 números.'
-                : !photo
-                  ? 'Toma la foto del carro.'
-                  : ''}
+                : taken
+                  ? 'Esa placa ya salió hoy con otro líder.'
+                  : !photo
+                    ? 'Toma la foto del carro.'
+                    : !driverOk
+                      ? 'Escribe el nombre del conductor y su celular (10 números).'
+                      : ''}
           </p>
         )}
         <p className="text-center text-[12px] text-ink-2">

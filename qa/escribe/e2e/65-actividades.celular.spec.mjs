@@ -142,3 +142,43 @@ test('[act-sinsenal] [act-cerrar] Si la cierran mientras la entrega espera en el
   // Lo esperado: sin señal no hay respuesta, y con la actividad cerrada el servidor dice que no (400)
   await expectHealthy(page, w, { allowApi: [/^sin respuesta/, /^400 GET \/activities\/mine\/\d+\//], allowRejected: [/\/activities\/mine\//] })
 })
+
+// Si la señal se va justo mientras sube la foto de una entrega, esa subida puede quedar colgada. Al volver la señal,
+// lo pendiente sube enseguida (se corta la colgada y empieza otra); antes se quedaba esperando a la colgada.
+test('[act-sinsenal-foto] Si la subida de la foto queda colgada, al volver la señal sube enseguida', async ({ page }) => {
+  test.skip(!process.env.S3_ENDPOINT, 'hace falta el simulador de fotos')
+  const kit = await ok('POST', '/activities', S.C.admin, { name: `Kits ${RUN}`, who: 'coordinators', scope: 'all' })
+  const w = await enterWith(page, S.coord.token, S.coord.user)
+  await page.goto('/#/actividades')
+  await settle(page, 800)
+  await expect(page.getByText(`Kits ${RUN}`)).toBeVisible()
+
+  // La subida de la foto a Amazon no responde (como una conexión que se murió sin avisar)
+  const amazon = new URL(process.env.S3_ENDPOINT).host
+  let stuck = true
+  let held = 0
+  await page.route(
+    (url) => url.host === amazon,
+    async (route) => {
+      if (route.request().method() !== 'POST' || !stuck) return route.continue()
+      held++
+      await new Promise(() => {})
+    },
+  )
+  await page.getByRole('button', { name: 'Entregar' }).first().click()
+  await page.getByLabel(/de la galería/).setInputFiles(photoFile)
+  await page.getByRole('button', { name: 'Guardar entrega' }).click()
+  await expect.poll(() => held, { message: 'la foto empezó a subir y quedó colgada' }).toBeGreaterThan(0)
+
+  // Vuelve la señal: corta la subida colgada y la hace otra vez enseguida, sin esperar el reintento de cada 30 s
+  stuck = false
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect
+    .poll(async () => (await ok('GET', `/activities/${kit.id}`, S.C.admin)).summary.deliveries, {
+      message: 'la entrega llegó al servidor con su foto',
+      timeout: 15_000,
+    })
+    .toBe(1)
+  await expect(page.getByText(pending)).toHaveCount(0)
+  await expectHealthy(page, w, { allowApi: [/^sin respuesta/] })
+})

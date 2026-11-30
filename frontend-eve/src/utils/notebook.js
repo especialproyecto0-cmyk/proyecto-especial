@@ -1,4 +1,5 @@
 import { searchMatcher } from './search.js'
+import { keptKey } from './offlineData.js'
 // «Mi libreta» del Visor (ver pages/NotebookPanel.jsx): lo que no es pantalla.
 // Fechas de Colombia, «¿Te lo recuerdo?», cómo se ve la lista al pasar lista
 // (por coordinador, por rol, Faltan/Llegaron) y lo que queda en el celular
@@ -372,9 +373,10 @@ export function withPending(detail, state) {
   return { ...detail, attendees, guests: [...detail.guests, ...extra] }
 }
 
-// La lista guardada en el celular, para abrir la reunión sin señal (las 3 más recientes)
+// La lista guardada en el celular, para abrir la reunión sin señal (las 3 más recientes). Va con lo demás que se
+// guarda de una persona (keptKey): se borra al salir y cuando entra otra (hallazgo n.º 68)
 const CACHE_KEEP = 3
-export const cacheKey = (owner) => `eve:libreta:reuniones:${owner}`
+export const cacheKey = (owner) => keptKey(owner, 'libreta:reuniones')
 
 export function readCachedMeeting(owner, id, storage = globalThis.localStorage) {
   if (!owner || !storage) return null

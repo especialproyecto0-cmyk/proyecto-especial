@@ -7,6 +7,8 @@ import {
   cleanHowMany,
   cleanPhone,
   cleanPointInput,
+  colombiaClock,
+  colombiaDayStart,
   colombiaToday,
   cleanDriverCedula,
   cleanRecommendMode,
@@ -17,6 +19,7 @@ import {
   normalizePlate,
   plateLabel,
   pointDayCounts,
+  plateTakenText,
   pointUsernameBase,
   quietFor,
 } from './transport.rules.js';
@@ -165,5 +168,27 @@ describe('qué rutas usa cada uno', () => {
     expect(coordinatorRouteAllowed('GET', '/transport/mine', { showLeaders: false })).toBe(true);
     expect(coordinatorRouteAllowed('POST', '/transport/mine/trusted', { showLeaders: false })).toBe(true);
     expect(coordinatorRouteAllowed('GET', '/transport/plan/overview', { showLeaders: false })).toBe(false);
+  });
+});
+
+// Punto 82: una placa, un solo líder en el día
+describe('una placa, un solo líder en el día', () => {
+  it('el día empieza a la medianoche de Colombia', () => {
+    expect(colombiaDayStart(new Date('2027-10-31T04:59:00Z')).toISOString()).toBe('2027-10-30T05:00:00.000Z');
+    expect(colombiaDayStart(new Date('2027-10-31T05:00:00Z')).toISOString()).toBe('2027-10-31T05:00:00.000Z');
+    expect(colombiaDayStart(new Date('2027-10-31T23:30:00Z')).toISOString()).toBe('2027-10-31T05:00:00.000Z');
+  });
+  it('la hora, como en Colombia', () => {
+    expect(colombiaClock(new Date('2027-10-31T12:05:00Z'))).toBe('7:05 a. m.');
+    expect(colombiaClock(new Date('2027-10-31T17:00:00Z'))).toBe('12:00 p. m.');
+    expect(colombiaClock(new Date('2027-10-31T05:30:00Z'))).toBe('12:30 a. m.');
+    expect(colombiaClock(new Date('2027-10-31T21:45:00Z'))).toBe('4:45 p. m.');
+  });
+  it('dice a quién, a qué hora y en qué punto, y qué hacer si fue un error', () => {
+    const at = new Date('2027-10-31T12:05:00Z');
+    expect(plateTakenText({ plate: 'KFM482', leaderName: 'JUAN PÉREZ', deliveredAt: at, pointName: 'Colegio San José', here: false })).toBe(
+      'La placa KFM 482 ya se entregó hoy a JUAN PÉREZ a las 7:05 a. m. en Colegio San José. Una placa es para un solo líder en el día; si fue un error, pídele al admin que la deshaga.',
+    );
+    expect(plateTakenText({ plate: 'KFM482', leaderName: null, deliveredAt: at, pointName: 'X', here: true })).toContain('a otro líder a las 7:05 a. m. en este punto.');
   });
 });

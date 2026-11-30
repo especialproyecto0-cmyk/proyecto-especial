@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { BIG_SELECTION, bigSelectionQuestion, coordinatorsOfLeaders, countsByCoordinator, selectionTotal } from './coordinatorScope.js'
-import { SCOPE_PART, scopedPath } from './reportData.js'
+import { SCOPE_PART, getScopedAffiliates, scopedLoadError, scopedPath } from './reportData.js'
 
 // Punto 68: los listados, primero el coordinador
 const leaders = [
@@ -71,5 +71,24 @@ describe('scopedPath', () => {
     // Un grupo que el servidor no conoce no se manda
     expect(scopedPath({ status: 'not_found', set: 'otro' })).toBe('/affiliates/report-data?v=2&status=not_found')
     expect(SCOPE_PART).toBe(100)
+  })
+})
+
+// Hallazgo n.º 65: al salir de la pantalla se cancela, y el aviso de «muchos informes» se muestra tal cual
+describe('getScopedAffiliates y scopedLoadError', () => {
+  it('cada parte y la lista de líderes llevan la señal para cancelarlas al salir', async () => {
+    const api = { get: vi.fn().mockResolvedValue({ data: [] }) }
+    const leaving = new AbortController()
+    const coordinators = Array.from({ length: 150 }, (_, i) => String(i + 1))
+    await getScopedAffiliates(api, { coordinators, signal: leaving.signal }).catch(() => {})
+    expect(api.get).toHaveBeenCalledTimes(3)
+    for (const call of api.get.mock.calls) expect(call[1]).toEqual({ signal: leaving.signal })
+  })
+
+  it('con 409 dice lo del servidor; con otra falla, el mensaje de siempre', () => {
+    const busy = { response: { status: 409, data: { message: 'Hay muchos informes armándose en este momento. Intenta de nuevo en unos segundos.' } } }
+    expect(scopedLoadError(busy, 'Revisa tu conexión')).toMatch(/^Hay muchos informes armándose/)
+    expect(scopedLoadError({ response: { status: 500, data: {} } }, 'Revisa tu conexión')).toBe('Revisa tu conexión')
+    expect(scopedLoadError(new Error('sin red'), 'Revisa tu conexión')).toBe('Revisa tu conexión')
   })
 })

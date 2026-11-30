@@ -91,7 +91,7 @@ export default function TransportPointsTab({ readOnly, settings, onGo }) {
                         {p.point && !p.point.active && <span className="font-semibold text-[#8A4B00]"> · desactivado</span>}
                       </span>
                       <span className={`block text-[13px] ${p.managerName ? 'text-ink' : 'font-semibold text-bad'}`}>
-                        {p.managerName ? `Encargado: ${titleName(p.managerName)}` : 'Sin encargado'}
+                        {p.managerName ? `Encargado: ${titleName(p.managerName)}` : noManagerText(p)}
                       </span>
                       <span className="block text-[12px] text-ink-2">
                         {p.coordinators.length
@@ -154,7 +154,7 @@ export default function TransportPointsTab({ readOnly, settings, onGo }) {
                         </p>
                       </td>
                       <td className="px-2 py-2.5">
-                        {p.managerName ? titleName(p.managerName) : <span className="font-semibold text-bad">Sin encargado</span>}
+                        {p.managerName ? titleName(p.managerName) : <span className="font-semibold text-bad">{noManagerText(p)}</span>}
                       </td>
                       <td className="px-2 py-2.5 text-[13px] text-ink-2">
                         {p.coordinators.length
@@ -216,6 +216,9 @@ export default function TransportPointsTab({ readOnly, settings, onGo }) {
   )
 }
 
+// Un punto con usuario y sin encargado (de antes del punto 82): sigue anotando, pero el Admin lo ve en rojo
+const noManagerText = (p) => (p.hasUser ? 'Sin encargado: ponlo (ya tiene usuario)' : 'Sin encargado')
+
 // Un punto: sus coordinadores, la hora límite, el encargado y el usuario del punto
 function PointSheet({ point, readOnly, settings, onClose, onChanged, onGo }) {
   const [deadline, setDeadline] = useState(point.deadline ?? '')
@@ -228,6 +231,8 @@ function PointSheet({ point, readOnly, settings, onClose, onChanged, onGo }) {
     deadline !== (point.deadline ?? '') ||
     managerName !== (point.managerName ? titleName(point.managerName) : '') ||
     managerPhone !== (point.managerPhone ? phoneLabel(point.managerPhone) : '')
+  // Con usuario, el punto no se queda sin encargado; y el usuario se crea para alguien (punto 82)
+  const emptyWithUser = point.hasUser && !managerName.trim()
 
   async function save() {
     setSaving(true)
@@ -371,8 +376,14 @@ function PointSheet({ point, readOnly, settings, onClose, onChanged, onGo }) {
               disabled={readOnly}
               onChange={(e) => setManagerName(e.target.value)}
               placeholder="Nombre"
+              aria-describedby={emptyWithUser ? 'manager-help' : undefined}
               className={inputClass}
             />
+            {emptyWithUser && !readOnly && (
+              <span id="manager-help" className="text-[12px] font-normal text-bad">
+                Este punto ya tiene usuario: escribe quién es el encargado.
+              </span>
+            )}
           </label>
           <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
             Su celular
@@ -387,7 +398,7 @@ function PointSheet({ point, readOnly, settings, onClose, onChanged, onGo }) {
           </label>
         </div>
         {!readOnly && dirty && (
-          <button type="button" disabled={saving} onClick={save} className={primaryButton}>
+          <button type="button" disabled={saving || emptyWithUser} onClick={save} className={primaryButton}>
             {saving ? 'Guardando…' : 'Guardar'}
           </button>
         )}
@@ -409,9 +420,12 @@ function PointSheet({ point, readOnly, settings, onClose, onChanged, onGo }) {
                   <dt className="text-ink-2">Sirve hasta</dt>
                   <dd>{settings?.electionDay ? `la medianoche del ${dayLabel(settings.electionDay, { year: false })}` : '—'}</dd>
                 </dl>
-                <button type="button" onClick={newPassword} className={secondaryButton}>
+                <button type="button" disabled={!point.managerName} onClick={newPassword} className={secondaryButton}>
                   Poner contraseña nueva
                 </button>
+                {!point.managerName && (
+                  <p className="text-[12px] text-bad">Escribe y guarda primero el nombre del encargado (arriba).</p>
+                )}
               </div>
             ) : point.hasUser ? (
               <button type="button" onClick={showAccount} className={`${secondaryButton} mt-2`}>
@@ -419,10 +433,23 @@ function PointSheet({ point, readOnly, settings, onClose, onChanged, onGo }) {
               </button>
             ) : (
               <div className="mt-2">
-                <button type="button" disabled={!settings?.electionDay} onClick={createAccount} className={secondaryButton}>
+                <button
+                  type="button"
+                  disabled={!settings?.electionDay || !point.managerName}
+                  onClick={createAccount}
+                  className={secondaryButton}
+                >
                   Crear usuario del punto
                 </button>
-                {!settings?.electionDay && <p className="mt-1 text-[12px] text-bad">Pon primero el día de elecciones (arriba).</p>}
+                {!settings?.electionDay ? (
+                  <p className="mt-1 text-[12px] text-bad">Pon primero el día de elecciones (arriba).</p>
+                ) : (
+                  !point.managerName && (
+                    <p className="mt-1 text-[12px] text-bad">
+                      {managerName.trim() ? 'Guarda primero el nombre del encargado.' : 'Escribe y guarda primero el nombre del encargado: el usuario es para él.'}
+                    </p>
+                  )
+                )}
               </div>
             )}
           </div>

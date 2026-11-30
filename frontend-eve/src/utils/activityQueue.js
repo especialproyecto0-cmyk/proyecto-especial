@@ -1,6 +1,7 @@
 import api from '../api/axios.js'
 import { sendPrepared } from './photoUpload.js'
 import { isUnreachable, mustBeSignedIn } from './offlineQueue.js'
+import { oneAtATime, withTimeout } from './oneAtATime.js'
 
 // Las entregas de «Actividades» (punto 64) en fila en ESTE celular (IndexedDB, que aguanta
 // fotos; localStorage no) hasta que el servidor las recibe, como lo del punto de transporte (ver
@@ -61,57 +62,67 @@ export async function dismissFailedOps(owner) {
 // la sesión vencida) o ya no va a entrar nunca (lo rechazó: queda marcada con el porqué y se avisa)?
 export const keepForLater = (err) => isUnreachable(err) || !err?.response || err.response.status >= 500 || err.response.status === 401
 
-// Que no se suban dos veces a la vez (dos pestañas o dos clics)
-let flushing = null
+// Que no se suban dos veces a la vez (dos pestañas o dos clics). Si la señal se va en medio de una subida, esa puede
+// quedar colgada: al volver la señal se corta y empieza otra (restart), y cada pedido tiene su tiempo máximo. Todo se
+// puede mandar otra vez sin duplicarse (cada entrega lleva su id). Como la fila del punto de transporte.
+const turn = oneAtATime()
+const API_MS = 30_000
+const PHOTO_MS = 120_000
+
+async function within(signal, ms, send) {
+  const t = withTimeout(signal, ms)
+  try {
+    return await send(t.signal)
+  } finally {
+    t.done()
+  }
+}
 
 // Sube lo pendiente, en orden. Devuelve { sent, left, failed: [{ op, message }] }.
-export function flushActivityOps(owner) {
-  if (flushing) return flushing
-  flushing = (async () => {
-    let sent = 0
-    const failed = []
-    const ops = await pendingActivityOps(owner).catch(() => [])
-    for (const op of ops) {
-      if (op.failed) continue
-      try {
-        // Antes de cada pedido: que siga adentro quien lo guardó (si no, queda para cuando vuelva; ver signedInAs)
-        mustBeSignedIn(owner)
-        let photoPath
-        if (op.photo) {
-          const ticket = (
-            await api.get(`/activities/mine/${op.activityId}/photo-ticket`, { params: { leader: op.leaderCedula, mark: op.id } })
-          ).data
-          await sendPrepared(ticket, op.photo)
-          photoPath = ticket.key
+// restart: al volver la señal, cortar la subida que quedó colgada y empezar otra.
+export function flushActivityOps(owner, { restart = false } = {}) {
+  return turn(
+    async (signal) => {
+      let sent = 0
+      const failed = []
+      const ops = await pendingActivityOps(owner).catch(() => [])
+      for (const op of ops) {
+        if (op.failed) continue
+        if (signal.aborted) break
+        try {
+          // Antes de cada pedido: que siga adentro quien lo guardó (si no, queda para cuando vuelva; ver signedInAs)
           mustBeSignedIn(owner)
+          let photoPath
+          if (op.photo) {
+            const ticket = (
+              await within(signal, API_MS, (s) =>
+                api.get(`/activities/mine/${op.activityId}/photo-ticket`, { params: { leader: op.leaderCedula, mark: op.id }, signal: s }),
+              )
+            ).data
+            await within(signal, PHOTO_MS, (s) => sendPrepared(ticket, op.photo, { signal: s }))
+            photoPath = ticket.key
+            mustBeSignedIn(owner)
+          }
+          if (op.kind === 'correct') {
+            const body = { ...(photoPath ? { photoPath } : {}), ...(op.noteChanged ? { note: op.note ?? '' } : {}) }
+            await within(signal, API_MS, (s) => api.patch(`/activities/mine/deliveries/${op.deliveryId}`, body, { signal: s }))
+          } else {
+            const body = { clientId: op.id, leaderCedula: op.leaderCedula, photoPath, note: op.note ?? '', at: op.at }
+            await within(signal, API_MS, (s) => api.post(`/activities/mine/${op.activityId}/deliveries`, body, { signal: s }))
+          }
+          await dropActivityOp(op.id)
+          sent++
+        } catch (err) {
+          // Sin señal, cortado o demorado: queda para la próxima vuelta
+          if (keepForLater(err)) break
+          const message = err.response?.data?.message || 'No se pudo guardar'
+          failed.push({ op, message })
+          await keepActivityOp({ ...op, photo: null, failed: message })
         }
-        if (op.kind === 'correct') {
-          await api.patch(`/activities/mine/deliveries/${op.deliveryId}`, {
-            ...(photoPath ? { photoPath } : {}),
-            ...(op.noteChanged ? { note: op.note ?? '' } : {}),
-          })
-        } else {
-          await api.post(`/activities/mine/${op.activityId}/deliveries`, {
-            clientId: op.id,
-            leaderCedula: op.leaderCedula,
-            photoPath,
-            note: op.note ?? '',
-            at: op.at,
-          })
-        }
-        await dropActivityOp(op.id)
-        sent++
-      } catch (err) {
-        if (keepForLater(err)) break
-        const message = err.response?.data?.message || 'No se pudo guardar'
-        failed.push({ op, message })
-        await keepActivityOp({ ...op, photo: null, failed: message })
       }
-    }
-    const left = (await pendingActivityOps(owner).catch(() => [])).filter((o) => !o.failed).length
-    return { sent, left, failed }
-  })().finally(() => {
-    flushing = null
-  })
-  return flushing
+      const left = (await pendingActivityOps(owner).catch(() => [])).filter((o) => !o.failed).length
+      return { sent, left, failed }
+    },
+    { restart },
+  )
 }

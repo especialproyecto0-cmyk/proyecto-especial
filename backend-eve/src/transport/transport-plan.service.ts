@@ -63,6 +63,8 @@ export interface SettingsView {
 
 type RecommendedRow = TransportTrustedCar & { firstName?: string | null; lastName?: string | null };
 
+export const NEEDS_MANAGER = 'Escribe primero el nombre del encargado del punto: el usuario es para él.';
+
 @Injectable()
 export class TransportPlanService {
   constructor(
@@ -291,6 +293,8 @@ export class TransportPlanService {
     if (input.managerName !== undefined) {
       const name = cleanName(input.managerName, 'el nombre del encargado', { required: false, max: 60 });
       bad(name);
+      // Con usuario, el punto no se queda sin encargado (punto 82)
+      if (!name && plan.userId) throw new BadRequestException('Este punto ya tiene usuario: el encargado no puede quedar vacío. Si cambió, escribe el nombre del nuevo.');
       plan.managerName = name ? (name as string).toUpperCase() : null;
     }
     if (input.managerPhone !== undefined) {
@@ -315,6 +319,8 @@ export class TransportPlanService {
   async createPointUser(pointId: number) {
     const plan = await this.planOrFail(pointId);
     if (plan.userId && (await this.users.findOneBy({ id: plan.userId }))) return this.pointUser(pointId);
+    // El usuario es de alguien: primero el encargado (punto 82)
+    if (!plan.managerName) throw new BadRequestException(NEEDS_MANAGER);
     const settings = await this.rawSettings();
     if (!settings.electionDay) throw new BadRequestException('Pon primero el día de elecciones: el usuario del punto vence esa noche');
     const point = await this.points.one(pointId);
@@ -346,6 +352,7 @@ export class TransportPlanService {
   // Contraseña nueva: la de antes deja de servir y se cierran todos los celulares del punto
   async newPointPassword(pointId: number) {
     const plan = await this.planOrFail(pointId);
+    if (!plan.managerName) throw new BadRequestException(NEEDS_MANAGER);
     const user = plan.userId ? await this.users.findOneBy({ id: plan.userId }) : null;
     if (!user) throw new NotFoundException('Ese punto no tiene usuario');
     const password = helperPassword();

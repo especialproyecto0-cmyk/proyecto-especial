@@ -298,6 +298,17 @@ test('[trp-excel] [trp-vivo] Excel para la empresa y el día en vivo: el admin r
   const detail = page.getByRole('dialog', { name: S.A.name })
   await expect(detail.getByText('KFM 482')).toBeVisible()
   await expect(detail.getByText(/recomendado/)).toBeVisible()
+  // [trp-deshacer] Pasados los 30 minutos del punto, el Admin deshace la entrega con el motivo: vuelve a «Esperando líder»
+  await detail.getByRole('button', { name: /^Deshacer la entrega de KFM 482 a / }).click()
+  const undo = page.getByRole('dialog', { name: 'Deshacer la entrega' })
+  await expect(undo.getByText(/El carro vuelve a «Esperando líder»/)).toBeVisible()
+  await expect(undo.getByRole('button', { name: 'Deshacer la entrega' })).toBeDisabled()
+  await undo.getByRole('button', { name: 'Se entregó al líder equivocado' }).click()
+  await shot(page, 'p82-deshacer-computador')
+  await Promise.all([saved(page, /\/deliveries\/\d+\/undo$/), undo.getByRole('button', { name: 'Deshacer la entrega' }).click()])
+  expect(await closeNotice(page)).toContain(`La placa KFM 482 volvió a «Esperando líder» en ${S.A.name}`)
+  await expect(detail.getByText('Esperando líder · 1')).toBeVisible()
+  expect((await ok('GET', '/transport/point/state', P)).waiting.map((d) => d.plate)).toContain('KFM482')
   await expectHealthy(page, w)
 })
 

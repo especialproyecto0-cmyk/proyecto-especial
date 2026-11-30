@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import api from '../api/axios.js'
-import { getReportAffiliates, getScopedAffiliates } from '../utils/reportData.js'
+import { getReportAffiliates, getScopedAffiliates, scopedLoadError } from '../utils/reportData.js'
 
 // Los afiliados de los coordinadores marcados (punto 68): los listados ya no bajan a toda la campaña. Trae solo
 // los que faltan y los guarda por coordinador (desmarcar y volver a marcar no vuelve a pedir). Con toda la
@@ -20,6 +20,13 @@ export default function useCoordinatorAffiliates(coordinators, selected = null) 
   const [shown, setShown] = useState(EMPTY)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  // Al salir de la pantalla se cancela lo que iba en camino: lo guardado es de esta pantalla (hallazgo n.º 65)
+  const leaving = useRef(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    leaving.current = controller
+    return () => controller.abort()
+  }, [])
 
   const isLoaded = useCallback((cedulas) => [...cedulas].every((c) => store.current.byCoordinator.has(c)), [])
 
@@ -33,7 +40,9 @@ export default function useCoordinatorAffiliates(coordinators, selected = null) 
       const missing = list.filter((c) => !s.byCoordinator.has(c) && !s.asking.has(c))
       if (missing.length > 0) {
         const request = (async () => {
-          const got = whole ? (await getReportAffiliates(api)).data : await getScopedAffiliates(api, { coordinators: missing })
+          const got = whole
+            ? (await getReportAffiliates(api)).data
+            : await getScopedAffiliates(api, { coordinators: missing, signal: leaving.current?.signal })
           const groups = new Map((whole ? coordinators.map((c) => c.personCedula) : missing).map((c) => [c, []]))
           for (const a of got) groups.get(a.leader?.coordinatorCedula)?.push(a)
           for (const [c, mine] of groups) s.byCoordinator.set(c, mine)
@@ -65,7 +74,7 @@ export default function useCoordinatorAffiliates(coordinators, selected = null) 
     const timer = setTimeout(() => {
       load(new Set(wanted))
         .then(() => setError(''))
-        .catch(() => setError('No se pudieron traer los afiliados. Revisa tu conexión e inténtalo de nuevo.'))
+        .catch((err) => setError(scopedLoadError(err, 'No se pudieron traer los afiliados. Revisa tu conexión e inténtalo de nuevo.')))
     }, WAIT_MS)
     return () => clearTimeout(timer)
   }, [selected, wanted, isLoaded, load, attempt])

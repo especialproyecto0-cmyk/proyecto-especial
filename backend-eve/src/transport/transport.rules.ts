@@ -89,6 +89,27 @@ export function colombiaToday(now = new Date()): string {
   return new Date(now.getTime() - 5 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
+// Cuándo empezó hoy en Colombia (para «una placa, un solo líder en el día», punto 82)
+export function colombiaDayStart(now = new Date()): Date {
+  return new Date(`${colombiaToday(now)}T05:00:00.000Z`);
+}
+
+// «7:05 a. m.»: la hora en Colombia
+export function colombiaClock(at: Date): string {
+  const t = new Date(at.getTime() - 5 * 3600 * 1000);
+  const h = t.getUTCHours();
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(t.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`;
+}
+
+// Una placa se entrega a un solo líder en el día, en todos los puntos (punto 82)
+export function plateTakenText(taken: { plate: string; leaderName: string | null; deliveredAt: Date; pointName: string; here: boolean }): string {
+  const where = taken.here ? 'en este punto' : `en ${taken.pointName}`;
+  return (
+    `La placa ${plateLabel(taken.plate)} ya se entregó hoy a ${taken.leaderName ?? 'otro líder'} a las ${colombiaClock(taken.deliveredAt)} ${where}. ` +
+    'Una placa es para un solo líder en el día; si fue un error, pídele al admin que la deshaga.'
+  );
+}
+
 export function cleanDateTime(input: unknown): Date | null | Err {
   if (input === undefined || input === null || input === '') return null;
   if (typeof input !== 'string') return { error: 'La fecha no es válida' };

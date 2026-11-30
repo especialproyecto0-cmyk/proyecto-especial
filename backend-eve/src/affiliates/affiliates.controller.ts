@@ -16,6 +16,7 @@ import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 import { DataVersions } from '../tenancy/data-versions.js';
 import { SharedJsonCache, sendShared } from '../shared/shared-json-cache.js';
 import { isReportSet, parseReportScope, REPORT_SETS, type ReportSet } from './affiliate-report-data.js';
+import { TurnLeft } from '../shared/turns.js';
 
 import { chosenMunicipality, parseCityChoices } from '../shared/municipalities.js';
 import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
@@ -91,7 +92,20 @@ export class AffiliatesController {
     // Todos los coordinadores de la campaña: lo de toda la campaña, armado una vez para todos (hallazgo n.º 24)
     const everyone = !!scope?.coordinators && !scope.status && (await this.affiliatesService.coversAllCoordinators(scope.coordinators));
     if (scope && !everyone) {
-      res.json(await this.affiliatesService.reportScopedData(scope, set));
+      // Si se va antes de que se arme (cerró la pantalla o la conexión), no se arma (hallazgo n.º 65). Puede que ya se
+      // haya ido antes de llegar aquí (con muchos a la vez, revisar la sesión toma su rato): eso también cuenta
+      const left = new AbortController();
+      if (req.socket?.destroyed) left.abort();
+      else
+        res.once('close', () => {
+          if (!res.writableFinished) left.abort();
+        });
+      try {
+        res.json(await this.affiliatesService.reportScopedData(scope, set, left.signal));
+      } catch (err) {
+        if (!(err instanceof TurnLeft)) throw err;
+        if (!res.headersSent) res.destroy();
+      }
       return;
     }
     if (set) {

@@ -165,3 +165,20 @@ test('[cre-filtros] Filtra por rol (también ayudantes y digitadores) y por coor
   await expect.poll(shown).toBe(all.filter((u) => u.role === 'leader' && leadersOf.has(u.personCedula)).length)
   await expectHealthy(page, w)
 })
+
+// Dos que generan credenciales al mismo tiempo, para dos personas con el mismo nombre: antes los dos elegían el mismo
+// usuario y uno recibía un error; ahora el usuario se elige justo antes de guardar y, si choca, otra vez.
+test('[cre-a-la-vez] Dos «Generar credenciales» a la vez, para dos líderes con el mismo nombre: salen los dos', async () => {
+  const coordinator = await makeCoordinator(14, 90)
+  const same = { firstName: 'GEMELO', lastName: `IGUAL ${RUN}` }
+  const leaders = [await makeLeader(14, 91, coordinator.cedula, same), await makeLeader(14, 92, coordinator.cedula, same)]
+  const admin = (await session('admin')).token
+  const generate = (leader) =>
+    request('POST', '/users/bulk-generate', { token: admin, body: { candidates: [{ personCedula: leader.cedula, role: 'leader' }] } })
+  const results = await Promise.all(leaders.map(generate))
+  for (const r of results) {
+    expect(r.status, 'cada uno guarda sin error').toBeLessThan(300)
+    expect(r.data[0]).toMatchObject({ success: true })
+  }
+  expect(results[0].data[0].username, 'cada uno con su usuario').not.toBe(results[1].data[0].username)
+})

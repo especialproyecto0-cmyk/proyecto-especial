@@ -3,6 +3,7 @@ import * as bcrypt from 'bcrypt';
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { AuthService, CAMPAIGN_SUSPENDED } from './auth.service.js';
+import { forgetCheckTimes } from './login-pace.js';
 import { UsersService } from '../users/users.service.js';
 import { mockRepository } from '../../test/mock-repository.js';
 import { Leader } from '../leaders/leader.entity.js';
@@ -214,9 +215,11 @@ describe('AuthService', () => {
       expect(await attempts.paused()).toEqual(new Map());
     });
 
-    it('el que no existe tarda como uno que existe: compara contra una clave de mentira (n.º 17)', async () => {
+    it('el que no existe tarda como uno que existe: espera lo de una revisión de clave, sin hacerla (n.º 17 y 66)', async () => {
       const { svc } = service(null);
-      await svc.login('calentar', 'x').catch(() => null); // la clave de mentira se arma la primera vez
+      // Sin las medidas de las otras pruebas (sus claves se cifran con costo 4, más rápido que las de verdad, de 10)
+      forgetCheckTimes();
+      await svc.login('calentar', 'x').catch(() => null); // la primera vez se mide una revisión de mentira
       const t = performance.now();
       await svc.login('nadie', 'x').catch(() => null);
       expect(performance.now() - t).toBeGreaterThan(15);

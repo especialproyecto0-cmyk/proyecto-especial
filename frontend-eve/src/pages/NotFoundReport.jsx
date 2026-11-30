@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
-import { getScopedAffiliates } from '../utils/reportData.js'
+import { getScopedAffiliates, scopedLoadError } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup, groupLabel } from '../utils/groupScope.js'
 import PersonLink from './PersonLink.jsx'
@@ -49,14 +49,26 @@ function NotFoundReport() {
 
   // Solo llegan los no encontrados (punto 68); los que faltan por cruzar se cuentan con lo de cada líder
   useEffect(() => {
-    Promise.all([getScopedAffiliates(api, { status: 'not_found', set: 'noencontrados' }), api.get('/leaders'), api.get('/affiliates/counts-by-leader')])
+    // Al salir de la pantalla se cancela: el servidor no arma lo que ya nadie va a ver (hallazgo n.º 65)
+    const leaving = new AbortController()
+    const signal = leaving.signal
+    Promise.all([
+      getScopedAffiliates(api, { status: 'not_found', set: 'noencontrados', signal }),
+      api.get('/leaders', { signal }),
+      api.get('/affiliates/counts-by-leader', { signal }),
+    ])
       .then(([found, leadersRes, countsRes]) => {
         setAffiliates(found)
         setAllLeaders(leadersRes.data)
         setLeaderCounts(countsRes.data)
       })
-      .catch(() => setLoadError('No se pudo abrir el informe. Revisa tu conexión e inténtalo de nuevo.'))
-      .finally(() => setLoading(false))
+      .catch((err) => {
+        if (!signal.aborted) setLoadError(scopedLoadError(err, 'No se pudo abrir el informe. Revisa tu conexión e inténtalo de nuevo.'))
+      })
+      .finally(() => {
+        if (!signal.aborted) setLoading(false)
+      })
+    return () => leaving.abort()
   }, [])
 
   // not_found: se cruzó pero la cédula no está en el censo.

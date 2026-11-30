@@ -3802,8 +3802,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **Medido con la base grande** (chequeo de escala completo, celular 4 veces más lento): «Mis líderes» 1,2 s,
         «Digitar» 1,2 s y «Actividades» del coordinador 1,3 s, sin avisos.
 
-80. **Un puesto que sale lejos de donde queda («Poner el puesto en el mapa»)** — **Revisado (28 nov 2026), propuesta
-    sin programar**, con «ayúdame a revisar cómo se saca el punto en el mapa, la diferencia es muy grande entre lo que
+80. **Un puesto que sale lejos de donde queda («Poner el puesto en el mapa»)** — **Hecho (29 nov 2026, B3 del punto
+    84, en main)**, con «ayúdame a revisar cómo se saca el punto en el mapa, la diferencia es muy grande entre lo que
     muestra el mapa y el real que sale en Google Maps» (Col. Miguel Ángel Builes Blq 1, KR 2F #50D-27 Carrizal,
     Barranquilla, en el Railway de prueba).
     - **De dónde sale el punto naranja:** la ventana dice «Poner» (no «Mover»), así que el puesto está en «Solo la
@@ -3867,8 +3867,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       mapa»; (3) por decidir: para las que salen como calle o barrio, preguntarle también al buscador de lugares de
       Google (cuesta varias veces más por consulta), o seguir poniéndolas a mano.
     - **Reparto (28 nov 2026, «dale»):** la hace la sesión de `claude/dreamy-mendel-nnvhaw`.
+    - **(3) decidido (30 nov 2026), con «punto 81 como me recomiendes, como sea mejor»: no se usa el buscador de
+      lugares de Google; las que salen como calle o barrio se siguen poniendo a mano.** Por qué: ese buscador devuelve
+      el lugar (un colegio, una iglesia, un conjunto), no la casa, y si el lugar es el puesto la distancia sale casi en
+      cero (alguien que necesita transporte quedaría como que no); cuesta varias veces más por consulta, del cupo de
+      todas las campañas; y con (1) y (2) ya es rápido a mano. No hay nada que programar.
     - **(1) y (2) hechos (28 nov 2026), en la rama `claude/dreamy-mendel-nnvhaw`**, con «continúa con lo que te falta,
-      los 5 puntos termínalos»; (3) sigue por decidir:
+      los 5 puntos termínalos»; (3) decidido arriba:
       - **(1)** «Buscarlo en Google Maps ↗» de «Poner la casa en el mapa» (Transporte › Distancia al puesto) busca la
         dirección limpia (la que se le manda a Google) con el municipio, sin el barrio ni el bloque: así le dio el
         punto exacto al usuario. El servidor manda esa dirección con cada fila (`searchAddress`, de `normalizeAddress`).
@@ -3890,7 +3895,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         con los datos reales si quedan muchas como zona.
 
 82. **Transporte en el punto: conductor obligatorio, una placa un solo líder y el encargado antes del usuario** —
-    **Propuesta (28 nov 2026)**, sin aprobar. El usuario, probando con el usuario del punto: «el conductor y celular es
+    **Hecho (29 nov 2026), en la rama**, con «sí, dale con tus recomendaciones, una placa un líder» (ver abajo
+    «Decidido y hecho»). El usuario, probando con el usuario del punto: «el conductor y celular es
     obligatorio al momento de vincular el carro, siempre se debe tener estos datos guardados, sin embargo se puede ir
     adelantando poniendo la placa de cada carro; un bug que vi: pude asignar la misma placa a diferentes líderes, esto no
     tiene sentido que se pueda; también que si creo un carro y luego voy a asignarlo no me precarga la información del
@@ -3915,10 +3921,61 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Preguntas al usuario:** ¿una placa, un solo líder en todo el día sin excepción (no hay segundo viaje)? Pasados
       los 30 minutos de «Corregir», ¿el Admin puede deshacer una entrega desde «El día» (hoy nadie puede)? Los puntos que
       ya tienen usuario y no tienen encargado, ¿dejan de poder anotar hasta que el Admin lo ponga?
-    - **Reparto (28 nov 2026, «dale»):** la hace la sesión de `claude/ecstatic-maxwell-ky0tyy` (toca `TransportPointsTab.jsx` y Transporte, que son de su zona en el plan entre las dos sesiones); sigue esperando las tres respuestas del usuario.
+    - **Reparto (28 nov 2026, «dale»):** la hace la sesión de `claude/ecstatic-maxwell-ky0tyy` (toca `TransportPointsTab.jsx` y Transporte, que son de su zona en el plan entre las dos sesiones).
+    - **Decidido (29 nov 2026):** una placa, un solo líder en todo el día, sin excepción; pasados los 30 minutos de
+      «Corregir», el Admin puede deshacer una entrega desde «El día», con motivo y en el Historial; los puntos que ya
+      tienen usuario y no tienen encargado **no** se bloquean (bloquear en pleno día dejaría un punto sin poder
+      anotar): salen en rojo para el Admin.
+    - **Hecho (29 nov 2026):**
+      - (1) Entregar pide siempre el conductor y su celular, en «4 · Conductor», a la vista: salen llenos con lo
+        anotado al llegar o con la lista de recomendados («Lo que se anotó al llegar.» / «De la lista de
+        recomendados. Si cambió, corrígelo.») y se pueden corregir; sin ellos no deja entregar. El servidor también lo
+        exige («Escribe el nombre del conductor para entregar el carro» / «… el celular …»), así que lo guardado sin
+        señal con una versión vieja queda en «Algo no se guardó» con ese motivo. «Llegó un carro, todavía sin líder»
+        sigue pidiendo solo la placa.
+      - (2) Una placa se entrega a un solo líder en el día (desde la medianoche de Colombia), en todos los puntos: con
+        señal, la ventana lo dice en rojo antes de entregar y no deja; el servidor lo revisa siempre («La placa KFM 482
+        ya se entregó hoy a … a las 7:05 a. m. en … Una placa es para un solo líder en el día; si fue un error, pídele
+        al admin que la deshaga.»). Llegar sí se repite: cuando se entrega en un punto, el carro sale solo de
+        «Esperando líder» de los demás (en el celular del punto, en «El día» y en las cuentas del Admin); si el Admin
+        deshace esa entrega, vuelve a salir. `transport-day.service.ts` (`plateTaken`, `waitingAt`) y
+        `transport.rules.ts` (`colombiaDayStart`, `colombiaClock`, `plateTakenText`, con sus pruebas).
+      - (3) En «Esperando líder» sale el conductor y su celular de cada carro, y al entregarlo, ya llenos.
+      - (4) En Admin › Transporte › Puntos, «Crear usuario del punto» y «Poner contraseña nueva» piden primero el
+        nombre del encargado guardado (también el servidor: «Escribe primero el nombre del encargado del punto: el
+        usuario es para él.»), y con usuario el encargado no puede quedar vacío. Los que ya tenían usuario sin
+        encargado siguen anotando y salen en rojo: «Sin encargado: ponlo (ya tiene usuario)».
+      - (5) En Admin › Transporte › El día, cada entrega tiene «Deshacer» (solo el Admin; el Visor no): pide el motivo
+        (con «Se entregó al líder equivocado», «Se anotó la placa equivocada», «El carro no se fue con ese líder») y el
+        carro vuelve a «Esperando líder» en su punto con su placa, su conductor y su foto; queda en el Historial
+        («Deshizo la entrega de la placa … a …», con el punto y el motivo). Ruta nueva `POST
+        /transport/plan/live/deliveries/:id/undo` (solo admin).
+      - Medido: con 5 mil entregas en un día (simuladas en la base de prueba dentro de una transacción que se deshizo),
+        las cuentas de «El día» tardan 7 ms y «Esperando líder» 1 ms en la base.
+    - **Que lo pendiente suba apenas vuelve la señal — Hecho (29 nov 2026, con «Dale»), en la rama.** Al volver la
+      señal, el celular del punto corta la subida que quedó colgada y empieza otra enseguida; si piden subir mientras
+      otra va, queda en fila y corre apenas termina; y cada pedido tiene su tiempo máximo (30 s al servidor, 2 min la
+      foto a Amazon), para que una conexión muerta sin aviso no la deje colgada para siempre. Todo se puede mandar
+      otra vez sin duplicarse (cada cosa lleva su id). Pieza nueva `utils/oneAtATime.js` (una a la vez, con fila y con
+      cortar; con sus pruebas), y `transportQueue.js`, `photoUpload.js` (`sendPrepared` con `signal`) y
+      `TransportPointHome.jsx` (al volver la señal, `restart`). QA nueva `[trp-sinsenal-foto]`: la subida de la foto
+      queda sin respuesta y al avisar que volvió la señal dice «Todo guardado» enseguida; con la fila de antes falla.
+      Las Actividades del coordinador (`activityQueue.js`) tenían el mismo patrón: **arreglado igual (29 nov 2026,
+      con «Dale, aplícalo a Actividades y súbelo a main»)**: `flushActivityOps` va con `oneAtATime`, cada pedido con
+      su tiempo máximo y `FieldActivities.jsx` corta la colgada al volver la señal. QA nueva `[act-sinsenal-foto]`
+      (la foto de una entrega queda sin respuesta; al volver la señal, la entrega llega al servidor en menos de
+      15 s); con la fila de antes falla.
+      Lo que se había visto: Visto en la QA completa
+      (la prueba del celular del punto falló una vez): si la señal se va justo mientras sube una foto, esa subida queda
+      colgada; al volver la señal, el celular ve que «ya hay una subida en curso» y no hace nada hasta su reintento de
+      cada 30 s (o hasta que la colgada se rinda). En el punto, son hasta 30 s (o más) con «Sin señal: N por subir»
+      aunque ya haya señal. Propuesta: al volver la señal, cortar la subida colgada y empezar otra (o, como mínimo,
+      que la que llega mientras hay otra en curso quede en fila para correr apenas termine), con su prueba sin señal
+      en medio de una foto. Viene de antes del punto 82 (`frontend-eve/src/utils/transportQueue.js`, `flushOps`); la
+      prueba se ajustó para esperar «Todo guardado» antes de cortar la señal, que es lo que mide.
 
-83. **Observaciones de la prueba manual (línea de tiempo, meses 1 a 8)** — **Anotado (28 nov 2026), sin programar;
-    espera «dale»** (en la rama de esta sesión se llamó punto 81; pasó a 83 al unir main, donde la otra sesión ya usaba
+83. **Observaciones de la prueba manual (línea de tiempo, meses 1 a 8)** — **Hecho (29 nov 2026): los seis, en main
+    (1 y 4 por la otra sesión, A2 y A3; 2, 3, 5 y 6 por esta, B1, B2, B4 y B5 del punto 84)** (en la rama de esta sesión se llamó punto 81; pasó a 83 al unir main, donde la otra sesión ya usaba
     el 81 y el 82). El usuario corrió los pasos M1-18 a M8-10 de la hoja de casos de prueba (punto 78): todos
     «Pasó», con estas observaciones. Revisado en el código:
     1. **Contacto nuevo del Visor (M3-09/M3-10):** después de «Guardar contacto» la ventana queda abierta con los datos
@@ -4069,7 +4126,61 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         - n.º 63: la nota de «Marcar para eliminar» sin tope: con 150 notas de 4 MB el servidor tarda 12 s en
           arrancar y llega a 3 GB. Propuesta: tope de 500 letras y copiar al espejo solo lo que falta, por partes.
         - Descartado: la búsqueda con palabras cortas (0,3 s; los demás esperan como mucho 31 ms).
-        - Segunda vuelta: el Excel enorme y la memoria del respaldo.
+        - **Segunda vuelta (29 nov 2026, con «sube a main y continúa»)**, en la misma copia:
+          - n.º 64, por validar: un Excel de 300 mil filas y 20 columnas en Cargas › Afiliados (64 MB) tarda 43 s y usa
+            unos 2,8 GB entre el servidor y el proceso que lee el Excel; no se cae y los demás esperan como mucho 2,2 s
+            (casi siempre menos de 0,02 s). Depende de la memoria del servidor en Railway: con 4 GB o más aguanta. Anotado
+            en `por-checar-al-montar.md`; si es menos, propuesta: tope de 150 mil filas por archivo.
+          - Descartado: el respaldo de la noche (la campaña grande y dos chicas) sale en unos 10 s, 20,6 MB comprimido, y
+            la memoria sube de 187 a 472 MB; los demás esperan como mucho 0,06 s.
+          - Con esto queda terminada la pasada 1 de costos y aguante (área 8). **Corrección (29 nov 2026):** quedaban
+            tres temas sin probar de esa lista (generar cuentas en bloque, los turnos de informes y descargas cuando la
+            persona se va, y muchos intentos de entrar desde afuera).
+        - **Tercera vuelta (29 nov 2026, con «sigue con el tema de seguridad»)**, en una copia de la base grande
+          (borrada al final); lo que esperan los demás, medido desde otro proceso. Informe completo fuera del repositorio.
+          **Esperan «dale» para arreglarse:**
+          - n.º 65 (media, provisional): los informes con una parte de los coordinadores (hasta 100) se siguen armando
+            aunque la persona se haya ido, y los turnos (2 para todo el servidor) no tienen tope de espera. Con 30
+            abandonados, un informe chico de otra persona, de cualquier campaña, de 0,02 s a 17 s; la memoria de 150 a
+            820 MB. Propuesta: no armar el de quien ya se fue (se revisa al llegarle el turno y entre partes), uno
+            esperando por persona (el nuevo reemplaza al viejo) y un tope de cuántos esperan en total (con más, «Hay
+            muchos informes armándose. Intenta en unos segundos.»).
+          - n.º 66 (media, provisional): cualquiera en internet, sin cuenta, con muchos intentos de entrar a la vez con
+            usuarios inventados, hace fila para revisar claves (unos 57 por segundo): con 150 a la vez, entrar tarda 3 s;
+            con 600, 11 s. Los que ya están adentro no lo notan. El límite por conexión frena a una sola máquina, pero
+            viene en «solo mirando» y no frena a muchas. Propuesta: con un usuario que no existe, esperar lo mismo que
+            tarda revisar una clave sin hacer el cálculo (sigue sin delatar qué usuarios existen, n.º 17); prender
+            `LOGIN_IP_LIMIT=on` al validar la dirección en Railway; y revisar al montar si se puede limitar delante de
+            Railway (anotado en `por-checar-al-montar.md`).
+          - Descartados: generar cuentas en bloque (dos Admin con 500 cada uno a la vez: 35 s cada uno y los demás
+            esperan como mucho 0,2 s) y las descargas de Excel abandonadas (se cortan solas; la de otra persona, 2,3 s
+            contra 2,0 s).
+          - Observación (no de seguridad): si dos generan cuentas a la vez en la misma campaña, el segundo puede fallar
+            con un error (eligieron el mismo usuario para dos personas). No deja nada a medias; hay que repetirlo.
+            Propuesta: que, si choca, vuelva a elegir el usuario y lo intente otra vez.
+        - **Arreglos de la tercera vuelta (29 nov 2026, con «dale, arregla los tres y súbelo a main»):**
+          - n.º 65: `shared/turns.ts` reparte los turnos entre dueños (la campaña): el siguiente turno va a la siguiente
+            campaña que espera, no al siguiente pedido; no arma el trabajo de quien ya se fue (`signal`, también si se fue
+            antes de llegar al informe: con muchos a la vez, revisar la sesión toma su rato); y tiene tope de espera. Los
+            informes acotados esperan como mucho 40 (10 por campaña, que alcanza para una pantalla que pide de a 100
+            coordinadores en una campaña de 1.000); con más, 409 «Hay muchos informes armándose en este momento.
+            Intenta de nuevo en unos segundos.», que la pantalla muestra tal cual. La pantalla cancela lo que pidió al
+            salir (`useCoordinatorAffiliates`, No encontrados). Cambio sobre la propuesta: no «uno esperando por
+            persona», porque la pantalla pide por partes a la vez y guarda lo de antes (cancelar el viejo rompería el
+            informe). Medido en una copia de la base grande: después de 30 abandonados, el informe chico de otra
+            persona de 17,2 s a 0,04 s y la memoria de 824 a ~330 MB; 30 que sí esperan: se arman 12 (el último a los
+            10 s) y 18 reciben el aviso en menos de 1 s.
+          - n.º 66: `auth/login-pace.ts`. Con un usuario que no existe se espera lo que suele tardar revisar una clave (la
+            mediana de las últimas 50, con su fila), sin hacer el cálculo; y como así cada intento falso sale barato, se
+            revisan como mucho 32 entradas a la vez (`LOGIN_AT_ONCE`) y las demás esperan en fila. Medido: entrar con la
+            clave buena con 150 intentos falsos a la vez, de 2,9 s a 0,47 s; con 600, de 11 s a 1,4 s; los que ya están
+            adentro, 19–34 ms (p95). Que no se note qué usuarios existen (n.º 17): 76 ms el que existe con la clave mala
+            y 74 ms el que no.
+          - Dos generando cuentas a la vez (de campo y de equipo, en bloque o sueltas): primero las claves (lo que
+            tarda) y el usuario justo antes de guardar; si otro lo tomó en ese instante (aquí o en otra campaña) o le
+            hizo cuenta a la misma persona, se vuelve a mirar y a elegir, hasta 3 veces; después, 409 «Otra persona
+            estaba creando cuentas al mismo tiempo… Vuelve a intentarlo.». Medido: dos Admin con 500 cada uno a la vez,
+            los dos guardan (antes, el segundo, error 500). QA nueva `[cre-a-la-vez]` (sin el arreglo, 500).
         - **Arreglos (29 nov 2026):**
           - n.º 61: el índice de los puestos se arma una sola vez por catálogo (`voting-places/place-match.ts`,
             guardado por catálogo y rehecho si crece) y hay un cruce a la vez por campaña (`CensusService`: el segundo
@@ -4122,6 +4233,83 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **30 nov 2026** — Seguridad n.º 68 (con «si dale»), subido a main (main no había avanzado): las reuniones que la
+  libreta guarda para abrirlas sin señal (con cédulas y celulares de los asistentes) se guardan ahora con lo demás de
+  cada persona, que se borra al salir y cuando entra otra; las copias guardadas como antes se borran donde hayan
+  quedado; lo que falta subir sigue guardado hasta que vuelva su dueño. Prueba nueva (sin el arreglo, la reunión seguía
+  ahí). Pantallas 912 pruebas, lint y compilación bien; el servidor no cambió. QA completa: la que mira 5.736 bien (0
+  fallaron, 18 saltadas); la que escribe 213 bien, 0 fallaron. Chequeo de escala con la base grande: 90 revisadas, 0
+  fallas y 5 avisos, los de siempre. Revisión rápida de seguridad: sin hallazgos. Ese mismo día arrancó la pasada 2
+  completa (deep, con agentes), aprobada por el usuario; su estado y sus informes van fuera del repositorio.
+- **29 nov 2026** — Seguridad: adelanto de la pasada 2 y hallazgo n.º 67 (con «continua con el tema de seguridad» y
+  «arreglar el n.º 67»), subido a main (main no había avanzado). Mirados uno por uno los tres temas que el crítico de
+  cobertura dejó obligatorios para la pasada 2: lo que el servidor hace antes de pedir la sesión y lo que se acumula en
+  `public` son acotados; el doble clic de otra ventana ya está tapado (n.º 60). Confirmado y arreglado el n.º 67 (bajo):
+  un 401 de un pedido en camino de la cuenta anterior ya no saca a quien entró después en la misma pestaña (`axios.js`,
+  `endsCurrentSession`, con su prueba; sin el arreglo la lógica de antes sacaba a la nueva). Pantallas 911 pruebas
+  (5 nuevas), lint y compilación bien; el servidor no cambió. QA completa: la que mira 5.735 bien (0 fallaron, 18
+  saltadas); la que escribe 212 bien y la falla de reloj conocida en `[adm2-pantallas]`, sola bien. Chequeo de escala
+  con la base grande: 90 revisadas, 0 fallas y 5 avisos, los de siempre. Falta la pasada 2 completa (deep), que es mucho
+  más ancha que estos tres temas.
+- **29 nov 2026** — Seguridad n.º 65 y 66, y dos generando cuentas a la vez (con «dale, arregla los tres y súbelo a
+  main»), subido a main (main no había avanzado). Los informes de unos coordinadores: los turnos se reparten entre
+  campañas, lo de quien ya se fue no se arma y hay tope de espera (la pantalla cancela al salir y muestra el aviso). La
+  entrada: con un usuario que no existe se espera sin hacer el cálculo de la clave, y se revisan como mucho 32 a la vez.
+  Generar cuentas: el usuario se elige justo antes de guardar y, si choca, otra vez. Medidas en la copia de la base
+  grande en el punto 84 (B6, tercera vuelta). Pruebas: servidor 1.370 y pantallas 906 bien, lint y compilación bien;
+  QA nueva `[cre-a-la-vez]` (sin el arreglo, 500). QA completa: la que mira 5.730 bien (0 fallaron, 18 saltadas); la
+  que escribe 212 bien y 1 falla de reloj conocida en `[adm2-pantallas]` (activar los dos pasos del Admin justo cuando
+  cambia el código de 30 s; no toca nada de esto), sola dos veces: bien. Chequeo de escala con la base grande: 90
+  revisadas, 0 fallas y 6 avisos, los de siempre (Consolidado en computador 3,3 s y en el celular 4×, Cumpleaños y
+  edades en los dos, Gráficas en el celular 4× y Configuración por elementos); las descargas grandes, los demás
+  esperaron como mucho 44 ms. Revisión rápida de seguridad: sin hallazgos.
+- **29 nov 2026** — Subido a main (con «Dale, aplícalo a Actividades y súbelo a main»; main no había avanzado): el
+  punto 82 (transporte en el punto), lo pendiente que sube apenas vuelve la señal en Transporte y en Actividades del
+  coordinador, los arreglos de las pruebas de la QA y los documentos desde la subida anterior. QA completa: la que mira
+  5.713 bien (0 fallaron, 18 saltadas) y la que escribe 212 bien, 0 fallaron. Chequeo de escala con la base grande
+  (`evecarga` rearmada: 266.500 afiliados en la tabla, 3.000 líderes, 300 coordinadores): 90 revisadas, 0 fallas y 5
+  avisos, todos en pantallas que esta entrega no toca (Consolidado y Cumpleaños y edades en el celular 4×, Cumpleaños
+  y edades en el computador por peso, Gráficas en el celular 4× y Configuración por elementos); las descargas
+  grandes, los demás esperaron como mucho 51 ms. Revisión rápida de seguridad: sin hallazgos. `[act-crear]`, que
+  aquí figuraba como «falla por tiempo («0 de 2»)», era la cédula de prueba del otro coordinador (ver arriba): queda
+  arreglada.
+- **29 nov 2026** — Actividades del coordinador (con «Dale, aplícalo a Actividades y súbelo a main»), en la rama: lo
+  mismo que en Transporte; al volver la señal, la entrega pendiente sube enseguida aunque su foto haya quedado
+  subiendo colgada, y cada pedido tiene su tiempo máximo. Pantallas 904 pruebas, lint y compilación bien; servidor
+  1.356 bien; QA de Actividades 5 bien con la nueva `[act-sinsenal-foto]` (sin el arreglo falla: la entrega no llega
+  en 15 s).
+  - Máquina nueva otra vez (el contenedor se renovó): se rearmó el ambiente local (`evesim` con la campaña de prueba y
+    la Edil, `campana-prueba.mjs`, el simulador de Amazon). La primera QA completa falló en cosas del ambiente y de
+    las pruebas, no del cambio; se arreglaron las pruebas para que no dependan de la base de cada quien:
+    - `[map-sin]` buscaba la campaña de prueba por un nombre fijo («QA Concejal»); ahora toma la del Admin de prueba.
+    - `[act-crear]` buscaba «coord 642» y marcaba la primera casilla; el buscador también mira la cédula, y con algunos
+      números de corrida la cédula de prueba del otro coordinador tenía esos números (fallaba 1 de cada 10). Ahora la
+      elige por su nombre.
+    - `[coo-lideres]` no aceptaba el panel del coordinador abierto en «Lo que no entró» sin nada rechazado («Todo lo
+      que has enviado ha entrado…»).
+    - `qa/datos/campana-prueba.mjs`: un llamador solo ve lo que le asignan; si no tiene nada, se le asigna un
+      coordinador antes de registrar las llamadas (sin eso, la QA de Llamadas no tenía llamadas y una ruta daba 403).
+    - Del ambiente: al coordinador de prueba se le prendieron «Mis líderes» y «Lo que no entró», y hay un digitador
+      de afiliados (como en la base de antes); las saltadas volvieron a 18.
+  - QA completa: la que mira 5.713 bien (0 fallaron, 18 saltadas); la que escribe 212 bien, 0 fallaron.
+- **29 nov 2026** — Transporte, celular del punto (con «Dale»), en la rama: al volver la señal, lo pendiente sube
+  enseguida aunque una subida haya quedado colgada (se corta y empieza otra), lo que se pide mientras otra va queda en
+  fila, y cada pedido tiene su tiempo máximo. Pantallas 904 pruebas (5 nuevas de `oneAtATime`), lint y compilación
+  bien; QA de transporte 13 bien con la nueva `[trp-sinsenal-foto]` (con la fila de antes falla). QA completa: la que
+  mira 5.713 bien (0 fallaron, 18 saltadas) y la que escribe 211 bien, 0 fallaron.
+- **29 nov 2026** — Punto 82 (transporte en el punto), en la rama, con «sí, dale con tus recomendaciones, una placa un
+  líder»: entregar pide siempre el conductor y su celular (llenos con lo de la llegada o los recomendados); una placa
+  es para un solo líder en el día en todos los puntos, y el carro sale solo de «Esperando líder» de los demás; el
+  usuario del punto se crea solo con encargado; y el Admin deshace una entrega desde «El día», con motivo y en el
+  Historial. Pruebas: servidor 1.356 y pantallas 899 bien, lint y compilación bien; QA de transporte 12 bien (con
+  `[trp-conductor]`, `[trp-placa-dia]`, `[trp-encargado]` y `[trp-deshacer]`; con el código de antes falla); revisado
+  en celular y computador con capturas. QA completa: la que mira 5.708 bien (0 fallaron, 18 saltadas) y la que escribe
+  210 bien, 0 fallaron (en una corrida anterior falló una vez la prueba del celular del punto sin señal, por una foto
+  que quedó subiendo al cortar la señal; se ajustó la prueba y quedó la propuesta anotada en el punto 82).
+- **29 nov 2026** — B6, segunda vuelta de seguridad (con «sube a main y continúa»), medida en una copia de la base
+  grande: el Excel enorme en Cargas queda «por validar» (n.º 64: usa unos 2,8 GB; depende de la memoria del servidor en
+  Railway, anotado en `por-checar-al-montar.md`) y el respaldo de la noche, descartado (20,6 MB y 472 MB de memoria).
+  Solo documentos; no cambia el código.
 - **29 nov 2026** — **Subido a main** con «sube a main y continúa» (main no había avanzado desde la subida de A1, A2,
   A3 y el punto 81 de la otra sesión, que ya estaba unida a esta rama). Sube, del plan entre las dos sesiones (punto
   84): B3 segunda parte (el Mapa de planeación sin los puestos «solo la calle» y la carga inicial con el barrio), B4
@@ -4182,7 +4370,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   - **Punto 81, (1) y (2):** «Buscarlo en Google Maps ↗» con la dirección limpia; en el mapa de líderes de Pedagogía,
     qué tan exacta quedó cada ubicación, los aproximados con borde naranja punteado y «Poner en el mapa» para el Admin
     (ruta nueva, solo el Admin). De paso, el mapa de líderes manda solo lo que usa: de 4,2 MB a 1,2 MB con 3.000
-    líderes. (3) sigue por decidir.
+    líderes. (3) decidido el 30 nov: se siguen poniendo a mano (ver el punto 81).
   - Pruebas: pantallas 895 y servidor 1.334 bien, lint y compilación bien; QA nueva `[lib-numero]` y `[ped-ubicar]`, y
     capturas del coordinador en Transporte y Actividades. QA completa sobre este mismo código: la que mira 5.677 bien y
     la que escribe 206 bien, 0 fallaron (en una corrida anterior falló una vez `[act-crear]` esperando «0 de 2», la que

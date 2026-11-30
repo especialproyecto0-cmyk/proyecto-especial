@@ -164,8 +164,15 @@ const done = []
   done.push(`fotos de volantes del líder de prueba: ${JSON.stringify(states)}`)
 }
 
-// 4. Llamadas: el llamador de prueba llama a los primeros de su lista con distintos resultados
+// 4. Llamadas: el llamador de prueba llama a los primeros de su lista con distintos resultados.
+// Un llamador solo ve lo que le asignan: si no tiene nada, se le dan los líderes del primer coordinador.
 {
+  const mine = await call('llamador', 'GET', '/calls/my-assignments')
+  if (!mine.coordinators && !mine.leaders) {
+    const caller = (await session('llamador')).user.personCedula
+    await call('admin', 'POST', '/calls/assignments', { callerCedula: caller, coordinatorCedulas: [coordinators[0].c] })
+    done.push('al llamador se le asignó un coordinador')
+  }
   const page = await call('llamador', 'GET', '/calls/affiliates/page?limit=20&offset=0')
   const list = page.items ?? page.rows ?? []
   const RESULTS = ['confirmado', 'no_contesta', 'volver_a_llamar', 'confirmado', 'numero_equivocado', 'buzon', 'confirmado', 'otro_compromiso']

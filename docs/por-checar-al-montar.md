@@ -90,6 +90,16 @@ reales. Se van tachando a medida que se hacen.
 
 ## Servidores y base de datos (Railway)
 
+- [ ] **La memoria del servidor de EVE en Railway, 4 GB o más** (29 nov 2026, hallazgo de seguridad n.º 64, por
+      validar). Una carga masiva del Admin con un Excel de 300 mil filas usa unos 2,8 GB entre el servidor y el proceso
+      que lee el Excel (medido en la copia de la base grande); «Cruzar» y «Comparar base externa», hasta unos 500 MB.
+      Mirar en Railway › servidor › Settings cuánta memoria puede usar. Si es menos de 4 GB, avisar para bajar el tope
+      de filas por archivo (propuesta: 150 mil, con «pártelo en varios»). El vigía avisa al 75 % y al 90 %.
+- [ ] **Algo que limite los pedidos delante de EVE** (29 nov 2026, hallazgo de seguridad n.º 66). Con muchos intentos
+      de entrar a la vez desde muchas conexiones, entrar a EVE se vuelve lento para todas las campañas (con 600 a la
+      vez, 11 s; con el arreglo del 29 nov, 1,4 s). Mirar si Railway (o lo que se ponga delante, por ejemplo Cloudflare)
+      limita cuántos pedidos llegan por conexión o en total, y si se puede prender. Junto con prender
+      `LOGIN_IP_LIMIT=on` cuando se valide la dirección.
 - [ ] **El disco de la base (Railway › Postgres › volume) de 5 GB o más, con aviso al 80 %** (26 nov 2026). Con 287 mil
       afiliados la base pesa unos **420 MB** (medido en la base grande de prueba), más el censo completo (~200 MB), más
       el **diario de cambios de Postgres (WAL)**, que con la configuración de siempre (`max_wal_size` = 1 GB) puede llegar
@@ -221,6 +231,12 @@ reales. Se van tachando a medida que se hacen.
       puede subir con las variables `BULK_HASH_AT_ONCE=3` (o 4) y `UV_THREADPOOL_SIZE=8` (las dos juntas:
       la segunda da más hilos; no es una clave). Un pedido con más de 500 cuentas se rechaza con «Recarga
       la página»: si queda abierta una versión vieja de la app, al recargar ya manda de a partes.
+
+- [ ] **Entradas de a 32 a la vez** (29 nov 2026, hallazgo de seguridad n.º 66): el servidor revisa como mucho 32
+      entradas a la vez y las demás esperan en fila (con un usuario que no existe se espera lo de una revisión, sin
+      hacerla). Con 600 intentos falsos a la vez, entrar con la clave buena tarda ~1,4 s (antes 11 s). Si el servidor
+      montado tiene más procesadores, se puede subir con `LOGIN_AT_ONCE` (no es una clave); mirar en el vigía la
+      memoria y el procesador si se cambia.
 
 - [ ] **Cambiar todas las claves de Railway** por el incidente de seguridad de
       Railway (21 de octubre de 2026): `JWT_SECRET` (todos vuelven a entrar),

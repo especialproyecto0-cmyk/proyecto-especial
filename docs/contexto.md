@@ -4233,6 +4233,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **30 nov 2026** — **Subido a main** con «sube a main» (main no había avanzado desde el `de49284`, que ya estaba unido
+  a esta rama). Sube: quitar el acceso o restablecer la clave de alguien sin cuenta responde «no tiene credenciales»
+  (404) en vez de un error del servidor (con su prueba); el paso 0 de la pasada 2 de seguridad (los arreglos n.º 28 a 52
+  se sostienen; fila en `docs/seguridad/hallazgos.md`); y las notas de las decisiones del usuario (sin aviso al celular
+  para la libreta, las direcciones aproximadas a mano, el municipio en el Mapa de planeación). Pruebas: servidor 1.372
+  y pantallas 912 bien, lint y compilación bien. QA completa sobre este mismo código: la que mira 5.733 bien y la que
+  escribe 213 bien, 0 fallaron. Chequeo de escala con la base grande: 90 revisadas, 0 fallas y 6 avisos de los de
+  siempre (Consolidado en computador y celular, Cumpleaños y edades en los dos, Gráficas en el celular y Configuración
+  por sus elementos; nada de esta subida los toca).
 - **30 nov 2026** — Seguridad n.º 68 (con «si dale»), subido a main (main no había avanzado): las reuniones que la
   libreta guarda para abrirlas sin señal (con cédulas y celulares de los asistentes) se guardan ahora con lo demás de
   cada persona, que se borra al salir y cuando entra otra; las copias guardadas como antes se borran donde hayan

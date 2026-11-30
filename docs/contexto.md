@@ -4224,6 +4224,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **30 nov 2026** — Seguridad n.º 68 (con «si dale»), subido a main (main no había avanzado): las reuniones que la
+  libreta guarda para abrirlas sin señal (con cédulas y celulares de los asistentes) se guardan ahora con lo demás de
+  cada persona, que se borra al salir y cuando entra otra; las copias guardadas como antes se borran donde hayan
+  quedado; lo que falta subir sigue guardado hasta que vuelva su dueño. Prueba nueva (sin el arreglo, la reunión seguía
+  ahí). Pantallas 912 pruebas, lint y compilación bien; el servidor no cambió. QA completa: la que mira 5.736 bien (0
+  fallaron, 18 saltadas); la que escribe 213 bien, 0 fallaron. Chequeo de escala con la base grande: 90 revisadas, 0
+  fallas y 5 avisos, los de siempre. Revisión rápida de seguridad: sin hallazgos. Ese mismo día arrancó la pasada 2
+  completa (deep, con agentes), aprobada por el usuario; su estado y sus informes van fuera del repositorio.
 - **29 nov 2026** — Seguridad: adelanto de la pasada 2 y hallazgo n.º 67 (con «continua con el tema de seguridad» y
   «arreglar el n.º 67»), subido a main (main no había avanzado). Mirados uno por uno los tres temas que el crítico de
   cobertura dejó obligatorios para la pasada 2: lo que el servidor hace antes de pedir la sesión y lo que se acumula en

@@ -945,6 +945,18 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       Cada mes trae 10.000 gratis de cada una y después US$5 por cada 1.000 (lo mismo que lleva EVE en
       `google-maps.rules.ts`). Solo septiembre pasa de lo gratis (~US$40, ~$175.000 con impuestos): total ~$2,39 millones
       en los 10 meses (~$3,64 millones si el uso se duplica). Repartidas en más meses, cabrían todas en lo gratis.
+    - **Presupuesto de $500.000 a $600.000 al mes (30 nov 2026)** (pedido del usuario sobre el Excel del 25 nov: «este me
+      gustó, necesito que lo ajustes los precios como a 500k a 600k»). Mismo Excel y mismas fórmulas; los precios de
+      Railway, Vercel, Amazon y Google no se tocaron (son los publicados). Cambios: (1) las 80.000 consultas de Google
+      repartidas por igual de julio a octubre (20.000 al mes: todas caben en lo gratis, y EVE con «solo lo gratis» no pasa
+      de ahí); (2) una **reserva fija de $320.000 al mes** (colchón, celda azul nueva en «Supuestos»: más gente o fotos de
+      lo previsto, agrandar el servidor, un ambiente de pruebas o el dólar más caro); (3) columna nueva «Presupuesto al
+      mes» en «Resumen» y sección «Presupuesto» en «Cálculo», con la fila «Lo que sobra aunque el uso se duplique»; la
+      gráfica muestra el costo esperado y el presupuesto. **Resultado:** costo esperado ~$177.000 a ~$278.000 al mes
+      (~$2,21 millones en 10 meses); **presupuesto ~$497.000 a ~$598.000 al mes** (enero ~$561.000 por el dominio;
+      ~$5,41 millones en 10 meses, ~$541.000 de promedio), y alcanza cada mes aunque el uso se duplique (sobran de
+      ~$104.000 en octubre a ~$291.000 en enero). Se le entregó al usuario («EVE-costos-2027-ajustado.xlsx»), no está en
+      el repositorio.
 
 36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; ADR 0006). **Contactos y «Del Visor»: hechos, en main** (10 nov 2026; con envío en bloque; ADR 0009; ver «Contactos» más abajo). **Lo que ve el Admin: hecho, en main** (9 nov 2026; ADR 0007; ajustes del 10 nov, en main). Feedback del jefe
     después de la presentación; primero los diseños, después el código con «dale»). Solo para el
@@ -4233,6 +4245,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **30 nov 2026** — Excel de costos ajustado a un presupuesto de ~$500.000 a ~$600.000 al mes (punto 35): Google
+  repartido en lo gratis, reserva fija de $320.000 y columna «Presupuesto al mes»; los precios de los servicios quedan
+  como estaban. Solo el Excel (entregado al usuario) y este documento; no toca la app.
 - **30 nov 2026** — **Subido a main** con «sube a main» (main no había avanzado desde el `de49284`, que ya estaba unido
   a esta rama). Sube: quitar el acceso o restablecer la clave de alguien sin cuenta responde «no tiene credenciales»
   (404) en vez de un error del servidor (con su prueba); el paso 0 de la pasada 2 de seguridad (los arreglos n.º 28 a 52

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { settle } from '../../e2e/lib.mjs'
 import { FOTOS } from '../../datos/fotos-prueba.mjs'
-import { RUN, accountFor, enterWith, expectHealthy, loginAs, makeCampaign, makeCoordinator, makeLeader, ok, shot } from '../lib.mjs'
+import { RUN, accountFor, enterWith, expectHealthy, loginAs, makeCampaign, makeCoordinator, makeLeader, ok, saved, shot } from '../lib.mjs'
 
 // «Actividades» en el celular (punto 64), en una campaña nueva solo para esta prueba: el coordinador
 // entrega con la foto de la galería, sin señal queda «Por subir» y sube sola; a la pedagoga que
@@ -97,9 +97,13 @@ test('[act-una] [act-pedagogo] La pedagoga ve «Ya la entregó…»; con «Solo 
   await page.getByRole('button', { name: /^Faltan/ }).click()
   await page.getByRole('button', { name: 'Entregar' }).click()
   await page.getByLabel(/de la galería/).setInputFiles(photoFile)
+  // La entrega se guarda en el celular y sube después (con su foto): se espera a que llegue al servidor antes de
+  // cerrar la actividad, si no el cierre le gana y la entrega queda como «no entró» (pasaba de vez en cuando)
+  const delivered = saved(page, /\/activities\/mine\/\d+\/deliveries$/)
   await page.getByRole('button', { name: 'Guardar entrega' }).click()
   await expect(page.getByText('3 de 3')).toBeVisible()
   await expect(page.getByText('¡Listo! Ya la tienen todos tus líderes.')).toBeVisible()
+  expect((await delivered).status(), 'la entrega llegó al servidor').toBeLessThan(300)
 
   // «Solo Actividades»: sin Visitas; sin ninguna abierta, el aviso
   const list = await ok('GET', '/activities/pedagogos', S.C.admin)

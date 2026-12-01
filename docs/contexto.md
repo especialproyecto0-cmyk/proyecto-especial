@@ -4296,9 +4296,27 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - Digitación por meses: casi nada de enero a mayo y, de junio a octubre, la curva del año pasado a la mitad.
       - Preguntas: sueldo y meses del OPS y de la persona de $2 M y qué hacían; afiliados registrados el año pasado; en qué
         meses habrá digitación; si se bajan las páginas; si sirven las tres columnas.
+    - **Respuestas y borrador 2 (1 dic 2026).** El usuario prefirió mostrar solo lo que ahorra EVE («pon lo que creo que se
+      puede ahorrar con EVE… 50 % de digitación»), no las tres columnas. Datos: las dos personas del año pasado se pagaban
+      aparte (el valor del OPS no se sabe); ~100.000 afiliados el año pasado y ~80.000 esperados en esta (EVE hecho para
+      300.000 para no fallar); no se sabe en qué meses habrá digitación; «siempre se imprime bastante» (la impresión no
+      baja); pedagogía y transporte también ahorran, pero son de otras áreas. Cambios en el Excel
+      («Presupuesto-oficina-sistemas-2027-v2.xlsx», entregado, no está en el repositorio):
+      - La digitación deja de ser un gasto de cada mes: es una **bolsa para toda la campaña** = afiliados esperados ×
+        costo por afiliado de la campaña pasada ($164: $13,0 M de pagos + $3,41 M de comida ÷ 100.000) × 50 % por EVE =
+        **$6,56 M** (antes $32,8 M: aquel promedio al mes por 10 meses equivalía a digitar ~200.000).
+      - Hoja nueva «Ahorro con EVE»: sin EVE $13,13 M, con EVE $6,56 M, **ahorro $6,56 M** ($164 → $82 por afiliado), con
+        las otras ventajas en notas (pedagogía y transporte, de otras áreas; información al día; repetidos y censo; respaldos).
+      - **Total nuevo: $95,76 M** con 10 % de imprevistos (antes $124,6 M); cada mes $7,35 M más imprevistos; enero
+        ~$15,8 M por las compras.
+      - Ojo que se le dijo al usuario: comparado con la campaña pasada en total o por mes, esta no sale más barata (10
+        meses contra 5, EVE a $4 M contra el software de $600 mil, y el OPS); el ahorro que se puede mostrar es el de la
+        digitación.
 
 ## 10. Historial de entregas
 
+- **1 dic 2026** — Punto 85: borrador 2 del presupuesto de la oficina de sistemas, con la digitación como bolsa por
+  afiliados y la hoja «Ahorro con EVE» (ahorro $6,56 M; total $95,76 M). Entregado al usuario; no toca la app.
 - **30 nov 2026** — Punto 85: borrador 1 del Excel «Presupuesto oficina de sistemas 2027» con las respuestas del
   usuario (total $124,6 M con 10 % de imprevistos). Entregado al usuario; no toca la app.
 - **30 nov 2026** — Punto 85 (nuevo): análisis de la caja menor y de las necesidades de la campaña pasada y del

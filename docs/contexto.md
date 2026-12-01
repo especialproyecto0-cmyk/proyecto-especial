@@ -4281,6 +4281,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       $10,63 M (EVE $4 M, OPS $2,8 M, impresoras $300 mil, páginas ~$65 mil, 6 resmas ~$182 mil, digitación $3,28 M);
       $113,3 M en los 10 meses con las compras; imprevistos 10 % $11,33 M; **total $124,6 M** (~$12,5 M al mes; enero
       ~$19,4 M por las compras). Las resmas las agregó Claude a partir de las páginas: el usuario decide si se quedan.
+    - **Comparación con la campaña pasada — Propuesta (1 dic 2026)**, para la reunión con el jefe (idea del papá del
+      usuario: «este año debería salir más barato»). El usuario calcula que en digitadores se ahorra por lo menos un 50 %
+      con EVE y que la digitación no va todos los meses. El año pasado hubo además una persona a $2 M y otra por OPS,
+      pagadas por fuera de la caja menor. Propuesta de Claude:
+      - Comparar por mes y por afiliado, no el total (aquella duró ~5 meses y esta 10). Solo lo de sistemas en los dos
+        lados (sin aseo, tinto, eventos ni préstamos). Las compras van aparte, como inversión que queda.
+      - Tres columnas: campaña pasada (lo real), esta campaña sin EVE (hecha como el año pasado) y esta con EVE; lo que
+        ahorra EVE es la diferencia entre las dos últimas.
+      - Lo que baja con EVE: digitación (registran los líderes y coordinadores desde el celular; cruce con el censo y
+        repetidos), la comida de las noches de digitación, el software de la campaña ($600 mil al mes), la impresión y
+        el papel, el envío de planillas por domicilio. Lo que no es plata va en notas (el jefe ve todo al día, transporte
+        del día D, llamadas de verificación, respaldos).
+      - Digitación por meses: casi nada de enero a mayo y, de junio a octubre, la curva del año pasado a la mitad.
+      - Preguntas: sueldo y meses del OPS y de la persona de $2 M y qué hacían; afiliados registrados el año pasado; en qué
+        meses habrá digitación; si se bajan las páginas; si sirven las tres columnas.
 
 ## 10. Historial de entregas
 

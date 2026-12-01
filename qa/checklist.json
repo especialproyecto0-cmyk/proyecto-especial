@@ -2116,6 +2116,12 @@
     "tag": "datos"
    },
    {
+    "id": "dig-obligatorios",
+    "what": "En Cargas › Digitadores › Equipo, en «Campos obligatorios al digitar afiliados» toca «Cambiar ▾», escribe el código de seguridad y prende el barrio para los coordinadores y el celular para los digitadores. Después digita un afiliado sin ellos (como coordinador y como digitador).",
+    "expect": "Plegada dice lo que se pide hoy; sin el código no abre. Cada interruptor guarda solo con su aviso verde y queda en el Historial. Al digitar sin lo pedido no se guarda: «Falta el barrio» o «Falta el celular», «Para guardar falta: …» y el cursor en ese campo; al llenarlo, guarda.",
+    "tag": "datos"
+   },
+   {
     "id": "lib-privada",
     "what": "Entra con otro usuario (Admin, Supervisor u otro Visor) y busca la nota.",
     "expect": "Nadie más la ve: la libreta es solo de ese usuario.",

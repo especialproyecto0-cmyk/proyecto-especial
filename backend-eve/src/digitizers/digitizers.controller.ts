@@ -17,6 +17,7 @@ import {
   DIGITIZER_SUSPEND,
   MOVE_ASSIGNMENTS,
   RECOVER_ACCOUNT,
+  REQUIRED_FIELDS,
   serverExcel,
 } from '../sensitive-log/sensitive-specs.js';
 import { RemovedAccountsService } from '../users/removed-accounts.service.js';
@@ -47,6 +48,33 @@ export class DigitizersController {
   @Roles('admin')
   dismissCard(@Body() body: { key?: unknown }, @Req() req: any) {
     return this.digitizers.dismissCard(req.user, body?.key);
+  }
+
+  // ---- «Campos obligatorios al digitar afiliados» (punto 86, ver required-fields.rules.ts) ----
+
+  // Lo que está prendido (la línea plegada de la tarjeta lo muestra sin pedir el código)
+  @Get('required-fields')
+  @Roles('admin')
+  requiredFields() {
+    return this.digitizers.requiredFields();
+  }
+
+  // POST /digitizers/required-fields/open   body: { specialCode } — abrir la tarjeta para cambiarlos
+  // (solo revisa el código, con su contador de intentos, y devuelve lo de ahora)
+  @Post('required-fields/open')
+  @Roles('admin')
+  @RequireSecurityCode()
+  openRequiredFields() {
+    return this.digitizers.requiredFields();
+  }
+
+  // PATCH /digitizers/required-fields   body: { specialCode, coordinator?, digitizer? } (la lista completa de cada grupo)
+  @Patch('required-fields')
+  @Roles('admin')
+  @RequireSecurityCode()
+  @Sensitive(REQUIRED_FIELDS)
+  updateRequiredFields(@Body() body: unknown) {
+    return this.digitizers.updateRequiredFields(body);
   }
 
   // Coordinadores y líderes para asignar

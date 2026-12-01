@@ -24,6 +24,7 @@ import { useCampaignHas } from '../hooks/campaignContext.js'
 import { verifyingText } from '../utils/coordinatorDigit.js'
 import OfflineExcelPanel from './OfflineExcelPanel.jsx'
 import DigitizerActivity from './DigitizerActivity.jsx'
+import RequiredFieldsCard from './RequiredFieldsCard.jsx'
 import { holdingSummary } from '../utils/digitizerAssignments.js'
 import { control, Segmented } from './assignmentsUi.jsx'
 import { ExistedBeforeSheet, RemovedAccountsList } from './RemovedAccounts.jsx'
@@ -252,6 +253,9 @@ function DigitizersPanel({ onVerifyCount }) {
               </p>
             )}
           </section>
+
+          {/* Plegada en una línea; para cambiarla pide el código de seguridad (punto 86) */}
+          <RequiredFieldsCard withCoordinators={withCoordinators} />
 
           {notice && (
             <p role="status" className="text-[14px] rounded-card-sm bg-field text-ink px-4 py-2.5 flex items-center gap-3">

@@ -1,6 +1,8 @@
-import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
+import { SystemSetting } from '../system/system-setting.entity.js';
+import { cleanRequiredFieldsChange, readRequiredFields, type RequiredFields } from './required-fields.rules.js';
 import { oneAtATimeInQuota } from './digitizer-quota-lock.js';
 import { User } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
@@ -139,6 +141,8 @@ export class DigitizersService {
     private readonly tenancy: TenancyService,
     private readonly main: DataSource,
     private readonly personPhotos: PersonPhotoService,
+    // Al final y opcional: las pruebas que arman el servicio a mano no cambian (ver requiredFields)
+    @Optional() @InjectRepository(SystemSetting) private readonly settingsRepository?: Repository<SystemSetting>,
   ) {}
 
   // Freno a «revisar cédula», «anotar cruce» y revisar su Excel (ver digitizer-rate.ts)
@@ -1099,7 +1103,28 @@ export class DigitizersService {
       columns: this.sheets.settings().columns,
       // Si ya tiene planillas (aunque el Admin haya vuelto al modo directo), ve «Mi trabajo»
       hasSheets: await this.sheets.hasSheets(user.username),
+      // Los campos del afiliado que no puede dejar vacíos (punto 86; los pide la pantalla)
+      requiredFields: (await this.requiredFields()).digitizer,
     };
+  }
+
+  // ---- «Campos obligatorios al digitar afiliados» (punto 86, ver required-fields.rules.ts) ----
+
+  async requiredFields(): Promise<RequiredFields> {
+    const setting = await this.settingsRepository?.findOneBy({ id: 1 });
+    return readRequiredFields(setting?.requiredAffiliateFields ?? null);
+  }
+
+  // body: { coordinator?, digitizer? } con la lista completa de cada grupo (la ruta pide el código de seguridad)
+  async updateRequiredFields(body: unknown): Promise<RequiredFields> {
+    if (!this.settingsRepository) throw new BadRequestException('No se pudo guardar');
+    const next = cleanRequiredFieldsChange(body, await this.requiredFields());
+    if ('error' in next) throw new BadRequestException(next.error);
+    let setting = await this.settingsRepository.findOneBy({ id: 1 });
+    if (!setting) setting = this.settingsRepository.create({ id: 1 });
+    setting.requiredAffiliateFields = { coordinator: [...next.coordinator], digitizer: [...next.digitizer] };
+    await this.settingsRepository.save(setting);
+    return next;
   }
 
   // SQL con los líderes que le tocan (de sus coordinadores completos o sueltos). $1 = su cédula.

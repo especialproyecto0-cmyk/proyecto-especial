@@ -1,4 +1,5 @@
 import { cleanAccessChange } from '../digitizers/coordinator-digit.rules.js';
+import { readRequiredFields, requiredFieldsText, type RequiredFields } from '../digitizers/required-fields.rules.js';
 import { deletionDetail } from '../movements/movement-rules.js';
 import type { SensitiveContext, SensitiveSpec } from './sensitive.decorator.js';
 import { accessEntry, accountsEntry, createdEntry, dayText, es, exportEntry, settingsEntries, type SensitiveInput } from './sensitive-rules.js';
@@ -340,6 +341,36 @@ export const DIGITIZER_MODE: SensitiveSpec<string | null> = {
         ['Antes', MODE_TEXT[prior] ?? prior],
         ['Ahora', MODE_TEXT[now] ?? now],
         ['Dónde', 'Digitadores › Planillas'],
+      ],
+    };
+  },
+};
+
+// «Campos obligatorios al digitar afiliados» (punto 86): qué quedó para cada grupo
+const requiredLine = (r: RequiredFields) => `Coordinadores: ${requiredFieldsText(r.coordinator)} · Digitadores: ${requiredFieldsText(r.digitizer)}`;
+
+export const REQUIRED_FIELDS: SensitiveSpec<RequiredFields> = {
+  before: async (ctx) => {
+    const [row] = await ctx.log.tenantQuery<{ fields: unknown }>(
+      ctx.campaignId,
+      (s) => `SELECT "requiredAffiliateFields" AS fields FROM ${s}.system_settings WHERE id = 1`,
+    );
+    return readRequiredFields(row?.fields ?? null);
+  },
+  after: ({ prior, res }) => {
+    if (!res || typeof res !== 'object') return null;
+    const now = readRequiredFields(res);
+    const was = prior ?? readRequiredFields(null);
+    if (requiredLine(now) === requiredLine(was)) return null;
+    return {
+      kind: 'config',
+      title: 'Cambió los campos obligatorios al digitar afiliados',
+      tags: ['Con el código de seguridad'],
+      facts: [
+        ['Qué cambió', 'Campos obligatorios al digitar afiliados'],
+        ['Antes', requiredLine(was)],
+        ['Ahora', requiredLine(now)],
+        ['Dónde', 'Cargas › Digitadores › Equipo'],
       ],
     };
   },

@@ -48,6 +48,7 @@ import {
 } from './coordinator-digit.rules.js';
 import { findInParts, sumInParts } from '../shared/in-parts.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
+import { readRequiredFields } from './required-fields.rules.js';
 import {
   AlertRow,
   AlertSettings,
@@ -401,15 +402,25 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     return setting?.coordinatorPhotoRequired ?? true;
   }
 
+  // Lo que pide el formulario, de una sola lectura: la foto obligatoria y los campos del
+  // afiliado que no se pueden dejar vacíos (punto 86, los de los coordinadores y sus ayudantes)
+  private async formRules() {
+    const setting = await this.settingsRepository.findOneBy({ id: 1 });
+    return {
+      photoRequired: setting?.coordinatorPhotoRequired ?? true,
+      requiredFields: readRequiredFields(setting?.requiredAffiliateFields ?? null).coordinator,
+    };
+  }
+
   // Lo que le dejó el Admin (la pantalla decide qué mostrarle). accessUntil es
   // el plazo de su cuenta (Credenciales): en Digitar se muestra solo el que se
   // vence primero, el de la cuenta o el de digitar.
   async me(me: CurrentUser, now = new Date()) {
     const c = await this.meCoordinator(me);
     const helper = me.role === 'ayudante';
-    const [user, photoRequired, alerts] = await Promise.all([
+    const [user, { photoRequired, requiredFields }, alerts] = await Promise.all([
       this.usersRepository.findOne({ where: { username: me.username }, select: ['id', 'username', 'accessUntil'], relations: ['person'] }),
-      this.photoRequired(),
+      this.formRules(),
       this.alertSettings(),
     ]);
     return {
@@ -426,6 +437,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       // no digita a un líder sin foto (la toma el coordinador, ver helperPhotoProblem)
       showLeaders: helper ? false : c.showLeaders,
       photoRequired,
+      // Los campos del afiliado que no puede dejar vacíos (punto 86; los pide la pantalla, también sin señal)
+      requiredFields,
       photo: helper ? null : await this.personPhotos.view(c.person),
       // Para avisarle mientras digita (ver utils/coordinatorAlerts.js): su
       // celular y su dirección, y desde cuántos iguales se avisa

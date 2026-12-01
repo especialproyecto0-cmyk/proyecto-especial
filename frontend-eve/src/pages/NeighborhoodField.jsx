@@ -79,7 +79,7 @@ export default function NeighborhoodField({
   }
 
   return (
-    <div ref={box} className="mb-3 scroll-mt-20">
+    <div ref={box} className="relative mb-3 scroll-mt-20">
       <label className={labelClassName}>
         {label}
         <input
@@ -115,7 +115,8 @@ export default function NeighborhoodField({
           id={`${id}-list`}
           role="listbox"
           aria-label="Sugerencias"
-          className="mt-1 rounded-card-sm border border-hairline bg-surface shadow-card-sm overflow-hidden divide-y divide-hairline"
+          // Flota sobre lo de abajo: al cerrarse (al tocar «Guardar») no mueve el botón y el clic no se pierde
+          className="absolute inset-x-0 top-full z-30 mt-1 rounded-card-sm border border-hairline bg-surface shadow-card overflow-hidden divide-y divide-hairline"
         >
           {suggestions.length === 0 && (
             <li role="presentation" className="px-3 py-2 text-xs text-ink-2">

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { cellphoneProblem, cleanPhone } from '../utils/addressFormat.js'
 import { personProblem } from '../utils/personForm.js'
+import { FIELD_INFO } from '../utils/requiredFields.js'
 import AddressInput from './AddressInput.jsx'
 import NeighborhoodField from './NeighborhoodField.jsx'
 import CityField from './CityField.jsx'
@@ -20,8 +21,11 @@ export const fieldLabel = 'text-[13px] font-medium text-ink-2 block'
 export const fieldInput =
   'mt-1 w-full h-11 rounded-card-sm border border-hairline bg-field px-3 text-[15px] font-normal text-ink focus:outline-none focus:ring-2 focus:ring-accent/40'
 
-export function PersonFields({ data, onChange, omit = [], cedula = {} }) {
+// required: los campos que el Admin pidió como obligatorios (punto 86, ver utils/requiredFields.js): llevan «*».
+// missing: los obligatorios vacíos después de tocar «Guardar»: borde rojo y «Falta el barrio» debajo.
+export function PersonFields({ data, onChange, omit = [], cedula = {}, required = [], missing = [] }) {
   const show = (key) => !omit.includes(key)
+  const star = (key, label) => (required.includes(key) ? `${label} *` : label)
   return (
     <>
       {!cedula.hidden && (
@@ -38,27 +42,38 @@ export function PersonFields({ data, onChange, omit = [], cedula = {} }) {
       {cedula.notice}
       <Field label="Nombres *" value={data.firstName} onChange={(v) => onChange('firstName', v)} />
       <Field label="Apellidos *" value={data.lastName} onChange={(v) => onChange('lastName', v)} />
-      <AddressInput
-        roomy
-        value={data.address}
-        onChange={(text, problem) => {
-          onChange('address', text)
-          onChange('addressProblem', problem)
-        }}
-      />
-      <NeighborhoodField
-        value={data.neighborhood}
-        onChange={(v) => onChange('neighborhood', v)}
-        labelClassName={`${fieldLabel} mb-1`}
-        inputClassName={fieldInput}
-      />
-      <CityField
-        value={data.municipality}
-        onChange={(v) => onChange('municipality', v)}
-        labelClassName={`${fieldLabel} mb-1`}
-        inputClassName={fieldInput}
-      />
-      <CellphoneField value={data.phone} onChange={(v) => onChange('phone', v)} />
+      <RequiredSlot field="address" missing={missing}>
+        <AddressInput
+          roomy
+          label={star('address', 'Dirección')}
+          value={data.address}
+          onChange={(text, problem) => {
+            onChange('address', text)
+            onChange('addressProblem', problem)
+          }}
+        />
+      </RequiredSlot>
+      <RequiredSlot field="neighborhood" missing={missing}>
+        <NeighborhoodField
+          label={star('neighborhood', 'Barrio')}
+          value={data.neighborhood}
+          onChange={(v) => onChange('neighborhood', v)}
+          labelClassName={`${fieldLabel} mb-1`}
+          inputClassName={fieldInput}
+        />
+      </RequiredSlot>
+      <RequiredSlot field="municipality" missing={missing}>
+        <CityField
+          label={star('municipality', 'Ciudad')}
+          value={data.municipality}
+          onChange={(v) => onChange('municipality', v)}
+          labelClassName={`${fieldLabel} mb-1`}
+          inputClassName={fieldInput}
+        />
+      </RequiredSlot>
+      <RequiredSlot field="phone" missing={missing}>
+        <CellphoneField label={star('phone', 'Teléfono celular')} value={data.phone} onChange={(v) => onChange('phone', v)} />
+      </RequiredSlot>
       {show('phone2') && <Field label="Teléfono fijo" value={data.phone2} onChange={(v) => onChange('phone2', v)} inputMode="tel" />}
       {show('email') && <Field label="Email" value={data.email} onChange={(v) => onChange('email', v)} type="email" />}
       {show('sex') && <SexField value={data.sex} onChange={(v) => onChange('sex', v)} />}
@@ -66,6 +81,18 @@ export function PersonFields({ data, onChange, omit = [], cedula = {} }) {
         <Field label="Fecha de Nacimiento" value={data.birthDate} onChange={(v) => onChange('birthDate', v)} type="date" />
       )}
     </>
+  )
+}
+
+// Un campo que el Admin puede volver obligatorio: data-field para llevar ahí el cursor y, si quedó
+// vacío al guardar, el borde rojo y el aviso debajo
+function RequiredSlot({ field, missing, children }) {
+  const isMissing = missing.includes(field)
+  return (
+    <div data-field={field} className={isMissing ? '[&_input]:border-bad [&_input]:bg-surface [&_select]:border-bad' : undefined}>
+      {children}
+      {isMissing && <p className="text-[13px] font-medium text-bad -mt-2 mb-3">{FIELD_INFO[field].missing}</p>}
+    </div>
   )
 }
 

@@ -245,6 +245,9 @@ GET    /digitizers/removed/:id                                          admin
 POST   /digitizers/removed/:id/recover                                  admin
 GET    /digitizers/removed/similar                                      admin
 POST   /digitizers/requests                                             admin
+GET    /digitizers/required-fields                                      admin
+PATCH  /digitizers/required-fields                                      admin
+POST   /digitizers/required-fields/open                                 admin
 GET    /digitizers/sheets                                               admin
 POST   /digitizers/sheets/:id/discard                                   admin
 POST   /digitizers/sheets/:id/integrate                                 admin

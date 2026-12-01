@@ -4318,7 +4318,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       («Presupuesto-oficina-sistemas-2027-v3.xlsx», entregado, no está en el repositorio). Antes se le explicó que los
       imprevistos (10 % sobre todo) son ~$735 mil al mes y casi todo sale del 10 % sobre EVE y el OPS.
 
-86. **Campos obligatorios al digitar (coordinador)** — **Propuesta (1 dic 2026)**, por una pregunta del usuario («¿tengo la
+86. **Campos obligatorios al digitar (coordinador y digitador)** — **Hecho, en la rama (1 dic 2026)**, con «dale hazlo» sobre la
+    maqueta y dos ajustes (ver abajo). Propuesta (1 dic 2026), por una pregunta del usuario («¿tengo la
     opción de poner campos obligatorios en la digitación del coordinador?»). Hoy no existe: lo único que se prende o se apaga
     es «Foto obligatoria para digitar» (Cargas › Digitadores › Coordinadores), que pide la foto del coordinador y la de cada
     líder, no la del afiliado. Para guardar a un afiliado solo se exigen cédula, nombres y apellidos; lo demás (dirección,
@@ -4339,6 +4340,33 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       «Listo: desde ahora…», como hoy con la foto obligatoria, sin ventana de confirmar); el coordinador en el celular con
       «Barrio *» y «Celular *»; lo que ve al tocar «Guardar» sin ellos («Falta el barrio», «Falta el celular» y «Para guardar
       falta: barrio y celular.»); y el digitador en el computador, al que solo se le pide el celular.
+    - **Aprobado (1 dic 2026):** «ok, me gusta, pero le pones ahí que se pueda cerrar eso como que no estorbe, así como el modo
+      discreto que se desliza, como esto es delicado, para poder entrar que pida el código de seguridad, dale hazlo».
+    - **Hecho (1 dic 2026):**
+      - **Admin** (Cargas › Digitadores › Equipo, `RequiredFieldsCard.jsx`): plegada en una línea como el modo discreto
+        («Campos obligatorios al digitar afiliados · Coordinadores: barrio · Digitadores: celular», con «Cambiar ▾»). «Cambiar»
+        pide el código de seguridad en la ventana de la app («Es delicado…»); con el código malo dice por qué y no abre. Abierta:
+        la tabla con un interruptor por campo y por grupo (la columna de coordinadores solo si la campaña los tiene); cada
+        cambio se guarda solo, con el mismo código, y sale el aviso verde («Listo: desde ahora, los digitadores no pueden
+        guardar un afiliado sin celular.»). «Cerrar ▴» la pliega y olvida el código. Sin aviso al coordinador.
+      - **Servidor:** columna `requiredAffiliateFields` (jsonb) en la configuración de cada campaña; rutas solo del Admin:
+        `GET /digitizers/required-fields`, `POST /digitizers/required-fields/open` (solo revisa el código, con su contador de
+        intentos) y `PATCH /digitizers/required-fields` (con el código y en el Historial: «Cambió los campos obligatorios al
+        digitar afiliados», antes y ahora). Reglas en `backend-eve/src/digitizers/required-fields.rules.ts`. La lista llega en
+        lo que lee el coordinador (también su ayudante) y el digitador (`requiredFields`), que ya se guardaba para trabajar sin
+        señal. El servidor no rechaza afiliados por esto, a propósito (como la foto obligatoria).
+      - **Formularios** (coordinador y planilla de afiliados del digitador, `utils/requiredFields.js`): el campo pedido lleva
+        «*»; al tocar «Guardar y seguir» sin él no se guarda: borde rojo y «Falta el barrio» debajo, «Para guardar falta:
+        barrio.» encima del botón y el cursor en el primero que falta; al llenarlo se quita. Igual sin señal. La foto pedida
+        dice «Foto *» y «Falta la foto» (sin señal la foto sigue sin poder guardarse, como siempre). Solo afiliados: las
+        correcciones, los líderes y coordinadores que digita la oficina y las cargas por Excel siguen como antes.
+      - **De paso (lo encontró la QA nueva):** la lista de sugerencias del barrio y de la ciudad empujaba hacia abajo lo que
+        sigue; al tocar «Guardar» se cerraba, todo subía y el clic caía en otro lado (había que tocar dos veces, sobre todo en
+        computador). Ahora la lista flota encima (`NeighborhoodField.jsx`, `CityField.jsx`) y el primer clic guarda.
+      - **Pruebas:** servidor 9 nuevas (reglas, guardar y leer, Historial) y el retrato de permisos con las 3 rutas; pantallas
+        7 nuevas (`utils/requiredFields.test.jsx`); QA que escribe `[dig-obligatorios]` (`qa/escribe/e2e/84-campos-obligatorios.spec.mjs`,
+        en una campaña nueva de la copia, sin capturas por el código). Revisado en el navegador en computador y celular (copia
+        aparte, borrada). No hay pantalla ni lista «de todos» nueva: no aplica medir con la base grande.
 
 ## 10. Historial de entregas
 

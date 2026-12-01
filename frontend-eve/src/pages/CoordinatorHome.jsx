@@ -8,6 +8,7 @@ import useConfirm from '../hooks/useConfirm.jsx'
 import usePersonPhotoQueue from '../hooks/usePersonPhotoQueue.js'
 import { SearchBox } from './assignmentsUi.jsx'
 import { FieldPage, NoticeBox, StatusTag } from './FieldUi.jsx'
+import { cleanRequired, focusField, missingFields, missingSummary } from '../utils/requiredFields.js'
 import { OfflineBanner, OfflinePill, OfflineReview } from './OfflineQueueBar.jsx'
 import { PersonFields, PersonProblem } from './PersonFormFields.jsx'
 import CoordinatorDashboard from './CoordinatorDashboard.jsx'
@@ -919,6 +920,11 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
   const [error, setError] = useState('')
   const cedulaRef = useRef(null)
   const currentCedula = useRef('')
+  // Los campos que el Admin volvió obligatorios (punto 86): después de tocar «Guardar» sin ellos,
+  // salen en rojo hasta que se llenen (ver utils/requiredFields.js)
+  const required = cleanRequired(me?.requiredFields)
+  const [tried, setTried] = useState(false)
+  const missing = tried ? missingFields(data, { required, hasPhoto: !!photo }) : []
 
   useEffect(() => {
     cedulaRef.current?.focus({ preventScroll: true })
@@ -954,6 +960,7 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
     setData((prev) => ({ ...EMPTY, municipality: prev.municipality }))
     setCheck(null)
     setPhoto(null)
+    setTried(false)
     currentCedula.current = ''
     // Con «Guardando…» los campos siguen quietos: el cursor va a la cédula apenas se sueltan (ver focusNext)
     focusNext.current = true
@@ -982,6 +989,13 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
   async function submit(e) {
     e.preventDefault()
     if (!canSubmit) return
+    // Lo que el Admin pidió y está vacío: no se guarda, se dice qué falta y el cursor va al primero (también sin señal)
+    const lacking = missingFields(data, { required, hasPhoto: !!photo })
+    if (lacking.length) {
+      setTried(true)
+      focusField(e.currentTarget, lacking[0])
+      return
+    }
     const payload = { ...cleanPayload(data), leaderCedula }
     const name = `${data.firstName} ${data.lastName}`.trim().toUpperCase()
     setError('')
@@ -1060,14 +1074,33 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
       )}
       {/* Mientras dice «Guardando…» no se escribe: al terminar, el formulario se limpia para el siguiente y borraría lo escrito */}
       <fieldset disabled={saving} aria-busy={saving} className="min-w-0 m-0 p-0 border-0">
-      <PersonFields data={data} onChange={update} omit={OMIT} cedula={{ inputRef: cedulaRef, onBlur: checkCedula, notice: noticeBox }} />
+      <PersonFields
+        data={data}
+        onChange={update}
+        omit={OMIT}
+        cedula={{ inputRef: cedulaRef, onBlur: checkCedula, notice: noticeBox }}
+        required={required}
+        missing={missing}
+      />
       <PersonProblem data={data} />
       <TypingWarnings warnings={warnings} />
 
       {/* En el celular, «Cámara» y «Galería»: con un solo botón, Android abre solo la galería */}
-      <OptionalPhotoField file={photo?.file ?? null} onChange={(file) => setPhoto(file ? { file } : null)} />
+      <OptionalPhotoField
+        file={photo?.file ?? null}
+        onChange={(file) => setPhoto(file ? { file } : null)}
+        required={required.includes('photo')}
+        missing={missing.includes('photo')}
+      />
       </fieldset>
 
+      {missing.length > 0 && (
+        <div className="mb-2">
+          <NoticeBox tone="bad" role="alert">
+            {missingSummary(missing)}
+          </NoticeBox>
+        </div>
+      )}
       {error && <p className="text-[13px] text-bad mb-2">{error}</p>}
       <button
         type="submit"

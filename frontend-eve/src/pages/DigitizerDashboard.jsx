@@ -759,6 +759,7 @@ function LeaderPlanilla({ cedula, leaders, me, queue, onBack, onSaved }) {
       columns={me.columns}
       queue={queue}
       onSaved={onSaved}
+      requiredFields={me.requiredFields}
       header={
         <PlanillaHeader
           label="Planilla de"

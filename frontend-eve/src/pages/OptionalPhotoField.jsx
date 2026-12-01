@@ -8,7 +8,9 @@ import { PhotoSources } from './PersonPhotoPicker.jsx'
 // persona (ver utils/photoUpload.js) y la línea de abajo dice cómo le fue.
 // En el celular, «Cámara» y «Galería» (ver PhotoSources); en el computador,
 // un solo botón para escoger el archivo.
-export default function OptionalPhotoField({ file, onChange, who = 'esta persona', disabled = false }) {
+// required: el Admin la pidió (punto 86, ver utils/requiredFields.js): «Foto *» en vez de «(opcional)».
+// missing: se tocó «Guardar» sin ella: «Falta la foto» en rojo. data-field="photo" es para llevar ahí el cursor.
+export default function OptionalPhotoField({ file, onChange, who = 'esta persona', disabled = false, required = false, missing = false }) {
   const isPhone = useIsPhone()
   const inputRef = useRef(null)
   const [preview, setPreview] = useState(null)
@@ -39,8 +41,8 @@ export default function OptionalPhotoField({ file, onChange, who = 'esta persona
   }
 
   return (
-    <div className="mb-3">
-      <p className="text-[13px] text-ink-2 mb-1.5">Foto (opcional)</p>
+    <div className="mb-3" data-field="photo">
+      <p className="text-[13px] text-ink-2 mb-1.5">{required ? 'Foto *' : 'Foto (opcional)'}</p>
       <input ref={inputRef} type="file" accept="image/*" onChange={pick} className="hidden" aria-label={`Escoger la foto de ${who}`} />
       {file && preview ? (
         <div className="flex flex-wrap items-center gap-3">
@@ -84,6 +86,7 @@ export default function OptionalPhotoField({ file, onChange, who = 'esta persona
         </button>
       )}
       {error && <p className="text-[13px] text-bad mt-1.5">{error}</p>}
+      {missing && !file && <p className="text-[13px] font-medium text-bad mt-1.5">Falta la foto</p>}
     </div>
   )
 }

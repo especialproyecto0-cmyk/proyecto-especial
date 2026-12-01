@@ -12,6 +12,8 @@ import { isNetworkError, isUnreachable, pendingFor } from '../utils/offlineQueue
 import { readDraft, writeDraft } from '../utils/offlineData.js'
 import { uploadDigitizerPhoto } from '../utils/photoUpload.js'
 import OptionalPhotoField, { PhotoResult } from './OptionalPhotoField.jsx'
+import { NoticeBox } from './NoticeBox.jsx'
+import { cleanRequired, focusField, missingFields, missingSummary } from '../utils/requiredFields.js'
 
 // Qué se digita en cada planilla del Digitador (ver DigitizerDashboard.jsx):
 // afiliados de un líder, líderes de un coordinador o coordinadores de un grupo.
@@ -81,7 +83,8 @@ const TONES = {
 // planilla hasta que el Admin la revise; columns: las del Excel que descarga.
 // queue: lo guardado en este equipo sin señal (ver useOfflineQueue);
 // parentName: el nombre del líder, coordinador o grupo, para mostrarlo ahí.
-function DigitizerPlanilla({ kind, parent, parentName = '', header, onSaved, mode = 'direct', columns, queue = null }) {
+// requiredFields: los campos del afiliado que el Admin volvió obligatorios para los digitadores (punto 86; solo en la de afiliados)
+function DigitizerPlanilla({ kind, parent, parentName = '', header, onSaved, mode = 'direct', columns, queue = null, requiredFields = [] }) {
   const config = PLANILLAS[kind]
   const inSheets = mode === 'sheets' && kind === 'affiliates'
   const [entries, setEntries] = useState(null)
@@ -167,6 +170,7 @@ function DigitizerPlanilla({ kind, parent, parentName = '', header, onSaved, mod
           queue={queue}
           onSaved={saved}
           onCorrect={correctByCedula}
+          requiredFields={kind === 'affiliates' ? requiredFields : []}
         />
         <Entries
           config={config}
@@ -196,7 +200,7 @@ function DigitizerPlanilla({ kind, parent, parentName = '', header, onSaved, mod
   )
 }
 
-function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect }) {
+function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect, requiredFields = [] }) {
   // Lo que iba escribiendo sobrevive a recargar la página (ej. vuelve la señal
   // con la sesión vencida y hay que entrar otra vez; ver offlineData.js)
   const draftKey = `${config.check}:${parent ?? ''}`
@@ -222,6 +226,11 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
   const [photo, setPhoto] = useState(null)
   const cedulaRef = useRef(null)
   const currentCedula = useRef('')
+  // Los campos que el Admin volvió obligatorios (punto 86): después de tocar «Guardar» sin ellos,
+  // salen en rojo hasta que se llenen (ver utils/requiredFields.js)
+  const required = cleanRequired(requiredFields)
+  const [tried, setTried] = useState(false)
+  const missing = tried ? missingFields(data, { required, hasPhoto: !!photo }) : []
 
   // Al abrir la planilla, listo para escribir la primera cédula
   useEffect(() => {
@@ -264,6 +273,7 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
     setData((prev) => ({ ...EMPTY, municipality: prev.municipality }))
     setCheck(null)
     setPhoto(null)
+    setTried(false)
     currentCedula.current = ''
     // Con «Guardando…» los campos siguen quietos: el cursor va a la cédula apenas se sueltan (ver focusNext)
     focusNext.current = true
@@ -311,6 +321,13 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
     e.preventDefault()
     if (crossing) return recordCross()
     if (!canSubmit) return
+    // Lo que el Admin pidió y está vacío: no se guarda, se dice qué falta y el cursor va al primero (también sin señal)
+    const lacking = missingFields(data, { required, hasPhoto: !!photo })
+    if (lacking.length) {
+      setTried(true)
+      focusField(e.currentTarget, lacking[0])
+      return
+    }
     const payload = { ...cleanPayload(data), [config.parentKey]: parent }
     const name = `${data.firstName} ${data.lastName}`.trim().toUpperCase()
     setError('')
@@ -430,10 +447,28 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
         onChange={update}
         omit={config.omit}
         cedula={{ inputRef: cedulaRef, onBlur: checkCedula, notice: noticeBox }}
+        required={required}
+        missing={missing}
       />
       <PersonProblem data={data} />
-      {!crossing && <OptionalPhotoField file={photo} onChange={setPhoto} who={`este ${config.one}`} disabled={saving} />}
+      {!crossing && (
+        <OptionalPhotoField
+          file={photo}
+          onChange={setPhoto}
+          who={`este ${config.one}`}
+          disabled={saving}
+          required={required.includes('photo')}
+          missing={missing.includes('photo')}
+        />
+      )}
       </fieldset>
+      {missing.length > 0 && !crossing && (
+        <div className="mb-2">
+          <NoticeBox tone="bad" role="alert">
+            {missingSummary(missing)}
+          </NoticeBox>
+        </div>
+      )}
       {error && <p className="text-[13px] text-bad mb-2">{error}</p>}
       {crossing ? (
         <button

@@ -61,6 +61,12 @@ export class SystemSetting {
   @Column({ default: true })
   coordinatorPhotoRequired: boolean;
 
+  // «Campos obligatorios al digitar afiliados» (Cargas › Digitadores › Equipo, punto 86): qué
+  // campos no se pueden dejar vacíos, aparte para coordinadores y digitadores. null = ninguno.
+  // Lo pide la pantalla; el servidor no rechaza por esto. Ver digitizers/required-fields.rules.ts.
+  @Column({ type: 'jsonb', nullable: true })
+  requiredAffiliateFields: { coordinator: string[]; digitizer: string[] } | null;
+
   // Los números de las alertas de datos raros de los coordinadores (desde
   // cuántos iguales se avisa); sin tocar, los de siempre. Ver
   // digitizers/coordinator-alerts.ts.

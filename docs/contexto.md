@@ -4318,7 +4318,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       («Presupuesto-oficina-sistemas-2027-v3.xlsx», entregado, no está en el repositorio). Antes se le explicó que los
       imprevistos (10 % sobre todo) son ~$735 mil al mes y casi todo sale del 10 % sobre EVE y el OPS.
 
-86. **Campos obligatorios al digitar (coordinador y digitador)** — **Hecho, en la rama (1 dic 2026)**, con «dale hazlo» sobre la
+86. **Campos obligatorios al digitar (coordinador y digitador)** — **Hecho, en main (1 dic 2026)**, con «dale hazlo» sobre la
     maqueta y dos ajustes (ver abajo). Propuesta (1 dic 2026), por una pregunta del usuario («¿tengo la
     opción de poner campos obligatorios en la digitación del coordinador?»). Hoy no existe: lo único que se prende o se apaga
     es «Foto obligatoria para digitar» (Cargas › Digitadores › Coordinadores), que pide la foto del coordinador y la de cada
@@ -4367,9 +4367,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         7 nuevas (`utils/requiredFields.test.jsx`); QA que escribe `[dig-obligatorios]` (`qa/escribe/e2e/84-campos-obligatorios.spec.mjs`,
         en una campaña nueva de la copia, sin capturas por el código). Revisado en el navegador en computador y celular (copia
         aparte, borrada). No hay pantalla ni lista «de todos» nueva: no aplica medir con la base grande.
+      - **Subido a main (1 dic 2026, «súbelo a main»)**, main no había avanzado (`b818f86`). QA que mira: 5.759 bien, 0
+        fallaron, 22 saltadas. QA que escribe: la primera vuelta, 211 bien y 1 falló (`[act-una]`: la prueba cerraba la
+        actividad apenas se veía «3 de 3» y a veces el cierre le ganaba a la entrega que todavía subía con su foto; arreglada:
+        ahora espera a que la entrega llegue al servidor, 3 vueltas bien); la segunda, 213 bien y 1 falló una sola vez
+        (`[adm2-pantallas]`, activar la verificación en dos pasos del Admin: no se pudo repetir, sola pasó 2 de 2 y no toca nada
+        de este cambio); la tercera, completa, **214 bien, 0 fallaron**. Chequeo de escala con la base grande: 90 revisadas,
+        0 en falla, 6 con aviso (los de siempre). Revisión rápida de seguridad: sin hallazgos (`docs/seguridad/hallazgos.md`).
 
 ## 10. Historial de entregas
 
+- **1 dic 2026** — **Subido a main** con «súbelo a main»: punto 86, campos obligatorios al digitar afiliados (tarjeta
+  plegada en Cargas › Digitadores › Equipo que pide el código de seguridad, interruptores aparte para coordinadores y
+  digitadores, en el Historial; los formularios no guardan sin lo pedido, también sin señal), la lista de barrios y ciudades
+  que flota para que el primer clic en «Guardar» no se pierda, y la prueba `[act-una]` que esperaba poco. QA que mira 5.759
+  bien, QA que escribe 214 bien, 0 fallaron; escala 0 en falla, 6 con aviso.
 - **1 dic 2026** — Punto 85: borrador 3 del presupuesto, para 100.000 afiliados (total $97,56 M, ~$9,76 M al mes).
   Entregado al usuario; no toca la app.
 - **1 dic 2026** — Punto 85: borrador 2 del presupuesto de la oficina de sistemas, con la digitación como bolsa por

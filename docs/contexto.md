@@ -4334,6 +4334,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       una con sus interruptores. Los campos que tienen hoy los dos formularios de afiliados: dirección, barrio, ciudad,
       celular y foto del afiliado (teléfono fijo, email, sexo y fecha de nacimiento no salen ahí). Solo afiliados; las cargas
       por Excel no cambian. Pendiente: qué campos y el «dale».
+    - **Maqueta (1 dic 2026, «muéstrame las maquetas»):** https://claude.ai/artifact/HiNdYVnnXGT86ANQg72CES (privada).
+      Cuatro pantallas: el Admin con la tarjeta y sus interruptores (se pueden tocar; al cambiar uno sale el aviso verde
+      «Listo: desde ahora…», como hoy con la foto obligatoria, sin ventana de confirmar); el coordinador en el celular con
+      «Barrio *» y «Celular *»; lo que ve al tocar «Guardar» sin ellos («Falta el barrio», «Falta el celular» y «Para guardar
+      falta: barrio y celular.»); y el digitador en el computador, al que solo se le pide el celular.
 
 ## 10. Historial de entregas
 

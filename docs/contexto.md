@@ -4318,6 +4318,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       («Presupuesto-oficina-sistemas-2027-v3.xlsx», entregado, no está en el repositorio). Antes se le explicó que los
       imprevistos (10 % sobre todo) son ~$735 mil al mes y casi todo sale del 10 % sobre EVE y el OPS.
 
+86. **Campos obligatorios al digitar (coordinador)** — **Propuesta (1 dic 2026)**, por una pregunta del usuario («¿tengo la
+    opción de poner campos obligatorios en la digitación del coordinador?»). Hoy no existe: lo único que se prende o se apaga
+    es «Foto obligatoria para digitar» (Cargas › Digitadores › Coordinadores), que pide la foto del coordinador y la de cada
+    líder, no la del afiliado. Para guardar a un afiliado solo se exigen cédula, nombres y apellidos; lo demás (dirección,
+    barrio, ciudad, celular, teléfono fijo, email, sexo, fecha de nacimiento y la foto del afiliado) es opcional, y si se
+    escribe se revisa (dirección completa, celular bien escrito, ciudad de la lista; `personProblem` en
+    `frontend-eve/src/utils/personForm.js`). Propuesta: en el mismo lugar, «Campos obligatorios al digitar», un interruptor
+    por campo; la pantalla no deja guardar sin ellos (también sin señal) y lo guardado antes no se toca. Preguntas: qué
+    campos; si aplica solo al coordinador y su ayudante o también a digitadores y líderes; si el servidor también rechaza o
+    solo la pantalla (como la foto, para no perder lo digitado sin señal). Pendiente del «dale».
+
 ## 10. Historial de entregas
 
 - **1 dic 2026** — Punto 85: borrador 3 del presupuesto, para 100.000 afiliados (total $97,56 M, ~$9,76 M al mes).

@@ -4328,6 +4328,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     por campo; la pantalla no deja guardar sin ellos (también sin señal) y lo guardado antes no se toca. Preguntas: qué
     campos; si aplica solo al coordinador y su ayudante o también a digitadores y líderes; si el servidor también rechaza o
     solo la pantalla (como la foto, para no perder lo digitado sin señal). Pendiente del «dale».
+    - **Ajuste (1 dic 2026, usuario):** sin aviso al coordinador cuando cambia la regla («es innecesario»); también para
+      los digitadores de la oficina, «en caso dado». Propuesta ajustada: una tarjeta «Campos obligatorios al digitar
+      afiliados» en Cargas › Digitadores › Equipo con dos columnas, Coordinadores (incluye a su ayudante) y Digitadores, cada
+      una con sus interruptores. Los campos que tienen hoy los dos formularios de afiliados: dirección, barrio, ciudad,
+      celular y foto del afiliado (teléfono fijo, email, sexo y fecha de nacimiento no salen ahí). Solo afiliados; las cargas
+      por Excel no cambian. Pendiente: qué campos y el «dale».
 
 ## 10. Historial de entregas
 

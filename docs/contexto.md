@@ -4312,9 +4312,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - Ojo que se le dijo al usuario: comparado con la campaña pasada en total o por mes, esta no sale más barata (10
         meses contra 5, EVE a $4 M contra el software de $600 mil, y el OPS); el ahorro que se puede mostrar es el de la
         digitación.
+    - **Borrador 3 (1 dic 2026, «me gustó más este Excel, súbele un poquito… en promedio al mes ~9,8»):** se presupuestan
+      100.000 afiliados, los mismos de la campaña pasada (se esperan ~80.000; EVE aguanta 300.000). Bolsa de digitación
+      $8,21 M; ahorro con EVE $8,21 M; imprevistos $8,87 M; **total $97,56 M, promedio $9,76 M al mes**
+      («Presupuesto-oficina-sistemas-2027-v3.xlsx», entregado, no está en el repositorio). Antes se le explicó que los
+      imprevistos (10 % sobre todo) son ~$735 mil al mes y casi todo sale del 10 % sobre EVE y el OPS.
 
 ## 10. Historial de entregas
 
+- **1 dic 2026** — Punto 85: borrador 3 del presupuesto, para 100.000 afiliados (total $97,56 M, ~$9,76 M al mes).
+  Entregado al usuario; no toca la app.
 - **1 dic 2026** — Punto 85: borrador 2 del presupuesto de la oficina de sistemas, con la digitación como bolsa por
   afiliados y la hoja «Ahorro con EVE» (ahorro $6,56 M; total $95,76 M). Entregado al usuario; no toca la app.
 - **30 nov 2026** — Punto 85: borrador 1 del Excel «Presupuesto oficina de sistemas 2027» con las respuestas del

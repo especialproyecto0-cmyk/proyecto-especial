@@ -4376,7 +4376,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         de este cambio); la tercera, completa, **214 bien, 0 fallaron**. Chequeo de escala con la base grande: 90 revisadas,
         0 en falla, 6 con aviso (los de siempre). Revisión rápida de seguridad: sin hallazgos (`docs/seguridad/hallazgos.md`).
 
-87. **Actividad para coordinadores y «Qué ve cada pedagogo» más fácil** — **Propuesta (3 dic 2026)**, con el usuario. Pidió:
+87. **Actividad para coordinadores y «Qué ve cada pedagogo» más fácil** — **Hecho en la rama (3 dic 2026)**, con «dale
+    hazlo así»; falta subirlo a main. Propuesta del 3 dic 2026, con el usuario. Pidió:
     una actividad para coordinadores (no una reunión: «la B no es tan necesaria y ya llena mucho la app»), que la pueda
     hacer un pedagogo de líderes si el Admin quiere, sin roles nuevos («ya son muchos»), y que el coordinador, desde su
     usuario, pueda subir su foto si el Admin lo habilita; además, en Pedagogía › Asignaciones › «Qué ve cada pedagogo en
@@ -4424,9 +4425,48 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (pedagoga) el 2 dic…» con la foto y «Si algo no está bien, avísale a la oficina». (7) Pedagoga con «Solo Visitas»:
       le sale «Actividades» con «Coordinadores que te tocan» (Registrar, «La registraste tú · Cambiar foto», «La registró
       ella misma»). Siguiente paso: que el usuario la revise; se programa con su «dale».
+    - **Hecho (3 dic 2026, en la rama)**, con «dale hazlo así», como la maqueta. Servidor: `activities.target`
+      ('leaders' | 'coordinators', no cambia después de creada); las de coordinadores usan las mismas entregas
+      (`activity_deliveries`, con el coordinador en el lugar del líder; una por coordinador, la misma foto, corregir,
+      borrar con motivo, ficha y Excel) y una tabla nueva de cada campaña, `activity_handouts` (actividad, coordinador,
+      pedagoga), que no toca Pedagogía › Asignaciones. Quien registra: el coordinador mismo (si «Cada coordinador,
+      desde su usuario»), la pedagoga repartida (aunque tenga «Solo Visitas»; el servidor revisa el reparto en cada
+      paso) o el Admin desde la oficina (`deliveredByRole 'admin'`; entrando como soporte dice «Soporte de EVE»).
+      Rutas nuevas, solo el Admin escribe: `GET|PATCH /activities/:id/handout` (la lista la ven también el Supervisor
+      y el Visor), `POST …/handout/from-pedagogy` (solo a los que no tienen pedagoga; si en Pedagogía tiene varias, la
+      primera que se le asignó), `GET …/office-ticket` y `POST …/office-deliveries`, y `PATCH /activities/pedagogos/views`
+      (varios a la vez, en el Historial). «Solo Visitas» por defecto: `users.fieldTabs` vacío ahora es «Solo Visitas» y
+      «Visitas y Actividades» se guarda como `'both'` (los que alguien había puesto en «Visitas y Actividades» antes de
+      esto también quedan en «Solo Visitas»: aún no hay datos reales). Pantallas: «¿A quién va?» al crear; para líderes
+      que entregan los pedagogos, el aviso «Ningún pedagogo ve "Actividades"…» con «Prendérselas a los N»; la actividad
+      para coordinadores con las tarjetas (Registradas, Faltan, Ellos mismos, Pedagogos, En la oficina) y «Repartir»
+      (en columnas en el computador; «Que se la registre:» empieza sin escoger para que un clic sin mirar no le quite
+      la pedagoga a nadie); en el celular «Para ti · Subir mi foto» y «Ya la registró …», y a la pedagoga sus
+      coordinadores con «Registrar»; la ficha del coordinador con «Registrada»; «Qué ve cada pedagogo» con el conteo
+      como filtro, casillas, «Que vean: … · Cambiar» y la columna «Le repartiste». ADR 0016 con la sección del punto 87.
+      - Pruebas: servidor 1.389 (nuevas de reglas y del registro de coordinadores, pedagoga y oficina), pantallas 922;
+        lint y compilación bien. QA nueva `[act-coordinadores]`, `[act-repartir]` y `[act-vistas]`
+        (`qa/escribe/e2e/87-actividad-coordinadores.spec.mjs`: API, computador y celular) y las 64 y 65 con la vista
+        nueva. QA completa: la que mira 5.793 bien (0 fallaron, 22 saltadas); la que escribe 217 bien, 0 fallaron.
+        Revisión rápida de seguridad: sin hallazgos (`docs/seguridad/hallazgos.md`). Revisado en el navegador en
+        computador y celular (Admin, coordinador, pedagoga).
+      - Medido con la base grande (266.500 afiliados, 300 coordinadores; `qa/escala/actividades-base.sql` trae ahora
+        el «KIT DE CAMPAÑA» para los 300, 180 registrados y 150 repartidos): «Repartir» abre en 1,0 s en computador y
+        2,1 s en el celular 4× (1.453 elementos), la primera página 56 ms y 42 KB con las fotos; la actividad 1,1 s / 1,7 s;
+        Pedagogía de Líderes 1,9 s / 2,6 s; la ficha del coordinador 1,3 s; el coordinador con «Para ti» 1,8 s y la
+        pedagoga con «Solo Visitas» 1,5 s en el celular 4×. Repartir a los 300 de una vez 21 ms, quitarles la pedagoga
+        10 ms, «Traer lo de Pedagogía» 12 ms, el Excel del kit 65 ms y 12 KB; mientras tanto otro usuario no esperó más
+        de 32 ms. Chequeo de escala de esas 13 pantallas: 0 en falla, 0 con aviso (las tres nuevas entran a
+        `qa/escala/pantallas.mjs`).
 
 ## 10. Historial de entregas
 
+- **3 dic 2026** — Punto 87 (con «dale hazlo así»), en la rama: actividades para los coordinadores mismos (él mismo
+  desde su usuario, la pedagoga que se le reparte en esa actividad sin tocar Pedagogía › Asignaciones, o la oficina),
+  «Repartir» con cambiar a varios y «Traer lo de Pedagogía», «Para ti · Subir mi foto» en el celular del coordinador,
+  y «Qué ve cada pedagogo» con «Solo Visitas» por defecto y cambiar a varios. Pruebas servidor 1.389 y pantallas 922,
+  lint y compilación bien. QA completa: la que mira 5.793 bien, la que escribe 217 bien, 0 fallaron. Medido con la
+  base grande: 13 pantallas sin aviso ni falla. Revisión rápida de seguridad sin hallazgos. Falta subirlo a main.
 - **3 dic 2026** — Punto 87: sin rol nuevo (confirmado por el usuario) y la maqueta de la actividad para coordinadores
   y de «Qué ve cada pedagogo» (siete pantallas, en el lienzo). Solo este documento; no toca la app.
 - **1 dic 2026** — **Subido a main** con «súbelo a main»: punto 86, campos obligatorios al digitar afiliados (tarjeta

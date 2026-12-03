@@ -70,3 +70,18 @@ otra persona. Pedidos del usuario (20 y 21 nov 2026):
   entran en sus respaldos como cualquier tabla de la campaña.
 - Integrar una campaña en otra no pasa sus actividades (como las visitas de Pedagogía).
 - Medido con la base grande (266.500 afiliados, 3.000 líderes, 4.800 entregas): ver `docs/contexto.md`, punto 64.
+
+## Punto 87: actividades para los coordinadores (3 dic 2026)
+
+- **«¿A quién va?»** al crearla: a los líderes (todo lo de arriba) o a los coordinadores mismos (un kit, una
+  invitación). Queda en `activities.target` y no cambia después.
+- **Mismas entregas**: una de coordinadores usa `activity_deliveries` con el coordinador en el lugar del líder (una
+  por coordinador, la foto con la misma llave, corregir, borrar con motivo, la ficha y el Excel). Quien la registra:
+  él mismo desde su usuario (si el Admin lo deja: `forCoordinators`), la pedagoga que el Admin le repartió o el Admin
+  desde la oficina (`deliveredByRole = 'admin'`).
+- **El reparto es de cada actividad** (`activity_handouts`: actividad, coordinador, pedagoga) y no toca Pedagogía ›
+  Asignaciones; «Traer lo de Pedagogía» solo llena a los que no tienen. A la pedagoga le sale esa actividad aunque
+  tenga «Solo Visitas»; el servidor revisa el reparto en cada paso.
+- **Sin rol nuevo**: alguien que solo registra actividades es un pedagogo de líderes con «Solo Actividades».
+- **«Solo Visitas» por defecto**: `users.fieldTabs` vacío ahora es «Solo Visitas» y «Visitas y Actividades» se guarda
+  como `'both'`. Antes de montar con datos reales, así que nadie pierde lo que tenía.

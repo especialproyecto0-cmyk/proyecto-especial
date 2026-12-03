@@ -4376,8 +4376,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         de este cambio); la tercera, completa, **214 bien, 0 fallaron**. Chequeo de escala con la base grande: 90 revisadas,
         0 en falla, 6 con aviso (los de siempre). Revisión rápida de seguridad: sin hallazgos (`docs/seguridad/hallazgos.md`).
 
-87. **Actividad para coordinadores y «Qué ve cada pedagogo» más fácil** — **Hecho en la rama (3 dic 2026)**, con «dale
-    hazlo así»; falta subirlo a main. Propuesta del 3 dic 2026, con el usuario. Pidió:
+87. **Actividad para coordinadores y «Qué ve cada pedagogo» más fácil** — **Hecho y en main (3 dic 2026)**, con «dale
+    hazlo así» y «súbelo a main». Propuesta del 3 dic 2026, con el usuario. Pidió:
     una actividad para coordinadores (no una reunión: «la B no es tan necesaria y ya llena mucho la app»), que la pueda
     hacer un pedagogo de líderes si el Admin quiere, sin roles nuevos («ya son muchos»), y que el coordinador, desde su
     usuario, pueda subir su foto si el Admin lo habilita; además, en Pedagogía › Asignaciones › «Qué ve cada pedagogo en
@@ -4458,9 +4458,19 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         10 ms, «Traer lo de Pedagogía» 12 ms, el Excel del kit 65 ms y 12 KB; mientras tanto otro usuario no esperó más
         de 32 ms. Chequeo de escala de esas 13 pantallas: 0 en falla, 0 con aviso (las tres nuevas entran a
         `qa/escala/pantallas.mjs`).
+      - **Subido a main (3 dic 2026)** con «súbelo a main» (main no había avanzado). Chequeo de escala completo con la
+        base grande: 95 revisadas, 0 en falla, 7 con aviso: los de siempre (Consolidado y Cumpleaños y edades en
+        computador y celular, Gráficas en el celular y Configuración por sus elementos) y Gráficas en el computador, que
+        quedó justo en el límite de «pegada» (1,0 s); nada de esta entrega toca esas pantallas.
 
 ## 10. Historial de entregas
 
+- **3 dic 2026** — **Subido a main** con «súbelo a main» (main no había avanzado): punto 87, actividades para los
+  coordinadores (él mismo, la pedagoga repartida en esa actividad o la oficina), «Repartir», «Para ti · Subir mi foto» y
+  «Qué ve cada pedagogo» con «Solo Visitas» por defecto y cambiar a varios. QA completa sobre este mismo código: la que
+  mira 5.793 bien, la que escribe 217 bien, 0 fallaron. Escala con la base grande: 95 revisadas, 0 en falla, 7 con aviso
+  (los de siempre y Gráficas en el computador justo en el límite; ninguna de esta entrega). Revisión rápida de seguridad:
+  sin hallazgos.
 - **3 dic 2026** — Punto 87 (con «dale hazlo así»), en la rama: actividades para los coordinadores mismos (él mismo
   desde su usuario, la pedagoga que se le reparte en esa actividad sin tocar Pedagogía › Asignaciones, o la oficina),
   «Repartir» con cambiar a varios y «Traer lo de Pedagogía», «Para ti · Subir mi foto» en el celular del coordinador,

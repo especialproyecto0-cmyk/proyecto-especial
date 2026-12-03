@@ -53,7 +53,7 @@ export const FIELD_TEXT = {
   coordinators: {
     progress: 'coordinadores que te tocan ya la tienen',
     progressLabel: 'Cuántos de tus coordinadores ya la tienen',
-    search: 'Buscar coordinador por nombre o cédula',
+    search: 'Buscar coordinador o cédula',
     give: 'Registrar',
     given: '✓ Registrada',
     chipDone: 'Registradas',

@@ -392,11 +392,11 @@ function ForMeCard({ a, state, onUpload, onView }) {
         </>
       )}
       {state === 'pending' && <p className="text-[14px] text-ink">Tu foto quedó guardada en el celular: se sube sola cuando haya señal.</p>}
-      {state === 'mine' && <p className="text-[14px] text-ink">La registraste tú, {whenText(d?.at)}.</p>}
+      {state === 'mine' && <p className="text-[14px] text-ink">La registraste tú · {whenText(d?.at)}</p>}
       {state === 'other' && (
         <>
           <p className="text-[14px] text-ink">
-            Ya la registró {registeredByText(d?.byName, d?.byRole)}, {whenText(d?.at)}.
+            Ya la registró {registeredByText(d?.byName, d?.byRole)} · {whenText(d?.at)}
           </p>
           <p className="text-[13px] text-ink-2">Si algo no está bien, avísale a la oficina.</p>
         </>

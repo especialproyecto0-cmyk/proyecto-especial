@@ -18,6 +18,7 @@ import { HANDOUT_CHIPS, countText, deliveryCaption, newMark, progressText, regis
 // El Supervisor y el Visor solo miran.
 
 const card = 'rounded-card bg-surface shadow-card-sm'
+const CHOOSE = '?'
 const button = 'h-11 px-4 rounded-card-sm text-[14px] font-semibold disabled:opacity-50'
 const secondary = `${button} border border-hairline bg-surface text-ink hover:bg-field`
 const primary = `${button} bg-accent text-white hover:bg-accent-hover`
@@ -69,7 +70,8 @@ function HandoutSection({ a, canEdit, version, onSummary }) {
   const [picked, setPicked] = useState(() => new Set())
   const [pedagogos, setPedagogos] = useState(null)
   const [groups, setGroups] = useState([])
-  const [bulkPedagogo, setBulkPedagogo] = useState('')
+  // «Que se la registre:» empieza sin escoger (un clic sin mirar no le quita la pedagoga a nadie)
+  const [bulkPedagogo, setBulkPedagogo] = useState(CHOOSE)
   const [busy, setBusy] = useState(false)
   const [viewer, setViewer] = useState(null)
   const [registering, setRegistering] = useState(null)
@@ -130,10 +132,11 @@ function HandoutSection({ a, canEdit, version, onSummary }) {
 
   async function applyToPicked() {
     const list = [...picked]
-    if (list.length === 0) return
+    if (list.length === 0 || bulkPedagogo === CHOOSE) return
     const out = await assign(list, bulkPedagogo)
     if (!out) return
     setPicked(new Set())
+    setBulkPedagogo(CHOOSE)
     showInfo(
       bulkPedagogo
         ? `Listo: ${countText(out.changed, 'coordinador queda', 'coordinadores quedan')} con ${out.name ?? 'la pedagoga'}.`
@@ -252,15 +255,18 @@ function HandoutSection({ a, canEdit, version, onSummary }) {
                 aria-label="Pedagoga para los escogidos"
                 className="h-10 rounded-card-sm bg-surface px-2 text-[14px] text-ink"
               >
-                <option value="">Ninguna (él mismo o la oficina)</option>
+                <option value={CHOOSE} disabled>
+                  Escoge la pedagoga…
+                </option>
                 {(pedagogos ?? []).map((p) => (
                   <option key={p.cedula} value={p.cedula}>
                     {p.name}
                   </option>
                 ))}
+                <option value="">Ninguna (quitarles la pedagoga)</option>
               </select>
             </label>
-            <button type="button" onClick={applyToPicked} disabled={busy} className={`${primary} h-10`}>
+            <button type="button" onClick={applyToPicked} disabled={busy || bulkPedagogo === CHOOSE} className={`${primary} h-10`}>
               {busy ? 'Guardando…' : 'Aplicar'}
             </button>
             <button type="button" onClick={() => setPicked(new Set())} className="h-10 px-2 text-[14px] underline ml-auto">
@@ -389,7 +395,9 @@ function HandoutRow({ r, canEdit, canRegister, busy, pedagogos, picked, onPick, 
   // Una pedagoga que ya no sale en la lista (suspendida o sin cuenta): se ve igual en su fila
   const missingOption = r.pedagogoCedula && pedagogos && !pedagogos.some((p) => p.cedula === r.pedagogoCedula)
   return (
-    <li className={`px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2 ${picked ? 'bg-accent/5' : ''}`}>
+    <li
+      className={`px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2 md:grid ${canEdit ? 'md:grid-cols-[1.25rem_minmax(150px,1fr)_220px_minmax(220px,1.3fr)_6.5rem]' : 'md:grid-cols-[minmax(150px,1fr)_220px_minmax(220px,1.3fr)_6.5rem]'} ${picked ? 'bg-accent/5' : ''}`}
+    >
       {canEdit && (
         <input
           type="checkbox"
@@ -399,13 +407,13 @@ function HandoutRow({ r, canEdit, canRegister, busy, pedagogos, picked, onPick, 
           className="w-5 h-5"
         />
       )}
-      <div className="flex-1 min-w-[180px]">
+      <div className="flex-1 min-w-[180px] md:min-w-0">
         <button type="button" onClick={onOpen} className="block text-[15px] font-semibold text-ink hover:text-accent text-left">
           {name}
         </button>
         <span className="block text-[12px] text-ink-2">{r.groupName ? `Grupo ${titleCaseName(r.groupName)}` : 'Sin grupo'}</span>
       </div>
-      <div className="min-w-[200px]">
+      <div className="min-w-[200px] md:min-w-0">
         {canEdit ? (
           <select
             value={r.pedagogoCedula ?? ''}
@@ -426,7 +434,7 @@ function HandoutRow({ r, canEdit, canRegister, busy, pedagogos, picked, onPick, 
           <span className="text-[14px] text-ink">{r.pedagogoName ? titleCaseName(r.pedagogoName) : 'Sin pedagoga'}</span>
         )}
       </div>
-      <div className="min-w-[220px] flex items-center gap-2.5">
+      <div className="min-w-[220px] md:min-w-0 flex items-center gap-2.5">
         {d ? (
           <>
             <button
@@ -449,7 +457,7 @@ function HandoutRow({ r, canEdit, canRegister, busy, pedagogos, picked, onPick, 
           <span className="text-[12px] font-semibold text-warn bg-amber-50 rounded-badge px-2 py-0.5">Falta</span>
         )}
       </div>
-      <div className="flex gap-2 ml-auto">
+      <div className="flex gap-2 ml-auto md:ml-0 md:justify-end">
         {!d && canRegister && (
           <button type="button" onClick={onRegister} className={`${secondary} h-10`}>
             Registrar

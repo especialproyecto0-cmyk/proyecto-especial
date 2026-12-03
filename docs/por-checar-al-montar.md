@@ -1125,11 +1125,13 @@ Quedaron, en orden:
 
 ## Para decidir con los jefes
 
-- [ ] **¿Celular y dirección obligatorios cuando digita el coordinador?** Hoy
-      solo son obligatorios la cédula, los nombres y los apellidos (el
-      celular y la dirección se revisan si los escribe). Si se decide que sí,
-      es corto de programar: un interruptor en Digitadores › Coordinadores,
-      como «Foto obligatoria para digitar».
+- [x] **¿Celular y dirección obligatorios cuando digita el coordinador?**
+      Resuelto con el punto 86 (1 dic 2026): en Cargas › Digitadores › Equipo,
+      «Campos obligatorios al digitar afiliados», el Admin escoge campo por
+      campo (dirección, barrio, ciudad, celular, foto) para coordinadores y
+      para digitadores, con el código de seguridad. Al montar: el servidor
+      agrega solo la columna `system_settings."requiredAffiliateFields"`;
+      no hay variables nuevas.
 - [ ] **Las alertas de datos raros, ¿solo avisan o frenan?** Desde octubre
       2026 avisan (al coordinador mientras digita, al verificador en cada
       registro y al admin por coordinador) pero no frenan. Los números

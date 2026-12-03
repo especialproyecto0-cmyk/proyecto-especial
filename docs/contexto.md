@@ -309,7 +309,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
      - el punto de quiebre: subir hasta que falle.
    - Siempre en el ambiente aparte, con datos inventados. Los frenos por conexión ven a k6 como una sola
      conexión: se suben solo en ese ambiente.
-6. **Para decidir con los jefes** — ¿Celular y dirección obligatorios cuando digita el coordinador?
+6. **Para decidir con los jefes** — ~~¿Celular y dirección obligatorios cuando digita el coordinador?~~ Resuelto con el
+   punto 86 (1 dic 2026): el Admin lo escoge campo por campo, para coordinadores y digitadores.
    ¿Las alertas de datos raros solo avisan o también frenan?
 7. **A futuro (solo si la base crece mucho)** — Respaldos por partes en vez de completos en memoria.
 8. **Montaje** — Los puntos de `docs/por-checar-al-montar.md`.

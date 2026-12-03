@@ -4404,9 +4404,31 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       cualquiera), sin tocar las asignaciones de Pedagogía; opcional, «Traer lo de Pedagogía › Asignaciones» para llenar
       de una vez y ajustar. A la pedagoga a la que se le reparte, la actividad le sale aunque tenga «Solo Visitas» (se la
       dio el Admin a ella). Las actividades para líderes siguen como hoy. Siguiente paso: la maqueta.
+    - **Sin rol nuevo (3 dic 2026):** el usuario preguntó si convenía un rol para esto; Claude recomendó que no (un
+      pedagogo de líderes con «Solo Actividades» ya hace de «encargado de actividades»: no ve las visitas, solo lo que se
+      le reparta; un rol nuevo suma permisos, Credenciales, informes, pruebas y seguridad). Respuesta: «si dale, sin rol
+      nuevo, hazme la maqueta».
+    - **Maqueta (3 dic 2026):** https://claude.ai/artifact/QwcMmQdxMurp9PDgCChPhh (nombres inventados). Siete pantallas:
+      (1) Admin «Nueva actividad» con «¿A quién va? A los líderes | A los coordinadores»; para coordinadores, «¿A qué
+      coordinadores?» (todos o unos, por grupo o uno por uno) y «¿Quién la registra?» con la casilla «Cada coordinador,
+      desde su usuario» y el aviso de que al crearla se reparte; para líderes, el aviso «Ningún pedagogo ve "Actividades"…»
+      con «Prendérselas a los N»; botón «Crear y repartir». (2) La actividad: tarjetas Registradas / Faltan / Ellos mismos
+      / Pedagogas / En la oficina, y «Repartir: quién se la registra a cada coordinador»: buscador, grupo, filtros (Todos,
+      Sin pedagoga, Faltan, Registradas), casillas con la barra «N escogidos · Que se la registre: [pedagoga] · Aplicar»,
+      una lista de pedagogas por fila (o «Ninguna»), «Registrar» y «Ver foto», «Traer lo de Pedagogía › Asignaciones», de
+      50 en 50. (3) Pedagogía › Asignaciones › «Qué ve cada pedagogo»: el conteo por vista como filtros, casillas y la
+      barra «Que vean: [vista] · Cambiar», la columna «Le repartiste» y la nota de «Solo Actividades» para quien solo
+      registra. (4) Coordinador, pestaña Actividades: «Para ti» arriba con «Subir mi foto» y, debajo, «Para tus líderes»
+      como hoy. (5) «Subir mi foto»: foto obligatoria (tomar o de la galería), nota opcional, se puede cambiar mientras esté
+      abierta, sin señal se sube sola. (6) Coordinador cuando ya la registró otro: «Ya la registró Sandra Molina
+      (pedagoga) el 2 dic…» con la foto y «Si algo no está bien, avísale a la oficina». (7) Pedagoga con «Solo Visitas»:
+      le sale «Actividades» con «Coordinadores que te tocan» (Registrar, «La registraste tú · Cambiar foto», «La registró
+      ella misma»). Siguiente paso: que el usuario la revise; se programa con su «dale».
 
 ## 10. Historial de entregas
 
+- **3 dic 2026** — Punto 87: sin rol nuevo (confirmado por el usuario) y la maqueta de la actividad para coordinadores
+  y de «Qué ve cada pedagogo» (siete pantallas, en el lienzo). Solo este documento; no toca la app.
 - **1 dic 2026** — **Subido a main** con «súbelo a main»: punto 86, campos obligatorios al digitar afiliados (tarjeta
   plegada en Cargas › Digitadores › Equipo que pide el código de seguridad, interruptores aparte para coordinadores y
   digitadores, en el Historial; los formularios no guardan sin lo pedido, también sin señal), la lista de barrios y ciudades

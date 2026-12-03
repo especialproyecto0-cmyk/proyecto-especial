@@ -89,6 +89,9 @@ const ADMIN = [
   ['actividad-coordinadores', '#/actividades?actividad=1'],
   ['actividad-quien', '#/actividades?actividad=1&vista=quien'],
   ['actividad-lideres', '#/actividades?actividad=1&vista=lideres'],
+  // Punto 87: la de coordinadores (los 300, «Repartir» de a 50) y la ficha de un coordinador con la suya
+  ['actividad-repartir', '#/actividades?actividad=3'],
+  ['ficha-coordinador', '#/actividades?ficha=2000000001'],
   // La ficha de un líder: también sus actividades y las fotos de las entregas
   ['ficha-lider', '#/actividades?ficha=2100000001'],
   ['llamadas', '#/llamadas'],
@@ -134,6 +137,8 @@ const ADMIN_PHONE = [
   'credenciales',
   'actividad-coordinadores',
   'actividad-lideres',
+  'actividad-repartir',
+  'pedagogia-lideres',
   'ficha-lider',
 ]
 // La gente de campo, en el celular
@@ -147,9 +152,12 @@ const FIELD = [
   ['verificador', 'carga.ver.01', '#/'],
   ['llamador', 'carga.llam.01', '#/'],
   ['pedagogo', 'carga.ped.01', '#/'],
-  // Actividades en el celular (punto 64): sus líderes de la abierta, todos de una vez (el coordinador 10, el pedagogo 200)
+  // Actividades en el celular (punto 64): sus líderes de la abierta, todos de una vez (el coordinador 10, el pedagogo 200).
+  // Punto 87: el coordinador también ve «Para ti» (el kit); un pedagogo con «Solo Visitas» al que le repartieron 15
+  // coordinadores en el kit ve solo esa actividad.
   ['coordinador-actividades', 'carga.coord.001', '#/actividades'],
   ['pedagogo-actividades', 'carga.ped.01', '#/actividades'],
+  ['pedagogo-solo-kit', 'carga.ped.02', '#/actividades'],
 ]
 const DESK = { width: 1366, height: 900 }
 const PHONE = { width: 390, height: 844 }

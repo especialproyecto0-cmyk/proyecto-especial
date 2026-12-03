@@ -162,6 +162,7 @@ const TAG_TONES = {
   orange: 'bg-warn/10 text-warn',
   green: 'bg-ok/10 text-ok',
   red: 'bg-bad/10 text-bad',
+  blue: 'bg-accent/10 text-accent',
 }
 export function StatusTag({ tone = 'gray', children }) {
   return (

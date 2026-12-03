@@ -52,7 +52,7 @@ function setup({
     if (sql.includes('"fieldTabs" FROM users')) return [{ fieldTabs }];
     // Las de coordinadores (punto 87): el coordinador existe, el reparto y la cuenta del Admin
     if (sql.includes('FROM coordinators c LEFT JOIN persons p') && sql.includes('WHERE c."personCedula" = $1'))
-      return coordinators.includes(String(params[0])) ? [{ name: `COORDINADOR ${params[0]}`, coordinatorCedula: String(params[0]) }] : [];
+      return coordinators.includes(String(params[0])) ? [{ name: `COORDINADOR ${String(params[0])}`, coordinatorCedula: String(params[0]) }] : [];
     if (sql.includes('FROM activity_handouts WHERE "activityId" = $1 AND "pedagogoCedula" = $2'))
       return handouts.some((h) => h.pedagogoCedula === params[1]) ? [{ '?column?': 1 }] : [];
     if (sql.includes('FROM activity_handouts WHERE "activityId" = $1 AND "coordinatorCedula" = $2 AND "pedagogoCedula" = $3'))

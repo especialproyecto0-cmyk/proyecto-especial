@@ -2630,6 +2630,24 @@
     "what": "En el celular del coordinador, entrega con foto y apaga los datos mientras sube; después préndelos.",
     "expect": "Apenas vuelve la señal, lo pendiente sube solo en segundos (no se queda «en el celular» esperando el siguiente intento).",
     "tag": "datos"
+   },
+   {
+    "id": "act-coordinadores",
+    "what": "El Admin crea una actividad «A los coordinadores» (por ejemplo, un kit), con «Cada coordinador, desde su usuario» prendido.",
+    "expect": "Sale «Para coordinadores» con su avance en coordinadores; a cada coordinador le sale «Para ti» arriba en su pestaña Actividades con «Subir mi foto»; sube su foto y queda «✓ Registrada». A los demás les sale «Ya la registró …». El Excel trae a todos los coordinadores con quién la registró.",
+    "tag": null
+   },
+   {
+    "id": "act-repartir",
+    "what": "En la actividad para coordinadores, «Repartir»: marca varios coordinadores y escoge una pedagoga; o «Traer lo de Pedagogía › Asignaciones»; y «Registrar» uno desde la oficina con su foto.",
+    "expect": "A la pedagoga le sale «Actividades» con solo esos coordinadores aunque tenga «Solo Visitas», y los registra con foto. Pedagogía › Asignaciones no cambia. «Traer» llena solo a los que no tienen pedagoga. Lo de la oficina sale «Registrada · la oficina».",
+    "tag": null
+   },
+   {
+    "id": "act-vistas",
+    "what": "Pedagogía › Asignaciones › «Qué ve cada pedagogo»: marca varios y «Que vean: … · Cambiar». Crea una actividad para líderes que entreguen los pedagogos.",
+    "expect": "Todos empiezan en «Solo Visitas»; el conteo de cada opción filtra; el cambio de varios queda en el Historial. Si ningún pedagogo ve Actividades, «Nueva actividad» lo avisa con «Prendérselas a los N».",
+    "tag": null
    }
   ]
  },

@@ -57,6 +57,10 @@ test.beforeAll(async () => {
   const pLogin = await loginAs(p.username, p.password)
   S.ped = { token: pLogin.body.access_token, user: pLogin.body.user, userId: p.id ?? p.user?.id }
   await ok('POST', '/pedagogy/assignments', A, { pedagogoCedula: S.ped.user.personCedula, coordinatorCedula: S.c1.cedula })
+  // Sin tocar, un pedagogo tiene «Solo Visitas» (punto 87): a esta se le prenden las Actividades
+  const pedRow = (await ok('GET', '/activities/pedagogos', A)).find((x) => x.cedula === S.ped.user.personCedula)
+  expect(pedRow?.view, 'sin tocar, Solo Visitas').toBe('visits')
+  await ok('PATCH', '/activities/pedagogos/views', A, { userIds: [pedRow.userId], view: 'both' })
   const helpers = await ok('POST', '/coordinator-helpers', A, { coordinator: S.c1.cedula, name: 'Ayudante Actividades' })
   const h = helpers.helpers.find((x) => /Actividades/i.test(x.name))
   const hLogin = await loginAs(h.username, h.password)

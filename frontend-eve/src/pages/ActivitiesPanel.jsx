@@ -6,6 +6,8 @@ import useIsPhone from '../hooks/useIsPhone.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import Sheet from './Sheet.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
+import RemoveDeliverySheet from './RemoveDeliverySheet.jsx'
+import CoordinatorActivityBody from './ActivityHandout.jsx'
 import { Segmented } from './assignmentsUi.jsx'
 import { usePersonDetail } from '../hooks/personDetailContext.js'
 import { showError, showInfo } from '../utils/notice.js'
@@ -13,6 +15,7 @@ import { titleCaseName } from '../utils/homeSummary.js'
 import {
   WHO_HINT,
   WHO_TEXT,
+  blindPedagogos,
   byText,
   countText,
   deadlineText,
@@ -28,6 +31,7 @@ import { searchMatcher } from '../utils/search.js'
 // Campo › Actividades (docs/contexto.md, punto 64): entregas con los líderes, con foto. El Admin
 // las crea, las abre y las cierra; las entregan los coordinadores y los pedagogos de líderes desde
 // el celular. El Supervisor y el Visor miran (el Supervisor también baja el Excel).
+// Punto 87: también para los coordinadores mismos («¿A quién va?»), con «Repartir» (ver ActivityHandout.jsx).
 // La actividad abierta va en la dirección (?actividad=5): «Atrás» vuelve a la lista.
 export default function ActivitiesPanel({ role }) {
   const route = useHashRoute()
@@ -54,6 +58,10 @@ function ProgressBar({ value, done = false }) {
       <div className={`h-full rounded-full ${done ? 'bg-ok' : 'bg-accent'}`} style={{ width: `${Math.min(100, value)}%` }} />
     </div>
   )
+}
+
+function ForCoordinatorsPill() {
+  return <span className="text-[12px] font-semibold text-accent bg-accent/10 rounded-badge px-2 py-0.5">Para coordinadores</span>
 }
 
 function StatePill({ open }) {
@@ -111,8 +119,8 @@ function ActivityList({ canEdit, onOpen }) {
         <div className="max-w-2xl">
           <h2 className="font-display text-[24px] font-bold tracking-title text-ink">Actividades</h2>
           <p className="text-[14px] text-ink-2 mt-1">
-            Entregas y actividades con los líderes, con foto. Mientras una esté abierta, a quienes la hacen les sale la pestaña
-            «Actividades» en el celular.
+            Entregas y actividades con los líderes o con los coordinadores, con foto. Mientras una esté abierta, a quienes la hacen les
+            sale la pestaña «Actividades» en el celular.
           </p>
         </div>
         {canEdit && (
@@ -174,10 +182,19 @@ function ActivityCard({ a, canEdit, onOpen, onToggle }) {
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-[17px] font-semibold text-ink">{a.name}</h3>
           <StatePill open={a.open} />
+          {a.target === 'coordinators' && <ForCoordinatorsPill />}
         </div>
         {a.description && <p className="text-[14px] text-ink-2 mt-0.5">{a.description}</p>}
         <p className="text-[13px] text-ink-2 mt-0.5">
-          La entregan: <strong className="font-semibold text-ink">{WHO_TEXT[a.who].toLowerCase()}</strong>
+          {a.target === 'coordinators' ? (
+            <>
+              La registran: <strong className="font-semibold text-ink">{a.self ? 'ellos mismos, las pedagogas y la oficina' : 'las pedagogas y la oficina'}</strong>
+            </>
+          ) : (
+            <>
+              La entregan: <strong className="font-semibold text-ink">{WHO_TEXT[a.who].toLowerCase()}</strong>
+            </>
+          )}
           {a.scope === 'some' &&
             ` · solo ${a.coordinators.length === 1 ? '1 coordinador' : `${a.coordinators.length} coordinadores`}`} ·{' '}
           <span className={a.open && isOverdue(a.deadline) ? 'text-bad font-medium' : ''}>{deadlineText(a.deadline)}</span>
@@ -185,7 +202,8 @@ function ActivityCard({ a, canEdit, onOpen, onToggle }) {
       </div>
       <div className="flex-1 min-w-[200px] space-y-1.5">
         <p className="text-[14px] text-ink">
-          <strong className="text-[19px] font-bold">{progressText(a.delivered, a.total)}</strong> líderes · {a.pct} %
+          <strong className="text-[19px] font-bold">{progressText(a.delivered, a.total)}</strong>{' '}
+          {a.target === 'coordinators' ? 'coordinadores' : 'líderes'} · {a.pct} %
         </p>
         <ProgressBar value={a.pct} done={a.total > 0 && a.delivered >= a.total} />
       </div>
@@ -208,6 +226,10 @@ function ActivityCard({ a, canEdit, onOpen, onToggle }) {
 const fullName = (p) => [p?.firstName, p?.lastName].filter(Boolean).join(' ')
 
 function ActivityFormSheet({ initial = null, onClose, onSaved }) {
+  // A quién va (punto 87): se escoge al crearla y no cambia después
+  const [to, setTo] = useState(initial?.target ?? 'leaders')
+  const [self, setSelf] = useState(initial ? !!initial.self : true)
+  const forCoordinators = to === 'coordinators'
   const [name, setName] = useState(initial?.name ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [deadline, setDeadline] = useState(initial?.deadline ?? '')
@@ -219,6 +241,34 @@ function ActivityFormSheet({ initial = null, onClose, onSaved }) {
   const [shown, setShown] = useState(50)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // Si la entregan los pedagogos: ¿cuántos ven «Actividades» en el celular? (sin tocar, «Solo Visitas»)
+  const [pedagogos, setPedagogos] = useState(null)
+  const [turningOn, setTurningOn] = useState(false)
+  const needsPedagogos = !forCoordinators && who !== 'coordinators'
+
+  useEffect(() => {
+    if (!needsPedagogos || pedagogos) return
+    api
+      .get('/activities/pedagogos')
+      .then((r) => setPedagogos(r.data ?? []))
+      .catch(() => setPedagogos([]))
+  }, [needsPedagogos, pedagogos])
+
+  async function turnOn(list) {
+    setTurningOn(true)
+    try {
+      await api.patch('/activities/pedagogos/views', { userIds: list.map((p) => p.userId), view: 'both' })
+      const ids = new Set(list.map((p) => p.userId))
+      setPedagogos((rows) => rows.map((p) => (ids.has(p.userId) ? { ...p, view: 'both' } : p)))
+      showInfo(
+        list.length === 1 ? 'Listo: ese pedagogo ya ve «Actividades» en el celular.' : `Listo: los ${list.length} pedagogos ya ven «Actividades» en el celular.`,
+      )
+    } catch (err) {
+      showError('No se pudo cambiar lo que ven los pedagogos', err)
+    } finally {
+      setTurningOn(false)
+    }
+  }
 
   useEffect(() => {
     if (scope !== 'some' || coordinators) return
@@ -241,7 +291,15 @@ function ActivityFormSheet({ initial = null, onClose, onSaved }) {
 
   async function save() {
     setError('')
-    const body = { name, description, deadline: deadline || null, who, scope, coordinators: [...chosen] }
+    const body = {
+      name,
+      description,
+      deadline: deadline || null,
+      scope,
+      coordinators: [...chosen],
+      ...(forCoordinators ? { self } : { who }),
+      ...(initial ? {} : { to }),
+    }
     if (name.trim().length < 2) return setError('Escribe el nombre de la actividad.')
     if (scope === 'some' && chosen.size === 0) return setError('Elige al menos un coordinador.')
     setBusy(true)
@@ -259,17 +317,51 @@ function ActivityFormSheet({ initial = null, onClose, onSaved }) {
   return (
     <Sheet
       title={initial ? 'Editar la actividad' : 'Nueva actividad'}
-      subtitle="Algo que se les entrega o se hace con los líderes, con una foto de cada uno."
+      subtitle={
+        forCoordinators
+          ? 'Algo que se les entrega a los coordinadores, con una foto de cada uno.'
+          : 'Algo que se les entrega o se hace con los líderes, con una foto de cada uno.'
+      }
       onClose={onClose}
       wide
     >
       <div className="space-y-4">
+        {initial ? (
+          <p className="rounded-card-sm bg-field px-3 py-2 text-[13px] text-ink">
+            Va a <strong className="font-semibold">{forCoordinators ? 'los coordinadores' : 'los líderes'}</strong> (eso no se cambia).
+          </p>
+        ) : (
+          <fieldset className="space-y-2">
+            <legend className="text-[14px] font-semibold text-ink mb-2">¿A quién va?</legend>
+            <div className="grid grid-cols-2 gap-1 rounded-card-sm bg-field p-1">
+              {[
+                ['leaders', 'A los líderes'],
+                ['coordinators', 'A los coordinadores'],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={to === id}
+                  onClick={() => setTo(id)}
+                  className={`h-11 rounded-[10px] text-[15px] ${to === id ? 'bg-surface text-ink font-semibold shadow-card-sm' : 'text-ink-2 font-medium hover:text-ink'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-[13px] text-ink-2">
+              {forCoordinators
+                ? 'Cada coordinador la recibe él mismo: un kit, una invitación, un material.'
+                : 'Como siempre: la entregan los coordinadores o los pedagogos a cada líder.'}
+            </p>
+          </fieldset>
+        )}
         <label className="block text-[14px] font-semibold text-ink">
           Nombre *
           <input
             value={name}
             onChange={(e) => setName(e.target.value.slice(0, 80))}
-            placeholder="Ej. Anchetas diciembre"
+            placeholder={forCoordinators ? 'Ej. Kit de campaña diciembre' : 'Ej. Anchetas diciembre'}
             className="mt-1.5 w-full h-11 rounded-card-sm border border-hairline bg-surface px-3 text-[15px] font-normal"
           />
         </label>
@@ -278,10 +370,12 @@ function ActivityFormSheet({ initial = null, onClose, onSaved }) {
           <input
             value={description}
             onChange={(e) => setDescription(e.target.value.slice(0, 200))}
-            placeholder="Ej. Una ancheta por líder"
+            placeholder={forCoordinators ? 'Ej. Chaleco, gorra y 50 volantes' : 'Ej. Una ancheta por líder'}
             className="mt-1.5 w-full h-11 rounded-card-sm border border-hairline bg-surface px-3 text-[15px] font-normal"
           />
-          <span className="block text-[12px] font-normal text-ink-2 mt-1">Lo ve en el celular quien la entrega.</span>
+          <span className="block text-[12px] font-normal text-ink-2 mt-1">
+            {forCoordinators ? 'Lo ve en el celular quien la registra.' : 'Lo ve en el celular quien la entrega.'}
+          </span>
         </label>
         <label className="block text-[14px] font-semibold text-ink">
           Fecha límite (si quieres)
@@ -294,28 +388,49 @@ function ActivityFormSheet({ initial = null, onClose, onSaved }) {
           <span className="block text-[12px] font-normal text-ink-2 mt-1">Solo para que se vea: sigue abierta hasta que la cierres.</span>
         </label>
 
-        <fieldset className="space-y-2">
-          <legend className="text-[14px] font-semibold text-ink mb-2">¿Quién la entrega?</legend>
-          {['coordinators', 'pedagogos', 'both'].map((w) => (
-            <label key={w} className={radio(who === w)}>
-              <input type="radio" name="who" checked={who === w} onChange={() => setWho(w)} className="mt-1 w-4 h-4" />
+        {forCoordinators ? (
+          <fieldset className="space-y-2">
+            <legend className="text-[14px] font-semibold text-ink mb-2">¿Quién la registra?</legend>
+            <label className={radio(self)}>
+              <input type="checkbox" checked={self} onChange={(e) => setSelf(e.target.checked)} className="mt-1 w-4 h-4" />
               <span>
-                <span className="block text-[14px] font-semibold text-ink">{w === 'both' ? 'Los dos' : WHO_TEXT[w]}</span>
-                <span className="block text-[13px] text-ink-2">{WHO_HINT[w]}</span>
+                <span className="block text-[14px] font-semibold text-ink">Cada coordinador, desde su usuario</span>
+                <span className="block text-[13px] text-ink-2">
+                  Le sale «Para ti» en su pestaña Actividades y él mismo sube la foto con lo que recibió.
+                </span>
               </span>
             </label>
-          ))}
-        </fieldset>
+            <p className="rounded-card-sm bg-accent/10 px-3 py-2.5 text-[13px] text-ink">
+              {initial ? 'En la actividad la ' : 'Al crearla la '}
+              <strong className="font-semibold">repartes</strong>: a cada coordinador le puedes escoger una pedagoga que se la registre (la
+              que quieras; no cambia nada en Pedagogía › Asignaciones). Y tú siempre la puedes registrar desde la oficina.
+            </p>
+          </fieldset>
+        ) : (
+          <fieldset className="space-y-2">
+            <legend className="text-[14px] font-semibold text-ink mb-2">¿Quién la entrega?</legend>
+            {['coordinators', 'pedagogos', 'both'].map((w) => (
+              <label key={w} className={radio(who === w)}>
+                <input type="radio" name="who" checked={who === w} onChange={() => setWho(w)} className="mt-1 w-4 h-4" />
+                <span>
+                  <span className="block text-[14px] font-semibold text-ink">{w === 'both' ? 'Los dos' : WHO_TEXT[w]}</span>
+                  <span className="block text-[13px] text-ink-2">{WHO_HINT[w]}</span>
+                </span>
+              </label>
+            ))}
+            {needsPedagogos && pedagogos && <PedagogosSeeing rows={pedagogos} busy={turningOn} onTurnOn={turnOn} />}
+          </fieldset>
+        )}
 
         <fieldset className="space-y-2">
-          <legend className="text-[14px] font-semibold text-ink mb-2">¿A qué líderes?</legend>
+          <legend className="text-[14px] font-semibold text-ink mb-2">{forCoordinators ? '¿A qué coordinadores?' : '¿A qué líderes?'}</legend>
           <label className="flex items-center gap-3 min-h-[36px] text-[14px] text-ink">
             <input type="radio" name="scope" checked={scope === 'all'} onChange={() => setScope('all')} className="w-4 h-4" />
-            Todos los líderes de la campaña
+            {forCoordinators ? 'Todos los coordinadores de la campaña' : 'Todos los líderes de la campaña'}
           </label>
           <label className="flex items-center gap-3 min-h-[36px] text-[14px] text-ink">
             <input type="radio" name="scope" checked={scope === 'some'} onChange={() => setScope('some')} className="w-4 h-4" />
-            Solo los de unos coordinadores
+            {forCoordinators ? 'Solo unos coordinadores' : 'Solo los de unos coordinadores'}
           </label>
           {scope === 'some' && (
             <div className="rounded-card-sm border border-hairline p-3 space-y-2">
@@ -379,7 +494,9 @@ function ActivityFormSheet({ initial = null, onClose, onSaved }) {
         </fieldset>
 
         <p className="rounded-card-sm bg-field px-3 py-2.5 text-[13px] text-ink">
-          La foto es obligatoria en cada entrega. Quien entrega puede cambiar su foto o su nota mientras la actividad esté abierta.
+          {forCoordinators
+            ? 'La foto es obligatoria en cada registro. Mientras la actividad esté abierta, quien la registró puede cambiar su foto o su nota.'
+            : 'La foto es obligatoria en cada entrega. Quien entrega puede cambiar su foto o su nota mientras la actividad esté abierta.'}
         </p>
         {error && (
           <p role="alert" className="text-[13px] text-bad">
@@ -391,11 +508,49 @@ function ActivityFormSheet({ initial = null, onClose, onSaved }) {
             Cancelar
           </button>
           <button type="button" onClick={save} disabled={busy} className={primary}>
-            {busy ? 'Guardando…' : initial ? 'Guardar' : 'Crear y abrir'}
+            {busy ? 'Guardando…' : initial ? 'Guardar' : forCoordinators ? 'Crear y repartir' : 'Crear y abrir'}
           </button>
         </div>
       </div>
     </Sheet>
+  )
+}
+
+// Si la entregan los pedagogos y ninguno (o no todos) ve «Actividades» en el celular: el aviso y
+// «Prendérselas» ahí mismo (punto 87: sin tocar, cada pedagogo tiene «Solo Visitas»)
+function PedagogosSeeing({ rows, busy, onTurnOn }) {
+  const { active, blind } = blindPedagogos(rows)
+  if (active === 0 || blind.length === 0) return null
+  const none = blind.length === active
+  return (
+    <div role="alert" className="rounded-card-sm bg-amber-50 px-3 py-3 space-y-2">
+      <p className="text-[14px] text-ink">
+        {none ? (
+          <>
+            <strong className="font-semibold">Ningún pedagogo ve «Actividades» en su celular:</strong>{' '}
+            {active === 1 ? 'tiene' : `los ${active} tienen`} «Solo Visitas». Así esta actividad no le sale a ninguno.
+          </>
+        ) : (
+          <>
+            <strong className="font-semibold">
+              {blind.length === 1 ? '1 pedagogo no ve' : `${blind.length} pedagogos no ven`} «Actividades» en su celular
+            </strong>{' '}
+            (tienen «Solo Visitas»): a ellos no les sale.
+          </>
+        )}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onTurnOn(blind)}
+          disabled={busy}
+          className="h-11 px-4 rounded-card-sm bg-ink text-white text-[14px] font-semibold disabled:opacity-50"
+        >
+          {busy ? 'Cambiando…' : blind.length === 1 ? 'Prendérselas' : `Prendérselas a los ${blind.length}`}
+        </button>
+        <span className="text-[13px] text-ink-2">o escoge a cuáles en Pedagogía › Asignaciones › «Qué ve cada pedagogo».</span>
+      </div>
+    </div>
   )
 }
 
@@ -525,11 +680,16 @@ function ActivityDetail({ id, canEdit, canDownload, onBack }) {
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-display text-[24px] font-bold tracking-title text-ink">{a.name}</h2>
             <StatePill open={a.open} />
+            {a.target === 'coordinators' && <ForCoordinatorsPill />}
           </div>
           <p className="text-[14px] text-ink-2 mt-0.5">
             {[
               a.description,
-              `la entregan ${WHO_TEXT[a.who].toLowerCase()}`,
+              a.target === 'coordinators'
+                ? a.self
+                  ? 'cada coordinador también la puede registrar él mismo'
+                  : 'la registran las pedagogas que repartas o la oficina'
+                : `la entregan ${WHO_TEXT[a.who].toLowerCase()}`,
               a.scope === 'some' ? `solo ${countText(a.coordinators.length, 'coordinador', 'coordinadores')}` : null,
               deadlineText(a.deadline),
             ]
@@ -565,6 +725,10 @@ function ActivityDetail({ id, canEdit, canDownload, onBack }) {
         </div>
       </div>
 
+      {a.target === 'coordinators' ? (
+        <CoordinatorActivityBody a={a} canEdit={canEdit} version={version} onSummary={load} />
+      ) : (
+        <>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Tile label="Entregadas" value={progressText(s.delivered, s.total)} note={`${s.pct} % de los líderes`} />
         <Tile
@@ -617,6 +781,8 @@ function ActivityDetail({ id, canEdit, canDownload, onBack }) {
       )}
       {tab === 'leaders' && (
         <LeadersTab a={a} filters={filters} setFilters={setFilters} canDelete={canEdit} version={version} onChanged={refresh} />
+      )}
+        </>
       )}
 
       {editing && (
@@ -1068,62 +1234,5 @@ function FilterTag({ text, onClear }) {
         ×
       </button>
     </span>
-  )
-}
-
-function RemoveDeliverySheet({ a, row, onClose, onRemoved }) {
-  const [reason, setReason] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  async function remove() {
-    if (reason.trim().length < 3) return setError('Escribe por qué la borras.')
-    setBusy(true)
-    setError('')
-    try {
-      await api.delete(`/activities/deliveries/${row.id}`, { data: { reason } })
-      onRemoved()
-    } catch (err) {
-      setError(err.response?.data?.message || 'No se pudo borrar. Intenta de nuevo.')
-      setBusy(false)
-    }
-  }
-  return (
-    <Sheet title="¿Borrar esta entrega?" onClose={busy ? () => {} : onClose}>
-      <div className="space-y-3">
-        <div className="rounded-card-sm bg-field px-3 py-2.5">
-          <p className="text-[15px] font-semibold text-ink">{titleCaseName(row.leaderName ?? '') || 'Sin nombre'}</p>
-          <p className="text-[13px] text-ink-2">
-            «{a.name}» · la entregó {byText(row.deliveredByName, row.deliveredByRole)} {whenText(row.deliveredAt)}
-          </p>
-        </div>
-        <p className="text-[14px] text-ink">
-          El líder vuelve a quedar en «Faltan» y se le puede entregar otra vez. La foto se borra. En el Historial queda quién la borró y por
-          qué.
-        </p>
-        <label className="block text-[14px] font-semibold text-ink">
-          ¿Por qué la borras? *
-          <textarea
-            value={reason}
-            onChange={(e) => setReason(e.target.value.slice(0, 200))}
-            rows={3}
-            placeholder="Ej. Marcaron a otro líder"
-            className="mt-1.5 w-full rounded-card-sm border border-hairline bg-surface px-3 py-2 text-[15px] font-normal"
-          />
-        </label>
-        {error && (
-          <p role="alert" className="text-[13px] text-bad">
-            {error}
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={busy} className={secondary}>
-            Cancelar
-          </button>
-          <button type="button" onClick={remove} disabled={busy} className={`${button} bg-bad text-white`}>
-            {busy ? 'Borrando…' : 'Borrar entrega'}
-          </button>
-        </div>
-      </div>
-    </Sheet>
   )
 }

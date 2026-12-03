@@ -25,8 +25,10 @@ function PanelFallback() {
 // credenciales ni el resto de la organización, mismo patrón que
 // ReviewerDashboard (dashboard chiquito). Con una actividad abierta para los
 // pedagogos (punto 64), también «Actividades»: entregar a sus líderes con foto.
-// El Admin decide por cada pedagogo qué ve (Pedagogía › Asignaciones): las dos
-// (como viene), solo Visitas o solo Actividades (alguien que solo reparte).
+// El Admin decide por cada pedagogo qué ve (Pedagogía › Asignaciones): solo Visitas
+// (como viene, punto 87), las dos o solo Actividades (alguien que solo registra).
+// Si le reparten coordinadores en una actividad para coordinadores, «Actividades»
+// le sale aunque tenga «Solo Visitas» (el servidor solo le manda esas).
 // La ubicación (si hace falta pedirla) la maneja LocationGate.
 function PedagogoDashboard({ user, onLogout }) {
   const hasActivities = campaignHas(user?.campaign?.type ?? 'concejal', 'activities')
@@ -39,7 +41,7 @@ function PedagogoDashboard({ user, onLogout }) {
     if (!hasActivities) return
     getKept(() => api.get('/activities/mine'), 'actividades', { owner: ownerOf(user) })
       .then((data) => setMine(data))
-      .catch(() => setMine((m) => m ?? { view: 'both', activities: [] }))
+      .catch(() => setMine((m) => m ?? { view: 'visits', activities: [] }))
   }, [hasActivities, user])
   useEffect(() => {
     load()
@@ -55,11 +57,11 @@ function PedagogoDashboard({ user, onLogout }) {
       .catch(() => undefined)
   }, [hasActivities, user])
 
-  const view = mine?.view ?? 'both'
+  const view = mine?.view ?? 'visits'
   const open = mine?.activities ?? []
   const items = [
     ...(view !== 'activities' ? [{ id: 'pedagogy', label: 'Pedagogía Líderes' }] : []),
-    ...(view === 'activities' || (view !== 'visits' && (open.length > 0 || queued > 0)) ? [{ id: 'activities', label: 'Actividades' }] : []),
+    ...(view === 'activities' || open.length > 0 || queued > 0 ? [{ id: 'activities', label: 'Actividades' }] : []),
   ]
   const current = items.find((i) => i.id === active)?.id ?? items[0]?.id ?? 'pedagogy'
 
@@ -91,7 +93,7 @@ function PedagogoDashboard({ user, onLogout }) {
                 grouped
                 onCountsChanged={load}
                 onQueueChanged={setQueued}
-                emptyNote={view === 'activities' ? 'Tu cuenta es solo para entregas: no ves las visitas de Pedagogía.' : null}
+                emptyNote={view === 'activities' ? 'Tu cuenta es solo para actividades: no ves las visitas de Pedagogía.' : null}
               />
             ) : (
               <p className="text-[14px] text-ink-2">Cargando…</p>

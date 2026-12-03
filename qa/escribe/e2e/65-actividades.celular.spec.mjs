@@ -30,6 +30,9 @@ test.beforeAll(async () => {
   const pLogin = await loginAs(p.username, p.password)
   S.ped = { token: pLogin.body.access_token, user: pLogin.body.user }
   await ok('POST', '/pedagogy/assignments', A, { pedagogoCedula: S.ped.user.personCedula, coordinatorCedula: S.c1.cedula })
+  // Sin tocar, un pedagogo tiene «Solo Visitas» (punto 87): a esta se le prenden las Actividades
+  const pedRow = (await ok('GET', '/activities/pedagogos', A)).find((x) => x.cedula === S.ped.user.personCedula)
+  await ok('PATCH', '/activities/pedagogos/views', A, { userIds: [pedRow.userId], view: 'both' })
   S.a = await ok('POST', '/activities', A, { name: `Anchetas ${RUN}`, description: 'Una ancheta por líder', who: 'both', scope: 'all' })
 })
 
@@ -113,7 +116,7 @@ test('[act-una] [act-pedagogo] La pedagoga ve «Ya la entregó…»; con «Solo 
   await page.reload()
   await settle(page, 1000)
   await expect(page.getByText('No hay ninguna actividad abierta')).toBeVisible()
-  await expect(page.getByText('Tu cuenta es solo para entregas: no ves las visitas de Pedagogía.')).toBeVisible()
+  await expect(page.getByText('Tu cuenta es solo para actividades: no ves las visitas de Pedagogía.')).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Visitas' })).toHaveCount(0)
   await ok('PATCH', `/activities/pedagogos/${me.userId}/view`, S.C.admin, { view: 'both' })
   // Si el celular pide su lista justo cuando se cierra, el servidor dice que ya se cerró: es lo esperado

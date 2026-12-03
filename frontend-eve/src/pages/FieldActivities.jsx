@@ -16,12 +16,14 @@ import {
   byText,
   chipCounts,
   deadlineText,
+  fieldText,
   filterLeaders,
   groupByCoordinator,
   leaderState,
   newMark,
   pct,
   progressText,
+  registeredByText,
   whenText,
 } from '../utils/activities.js'
 import { dismissFailedOps, dropActivityOp, flushActivityOps, keepActivityOp, pendingActivityOps } from '../utils/activityQueue.js'
@@ -32,10 +34,16 @@ import { dismissFailedOps, dropActivityOp, flushActivityOps, keepActivityOp, pen
 // sin señal también se trabaja, con la última lista que se vio con señal.
 // grouped: el pedagogo ve sus líderes por coordinador. emptyNote: una línea más cuando no hay ninguna abierta.
 // onQueueChanged(n): cuántas esperan en el celular o no entraron sin leer el aviso (mientras tanto la pestaña sigue).
+// Las actividades para coordinadores (punto 87, target 'coordinators'): al coordinador le salen arriba,
+// «Para ti», con «Subir mi foto»; a la pedagoga, en la lista, con los coordinadores que le repartieron.
 export default function FieldActivities({ user, activities, grouped = false, onCountsChanged, onQueueChanged, emptyNote = null }) {
   const owner = ownerOf(user)
-  const [activityId, setActivityId] = useState(activities[0]?.id ?? null)
-  const activity = activities.find((a) => a.id === activityId) ?? activities[0] ?? null
+  const isCoordinator = user?.role === 'coordinator'
+  const forMe = useMemo(() => (isCoordinator ? activities.filter((a) => a.target === 'coordinators') : []), [activities, isCoordinator])
+  const selectable = useMemo(() => (isCoordinator ? activities.filter((a) => a.target !== 'coordinators') : activities), [activities, isCoordinator])
+  const [activityId, setActivityId] = useState(selectable[0]?.id ?? null)
+  const activity = selectable.find((a) => a.id === activityId) ?? selectable[0] ?? null
+  const t = fieldText(activity?.target)
   const [list, setList] = useState(null)
   const [error, setError] = useState('')
   // Lo que hay en el celular: lo que espera subir y lo que no entró (con el porqué, hasta «Entendido»)
@@ -44,7 +52,7 @@ export default function FieldActivities({ user, activities, grouped = false, onC
   const failed = useMemo(() => queue.filter((o) => o.failed).map((op) => ({ op, message: op.failed })), [queue])
   const [chip, setChip] = useState('missing')
   const [search, setSearch] = useState('')
-  const [open, setOpen] = useState(null) // { mode: 'deliver' | 'view' | 'correct', row, op?, delivery? }
+  const [open, setOpen] = useState(null) // { mode: 'deliver' | 'view' | 'correct', row, op?, delivery?, activity?, self? }
   const [notice, setNotice] = useState('')
 
   useWorksOffline('Sin conexión: lo que entregues queda guardado en el celular y se sube solo cuando vuelva la señal.')
@@ -127,7 +135,13 @@ export default function FieldActivities({ user, activities, grouped = false, onC
           <div className="space-y-1">
             {failed.map(({ op, message }) => (
               <p key={op.id}>
-                No entró la entrega de <strong>{titleCaseName(op.leaderName ?? '')}</strong>: {message}
+                {op.self ? (
+                  <>No entró tu foto de «{op.activityName ?? 'la actividad'}»: {message}</>
+                ) : (
+                  <>
+                    No entró la entrega de <strong>{titleCaseName(op.leaderName ?? '')}</strong>: {message}
+                  </>
+                )}
               </p>
             ))}
           </div>
@@ -146,22 +160,6 @@ export default function FieldActivities({ user, activities, grouped = false, onC
     </>
   )
 
-  // Sin ninguna abierta (se cerró mientras tanto): igual sube lo que quedó en el celular y dice qué no entró
-  if (!activity)
-    return (
-      <div className="space-y-3">
-        <Card className="px-5 py-7 text-center">
-          <p className="text-[17px] font-semibold text-ink">No hay ninguna actividad abierta</p>
-          <p className="text-[14px] text-ink-2 mt-1">
-            Cuando el admin abra una, te sale aquí con tus líderes. Puedes cerrar la app y volver más tarde.
-          </p>
-        </Card>
-        {notices}
-        {emptyNote && <p className="text-[12px] text-center text-ink-2">{emptyNote}</p>}
-      </div>
-    )
-  const loading = !list || list.activityId !== activity.id
-
   // Guardada en el celular: se sube enseguida si hay señal (si no, queda en «Por subir»)
   async function saved() {
     setOpen(null)
@@ -170,14 +168,102 @@ export default function FieldActivities({ user, activities, grouped = false, onC
     await flush()
   }
 
+  // Lo que se abre encima (entregar, ver o cambiar), de la actividad elegida o de una «Para ti»
+  const sheets = open && (
+    <>
+      {open.mode === 'deliver' && (
+        <DeliverySheet
+          activity={open.activity ?? activity}
+          row={open.row}
+          owner={owner}
+          self={open.self}
+          initialOp={open.op}
+          onClose={() => setOpen(null)}
+          onSaved={saved}
+        />
+      )}
+      {open.mode === 'correct' && (
+        <DeliverySheet
+          activity={open.activity ?? activity}
+          row={open.row}
+          owner={owner}
+          self={open.self}
+          delivery={open.delivery}
+          onClose={() => setOpen(null)}
+          onSaved={saved}
+        />
+      )}
+      {open.mode === 'view' && (
+        <LeaderSheet
+          activity={open.activity ?? activity}
+          row={open.row}
+          op={open.op}
+          self={open.self}
+          state={open.state ?? leaderState(open.row, pendingLeaders)}
+          onClose={() => setOpen(null)}
+          onCorrect={(delivery) => setOpen({ ...open, mode: 'correct', delivery })}
+          onEditPending={() => setOpen({ ...open, mode: 'deliver' })}
+          onDropPending={async () => {
+            await dropActivityOp(open.op.id)
+            setOpen(null)
+            await refreshPending()
+          }}
+        />
+      )}
+    </>
+  )
+
+  // «Para ti» (el coordinador, en las actividades para coordinadores): la suya, arriba
+  const forMeSection = forMe.length > 0 && (
+    <div className="space-y-2">
+      <p className="px-1 text-[12px] font-semibold uppercase tracking-wide text-accent">Para ti</p>
+      {forMe.map((a) => {
+        const row = { cedula: a.me?.cedula ?? user?.personCedula, name: a.me?.name ?? null, delivery: a.delivery ?? null }
+        const op = pending.find((o) => o.activityId === a.id && o.leaderCedula === row.cedula)
+        const state = op ? (row.delivery && !row.delivery.byMe ? 'other' : 'pending') : !row.delivery ? 'missing' : row.delivery.byMe ? 'mine' : 'other'
+        return (
+          <ForMeCard
+            key={a.id}
+            a={a}
+            state={state}
+            onUpload={() => setOpen({ mode: 'deliver', row, activity: a, self: true })}
+            onView={() => setOpen({ mode: 'view', row, op, activity: a, self: true, state })}
+          />
+        )
+      })}
+    </div>
+  )
+
+  // Sin ninguna abierta (se cerró mientras tanto): igual sube lo que quedó en el celular y dice qué no entró
+  if (!activity)
+    return (
+      <div className="space-y-3">
+        {forMeSection || (
+          <Card className="px-5 py-7 text-center">
+            <p className="text-[17px] font-semibold text-ink">No hay ninguna actividad abierta</p>
+            <p className="text-[14px] text-ink-2 mt-1">
+              Cuando el admin abra una, te sale aquí con tus líderes. Puedes cerrar la app y volver más tarde.
+            </p>
+          </Card>
+        )}
+        {notices}
+        {emptyNote && !forMeSection && <p className="text-[12px] text-center text-ink-2">{emptyNote}</p>}
+        {sheets}
+      </div>
+    )
+  const loading = !list || list.activityId !== activity.id
+  const forCoordinators = activity.target === 'coordinators'
+
   const opFor = (row) => mineOps.find((o) => o.leaderCedula === row.cedula)
 
   return (
     <div className="space-y-3">
+      {forMeSection}
+      {forMeSection && <p className="px-1 pt-1 text-[12px] font-semibold uppercase tracking-wide text-ink-2">Para tus líderes</p>}
       <Card label="Actividad" className="space-y-2">
-        {activities.length > 1 ? (
+        {selectable.length > 1 ? (
           <label className="block text-[12px] font-semibold text-ink-2">
-            Actividad ({activities.length} abiertas)
+            Actividad ({selectable.length} abiertas)
             <select
               value={activity.id}
               onChange={(e) => {
@@ -187,9 +273,9 @@ export default function FieldActivities({ user, activities, grouped = false, onC
               }}
               className="mt-1 w-full h-11 rounded-card-sm border border-hairline bg-surface px-3 text-[16px] font-semibold text-ink"
             >
-              {activities.map((a) => (
+              {selectable.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name}
+                  {a.target === 'coordinators' ? `${a.name} (para coordinadores)` : a.name}
                 </option>
               ))}
             </select>
@@ -197,23 +283,23 @@ export default function FieldActivities({ user, activities, grouped = false, onC
         ) : (
           <p className="text-[17px] font-semibold text-ink">{activity.name}</p>
         )}
+        {forCoordinators && <StatusTag tone="blue">Para coordinadores</StatusTag>}
         <p className="text-[13px] text-ink-2">{[activity.description, deadlineText(activity.deadline)].filter(Boolean).join(' · ')}</p>
         <div>
           <p className="text-[14px] text-ink">
-            <strong className="font-semibold">{progressText(counts.delivered, counts.all || activity.total)}</strong> de tus líderes ya la
-            tienen
+            <strong className="font-semibold">{progressText(counts.delivered, counts.all || activity.total)}</strong> {t.progress}
           </p>
-          <ProgressBar percent={pct(counts.delivered, counts.all || activity.total)} label="Cuántos de tus líderes ya la tienen" className="mt-1.5" />
+          <ProgressBar percent={pct(counts.delivered, counts.all || activity.total)} label={t.progressLabel} className="mt-1.5" />
         </div>
       </Card>
 
       {notices}
 
-      <SearchBox value={search} onChange={setSearch} placeholder="Buscar líder por nombre, barrio o cédula" />
+      <SearchBox value={search} onChange={setSearch} placeholder={t.search} />
       <FilterChips
         options={[
           { id: 'missing', label: 'Faltan', count: counts.missing },
-          { id: 'delivered', label: 'Entregadas', count: counts.delivered },
+          { id: 'delivered', label: t.chipDone, count: counts.delivered },
           { id: 'all', label: 'Todos', count: counts.all },
         ]}
         active={chip}
@@ -231,21 +317,17 @@ export default function FieldActivities({ user, activities, grouped = false, onC
         </p>
       ) : rows.length === 0 && !error ? (
         <Card>
-          <p className="text-[14px] text-ink-2">No tienes líderes para esta actividad.</p>
+          <p className="text-[14px] text-ink-2">{t.none}</p>
         </Card>
       ) : filtered.length === 0 && !error ? (
         <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-ink-2">
-          {search
-            ? 'Nadie coincide con lo que buscas.'
-            : chip === 'missing'
-              ? '¡Listo! Ya la tienen todos tus líderes.'
-              : 'Todavía no hay entregadas.'}
+          {search ? 'Nadie coincide con lo que buscas.' : chip === 'missing' ? t.allDone : t.noneYet}
         </p>
       ) : (
         <>
-          {(grouped ? groupByCoordinator(visible) : [{ cedula: 'all', name: null, rows: visible }]).map((group) => (
+          {(grouped && !forCoordinators ? groupByCoordinator(visible) : [{ cedula: 'all', name: null, rows: visible }]).map((group) => (
             <div key={group.cedula ?? 'sin'} className="space-y-1.5">
-              {grouped && (
+              {grouped && !forCoordinators && (
                 <p className="px-1 text-[12px] font-semibold uppercase tracking-wide text-ink-2">
                   {group.name ? titleCaseName(group.name) : 'Sin coordinador'}
                 </p>
@@ -255,6 +337,7 @@ export default function FieldActivities({ user, activities, grouped = false, onC
                   <LeaderRow
                     key={row.cedula}
                     row={row}
+                    target={activity.target}
                     state={leaderState(row, pendingLeaders)}
                     onDeliver={() => setOpen({ mode: 'deliver', row })}
                     onView={() => setOpen({ mode: 'view', row, op: opFor(row) })}
@@ -266,58 +349,89 @@ export default function FieldActivities({ user, activities, grouped = false, onC
           <ShowMoreButton remaining={remaining} onClick={showMore} />
           {list?.total > rows.length && (
             <p className="text-[12px] text-ink-2">
-              Se muestran {rows.length.toLocaleString('es-CO')} de {list.total.toLocaleString('es-CO')}: busca por nombre para encontrar a
-              los demás.
+              Se muestran {rows.length.toLocaleString('es-CO')} de {list.total.toLocaleString('es-CO')}: {t.more}.
             </p>
           )}
         </>
       )}
 
-      {open?.mode === 'deliver' && (
-        <DeliverySheet activity={activity} row={open.row} owner={owner} initialOp={open.op} onClose={() => setOpen(null)} onSaved={saved} />
-      )}
-      {open?.mode === 'correct' && (
-        <DeliverySheet
-          activity={activity}
-          row={open.row}
-          owner={owner}
-          delivery={open.delivery}
-          onClose={() => setOpen(null)}
-          onSaved={saved}
-        />
-      )}
-      {open?.mode === 'view' && (
-        <LeaderSheet
-          activity={activity}
-          row={open.row}
-          op={open.op}
-          state={leaderState(open.row, pendingLeaders)}
-          onClose={() => setOpen(null)}
-          onCorrect={(delivery) => setOpen({ mode: 'correct', row: open.row, delivery })}
-          onEditPending={() => setOpen({ mode: 'deliver', row: open.row, op: open.op })}
-          onDropPending={async () => {
-            await dropActivityOp(open.op.id)
-            setOpen(null)
-            await refreshPending()
-          }}
-        />
-      )}
+      {sheets}
     </div>
   )
 }
 
-function LeaderRow({ row, state, onDeliver, onView }) {
+// «Para ti»: la actividad que recibe el mismo coordinador. state: 'missing' | 'pending' | 'mine' | 'other'
+function ForMeCard({ a, state, onUpload, onView }) {
+  const d = a.delivery
+  return (
+    <section
+      aria-label={`Para ti: ${a.name}`}
+      className={`rounded-card bg-surface p-4 space-y-2.5 ${state === 'missing' ? 'border-2 border-accent' : 'shadow-card-sm'}`}
+    >
+      <div className="flex items-start gap-2">
+        <div className="flex-1 min-w-0">
+          <p className="text-[17px] font-semibold text-ink">{a.name}</p>
+          <p className="text-[13px] text-ink-2">{[a.description, deadlineText(a.deadline)].filter(Boolean).join(' · ')}</p>
+        </div>
+        {state === 'pending' ? (
+          <StatusTag tone="orange">Por subir</StatusTag>
+        ) : state !== 'missing' ? (
+          <StatusTag tone="green">✓ Registrada</StatusTag>
+        ) : null}
+      </div>
+      {state === 'missing' && (
+        <>
+          <p className="text-[14px] text-ink">Cuando lo recibas, sube una foto tuya con lo que te entregaron.</p>
+          <button
+            type="button"
+            onClick={onUpload}
+            className="w-full h-12 rounded-full bg-accent text-white text-[16px] font-semibold hover:bg-accent-hover"
+          >
+            Subir mi foto
+          </button>
+        </>
+      )}
+      {state === 'pending' && <p className="text-[14px] text-ink">Tu foto quedó guardada en el celular: se sube sola cuando haya señal.</p>}
+      {state === 'mine' && <p className="text-[14px] text-ink">La registraste tú, {whenText(d?.at)}.</p>}
+      {state === 'other' && (
+        <>
+          <p className="text-[14px] text-ink">
+            Ya la registró {registeredByText(d?.byName, d?.byRole)}, {whenText(d?.at)}.
+          </p>
+          <p className="text-[13px] text-ink-2">Si algo no está bien, avísale a la oficina.</p>
+        </>
+      )}
+      {state !== 'missing' && (
+        <button
+          type="button"
+          onClick={onView}
+          className="w-full h-11 rounded-full border border-hairline text-accent text-[15px] font-semibold hover:bg-field"
+        >
+          {state === 'mine' ? 'Ver o cambiar la foto' : state === 'pending' ? 'Ver' : 'Ver la foto'}
+        </button>
+      )}
+    </section>
+  )
+}
+
+function LeaderRow({ row, target, state, onDeliver, onView }) {
+  const t = fieldText(target)
+  const coordinators = target === 'coordinators'
   const name = titleCaseName(row.name ?? '') || 'Sin nombre'
+  const where = [
+    coordinators && row.groupName ? `Grupo ${titleCaseName(row.groupName)}` : null,
+    row.neighborhood ? `Barrio ${titleCaseName(row.neighborhood)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const sub =
     state === 'pending'
       ? 'Guardada en el celular · se sube sola'
       : state === 'mine'
-        ? `La entregaste tú · ${whenText(row.delivery.at)}`
+        ? `${t.mine} · ${whenText(row.delivery.at)}`
         : state === 'other'
-          ? `La entregó ${byText(row.delivery?.byName, row.delivery?.byRole)}`
-          : row.neighborhood
-            ? `Barrio ${titleCaseName(row.neighborhood)}`
-            : ''
+          ? `${t.by} ${coordinators ? registeredByText(row.delivery?.byName, row.delivery?.byRole) : byText(row.delivery?.byName, row.delivery?.byRole)}`
+          : where
   return (
     <li className="min-h-[60px] flex items-center gap-2 pl-4 pr-3 py-2">
       <button type="button" onClick={state === 'missing' ? onDeliver : onView} className="flex-1 min-w-0 text-left">
@@ -330,12 +444,12 @@ function LeaderRow({ row, state, onDeliver, onView }) {
           onClick={onDeliver}
           className="h-10 px-4 shrink-0 rounded-full bg-accent text-white text-[14px] font-semibold hover:bg-accent-hover"
         >
-          Entregar
+          {t.give}
         </button>
       ) : state === 'pending' ? (
         <StatusTag tone="orange">Por subir</StatusTag>
       ) : (
-        <StatusTag tone="green">✓ Entregada</StatusTag>
+        <StatusTag tone="green">{t.given}</StatusTag>
       )}
     </li>
   )
@@ -355,9 +469,11 @@ function BlobPreview({ blob, alt }) {
   return <img src={url} alt={alt} className="w-full max-h-72 object-contain rounded-card-sm bg-field" />
 }
 
-// «Entregar» (nueva, o una que quedó en el celular sin subir) y «Cambiar la foto o la nota» (delivery: la que ya está en el servidor)
-function DeliverySheet({ activity, row, owner, initialOp, delivery, onClose, onSaved }) {
+// «Entregar» (nueva, o una que quedó en el celular sin subir) y «Cambiar la foto o la nota» (delivery: la que ya está en el servidor).
+// self: el coordinador sube la suya («Para ti»)
+function DeliverySheet({ activity, row, owner, self = false, initialOp, delivery, onClose, onSaved }) {
   const correcting = !!delivery
+  const t = fieldText(activity.target)
   const name = titleCaseName(row.name ?? '')
   const [photo, setPhoto] = useState(initialOp?.photo?.photo ?? null)
   const [changedPhoto, setChangedPhoto] = useState(false)
@@ -367,7 +483,7 @@ function DeliverySheet({ activity, row, owner, initialOp, delivery, onClose, onS
 
   async function save() {
     setError('')
-    if (!correcting && !photo) return setError('Toma o escoge la foto de la entrega.')
+    if (!correcting && !photo) return setError(self ? 'Toma o escoge tu foto.' : 'Toma o escoge la foto de la entrega.')
     const noteChanged = correcting ? note.trim() !== (delivery.note ?? '') : true
     if (correcting && !changedPhoto && !noteChanged) return onClose()
     setBusy(true)
@@ -380,6 +496,9 @@ function DeliverySheet({ activity, row, owner, initialOp, delivery, onClose, onS
         activityId: activity.id,
         leaderCedula: row.cedula,
         leaderName: row.name,
+        // Para el aviso si no entra: «tu foto de …»
+        self: self || undefined,
+        activityName: activity.name,
         deliveryId: delivery?.id,
         note: note.trim(),
         noteChanged,
@@ -395,14 +514,28 @@ function DeliverySheet({ activity, row, owner, initialOp, delivery, onClose, onS
   }
 
   return (
-    <Sheet title={correcting ? 'Cambiar la entrega' : 'Entregar'} subtitle={activity.name} onClose={busy ? () => {} : onClose}>
+    <Sheet
+      title={correcting ? (self ? 'Cambiar mi foto' : activity.target === 'coordinators' ? 'Cambiar el registro' : 'Cambiar la entrega') : self ? 'Subir mi foto' : t.sheet}
+      subtitle={activity.name}
+      onClose={busy ? () => {} : onClose}
+    >
       <div className="space-y-4">
-        <div>
-          <p className="text-[17px] font-semibold text-ink">{name || 'Sin nombre'}</p>
-          {row.neighborhood && <p className="text-[13px] text-ink-2">Barrio {titleCaseName(row.neighborhood)}</p>}
-        </div>
+        {self ? (
+          activity.description && <p className="text-[14px] text-ink-2">{activity.description}</p>
+        ) : (
+          <div>
+            <p className="text-[17px] font-semibold text-ink">{name || 'Sin nombre'}</p>
+            {(row.groupName || row.neighborhood) && (
+              <p className="text-[13px] text-ink-2">
+                {[row.groupName ? `Grupo ${titleCaseName(row.groupName)}` : null, row.neighborhood ? `Barrio ${titleCaseName(row.neighborhood)}` : null]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            )}
+          </div>
+        )}
         <div className="space-y-2">
-          <p className="text-[15px] font-semibold text-ink">{correcting ? 'Foto nueva (si quieres cambiarla)' : 'Foto de la entrega *'}</p>
+          <p className="text-[15px] font-semibold text-ink">{correcting ? 'Foto nueva (si quieres cambiarla)' : self ? 'Tu foto *' : t.photo}</p>
           {photo && <BlobPreview blob={photo} alt={`Foto de la entrega a ${name}`} />}
           {correcting && !photo && delivery?.photoUrl && (
             <img
@@ -412,7 +545,8 @@ function DeliverySheet({ activity, row, owner, initialOp, delivery, onClose, onS
             />
           )}
           <PhotoSources
-            who={name || 'el líder'}
+            who={self ? 'ti' : name || t.whom}
+            selfie={self}
             disabled={busy}
             onPick={(file) => {
               setPhoto(file)
@@ -420,7 +554,7 @@ function DeliverySheet({ activity, row, owner, initialOp, delivery, onClose, onS
               setError('')
             }}
           />
-          <p className="text-[12px] text-ink-2">Que se vea el líder recibiéndola.</p>
+          <p className="text-[12px] text-ink-2">{self ? 'Tú con lo que recibiste. Que se te vea la cara.' : t.photoHint}</p>
         </div>
         <label className="block text-[15px] font-semibold text-ink">
           Nota (si quieres)
@@ -443,7 +577,7 @@ function DeliverySheet({ activity, row, owner, initialOp, delivery, onClose, onS
           disabled={busy}
           className="w-full h-12 rounded-full bg-accent text-white text-[16px] font-semibold hover:bg-accent-hover disabled:opacity-60"
         >
-          {busy ? 'Guardando…' : correcting ? 'Guardar el cambio' : 'Guardar entrega'}
+          {busy ? 'Guardando…' : correcting ? 'Guardar el cambio' : t.save}
         </button>
         <p className="text-[12px] text-center text-ink-2">Sin señal también se guarda: se sube sola cuando vuelva.</p>
       </div>
@@ -451,9 +585,11 @@ function DeliverySheet({ activity, row, owner, initialOp, delivery, onClose, onS
   )
 }
 
-// Un líder que ya la tiene (o que quedó por subir): la foto, quién y cuándo
-function LeaderSheet({ activity, row, op, state, onClose, onCorrect, onEditPending, onDropPending }) {
-  const name = titleCaseName(row.name ?? '') || 'Sin nombre'
+// Un líder que ya la tiene (o que quedó por subir): la foto, quién y cuándo. self: la del mismo coordinador («Para ti»)
+function LeaderSheet({ activity, row, op, self = false, state, onClose, onCorrect, onEditPending, onDropPending }) {
+  const t = fieldText(activity.target)
+  const coordinators = activity.target === 'coordinators'
+  const name = self ? 'Tu foto' : titleCaseName(row.name ?? '') || 'Sin nombre'
   const [detail, setDetail] = useState(null)
   const [error, setError] = useState('')
   const [confirmDrop, setConfirmDrop] = useState(false)
@@ -479,11 +615,13 @@ function LeaderSheet({ activity, row, op, state, onClose, onCorrect, onEditPendi
             <NoticeBox tone="warn" icon="📶">
               Guardada en el celular. Se sube sola cuando vuelva la señal.
             </NoticeBox>
-            {op?.photo?.photo && <BlobPreview blob={op.photo.photo} alt={`Foto de la entrega a ${name}`} />}
+            {op?.photo?.photo && <BlobPreview blob={op.photo.photo} alt={self ? 'Tu foto' : `Foto de la entrega a ${name}`} />}
             {op?.note && <p className="text-[14px] text-ink">{op.note}</p>}
             {confirmDrop ? (
               <div className="rounded-card-sm border border-hairline p-3 space-y-2">
-                <p className="text-[14px] text-ink">¿Quitar esta entrega del celular? Se borra la foto y {name} vuelve a «Faltan».</p>
+                <p className="text-[14px] text-ink">
+                  {self ? '¿Quitar tu foto del celular? Se borra y puedes subir otra.' : `¿Quitar esta entrega del celular? Se borra la foto y ${name} vuelve a «Faltan».`}
+                </p>
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -521,20 +659,24 @@ function LeaderSheet({ activity, row, op, state, onClose, onCorrect, onEditPendi
             )}
           </>
         ) : state === 'other' ? (
-          <NoticeBox title={`Ya la entregó ${byText(d?.byName ?? row.delivery?.byName, d?.byRole ?? row.delivery?.byRole)}`}>
+          <NoticeBox
+            title={`${t.alreadyOther} ${(coordinators ? registeredByText : byText)(d?.byName ?? row.delivery?.byName, d?.byRole ?? row.delivery?.byRole)}`}
+          >
             <p className="text-[13px] text-ink-2">{whenText(d?.at ?? row.delivery?.at)}</p>
-            <p className="text-[13px] mt-1">No tienes que hacer nada con este líder.</p>
+            <p className="text-[13px] mt-1">{self ? 'No tienes que hacer nada más.' : t.noAction}</p>
           </NoticeBox>
         ) : (
           <NoticeBox tone="ok">
-            <span className="font-semibold">✓ Entregada por ti, {whenText(d?.at ?? row.delivery?.at)}</span>
+            <span className="font-semibold">
+              ✓ {t.alreadyMine}, {whenText(d?.at ?? row.delivery?.at)}
+            </span>
           </NoticeBox>
         )}
         {state !== 'pending' &&
           (d?.photoUrl ? (
             <img
               src={d.photoUrl}
-              alt={`Foto de la entrega a ${name}`}
+              alt={self ? 'Tu foto' : `Foto de la entrega a ${name}`}
               className="w-full max-h-80 object-contain rounded-card-sm bg-field"
             />
           ) : (
@@ -559,11 +701,7 @@ function LeaderSheet({ activity, row, op, state, onClose, onCorrect, onEditPendi
             <p className="text-[12px] text-center text-ink-2">Puedes cambiarla mientras la actividad esté abierta.</p>
           </>
         )}
-        {state === 'other' && (
-          <p className="text-[13px] text-ink-2">
-            Cada líder recibe una sola por actividad. Si crees que hay un error, avísale al admin: él la puede borrar.
-          </p>
-        )}
+        {state === 'other' && !self && <p className="text-[13px] text-ink-2">{t.oneEach}</p>}
       </div>
     </Sheet>
   )

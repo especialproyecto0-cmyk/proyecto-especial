@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
+  blindPedagogos,
   byText,
   chipCounts,
   deadlineText,
   deliveryCaption,
+  fieldText,
   filterLeaders,
+  handoutsText,
+  registeredByText,
+  viewCounts,
   groupByCoordinator,
   isOverdue,
   leaderState,
@@ -126,5 +131,40 @@ describe('La ficha: las fotos de las entregas', () => {
     expect(groups[0].title).toBe('Actividades (entregas)')
     expect(groups[0].items[0].caption).toContain('«Anchetas diciembre» · la entregó Ana Ruiz (pedagogo de líderes)')
     expect(groups[0].items[0].label).toContain('Anchetas diciembre')
+  })
+})
+
+describe('Actividades para coordinadores (punto 87)', () => {
+  it('en el celular se «registra», no se «entrega»', () => {
+    expect(fieldText('coordinators').give).toBe('Registrar')
+    expect(fieldText('coordinators').progress).toBe('coordinadores que te tocan ya la tienen')
+    expect(fieldText('leaders').give).toBe('Entregar')
+    expect(fieldText(undefined).give).toBe('Entregar')
+  })
+
+  it('quién se la registró a un coordinador', () => {
+    expect(registeredByText('JAIME ROJAS', 'coordinator')).toBe('el coordinador mismo')
+    expect(registeredByText('SANDRA MOLINA', 'pedagogo')).toBe('Sandra Molina (pedagogo de líderes)')
+    expect(registeredByText('ADMIN CAMPAÑA', 'admin')).toBe('la oficina (Admin Campaña)')
+    expect(registeredByText(null, 'admin')).toBe('la oficina')
+    expect(byText('ADMIN CAMPAÑA', 'admin')).toBe('Admin Campaña (desde la oficina)')
+    expect(deliveryCaption({ activityName: 'Kit', byName: 'SANDRA MOLINA', byRole: 'pedagogo', at: '2026-12-12T15:00:00Z', target: 'coordinators' }, NOW)).toBe(
+      '«Kit» · la registró Sandra Molina (pedagogo de líderes) · hoy, 10:00 a. m.',
+    )
+  })
+
+  it('qué ve cada pedagogo: el conteo y a cuáles prenderles «Actividades»', () => {
+    const rows = [
+      { userId: 1, view: 'visits' },
+      { userId: 2, view: 'visits', suspended: true },
+      { userId: 3, view: 'both' },
+      { userId: 4, view: 'activities' },
+    ]
+    expect(viewCounts(rows)).toEqual({ all: 4, visits: 2, both: 1, activities: 1 })
+    const { active, blind } = blindPedagogos(rows)
+    expect(active).toBe(3)
+    expect(blind.map((r) => r.userId)).toEqual([1])
+    expect(handoutsText([{ name: 'Kit diciembre', coordinators: 3 }])).toBe('Kit diciembre · 3 coordinadores')
+    expect(handoutsText([])).toBe('—')
   })
 })

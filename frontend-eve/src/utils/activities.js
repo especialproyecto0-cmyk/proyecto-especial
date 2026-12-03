@@ -15,12 +15,66 @@ export const WHO_HINT = {
   pedagogos: 'Cada uno a los líderes que tiene asignados.',
   both: 'Si un líder lo tienen los dos, cuenta el primero que la entregue.',
 }
-export const ROLE_TEXT = { coordinator: 'coordinador', pedagogo: 'pedagogo de líderes' }
+export const ROLE_TEXT = { coordinator: 'coordinador', pedagogo: 'pedagogo de líderes', admin: 'desde la oficina' }
 export const VIEW_TEXT = {
   both: 'Visitas y Actividades',
   visits: 'Solo Visitas',
   activities: 'Solo Actividades',
 }
+// El orden de «Qué ve cada pedagogo» (punto 87: sin tocar, «Solo Visitas»)
+export const VIEWS = ['visits', 'both', 'activities']
+
+// Los textos del celular según a quién va la actividad: a los líderes (se «entrega») o a los
+// coordinadores (punto 87: se «registra»; el «líder» de la lista es el coordinador)
+export const FIELD_TEXT = {
+  leaders: {
+    progress: 'de tus líderes ya la tienen',
+    progressLabel: 'Cuántos de tus líderes ya la tienen',
+    search: 'Buscar líder por nombre, barrio o cédula',
+    give: 'Entregar',
+    given: '✓ Entregada',
+    chipDone: 'Entregadas',
+    mine: 'La entregaste tú',
+    by: 'La entregó',
+    none: 'No tienes líderes para esta actividad.',
+    allDone: '¡Listo! Ya la tienen todos tus líderes.',
+    noneYet: 'Todavía no hay entregadas.',
+    more: 'busca por nombre para encontrar a los demás',
+    sheet: 'Entregar',
+    photo: 'Foto de la entrega *',
+    photoHint: 'Que se vea el líder recibiéndola.',
+    save: 'Guardar entrega',
+    alreadyMine: 'Entregada por ti',
+    alreadyOther: 'Ya la entregó',
+    noAction: 'No tienes que hacer nada con este líder.',
+    oneEach: 'Cada líder recibe una sola por actividad. Si crees que hay un error, avísale al admin: él la puede borrar.',
+    whom: 'el líder',
+  },
+  coordinators: {
+    progress: 'coordinadores que te tocan ya la tienen',
+    progressLabel: 'Cuántos de tus coordinadores ya la tienen',
+    search: 'Buscar coordinador por nombre o cédula',
+    give: 'Registrar',
+    given: '✓ Registrada',
+    chipDone: 'Registradas',
+    mine: 'La registraste tú',
+    by: 'La registró',
+    none: 'No tienes coordinadores repartidos para esta actividad.',
+    allDone: '¡Listo! Ya la tienen todos tus coordinadores.',
+    noneYet: 'Todavía no hay registradas.',
+    more: 'busca por nombre para encontrar a los demás',
+    sheet: 'Registrar',
+    photo: 'Foto *',
+    photoHint: 'Que se vea el coordinador con lo que recibió.',
+    save: 'Guardar',
+    alreadyMine: 'Registrada por ti',
+    alreadyOther: 'Ya la registró',
+    noAction: 'No tienes que hacer nada con este coordinador.',
+    oneEach: 'Cada coordinador la tiene una sola vez. Si crees que hay un error, avísale al admin: él la puede borrar.',
+    whom: 'el coordinador',
+  },
+}
+export const fieldText = (target) => FIELD_TEXT[target === 'coordinators' ? 'coordinators' : 'leaders']
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 const BOGOTA_MS = 5 * 3600 * 1000
@@ -65,6 +119,43 @@ export function whenText(at, now = new Date()) {
 export function byText(name, role) {
   const who = name ? titleCaseName(name) : 'Otra persona'
   return ROLE_TEXT[role] ? `${who} (${ROLE_TEXT[role]})` : who
+}
+
+// En una actividad para coordinadores: quién se la registró a un coordinador
+// («el coordinador mismo», «Sandra Molina (pedagogo de líderes)», «la oficina (Ana Ruiz)»)
+export function registeredByText(name, role) {
+  if (role === 'coordinator') return 'el coordinador mismo'
+  if (role === 'admin') return name ? `la oficina (${titleCaseName(name)})` : 'la oficina'
+  return byText(name, role)
+}
+
+// Las tarjetas de arriba y el reparto de una actividad para coordinadores
+export const HANDOUT_CHIPS = [
+  ['all', 'Todos', 'total'],
+  ['unassigned', 'Sin pedagoga', 'unassigned'],
+  ['missing', 'Faltan', 'missing'],
+  ['delivered', 'Registradas', 'delivered'],
+]
+
+// «Kit de campaña diciembre · 3 coordinadores» (lo que se le repartió a un pedagogo)
+export function handoutsText(handouts) {
+  if (!handouts?.length) return '—'
+  return handouts.map((h) => `${h.name} · ${countText(h.coordinators, 'coordinador', 'coordinadores')}`).join(' / ')
+}
+
+// «Qué ve cada pedagogo»: cuántos hay en cada opción (sin los suspendidos) y a cuáles prenderles
+// «Actividades» cuando se crea una para pedagogos
+export function viewCounts(rows) {
+  const out = { all: 0, visits: 0, both: 0, activities: 0 }
+  for (const r of rows ?? []) {
+    out.all++
+    out[r.view] = (out[r.view] ?? 0) + 1
+  }
+  return out
+}
+export function blindPedagogos(rows) {
+  const active = (rows ?? []).filter((r) => !r.suspended)
+  return { active: active.length, blind: active.filter((r) => r.view === 'visits') }
 }
 
 export const pct = (done, total) => (total > 0 ? Math.round((done / total) * 100) : 0)
@@ -141,9 +232,13 @@ export function splitActivities(list) {
   return { open, closed }
 }
 
-// La leyenda de una foto de entrega (la ficha y el visor)
-export function deliveryCaption({ activityName, byName, byRole, at }, now = new Date()) {
-  return [activityName ? `«${activityName}»` : 'Actividad', byName ? `la entregó ${byText(byName, byRole)}` : null, whenText(at, now)]
-    .filter(Boolean)
-    .join(' · ')
+// La leyenda de una foto de entrega (la ficha y el visor). target: 'coordinators' dice «la registró»
+export function deliveryCaption({ activityName, byName, byRole, at, target }, now = new Date()) {
+  const by =
+    target === 'coordinators'
+      ? `la registró ${registeredByText(byName, byRole)}`
+      : byName
+        ? `la entregó ${byText(byName, byRole)}`
+        : null
+  return [activityName ? `«${activityName}»` : 'Actividad', by, whenText(at, now)].filter(Boolean).join(' · ')
 }

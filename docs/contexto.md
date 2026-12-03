@@ -4376,6 +4376,26 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         de este cambio); la tercera, completa, **214 bien, 0 fallaron**. Chequeo de escala con la base grande: 90 revisadas,
         0 en falla, 6 con aviso (los de siempre). Revisión rápida de seguridad: sin hallazgos (`docs/seguridad/hallazgos.md`).
 
+87. **Actividad para coordinadores y «Qué ve cada pedagogo» más fácil** — **Propuesta (3 dic 2026)**, con el usuario. Pidió:
+    una actividad para coordinadores (no una reunión: «la B no es tan necesaria y ya llena mucho la app»), que la pueda
+    hacer un pedagogo de líderes si el Admin quiere, sin roles nuevos («ya son muchos»), y que el coordinador, desde su
+    usuario, pueda subir su foto si el Admin lo habilita; además, en Pedagogía › Asignaciones › «Qué ve cada pedagogo en
+    su celular», que por defecto sea «Solo Visitas» (hoy, sin tocar, queda «Visitas y Actividades») y que sea más fácil
+    cambiar a muchos a la vez. Propuesta de Claude:
+    - **Dentro de Actividades**, al crear una: «¿A quién va?» Líderes (como hoy) o **Coordinadores** (todos o unos).
+      Para coordinadores, «¿Quién la registra?» (una o varias): el pedagogo de líderes que tenga asignado a ese
+      coordinador (en su pestaña «Actividades», con sus coordinadores); el mismo coordinador desde su usuario («Para ti:
+      … · Subir mi foto», arriba en su pestaña); y el Admin siempre, desde la pantalla de la actividad («Registrar» junto
+      a cada coordinador, por ejemplo si lo recogen en la oficina). Mismas reglas de hoy: foto obligatoria, una vez por
+      coordinador (el primero cuenta; a los demás «Ya la registró …»), corregir mientras esté abierta, el Admin borra con
+      motivo (Historial), al cerrarla sale de los celulares, Excel, en la ficha del coordinador «Recibió …» con su foto, y
+      sin señal.
+    - **«Qué ve cada pedagogo»:** «Solo Visitas» por defecto; casillas para escoger varios (o todos) y cambiarlos de una
+      vez; el conteo arriba; y al crear una actividad que hacen los pedagogos, si ninguno ve Actividades, el aviso con
+      «Prendérselas a todos» ahí mismo.
+    - Preguntas: si «su foto» es la de la entrega (él con lo que recibió) y no la de su perfil; si los pedagogos de hoy
+      que nunca se tocaron pasan también a «Solo Visitas»; y la maqueta antes de programar.
+
 ## 10. Historial de entregas
 
 - **1 dic 2026** — **Subido a main** con «súbelo a main»: punto 86, campos obligatorios al digitar afiliados (tarjeta

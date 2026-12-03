@@ -464,3 +464,19 @@ export const PEDAGOGO_FIELD_VIEW: SensitiveSpec = {
     facts: [['Ve en el celular', FIELD_VIEW_LABEL[res?.view] ?? null]],
   }),
 };
+
+// Varios de una vez (casillas en «Qué ve cada pedagogo» o «Prendérselas a todos», punto 87)
+export const PEDAGOGO_FIELD_VIEWS: SensitiveSpec = {
+  after: ({ res }) => ({
+    kind: 'cuenta',
+    title:
+      res?.changed === 1
+        ? 'Cambió lo que ve en el celular 1 pedagogo de líderes'
+        : `Cambió lo que ven en el celular ${Number(res?.changed ?? 0).toLocaleString('es-CO')} pedagogos de líderes`,
+    people: Number(res?.changed ?? 0),
+    facts: [
+      ['Ven en el celular', FIELD_VIEW_LABEL[res?.view] ?? null],
+      ['Desde', 'Pedagogía › Asignaciones'],
+    ],
+  }),
+};

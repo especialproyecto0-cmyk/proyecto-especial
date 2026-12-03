@@ -4,12 +4,12 @@ import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
-import { DELETE_ACTIVITY, DELETE_ACTIVITY_DELIVERY, PEDAGOGO_FIELD_VIEW } from '../sensitive-log/sensitive-specs.js';
+import { DELETE_ACTIVITY, DELETE_ACTIVITY_DELIVERY, PEDAGOGO_FIELD_VIEW, PEDAGOGO_FIELD_VIEWS } from '../sensitive-log/sensitive-specs.js';
 import { SensitiveLogService, userOf } from '../sensitive-log/sensitive-log.service.js';
 import { exportEntry } from '../sensitive-log/sensitive-rules.js';
 import { sendXlsx } from '../shared/xlsx-stream.js';
-import { ActivitiesService, fieldUserOf } from './activities.service.js';
-import { parseCoordinatorsQuery, parseDeliverersQuery, parseLeadersQuery } from './activities.rules.js';
+import { ActivitiesService, fieldUserOf, officeUserOf } from './activities.service.js';
+import { parseCoordinatorsQuery, parseDeliverersQuery, parseHandoutQuery, parseLeadersQuery } from './activities.rules.js';
 
 // «Actividades» con los líderes (docs/contexto.md, punto 64; ADR 0016).
 // - El Admin las crea, las abre y las cierra, borra una entrega equivocada (con el motivo) y decide
@@ -18,6 +18,9 @@ import { parseCoordinatorsQuery, parseDeliverersQuery, parseLeadersQuery } from 
 // - /activities/mine: el coordinador y el pedagogo de líderes entregan desde el celular, solo a
 //   sus líderes. El coordinador la usa aunque tenga «Mis Líderes» apagado (ver
 //   coordinator-digit.rules.ts); el ayudante no (no es su rol).
+// - Para coordinadores (punto 87): el Admin reparte a cada coordinador la pedagoga que se la registra
+//   y también la registra desde la oficina; el coordinador (si se lo dejan) y la pedagoga la registran
+//   desde el celular con las mismas rutas de /activities/mine.
 // - No es de las campañas Edil: no está en su lista de rutas (tenancy/campaign-features.ts).
 @Controller('activities')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -96,6 +99,14 @@ export class ActivitiesController {
     return this.activities.pedagogos();
   }
 
+  // PATCH /activities/pedagogos/views   body: { userIds: number[], view } — varios de una vez
+  @Patch('pedagogos/views')
+  @Roles('admin')
+  @Sensitive(PEDAGOGO_FIELD_VIEWS)
+  setPedagogoViews(@Body() body: unknown) {
+    return this.activities.setPedagogoViews(body);
+  }
+
   // PATCH /activities/pedagogos/:userId/view   body: { view: 'both'|'visits'|'activities' }
   @Patch('pedagogos/:userId/view')
   @Roles('admin')
@@ -169,6 +180,43 @@ export class ActivitiesController {
   @Roles('admin', 'supervisor', 'viewer')
   leaders(@Param('id') id: string, @Query() query: Record<string, unknown>) {
     return this.activities.leaders(Number(id), parseLeadersQuery(query ?? {}));
+  }
+
+  // ---- Actividades para coordinadores (punto 87) ----
+
+  // GET /activities/:id/handout?state=all|unassigned|missing|delivered&group=&pedagogo=&search=&limit=&offset=
+  @Get(':id/handout')
+  @Roles('admin', 'supervisor', 'viewer')
+  handout(@Param('id') id: string, @Query() query: Record<string, unknown>) {
+    return this.activities.handout(Number(id), parseHandoutQuery(query ?? {}));
+  }
+
+  // PATCH /activities/:id/handout   body: { coordinators: string[], pedagogo: string | null }
+  @Patch(':id/handout')
+  @Roles('admin')
+  setHandout(@Param('id') id: string, @Body() body: unknown) {
+    return this.activities.setHandout(Number(id), body);
+  }
+
+  // POST /activities/:id/handout/from-pedagogy — «Traer lo de Pedagogía › Asignaciones» (solo a los que no tienen)
+  @Post(':id/handout/from-pedagogy')
+  @Roles('admin')
+  handoutFromPedagogy(@Param('id') id: string) {
+    return this.activities.handoutFromPedagogy(Number(id));
+  }
+
+  // GET /activities/:id/office-ticket?coordinator=&mark= — «Registrar» desde la oficina: subir la foto
+  @Get(':id/office-ticket')
+  @Roles('admin')
+  officeTicket(@Param('id') id: string, @Query('coordinator') coordinator: string, @Query('mark') mark: string) {
+    return this.activities.officeTicket(Number(id), coordinator, mark);
+  }
+
+  // POST /activities/:id/office-deliveries   body: { clientId, leaderCedula (el coordinador), photoPath, note? }
+  @Post(':id/office-deliveries')
+  @Roles('admin')
+  officeDeliver(@Param('id') id: string, @Body() body: unknown, @Req() req: any) {
+    return this.activities.officeDeliver(officeUserOf(req.user), Number(id), body);
   }
 
   // GET /activities/:id/export.xlsx?… — todos los líderes (o un estado) con los mismos filtros

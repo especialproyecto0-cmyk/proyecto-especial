@@ -38,11 +38,26 @@ const PED: FieldUser = { role: 'pedagogo', cedula: 'PED-1', userId: 4 };
 const OPEN = { id: 5, name: 'Anchetas diciembre', open: true, forCoordinators: true, forPedagogos: true, coordinatorCedulas: null };
 
 // Una base de mentira: la actividad, las entregas y de quién es cada líder
-function setup({ activity = OPEN as any, mine = ['100'], deliveries = [] as any[] } = {}) {
+function setup({
+  activity = OPEN as any,
+  mine = ['100'],
+  deliveries = [] as any[],
+  fieldTabs = 'both' as string | null,
+  coordinators = ['10', '11'],
+  handouts = [] as Array<{ coordinatorCedula: string; pedagogoCedula: string }>,
+} = {}) {
   const rows = [...deliveries];
   const match = (where: Record<string, unknown>) => rows.find((d) => Object.entries(where).every(([k, v]) => d[k] === v)) ?? null;
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
-    if (sql.includes('"fieldTabs" FROM users')) return [{ fieldTabs: null }];
+    if (sql.includes('"fieldTabs" FROM users')) return [{ fieldTabs }];
+    // Las de coordinadores (punto 87): el coordinador existe, el reparto y la cuenta del Admin
+    if (sql.includes('FROM coordinators c LEFT JOIN persons p') && sql.includes('WHERE c."personCedula" = $1'))
+      return coordinators.includes(String(params[0])) ? [{ name: `COORDINADOR ${params[0]}`, coordinatorCedula: String(params[0]) }] : [];
+    if (sql.includes('FROM activity_handouts WHERE "activityId" = $1 AND "pedagogoCedula" = $2'))
+      return handouts.some((h) => h.pedagogoCedula === params[1]) ? [{ '?column?': 1 }] : [];
+    if (sql.includes('FROM activity_handouts WHERE "activityId" = $1 AND "coordinatorCedula" = $2 AND "pedagogoCedula" = $3'))
+      return handouts.some((h) => h.coordinatorCedula === params[1] && h.pedagogoCedula === params[2]) ? [{ '?column?': 1 }] : [];
+    if (sql.includes('u.username FROM users u')) return [{ name: 'ADMIN CAMPAÑA', username: 'admin1' }];
     if (sql.includes('WHERE l."personCedula" = $1')) return mine.includes(String(params[0])) ? [{ name: 'LUIS GOMEZ', coordinatorCedula: '10' }] : [];
     if (sql.includes('FROM persons p WHERE p.cedula')) return [{ name: 'CARLOS PEREZ' }];
     if (sql.includes('WHERE "photoPath" = $1')) return rows.some((d) => d.photoPath === params[0]) ? [{ '?column?': 1 }] : [];
@@ -241,5 +256,69 @@ describe('Actividades: corregir y borrar', () => {
     fakeStorage([]);
     const { service } = setup({ deliveries: [delivered()] });
     await expect(service.remove(5)).rejects.toThrow('ciérrala en vez de borrarla');
+  });
+});
+
+describe('Actividades para coordinadores (punto 87)', () => {
+  const KIT = { id: 5, name: 'Kit de campaña', open: true, target: 'coordinators', forCoordinators: true, forPedagogos: false, coordinatorCedulas: null };
+  const ckey = (cedula: string, mark: string) => activityPhotoKey(5, cedula, mark, 1);
+
+  it('el coordinador registra la suya (si el Admin lo dejó), no la de otro', async () => {
+    const photo = ckey('10', 'cel-coor-1111');
+    fakeStorage([photo, ckey('11', 'cel-coor-2222')]);
+    const { service, rows } = setup({ activity: KIT });
+    await inCampaign(async () => {
+      const out = await service.deliver(COORD, 5, { clientId: 'cel-coor-1111', leaderCedula: '10', photoPath: photo });
+      expect(out).toMatchObject({ byMe: true, byRole: 'coordinator' });
+      await expect(service.deliver(COORD, 5, { clientId: 'cel-coor-2222', leaderCedula: '11', photoPath: ckey('11', 'cel-coor-2222') })).rejects.toThrow(
+        'Este coordinador no está entre los tuyos',
+      );
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ leaderCedula: '10', leaderName: 'COORDINADOR 10', coordinatorCedula: '10' });
+    const noSelf = setup({ activity: { ...KIT, forCoordinators: false } });
+    await inCampaign(async () => {
+      await expect(noSelf.service.photoTicket(COORD, 5, '10', 'cel-coor-3333')).rejects.toThrow('no es para ti');
+    });
+  });
+
+  it('la pedagoga registra solo a los que le repartieron, aunque tenga «Solo Visitas»', async () => {
+    const photo = ckey('10', 'ped-coor-1111');
+    fakeStorage([photo]);
+    const { service } = setup({ activity: KIT, fieldTabs: null, handouts: [{ coordinatorCedula: '10', pedagogoCedula: 'PED-1' }] });
+    await inCampaign(async () => {
+      await expect(service.photoTicket(PED, 5, '11', 'ped-coor-2222')).rejects.toThrow('Este coordinador no está entre los tuyos');
+      const out = await service.deliver(PED, 5, { clientId: 'ped-coor-1111', leaderCedula: '10', photoPath: photo });
+      expect(out).toMatchObject({ byMe: true, byRole: 'pedagogo' });
+      // Ya la tiene: al coordinador le dice quién se le adelantó, con «registró»
+      const err = await service.photoTicket(COORD, 5, '10', 'cel-coor-4444').catch((e) => e);
+      expect(err).toBeInstanceOf(ConflictException);
+      expect(err.getResponse()).toMatchObject({ message: expect.stringContaining('Ya la registró CARLOS PEREZ (pedagogo de líderes)') });
+    });
+    // Sin reparto, la actividad no es para ella
+    const none = setup({ activity: KIT, fieldTabs: 'both' });
+    await inCampaign(async () => {
+      await expect(none.service.photoTicket(PED, 5, '10', 'ped-coor-5555')).rejects.toThrow('no es para ti');
+    });
+  });
+
+  it('el Admin la registra desde la oficina, a cualquier coordinador de la actividad', async () => {
+    const photo = ckey('11', 'ofi-coor-1111');
+    fakeStorage([photo]);
+    const { service, rows } = setup({ activity: KIT });
+    await inCampaign(async () => {
+      await expect(service.officeTicket(5, '99', 'ofi-coor-2222')).rejects.toThrow('no está en esta actividad');
+      const t = await service.officeTicket(5, '11', 'ofi-coor-1111');
+      expect(t.key).toBe(photo);
+      const out = await service.officeDeliver({ userId: 7, support: false }, 5, { clientId: 'ofi-coor-1111', leaderCedula: '11', photoPath: photo, note: 'Lo recogió en la sede' });
+      expect(out).toMatchObject({ byMe: true, byRole: 'admin', byName: 'ADMIN CAMPAÑA', note: 'Lo recogió en la sede' });
+      await expect(service.officeTicket(5, '11', 'ofi-coor-3333')).rejects.toBeInstanceOf(ConflictException);
+    });
+    expect(rows[0]).toMatchObject({ deliveredByCedula: 'admin-7', deliveredByRole: 'admin' });
+    // En una de líderes no se registra desde la oficina
+    const leaders = setup();
+    await inCampaign(async () => {
+      await expect(leaders.service.officeTicket(5, '10', 'ofi-coor-4444')).rejects.toThrow('solo para las actividades de coordinadores');
+    });
   });
 });

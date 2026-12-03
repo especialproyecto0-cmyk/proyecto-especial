@@ -130,8 +130,8 @@ export class User {
     transportPointId: number | null
 
     // Solo para un Pedagogo de Líderes: qué ve en su celular (Pedagogía › Asignaciones; punto 64).
-    // null = Visitas y Actividades; 'visits' = solo Visitas; 'activities' = solo Actividades
-    // (alguien que solo reparte). Ver activities/activities.rules.ts.
+    // Desde el punto 87: null = Solo Visitas (sin tocar); 'both' = Visitas y Actividades;
+    // 'activities' = solo Actividades (alguien que solo registra). Ver activities/activities.rules.ts.
     @Column({ type: 'text', nullable: true })
     fieldTabs: string | null
 }

@@ -5,10 +5,21 @@ import { Leader } from '../leaders/leader.entity.js';
 // anchetas, con una foto de cada líder. Las crea el Admin y elige quién las entrega: los
 // coordinadores (cada uno a sus líderes), los pedagogos de líderes (cada uno a los suyos) o los dos.
 // Mientras está abierta, a quienes la hacen les sale la pestaña «Actividades» en el celular.
+//
+// Desde el punto 87 también hay actividades para los coordinadores mismos (target 'coordinators'):
+// un kit, una invitación. Las registra el mismo coordinador desde su usuario (si el Admin lo deja:
+// forCoordinators), la pedagoga que el Admin le repartió en esa actividad (ActivityHandout; no
+// depende de Pedagogía › Asignaciones) o el Admin desde la oficina. coordinatorCedulas dice a qué
+// coordinadores va (null = todos) y forPedagogos no se usa.
 @Entity('activities')
 export class Activity {
   @PrimaryGeneratedColumn()
   id: number;
+
+  // A quién va: 'leaders' (a cada líder, como siempre) o 'coordinators' (a cada coordinador él mismo).
+  // No cambia después de creada.
+  @Column({ type: 'text', default: 'leaders' })
+  target: string;
 
   @Column({ type: 'text' })
   name: string;
@@ -57,6 +68,11 @@ export class Activity {
 // se elimina el líder, la entrega y su foto quedan, y si se vuelve a subir con la misma cédula,
 // se reconecta sola. Por eso se guarda también su nombre y su coordinador de ese día.
 // Quién la entregó va como texto (nombre, rol y cédula): así no amarra a nadie en «Borrar TODO».
+//
+// En una actividad para coordinadores (punto 87), quien la recibe es el coordinador: leaderCedula y
+// leaderName son los suyos (y coordinatorCedula también). Una sola por coordinador y actividad. Quien
+// la registró: él mismo ('coordinator'), una pedagoga ('pedagogo') o la oficina ('admin', con la
+// cédula «admin-<usuario>» y el nombre de la cuenta del Admin).
 @Entity('activity_deliveries')
 @Unique(['activityId', 'leaderCedula'])
 @Index(['activityId', 'deliveredAt'])
@@ -91,7 +107,7 @@ export class ActivityDelivery {
   @Column({ type: 'text', nullable: true })
   coordinatorCedula: string | null;
 
-  // 'coordinator' | 'pedagogo'
+  // 'coordinator' | 'pedagogo' | 'admin' (desde la oficina, solo en las de coordinadores)
   @Column({ type: 'text' })
   deliveredByRole: string;
 
@@ -116,6 +132,38 @@ export class ActivityDelivery {
   createdAt: Date;
 
   // Cambia al corregir la foto o la nota (la dirección firmada de la foto cambia con ella)
+  @UpdateDateColumn({ type: 'timestamptz' })
+  updatedAt: Date;
+}
+
+// El reparto de una actividad para coordinadores (punto 87): qué pedagoga de líderes le registra la
+// actividad a cada coordinador. Es de esa actividad sola: no toca Pedagogía › Asignaciones. Las
+// cédulas van sueltas, como en las entregas: si se elimina el coordinador, la fila queda y no cuenta.
+@Entity('activity_handouts')
+@Unique(['activityId', 'coordinatorCedula'])
+@Index(['activityId', 'pedagogoCedula'])
+@Index(['pedagogoCedula'])
+export class ActivityHandout {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  activityId: number;
+
+  // Si se borra la actividad (solo una sin entregas), se va su reparto
+  @ManyToOne(() => Activity, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'activityId' })
+  activity: Activity;
+
+  @Column({ type: 'text' })
+  coordinatorCedula: string;
+
+  @Column({ type: 'text' })
+  pedagogoCedula: string;
+
+  @CreateDateColumn({ type: 'timestamptz' })
+  createdAt: Date;
+
   @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt: Date;
 }

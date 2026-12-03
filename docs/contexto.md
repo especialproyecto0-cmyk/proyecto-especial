@@ -4395,6 +4395,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       «Prendérselas a todos» ahí mismo.
     - Preguntas: si «su foto» es la de la entrega (él con lo que recibió) y no la de su perfil; si los pedagogos de hoy
       que nunca se tocaron pasan también a «Solo Visitas»; y la maqueta antes de programar.
+    - **Respuestas (3 dic 2026):** «1. correcto» (la foto de la entrega), «2. sí» (los de hoy sin tocar también a «Solo
+      Visitas»), «3. sí» (maqueta), con un ajuste importante: quién registra la actividad de coordinadores **no depende de
+      Pedagogía › Asignaciones** («esto es totalmente independiente»). Ejemplo del usuario: una pedagoga tiene asignado un
+      coordinador para revisar sus líderes, pero otro coordinador vive cerca de ella: el Admin quiere que ella registre la
+      actividad de ese otro, solo esa. Propuesta ajustada: en cada actividad para coordinadores, **«Repartir»**: el Admin
+      escoge, coordinador por coordinador o varios a la vez, quién se la registra (el mismo coordinador o una pedagoga
+      cualquiera), sin tocar las asignaciones de Pedagogía; opcional, «Traer lo de Pedagogía › Asignaciones» para llenar
+      de una vez y ajustar. A la pedagoga a la que se le reparte, la actividad le sale aunque tenga «Solo Visitas» (se la
+      dio el Admin a ella). Las actividades para líderes siguen como hoy. Siguiente paso: la maqueta.
 
 ## 10. Historial de entregas
 

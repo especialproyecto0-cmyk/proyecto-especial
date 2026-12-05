@@ -4493,10 +4493,33 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       campaña aparte inventada («CARGA PRUEBA», la semilla de `qa/escala/jornada-base.sql`) y las cuentas `carga.*`;
       k6 como servicio temporal en Railway; de noche; humo, jornada (300), pico (1.000 entrando en 5 min), quiebre
       controlado (se frena solo con p95 > 2 s o errores > 1 %) y aguante de 8 h; las alarmas al mismo tema de ntfy.
-      Siguen la especificación y las tareas en `docs/superpowers/`, y el código en `qa/carga/`.
+      Especificación y tareas: `docs/superpowers/specs/2026-12-05-pruebas-de-carga-y-alarmas-design.md` y
+      `docs/superpowers/plans/2026-12-05-pruebas-de-carga-y-alarmas.md`.
+    - **Programado y probado en local (5 dic 2026, desde las 2 a. m., con «prográmalo para las 2 am»):** `qa/carga/`
+      (ver su README): un solo servicio temporal «carga» en Railway con k6 1.8.3 y Node 22, y la variable `TAREA`
+      (`sembrar`, `humo`, `jornada`, `pico`, `quiebre`, `aguante`, `simulacro`). Las guardas (`lib/guardas.js`) piden
+      `CARGA_CONFIRMO=SOLO-CAMPANA-DE-CARGA`; la semilla solo entra en una campaña «CARGA…» vacía; k6 entra primero con
+      `carga.admin1` y se detiene si la campaña no es la de carga; el simulacro solo en la de carga ya sembrada.
+      `qa/escala/jornada-base.sql` acepta `-v campana` y `-v cuentas_lider` (en local sigue igual). 26 pruebas de Node
+      bien. En una copia local con «CARGA PRUEBA» creada por el Super Admin: sembró en 27 s (266.500 afiliados, 3.000
+      líderes, 300 coordinadores, 1.398 cuentas; toda la base 252 MB); se negó con la campaña real, sin confirmar y una
+      segunda vez; humo de 9 personas (uno de cada rol y los tres Admin): 616 pedidos, cero fallas; jornada corta de 60
+      personas: pasó, lo diario p95 47 ms; el simulacro provocó el bloqueo, la consulta larga y el deadlock y borró su
+      tabla; y k6 se detuvo (código 108) con una campaña que no es la de sus cuentas.
+    - **El usuario (5 dic 2026):** que la campaña de carga y todo lo sembrado **se quede** cuando termine k6, y generar
+      **hasta 500 mil fotos**. Propuesta de Claude, esperando respuesta: fotos como las de la app (~165 GB en Amazon,
+      ~US$3,80 al mes y ~US$13 una vez) o livianas (~35 GB, ~US$0,80 al mes y ~US$7 una vez), subidas como lo hace la
+      app (EVE da el permiso, la foto y su miniatura van directo a Amazon); a qué registros van, se confirma en el código
+      antes de subirlas. Y cerrar las cuentas `carga.*` al terminar (una clave que nadie conozca) dejando los datos,
+      porque ~1.400 cuentas con la misma clave en producción son una puerta abierta.
 
 ## 10. Historial de entregas
 
+- **5 dic 2026** — Punto 88, en la rama del repositorio nuevo (corrió solo a las 2 a. m., como pidió el usuario): las
+  pruebas de carga en `qa/carga/` (k6, la semilla de la campaña de carga, el simulacro de alarmas, las guardas, el
+  Dockerfile para Railway y la especificación y tareas en `docs/superpowers/`). 26 pruebas de Node bien; probado en una
+  copia local: siembra, humo, jornada corta, quiebre chico, simulacro y las guardas. Nada en producción todavía: falta
+  que el Claude de Chrome cree la campaña y el servicio «carga». Fotos (hasta 500 mil) esperando la decisión del usuario.
 - **5 dic 2026** — Punto 88 (nuevo), en la rama del repositorio nuevo: el vigía ya corre en producción (llegó «👀 Vigía
   encendido» al celular) y el arreglo del disco que se quedaba corto (363 MB contra 891,62 MB de la gráfica: ahora usa el
   mayor de los dos números de Railway; pruebas del vigía 31 bien). Recomendación sobre los límites de Railway (2 vCPU y

@@ -1,0 +1,18 @@
+{
+  "name": "eve-carga",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pruebas de carga de EVE con k6, la semilla de la campaña de carga y el simulacro de alarmas del vigía. Solo contra una campaña «CARGA…».",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "correr": "node correr.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "3.0.3",
+    "pg": "8.23.0"
+  }
+}

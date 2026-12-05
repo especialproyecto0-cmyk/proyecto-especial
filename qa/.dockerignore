@@ -1,0 +1,7 @@
+# Solo para la imagen de las pruebas de carga (carga/Dockerfile, con «qa» de raíz): entra únicamente lo que usa.
+# Nunca .env.qa ni otras claves.
+*
+!carga
+!escala/jornada-base.sql
+carga/node_modules
+carga/test

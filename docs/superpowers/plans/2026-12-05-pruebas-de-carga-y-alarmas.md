@@ -1,0 +1,37 @@
+# Pruebas de carga y simulacro de alarmas — tareas
+
+**Spec:** `docs/superpowers/specs/2026-12-05-pruebas-de-carga-y-alarmas-design.md` · Punto 88 de `docs/contexto.md`.
+
+**Reglas:** todo en la campaña «CARGA PRUEBA»; las claves las pone el usuario a mano; la configuración de Railway,
+Amazon y el Super Admin en la web la hace el Claude de Chrome con un mensaje que le arma Claude; nada a main sin
+«súbelo a main» (con la QA completa y el chequeo de escala).
+
+## Hecho
+
+- [x] Vigía en producción, con el arreglo del disco en la rama (5 dic 2026).
+- [x] `qa/carga/` con guardas, escenarios, roles, resumen, semilla, simulacro, Dockerfile y 26 pruebas de Node.
+- [x] Probado en local (copia `evesim_k6`, servidor en el 3600, «CARGA PRUEBA» creada por el Super Admin):
+  - la siembra se niega con la campaña real, sin confirmar y una segunda vez; siembra en 27 s;
+  - humo (9 personas): 616 pedidos, cero fallas, los tres tipos de Admin;
+  - jornada corta (60 personas, 4,5 min): pasó, lo diario p95 47 ms;
+  - quiebre chico (20 y 40) con la tabla por nivel;
+  - simulacro: se niega en la real; en la de carga, bloqueo, consulta larga y deadlock, y borra su tabla;
+  - k6 se detiene (código 108) si la campaña no es la de sus cuentas.
+
+## Por hacer (en orden)
+
+- [ ] **Usuario:** escoger los límites de Railway (recomendado: 2 vCPU y 4 GB en el servidor y en la base) y lo de
+  las fotos (tamaño, cuántas, a qué registros); cerrar o no las cuentas `carga.*` al terminar.
+- [ ] **Claude de Chrome:** con el vigía, la línea «Disco de la base: …» y confirmar que quitó `DISCO_AVISO`.
+- [ ] **Claude de Chrome (Super Admin en la web):** crear la campaña «CARGA PRUEBA» (concejal, sin dos pasos para su
+  Admin) y decir su número. No mostrar el código de seguridad ni la clave del Admin.
+- [ ] **Claude de Chrome (Railway):** servicio «carga» (repo nuevo, rama de las pruebas, Root Directory `qa`,
+  `RAILWAY_DOCKERFILE_PATH=carga/Dockerfile`, sin dominio, reinicio Never) con `TAREA=sembrar`, `CARGA_CONFIRMO`,
+  `CARGA_CAMPANA`, `CARGA_DESTINO` (el servidor nuevo) y `DATABASE_URL` (referencia a Postgres). El usuario pone
+  `QA_CARGA_CLAVE` a mano. Desplegar y copiar el registro.
+- [ ] `TAREA=humo` (de día) → revisar el resumen.
+- [ ] De noche: `jornada` → `pico` → `quiebre` (las alarmas de CPU y tiempo) → `simulacro` → las alarmas por
+  variable en el vigía → `aguante` (y el resumen de las 7 a. m.).
+- [ ] Informe y recomendaciones en `docs/contexto.md` y `docs/por-checar-al-montar.md`.
+- [ ] Al terminar: quitar el servicio «carga»; la campaña de carga se queda (decisión del usuario), con sus cuentas
+  cerradas si el usuario lo aprueba.

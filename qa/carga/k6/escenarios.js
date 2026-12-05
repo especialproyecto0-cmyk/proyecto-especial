@@ -51,7 +51,8 @@ export const ROLES = ['digitador', 'coordinador', 'verificador', 'llamador', 'li
 
 // Cuántas personas de cada rol (normal = la jornada de 300 de qa/escala/jornada.mjs; pico = la mañana de elecciones)
 export const MEZCLAS = {
-  humo: { digitador: 1, coordinador: 1, verificador: 1, llamador: 1, lider: 1, pedagogo: 1, admin: 1 },
+  // Humo: uno de cada rol y los tres tipos de Admin (coordinadores, planillas e informes)
+  humo: { digitador: 1, coordinador: 1, verificador: 1, llamador: 1, lider: 1, pedagogo: 1, admin: 3 },
   normal: { digitador: 15, coordinador: 60, verificador: 6, llamador: 12, lider: 200, pedagogo: 4, admin: 3 },
   pico: { digitador: 40, coordinador: 300, verificador: 15, llamador: 30, lider: 602, pedagogo: 10, admin: 3 },
 }
@@ -59,7 +60,15 @@ export const MEZCLAS = {
 // Las cuentas que trae la semilla (qa/escala/jornada-base.sql). Coordinadores: los 150 que digitan. Con más gente
 // que cuentas, una cuenta se usa en dos sesiones (como alguien con el celular y el computador).
 export function cuentasDisponibles(env = {}) {
-  return { digitador: 40, coordinador: 150, verificador: 15, llamador: 30, lider: Number(env.CUENTAS_LIDER) || 1000, pedagogo: 10, admin: 3 }
+  return {
+    digitador: 40,
+    coordinador: 150,
+    verificador: 15,
+    llamador: 30,
+    lider: Number(env.CUENTAS_LIDER) || 1000,
+    pedagogo: 10,
+    admin: 3,
+  }
 }
 
 // Un orden fijo y revuelto de los roles de la mezcla: a cualquier altura de la subida, la proporción se parece a la
@@ -106,6 +115,15 @@ export function quienEs(vu, reparto, mezcla, cuentas) {
 
 const num = (x, porDefecto) => (Number(x) > 0 ? Number(x) : porDefecto)
 
+// El segundo número de las cédulas nuevas: uno por escenario, para que repetir otro escenario no choque. Para repetir
+// el mismo, CORRIDA con otro de 4 a 9 (las de la semilla empiezan con 20–23).
+const CORRIDAS = { humo: '4', jornada: '5', pico: '6', quiebre: '7', aguante: '8' }
+export function corridaDe(nombre, env = {}) {
+  const c = String(env.CORRIDA ?? '').trim()
+  if (c && !/^[4-9]$/.test(c)) throw new Error('CORRIDA debe ser un número del 4 al 9')
+  return c || CORRIDAS[nombre] || '9'
+}
+
 // Los niveles del quiebre: desde, paso, hasta (gente)
 export function nivelesDelQuiebre(env = {}) {
   const desde = num(env.QUIEBRE_DESDE, 200)
@@ -123,14 +141,35 @@ export function escenario(nombre, env = {}) {
   const subida = `${num(env.SUBIDA_MIN, 5)}m`
   switch (nombre) {
     case 'humo':
-      return { mezcla: 'humo', ritmo: 0.1, etapas: [{ duration: '10s', target: 7 }, { duration: `${num(env.MINUTOS, 2)}m`, target: 7 }] }
+      return {
+        mezcla: 'humo',
+        ritmo: 0.1,
+        etapas: [
+          { duration: '10s', target: 9 },
+          { duration: `${num(env.MINUTOS, 2)}m`, target: 9 },
+        ],
+      }
     case 'jornada': {
       const gente = num(env.GENTE, 300)
-      return { mezcla: 'normal', ritmo: 1, etapas: [{ duration: subida, target: gente }, { duration: `${num(env.MINUTOS, 25)}m`, target: gente }] }
+      return {
+        mezcla: 'normal',
+        ritmo: 1,
+        etapas: [
+          { duration: subida, target: gente },
+          { duration: `${num(env.MINUTOS, 25)}m`, target: gente },
+        ],
+      }
     }
     case 'pico': {
       const gente = num(env.GENTE, 1000)
-      return { mezcla: 'pico', ritmo: 1, etapas: [{ duration: subida, target: gente }, { duration: `${num(env.MINUTOS, 20)}m`, target: gente }] }
+      return {
+        mezcla: 'pico',
+        ritmo: 1,
+        etapas: [
+          { duration: subida, target: gente },
+          { duration: `${num(env.MINUTOS, 20)}m`, target: gente },
+        ],
+      }
     }
     case 'quiebre': {
       const etapas = []
@@ -140,7 +179,14 @@ export function escenario(nombre, env = {}) {
     }
     case 'aguante': {
       const gente = num(env.GENTE, 300)
-      return { mezcla: 'normal', ritmo: 1, etapas: [{ duration: subida, target: gente }, { duration: `${num(env.HORAS, 8) * 60}m`, target: gente }] }
+      return {
+        mezcla: 'normal',
+        ritmo: 1,
+        etapas: [
+          { duration: subida, target: gente },
+          { duration: `${num(env.HORAS, 8) * 60}m`, target: gente },
+        ],
+      }
     }
     default:
       throw new Error(`Escenario desconocido: ${nombre}`)

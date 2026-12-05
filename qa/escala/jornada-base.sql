@@ -3,9 +3,20 @@
 -- historia y las cuentas de cada rol (todas con la misma clave de prueba).
 -- Uso: psql <base de prueba local> -v hash="<hash bcrypt de la clave de prueba>" -f escala/jornada-base.sql
 -- (la clave va a jornada.mjs en QA_CARGA_CLAVE; ninguna de las dos se sube)
+-- Opcionales: -v campana=N (por defecto 1) y -v cuentas_lider=N (líderes con cuenta, por defecto 500). Las pruebas
+-- de carga con k6 (qa/carga/sembrar.mjs) usan este mismo archivo en una campaña aparte «CARGA…».
 \set ON_ERROR_STOP on
+\if :{?campana}
+\else
+  \set campana 1
+\endif
+\if :{?cuentas_lider}
+\else
+  \set cuentas_lider 500
+\endif
+\set esquema 'campaign_' :campana
 BEGIN;
-SET search_path TO campaign_1;
+SET search_path TO :"esquema";
 
 -- Nombres, apellidos y barrios para variar
 CREATE TEMP TABLE n AS SELECT ARRAY['ANA','LUIS','MARTA','CARLOS','ROSA','JUAN','LAURA','PEDRO','SOFIA','DIEGO','ELENA','JORGE','PAOLA','ANDRES','DIANA','FELIPE','GLORIA','HECTOR','IRENE','KAREN','CAMILO','VALENTINA','MATEO','ISABELLA','SAMUEL'] AS f,
@@ -59,7 +70,7 @@ UNION ALL SELECT 'VER-C' || lpad(k::text, 2, '0'), 'carga.ver.' || lpad(k::text,
 UNION ALL SELECT 'LLA-C' || lpad(k::text, 2, '0'), 'carga.llam.' || lpad(k::text, 2, '0'), :'hash', 'llamador', NULL FROM generate_series(1, 30) k
 UNION ALL SELECT 'PED-C' || lpad(k::text, 2, '0'), 'carga.ped.' || lpad(k::text, 2, '0'), :'hash', 'pedagogo', NULL FROM generate_series(1, 10) k
 UNION ALL SELECT (2000000000 + c)::text, 'carga.coord.' || lpad(c::text, 3, '0'), :'hash', 'coordinator', NULL FROM generate_series(1, 300) c
-UNION ALL SELECT (2100000000 + i)::text, 'carga.lider.' || lpad(i::text, 4, '0'), :'hash', 'leader', NULL FROM generate_series(1, 500) i;
+UNION ALL SELECT (2100000000 + i)::text, 'carga.lider.' || lpad(i::text, 4, '0'), :'hash', 'leader', NULL FROM generate_series(1, :cuentas_lider) i;
 
 -- Cada verificador con 20 coordinadores; cada digitador con 3 coordinadores (de los que no digitan)
 UPDATE coordinators SET verifier = 'carga.ver.' || lpad((1 + (("personCedula")::bigint - 2000000001) % 15)::text, 2, '0');
@@ -119,5 +130,5 @@ INSERT INTO system_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 UPDATE system_settings SET "activitySince" = NULL, "activityFilledAt" = NULL, "loginDaysSince" = NULL WHERE id = 1;
 COMMIT;
 
-UPDATE public.campaigns SET "digitizerQuota" = 100, "digitizerSheetsEnabled" = true, "digitizerMode" = 'sheets' WHERE id = 1;
+UPDATE public.campaigns SET "digitizerQuota" = 100, "digitizerSheetsEnabled" = true, "digitizerMode" = 'sheets' WHERE id = :campana;
 ANALYZE;

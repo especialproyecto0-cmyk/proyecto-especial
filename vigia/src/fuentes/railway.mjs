@@ -1,5 +1,6 @@
 // Railway, por su API GraphQL (https://backboard.railway.com/graphql/v2), con un token del proyecto: el estado de cada
-// servicio (si se cayó), CPU y memoria frente a su límite, y el disco de cada volumen. Solo consultas de lectura.
+// servicio (si se cayó), CPU y memoria frente a su límite, y el disco de cada volumen (el mayor entre el tamaño del
+// volumen y la gráfica de Metrics). Solo consultas de lectura.
 //
 // Los nombres de los campos se tomaron de la API pública de Railway y se validan contra el Railway de prueba con
 // `npm run una-vez` antes de darlos por buenos (vigia/README.md). Si Railway cambia algo, la consulta falla, el vigía
@@ -20,6 +21,15 @@ const Q_METRICAS = `query vigiaMetricas($p: String!, $e: String!, $desde: DateTi
   metrics(projectId: $p, environmentId: $e, startDate: $desde, sampleRateSeconds: 60, groupBy: [SERVICE_ID],
           measurements: [CPU_USAGE, CPU_LIMIT, MEMORY_USAGE_GB, MEMORY_LIMIT_GB]) {
     measurement tags { serviceId } values { ts value }
+  }
+}`
+
+// El disco que usa un servicio, como en la gráfica de Railway › Metrics. Se pide por servicio, como lo hace el CLI de
+// Railway (`railway metrics`, que también lo prefiere al tamaño del volumen cuando el servicio tiene un solo volumen):
+// el 5 dic 2026 el volumen decía 363 MB (`currentSizeMB`) y la gráfica 891,62 MB.
+const Q_DISCO = `query vigiaDisco($e: String!, $s: String!, $desde: DateTime!) {
+  metrics(environmentId: $e, serviceId: $s, startDate: $desde, sampleRateSeconds: 60, measurements: [DISK_USAGE_GB]) {
+    measurement values { ts value }
   }
 }`
 
@@ -114,8 +124,10 @@ export function crearRailway(cfg, { limites }, { fetchImpl = fetch, ahora = () =
           volumenes.push({
             id: v.id,
             nombre: v.name,
+            servicioId: inst.serviceId,
             servicio: servicios.get(inst.serviceId)?.nombre ?? '',
             usadoMb: Number(inst.currentSizeMB ?? 0),
+            volumenMb: Number(inst.currentSizeMB ?? 0),
             totalMb: Number(inst.sizeMB),
           })
       }
@@ -168,6 +180,37 @@ export function crearRailway(cfg, { limites }, { fetchImpl = fetch, ahora = () =
         lecturas.push({ id: 'fuente.railway-metricas', nombre: 'Railway (CPU y memoria)', error: e.publico ? e.message : 'error' })
       }
 
+      // El disco de la gráfica: si el servicio tiene un solo volumen, se usa el mayor entre la gráfica y el volumen (avisar
+      // tarde es peor que avisar un poco antes). Si esta consulta falla, queda el del volumen y lo demás sigue.
+      const volumenesPorServicio = new Map()
+      for (const v of volumenes) volumenesPorServicio.set(v.servicioId, (volumenesPorServicio.get(v.servicioId) ?? 0) + 1)
+      const conGrafica = volumenes.filter((v) => v.servicioId && volumenesPorServicio.get(v.servicioId) === 1)
+      if (conGrafica.length) {
+        // La última media hora: el disco cambia despacio y así no queda sin dato si Railway lo mide menos seguido
+        const desde = new Date(ahora() - 30 * 60_000).toISOString()
+        const fallas = []
+        await Promise.all(
+          conGrafica.map(async (v) => {
+            try {
+              const { metrics = [] } = await gql(Q_DISCO, { e: ambiente, s: v.servicioId, desde })
+              const gb = ultimo(metrics.find((m) => m.measurement === 'DISK_USAGE_GB'))
+              if (gb == null || !Number.isFinite(gb)) return
+              v.graficaMb = gb * 1024
+              v.usadoMb = Math.max(v.usadoMb, v.graficaMb)
+            } catch (e) {
+              v.graficaError = e.publico ? e.message : 'error'
+              fallas.push(v.graficaError)
+            }
+          }),
+        )
+        // Sin la gráfica el disco puede quedarse corto: si no contesta en 30 revisiones seguidas, avisa
+        lecturas.push(
+          fallas.length
+            ? { id: 'fuente.railway-disco', nombre: 'Railway (disco de la gráfica)', error: fallas[0], avisarTras: 30 }
+            : { id: 'fuente.railway-disco', nombre: 'Railway (disco de la gráfica)', valor: 0, detalle: 'responde' },
+        )
+      }
+
       // Los volúmenes que no son el de la base (el de la base lo junta main con el diario de Postgres)
       const base = elegirVolumenBase(volumenes, cfg.volumenBase)
       for (const v of volumenes) {
@@ -188,7 +231,15 @@ export function crearRailway(cfg, { limites }, { fetchImpl = fetch, ahora = () =
       return {
         lecturas,
         datos: {
-          volumenBase: base ? { usadoMb: base.usadoMb, totalMb: base.totalMb } : null,
+          volumenBase: base
+            ? {
+                usadoMb: base.usadoMb,
+                totalMb: base.totalMb,
+                volumenMb: base.volumenMb,
+                graficaMb: base.graficaMb ?? null,
+                ...(base.graficaError ? { graficaError: base.graficaError } : {}),
+              }
+            : null,
           servicios: [...servicios.values()].map((s) => s.nombre),
         },
       }

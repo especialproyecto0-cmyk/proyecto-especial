@@ -5,7 +5,7 @@ import { lecturasDeDisco } from '../src/disco.mjs'
 import { crearPostgres } from '../src/fuentes/postgres.mjs'
 import { crearRailway, elegirVolumenBase } from '../src/fuentes/railway.mjs'
 import { crearWeb } from '../src/fuentes/web.mjs'
-import { armarFuentes, enColombia, motivoDe, revisar } from '../src/main.mjs'
+import { armarFuentes, enColombia, motivoDe, revisar, textoDiscoBase } from '../src/main.mjs'
 
 const config = configDesde({})
 const { limites } = config
@@ -185,7 +185,67 @@ describe('railway', () => {
     assert.equal(l['rw.s1.cpu'].valor, 5)
     assert.equal(l['rw.s1.memoria'].detalle, '512 MB de 8 GB (6 %)')
     assert.equal(l['fuente.railway-metricas'].valor, 0)
-    assert.deepEqual(r.datos.volumenBase, { usadoMb: 860, totalMb: 1000 })
+    // Sin DISK_USAGE_GB en la respuesta, queda el tamaño del volumen
+    assert.deepEqual(r.datos.volumenBase, { usadoMb: 860, totalMb: 1000, volumenMb: 860, graficaMb: null })
+    assert.equal(l['fuente.railway-disco'].valor, 0)
+  })
+
+  const disco = (gb) => ({ metrics: [{ measurement: 'DISK_USAGE_GB', values: [{ value: 0.1 }, { value: gb }] }] })
+
+  it('el disco de la gráfica: se pide por servicio y se usa el mayor entre la gráfica y el volumen', async () => {
+    const f = fetchFalso((q) => ({
+      cuerpo: { data: q.includes('vigiaDisco') ? disco(0.87) : q.includes('metrics(') ? metricas : proyecto },
+    }))
+    const r = await crearRailway(cfg, config, { fetchImpl: f }).leer()
+    const pedido = f.pedidos.find((p) => p.query.includes('vigiaDisco'))
+    assert.match(pedido.query, /DISK_USAGE_GB/)
+    assert.equal(JSON.parse(pedido.opciones.body).variables.s, 's2')
+    assert.equal(JSON.parse(pedido.opciones.body).variables.e, 'e1')
+    assert.equal(Math.round(r.datos.volumenBase.graficaMb), 891)
+    assert.equal(Math.round(r.datos.volumenBase.usadoMb), 891)
+    assert.equal(r.datos.volumenBase.volumenMb, 860)
+
+    // Si la gráfica dice menos que el volumen, queda el volumen
+    const g = fetchFalso((q) => ({
+      cuerpo: { data: q.includes('vigiaDisco') ? disco(0.2) : q.includes('metrics(') ? metricas : proyecto },
+    }))
+    const r2 = await crearRailway(cfg, config, { fetchImpl: g }).leer()
+    assert.equal(r2.datos.volumenBase.usadoMb, 860)
+    assert.equal(Math.round(r2.datos.volumenBase.graficaMb), 205)
+  })
+
+  it('si falla la gráfica del disco, queda el volumen, lo demás sigue y avisa solo tras 30 revisiones', async () => {
+    const f = fetchFalso((q) =>
+      q.includes('vigiaDisco')
+        ? { cuerpo: { errors: [{ message: 'Problem processing request' }] } }
+        : { cuerpo: { data: q.includes('metrics(') ? metricas : proyecto } },
+    )
+    const r = await crearRailway(cfg, config, { fetchImpl: f }).leer()
+    const l = porId(r.lecturas)
+    assert.equal(r.datos.volumenBase.usadoMb, 860)
+    assert.equal(r.datos.volumenBase.graficaError, 'Railway: Problem processing request')
+    assert.equal(l['fuente.railway-disco'].error, 'Railway: Problem processing request')
+    assert.equal(l['fuente.railway-disco'].avisarTras, 30)
+    assert.equal(l['fuente.railway-metricas'].valor, 0)
+    assert.equal(l['rw.s1.cpu'].valor, 5)
+  })
+
+  it('un servicio con dos volúmenes no usa la gráfica (es la suma de los dos)', async () => {
+    const dos = structuredClone(proyecto)
+    dos.project.volumes.edges.push({
+      node: {
+        id: 'v2',
+        name: 'otro-volumen',
+        volumeInstances: { edges: [{ node: { environmentId: 'e1', serviceId: 's2', currentSizeMB: 10, sizeMB: 1000 } }] },
+      },
+    })
+    const f = fetchFalso((q) => ({
+      cuerpo: { data: q.includes('vigiaDisco') ? disco(0.87) : q.includes('metrics(') ? metricas : dos },
+    }))
+    const r = await crearRailway({ ...cfg, volumenBase: 'postgres-volume' }, config, { fetchImpl: f }).leer()
+    assert.ok(!f.pedidos.some((p) => p.query.includes('vigiaDisco')))
+    assert.equal(r.datos.volumenBase.usadoMb, 860)
+    assert.equal(porId(r.lecturas)['fuente.railway-disco'], undefined)
   })
 
   it('si fallan las métricas, lo demás sigue; si falla el proyecto, la fuente falla con el mensaje de Railway', async () => {
@@ -232,6 +292,20 @@ describe('railway', () => {
 })
 
 describe('main', () => {
+  it('el registro dice de dónde sale el disco de la base, con los dos números de Railway', () => {
+    const c = configDesde({})
+    assert.equal(
+      textoDiscoBase({ usadoMb: 891.6, totalMb: 10000, volumenMb: 363, graficaMb: 891.6 }, c),
+      'lo dice Railway (gráfica 892 MB; volumen 363 MB; se usa el mayor)',
+    )
+    assert.equal(
+      textoDiscoBase({ usadoMb: 363, totalMb: 10000, volumenMb: 363, graficaMb: null, graficaError: 'HTTP 500' }, c),
+      'lo dice Railway (gráfica sin dato (HTTP 500); volumen 363 MB; se usa el mayor)',
+    )
+    assert.equal(textoDiscoBase(null, configDesde({ DISCO_BASE_MB: '2000' })), 'calculado con DISCO_BASE_MB')
+    assert.equal(textoDiscoBase(null, c), 'sin dato (falta el token de Railway o DISCO_BASE_MB)')
+  })
+
   it('arma solo las fuentes que tienen variables', () => {
     assert.deepEqual(armarFuentes(configDesde({})), [])
     const ids = armarFuentes(configDesde({ EVE_API_URL: 'http://x', VIGIA_DATABASE_URL: 'postgres://vigia@x/db' }), {

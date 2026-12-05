@@ -4463,8 +4463,44 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         computador y celular, Gráficas en el celular y Configuración por sus elementos) y Gráficas en el computador, que
         quedó justo en el límite de «pegada» (1,0 s); nada de esta entrega toca esas pantallas.
 
+88. **Cuentas nuevas, el vigía en producción y las pruebas de carga** — **En curso (5 dic 2026)**, con el usuario y el
+    Claude de Chrome (él configura Railway, Amazon y Vercel; los valores de las claves los pone el usuario a mano).
+    - **Dónde quedó todo** (sin claves): el código en el repositorio nuevo `especialproyecto0-cmyk/proyecto-especial`
+      (main en `9affb9f`, el mismo del punto 87); Railway Pro, proyecto `fabulous-renewal`, ambiente production, con
+      `Postgres`, el servidor `proyecto-especial` y `vigia`; las pantallas en la cuenta nueva de Vercel; fotos y
+      respaldos en la cuenta nueva de Amazon (us-east-2). El servidor viejo sigue andando sobre la misma base hasta el
+      cambio de dirección; después se detiene (sin borrarlo) y se guarda una semana.
+    - **El vigía en producción (5 dic 2026):** servicio `vigia` (carpeta `vigia`, Watch Paths `/vigia/**`, sin
+      dominio), rol `vigia` con `pg_monitor` y avisos al tema de ntfy de producción. Primera revisión toda bien: los
+      campos de la API de Railway, que nunca se habían probado (ADR 0019), sirven; CPU y memoria iguales a Railway ›
+      Metrics; servidor 140 ms y pantallas 51 ms; 5 de 497 conexiones. Llegó «👀 Vigía encendido» al celular
+      (confirmado por el usuario).
+    - **El disco se quedaba corto:** el vigía decía 363 MB y Railway › Metrics 891,62 MB (de 10 GB): habría avisado
+      tarde. Usaba el tamaño del volumen (`currentSizeMB`); ahora pide también el de la gráfica (`DISK_USAGE_GB`, por
+      servicio, como lo hace el CLI de Railway, que también lo prefiere) y usa el mayor. Si esa consulta falla, sigue
+      con el del volumen y avisa a las 30 revisiones. El registro dice los dos números («Disco de la base: lo dice
+      Railway (gráfica … ; volumen … ; se usa el mayor)»). Con «hagámoslo» (5 dic 2026), en la rama: pruebas del
+      vigía 31 bien. Falta verlo en Railway (el servicio `vigia` desplegando la rama) y subirlo a main.
+    - **Prueba de aviso** con `DISCO_AVISO=1`: llega «⚠ Aviso … Disco de Postgres». Al quitarla no llega «Normal otra
+      vez» (cambiar una variable reinicia el vigía y olvida lo avisado); eso se prueba con la carga y el simulacro.
+    - **Límites de Railway:** el servidor tenía 40 vCPU / 9 GB de límite y la base 24 vCPU / 24 GB; así la alarma de
+      CPU (80 % del límite) nunca llega. El usuario: «usemos solo 2vCPU y 2GB de ram». Recomendación de Claude: 2 vCPU
+      en los dos, sí; memoria 4 GB en los dos, no 2: un Excel de 300 mil filas en Cargas usa ~2,8 GB (hallazgo
+      n.º 64), y la base atiende a los dos servidores durante las pruebas (si se queda sin memoria se reinicia con la
+      gente conectada). Railway cobra lo que se usa, no el límite: 4 GB cuesta lo mismo mientras no se usen. Después
+      de las pruebas se baja con los números medidos. Esperando la decisión del usuario.
+    - **Pruebas de carga con k6 y simulacro de alarmas:** plan SDD aprobado (5 dic 2026): en producción, con una
+      campaña aparte inventada («CARGA PRUEBA», la semilla de `qa/escala/jornada-base.sql`) y las cuentas `carga.*`;
+      k6 como servicio temporal en Railway; de noche; humo, jornada (300), pico (1.000 entrando en 5 min), quiebre
+      controlado (se frena solo con p95 > 2 s o errores > 1 %) y aguante de 8 h; las alarmas al mismo tema de ntfy.
+      Siguen la especificación y las tareas en `docs/superpowers/`, y el código en `qa/carga/`.
+
 ## 10. Historial de entregas
 
+- **5 dic 2026** — Punto 88 (nuevo), en la rama del repositorio nuevo: el vigía ya corre en producción (llegó «👀 Vigía
+  encendido» al celular) y el arreglo del disco que se quedaba corto (363 MB contra 891,62 MB de la gráfica: ahora usa el
+  mayor de los dos números de Railway; pruebas del vigía 31 bien). Recomendación sobre los límites de Railway (2 vCPU y
+  4 GB), esperando al usuario. Falta verlo en Railway y subirlo a main.
 - **3 dic 2026** — **Subido a main** con «súbelo a main» (main no había avanzado): punto 87, actividades para los
   coordinadores (él mismo, la pedagoga repartida en esa actividad o la oficina), «Repartir», «Para ti · Subir mi foto» y
   «Qué ve cada pedagogo» con «Solo Visitas» por defecto y cambiar a varios. QA completa sobre este mismo código: la que

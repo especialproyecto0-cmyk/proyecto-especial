@@ -17,7 +17,7 @@ se llenó y la base se cayó sin que nadie se enterara (ver `docs/contexto.md`, 
 | Railway (con un token) | Cada servicio del ambiente: si se cayó (`CRASHED`, crítico) o si falló el último despliegue (`FAILED`, aviso) | — |
 | | CPU frente a su límite, sostenida 5 minutos | 80 % / 95 % |
 | | Memoria frente a su límite | 75 % / 90 % |
-| | El disco de cada volumen; el de Postgres, además, en cuántos días se llena a este ritmo | 70 % / 85 % |
+| | El disco de cada volumen (el mayor entre la gráfica de Railway › Metrics y el tamaño del volumen); el de Postgres, además, en cuántos días se llena a este ritmo | 70 % / 85 % |
 | Postgres (usuario `vigia`) | Conexiones usadas frente a las que acepta la base | 70 % / 85 % |
 | | Una consulta esperando un bloqueo | 30 s / 120 s |
 | | La consulta más larga que está corriendo | 60 s / 300 s |
@@ -25,7 +25,7 @@ se llenó y la base se cayó sin que nadie se enterara (ver `docs/contexto.md`, 
 | | Bloqueos mutuos (deadlocks) nuevos | 1 |
 | EVE desde afuera | Que el servidor y las pantallas respondan | crítico si no responden 3 veces seguidas |
 | | Cuánto tardan en responder, sostenido 3 minutos | 2 s / 5 s |
-| El propio vigía | Que cada fuente conteste (Railway, Postgres) | Railway: aviso a las 5 revisiones sin contestar. Postgres: crítico a las 3 |
+| El propio vigía | Que cada fuente conteste (Railway, Postgres) | Railway: aviso a las 5 revisiones sin contestar (la gráfica del disco, a las 30: mientras tanto usa el tamaño del volumen). Postgres: crítico a las 3 |
 
 Google Maps, Amazon S3 y Vercel tienen sus propios avisos de gasto: se configuran una vez en cada consola
 (`docs/por-checar-al-montar.md`, «Avisos de los servicios»). El vigía no los repite.
@@ -80,7 +80,11 @@ Todo se pone en las variables del servicio del vigía en Railway. **Ninguna clav
    - Si dice «✗ Railway: no responde (Railway: …)», la API de Railway cambió algún nombre: copiar **ese mensaje** (no
      lleva claves) para ajustar `src/fuentes/railway.mjs`. Lo demás sigue funcionando.
    - Para ver llegar un aviso de verdad: poner `DISCO_AVISO` = `1` y desplegar; llega «⚠ Aviso: Disco de Postgres».
-     Después quitar la variable.
+     Después quitar la variable. Al quitarla no llega «✅ Normal otra vez» sino otra vez «👀 Vigía encendido»: cambiar
+     una variable lo reinicia y olvida lo que había avisado. «Normal otra vez» se ve con algo que pase y se arregle
+     sin reiniciarlo (una consulta larga, un bloqueo, la carga de una prueba).
+   - La línea «Disco de la base: lo dice Railway (gráfica … MB; volumen … MB; se usa el mayor)» muestra los dos
+     números de Railway. El 5 dic 2026, en producción, el volumen decía 363 MB y la gráfica 891,62 MB.
 6. Dejarlo una semana y revisar en Railway › el servicio › Metrics lo que gasta y que no lleguen avisos de más.
 
 ## Las variables

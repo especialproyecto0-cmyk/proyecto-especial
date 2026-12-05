@@ -87,12 +87,21 @@ export function enColombia(ms = Date.now()) {
 
 const ICONO = { 'sin-dato': '·', bien: '✓', aviso: '⚠', critico: '🚨' }
 
+// De dónde sale el disco de la base, con los dos números de Railway (la gráfica y el volumen) cuando los hay
+export function textoDiscoBase(volumen, config) {
+  if (!volumen) return config.discoBaseMb ? 'calculado con DISCO_BASE_MB' : 'sin dato (falta el token de Railway o DISCO_BASE_MB)'
+  const mb = (x) => `${Math.round(x).toLocaleString('es-CO')} MB`
+  const grafica =
+    volumen.graficaMb != null
+      ? `gráfica ${mb(volumen.graficaMb)}`
+      : `gráfica sin dato${volumen.graficaError ? ` (${volumen.graficaError})` : ''}`
+  return `lo dice Railway (${grafica}; volumen ${mb(volumen.volumenMb ?? volumen.usadoMb)}; se usa el mayor)`
+}
+
 // Lo que ve una revisión, una línea por lectura (sin llaves ni direcciones: nombres y números)
 function imprimir({ lecturas, datos }, config) {
   if (datos.servicios) console.log(`Servicios de Railway: ${datos.servicios.join(', ') || 'ninguno'}`)
-  console.log(
-    `Disco de la base: ${datos.volumenBase ? 'lo dice Railway' : config.discoBaseMb ? 'calculado con DISCO_BASE_MB' : 'sin dato (falta el token de Railway o DISCO_BASE_MB)'}`,
-  )
+  console.log(`Disco de la base: ${textoDiscoBase(datos.volumenBase, config)}`)
   for (const l of lecturas) {
     if (l.error) console.log(`✗ ${l.nombre}: no responde (${l.error})`)
     else if (l.mal) console.log(`✗ ${l.nombre}: ${textoValor(l)}`)

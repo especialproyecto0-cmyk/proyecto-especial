@@ -4512,8 +4512,29 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       app (EVE da el permiso, la foto y su miniatura van directo a Amazon); a qué registros van, se confirma en el código
       antes de subirlas. Y cerrar las cuentas `carga.*` al terminar (una clave que nadie conozca) dejando los datos,
       porque ~1.400 cuentas con la misma clave en producción son una puerta abierta.
+    - **Dónde quedan los datos (5 dic 2026, decisión del usuario):** en la **campaña aparte «CARGA PRUEBA»**, en
+      producción (mismo servidor y misma base: mide lo mismo), y se quedan; su campaña real queda limpia. No en la
+      campaña real porque: las 266.500 personas inventadas saldrían en sus informes, mapa, Excel y llamadas; los
+      celulares inventados pueden ser de gente real (un llamador los podría llamar); ~1.400 cuentas con una sola clave
+      quedarían dentro; y sacarlos después, mezclados con los datos reales, sería difícil.
+    - **Cómo ve los datos el usuario:** se siembra con el servicio «carga» (`TAREA=sembrar`, ~1 min, se puede de día:
+      todavía no hay datos reales). El usuario inventa la clave de las cuentas de prueba y la pone a mano en Railway
+      (`QA_CARGA_CLAVE`); después entra a las pantallas nuevas con `carga.admin1` y esa clave (y `carga.coord.001`,
+      `carga.lider.0001`, `carga.dig.01`, `carga.ver.01`, `carga.llam.01`, `carga.ped.01` para ver cada rol), o como
+      Super Admin con «Entrar como soporte». Al cerrar las cuentas `carga.*` al final, `carga.admin1` queda abierta
+      para que él siga entrando.
+    - **Sigue esperando:** las fotos (tamaño y costo), los límites de Railway (recomendado 2 vCPU y 4 GB en el servidor
+      y en la base), y el informe del Claude de Chrome sobre el vigía (la línea «Disco de la base: …» y que quitó
+      `DISCO_AVISO`). Los mensajes para el Claude de Chrome (crear la campaña y el servicio «carga») están en
+      `docs/superpowers/plans/2026-12-05-pruebas-de-carga-y-alarmas.md` y en el chat. El código (arreglo del disco del
+      vigía y `qa/carga`) sigue en la rama `claude/dreamy-mendel-nnvhaw` hasta probarlo en Railway.
 
 ## 10. Historial de entregas
+
+- **5 dic 2026** — **Subido a main** con «porfa sube el contexto a main»: solo documentos (este punto 88 y la
+  especificación y tareas de las pruebas de carga en `docs/superpowers/`). El código de main no cambia (el del punto
+  87, con la QA completa y el chequeo de escala del 3 dic); el arreglo del vigía y `qa/carga` siguen en la rama.
+  Decisión del día: los datos de carga en la campaña aparte «CARGA PRUEBA», que se queda.
 
 - **5 dic 2026** — Punto 88, en la rama del repositorio nuevo (corrió solo a las 2 a. m., como pidió el usuario): las
   pruebas de carga en `qa/carga/` (k6, la semilla de la campaña de carga, el simulacro de alarmas, las guardas, el

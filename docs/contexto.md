@@ -4463,8 +4463,88 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         computador y celular, Gráficas en el celular y Configuración por sus elementos) y Gráficas en el computador, que
         quedó justo en el límite de «pegada» (1,0 s); nada de esta entrega toca esas pantallas.
 
+88. **Cuentas nuevas, el vigía en producción y las pruebas de carga** — **En curso (5 dic 2026)**, con el usuario y el
+    Claude de Chrome (él configura Railway, Amazon y Vercel; los valores de las claves los pone el usuario a mano).
+    - **Dónde quedó todo** (sin claves): el código en el repositorio nuevo `especialproyecto0-cmyk/proyecto-especial`
+      (main en `9affb9f`, el mismo del punto 87); Railway Pro, proyecto `fabulous-renewal`, ambiente production, con
+      `Postgres`, el servidor `proyecto-especial` y `vigia`; las pantallas en la cuenta nueva de Vercel; fotos y
+      respaldos en la cuenta nueva de Amazon (us-east-2). El servidor viejo sigue andando sobre la misma base hasta el
+      cambio de dirección; después se detiene (sin borrarlo) y se guarda una semana.
+    - **El vigía en producción (5 dic 2026):** servicio `vigia` (carpeta `vigia`, Watch Paths `/vigia/**`, sin
+      dominio), rol `vigia` con `pg_monitor` y avisos al tema de ntfy de producción. Primera revisión toda bien: los
+      campos de la API de Railway, que nunca se habían probado (ADR 0019), sirven; CPU y memoria iguales a Railway ›
+      Metrics; servidor 140 ms y pantallas 51 ms; 5 de 497 conexiones. Llegó «👀 Vigía encendido» al celular
+      (confirmado por el usuario).
+    - **El disco se quedaba corto:** el vigía decía 363 MB y Railway › Metrics 891,62 MB (de 10 GB): habría avisado
+      tarde. Usaba el tamaño del volumen (`currentSizeMB`); ahora pide también el de la gráfica (`DISK_USAGE_GB`, por
+      servicio, como lo hace el CLI de Railway, que también lo prefiere) y usa el mayor. Si esa consulta falla, sigue
+      con el del volumen y avisa a las 30 revisiones. El registro dice los dos números («Disco de la base: lo dice
+      Railway (gráfica … ; volumen … ; se usa el mayor)»). Con «hagámoslo» (5 dic 2026), en la rama: pruebas del
+      vigía 31 bien. Falta verlo en Railway (el servicio `vigia` desplegando la rama) y subirlo a main.
+    - **Prueba de aviso** con `DISCO_AVISO=1`: llega «⚠ Aviso … Disco de Postgres». Al quitarla no llega «Normal otra
+      vez» (cambiar una variable reinicia el vigía y olvida lo avisado); eso se prueba con la carga y el simulacro.
+    - **Límites de Railway:** el servidor tenía 40 vCPU / 9 GB de límite y la base 24 vCPU / 24 GB; así la alarma de
+      CPU (80 % del límite) nunca llega. El usuario: «usemos solo 2vCPU y 2GB de ram». Recomendación de Claude: 2 vCPU
+      en los dos, sí; memoria 4 GB en los dos, no 2: un Excel de 300 mil filas en Cargas usa ~2,8 GB (hallazgo
+      n.º 64), y la base atiende a los dos servidores durante las pruebas (si se queda sin memoria se reinicia con la
+      gente conectada). Railway cobra lo que se usa, no el límite: 4 GB cuesta lo mismo mientras no se usen. Después
+      de las pruebas se baja con los números medidos. Esperando la decisión del usuario.
+    - **Pruebas de carga con k6 y simulacro de alarmas:** plan SDD aprobado (5 dic 2026): en producción, con una
+      campaña aparte inventada («CARGA PRUEBA», la semilla de `qa/escala/jornada-base.sql`) y las cuentas `carga.*`;
+      k6 como servicio temporal en Railway; de noche; humo, jornada (300), pico (1.000 entrando en 5 min), quiebre
+      controlado (se frena solo con p95 > 2 s o errores > 1 %) y aguante de 8 h; las alarmas al mismo tema de ntfy.
+      Especificación y tareas: `docs/superpowers/specs/2026-12-05-pruebas-de-carga-y-alarmas-design.md` y
+      `docs/superpowers/plans/2026-12-05-pruebas-de-carga-y-alarmas.md`.
+    - **Programado y probado en local (5 dic 2026, desde las 2 a. m., con «prográmalo para las 2 am»):** `qa/carga/`
+      (ver su README): un solo servicio temporal «carga» en Railway con k6 1.8.3 y Node 22, y la variable `TAREA`
+      (`sembrar`, `humo`, `jornada`, `pico`, `quiebre`, `aguante`, `simulacro`). Las guardas (`lib/guardas.js`) piden
+      `CARGA_CONFIRMO=SOLO-CAMPANA-DE-CARGA`; la semilla solo entra en una campaña «CARGA…» vacía; k6 entra primero con
+      `carga.admin1` y se detiene si la campaña no es la de carga; el simulacro solo en la de carga ya sembrada.
+      `qa/escala/jornada-base.sql` acepta `-v campana` y `-v cuentas_lider` (en local sigue igual). 26 pruebas de Node
+      bien. En una copia local con «CARGA PRUEBA» creada por el Super Admin: sembró en 27 s (266.500 afiliados, 3.000
+      líderes, 300 coordinadores, 1.398 cuentas; toda la base 252 MB); se negó con la campaña real, sin confirmar y una
+      segunda vez; humo de 9 personas (uno de cada rol y los tres Admin): 616 pedidos, cero fallas; jornada corta de 60
+      personas: pasó, lo diario p95 47 ms; el simulacro provocó el bloqueo, la consulta larga y el deadlock y borró su
+      tabla; y k6 se detuvo (código 108) con una campaña que no es la de sus cuentas.
+    - **El usuario (5 dic 2026):** que la campaña de carga y todo lo sembrado **se quede** cuando termine k6, y generar
+      **hasta 500 mil fotos**. Propuesta de Claude, esperando respuesta: fotos como las de la app (~165 GB en Amazon,
+      ~US$3,80 al mes y ~US$13 una vez) o livianas (~35 GB, ~US$0,80 al mes y ~US$7 una vez), subidas como lo hace la
+      app (EVE da el permiso, la foto y su miniatura van directo a Amazon); a qué registros van, se confirma en el código
+      antes de subirlas. Y cerrar las cuentas `carga.*` al terminar (una clave que nadie conozca) dejando los datos,
+      porque ~1.400 cuentas con la misma clave en producción son una puerta abierta.
+    - **Dónde quedan los datos (5 dic 2026, decisión del usuario):** en la **campaña aparte «CARGA PRUEBA»**, en
+      producción (mismo servidor y misma base: mide lo mismo), y se quedan; su campaña real queda limpia. No en la
+      campaña real porque: las 266.500 personas inventadas saldrían en sus informes, mapa, Excel y llamadas; los
+      celulares inventados pueden ser de gente real (un llamador los podría llamar); ~1.400 cuentas con una sola clave
+      quedarían dentro; y sacarlos después, mezclados con los datos reales, sería difícil.
+    - **Cómo ve los datos el usuario:** se siembra con el servicio «carga» (`TAREA=sembrar`, ~1 min, se puede de día:
+      todavía no hay datos reales). El usuario inventa la clave de las cuentas de prueba y la pone a mano en Railway
+      (`QA_CARGA_CLAVE`); después entra a las pantallas nuevas con `carga.admin1` y esa clave (y `carga.coord.001`,
+      `carga.lider.0001`, `carga.dig.01`, `carga.ver.01`, `carga.llam.01`, `carga.ped.01` para ver cada rol), o como
+      Super Admin con «Entrar como soporte». Al cerrar las cuentas `carga.*` al final, `carga.admin1` queda abierta
+      para que él siga entrando.
+    - **Sigue esperando:** las fotos (tamaño y costo), los límites de Railway (recomendado 2 vCPU y 4 GB en el servidor
+      y en la base), y el informe del Claude de Chrome sobre el vigía (la línea «Disco de la base: …» y que quitó
+      `DISCO_AVISO`). Los mensajes para el Claude de Chrome (crear la campaña y el servicio «carga») están en
+      `docs/superpowers/plans/2026-12-05-pruebas-de-carga-y-alarmas.md` y en el chat. El código (arreglo del disco del
+      vigía y `qa/carga`) sigue en la rama `claude/dreamy-mendel-nnvhaw` hasta probarlo en Railway.
+
 ## 10. Historial de entregas
 
+- **5 dic 2026** — **Subido a main** con «porfa sube el contexto a main»: solo documentos (este punto 88 y la
+  especificación y tareas de las pruebas de carga en `docs/superpowers/`). El código de main no cambia (el del punto
+  87, con la QA completa y el chequeo de escala del 3 dic); el arreglo del vigía y `qa/carga` siguen en la rama.
+  Decisión del día: los datos de carga en la campaña aparte «CARGA PRUEBA», que se queda.
+
+- **5 dic 2026** — Punto 88, en la rama del repositorio nuevo (corrió solo a las 2 a. m., como pidió el usuario): las
+  pruebas de carga en `qa/carga/` (k6, la semilla de la campaña de carga, el simulacro de alarmas, las guardas, el
+  Dockerfile para Railway y la especificación y tareas en `docs/superpowers/`). 26 pruebas de Node bien; probado en una
+  copia local: siembra, humo, jornada corta, quiebre chico, simulacro y las guardas. Nada en producción todavía: falta
+  que el Claude de Chrome cree la campaña y el servicio «carga». Fotos (hasta 500 mil) esperando la decisión del usuario.
+- **5 dic 2026** — Punto 88 (nuevo), en la rama del repositorio nuevo: el vigía ya corre en producción (llegó «👀 Vigía
+  encendido» al celular) y el arreglo del disco que se quedaba corto (363 MB contra 891,62 MB de la gráfica: ahora usa el
+  mayor de los dos números de Railway; pruebas del vigía 31 bien). Recomendación sobre los límites de Railway (2 vCPU y
+  4 GB), esperando al usuario. Falta verlo en Railway y subirlo a main.
 - **3 dic 2026** — **Subido a main** con «súbelo a main» (main no había avanzado): punto 87, actividades para los
   coordinadores (él mismo, la pedagoga repartida en esa actividad o la oficina), «Repartir», «Para ti · Subir mi foto» y
   «Qué ve cada pedagogo» con «Solo Visitas» por defecto y cambiar a varios. QA completa sobre este mismo código: la que

@@ -1,9 +1,12 @@
 // Las guardas de las pruebas de carga: nada corre si no está claro que el blanco es una campaña de carga inventada.
 // Sin dependencias: las usan Node (correr.mjs, sembrar.mjs, simulacro.mjs) y k6 (k6/carga.js).
 
-export const TAREAS = ['sembrar', 'humo', 'jornada', 'pico', 'quiebre', 'aguante', 'simulacro']
+// ninguna: el servicio en pausa (no corre nada). buscar: dice el número de la campaña de carga (solo lee).
+export const TAREAS = ['ninguna', 'buscar', 'sembrar', 'humo', 'jornada', 'pico', 'quiebre', 'aguante', 'simulacro']
 export const CON_K6 = ['humo', 'jornada', 'pico', 'quiebre', 'aguante']
-export const CON_BASE = ['sembrar', 'simulacro']
+export const CON_BASE = ['buscar', 'sembrar', 'simulacro']
+// Las que no cambian nada: no piden la confirmación ni el número de la campaña
+const SOLO_LEEN = ['ninguna', 'buscar']
 
 // Lo que hay que escribir en CARGA_CONFIRMO: sin esto no corre nada (ni en local)
 export const CONFIRMACION = 'SOLO-CAMPANA-DE-CARGA'
@@ -18,9 +21,12 @@ const esUrl = (x) => /^https?:\/\/[^\s/]+/.test(String(x ?? ''))
 export function revisarVariables(env) {
   const malas = []
   const tarea = String(env.TAREA ?? '').trim()
+  if (tarea === 'ninguna') return malas
   if (!TAREAS.includes(tarea)) malas.push(`TAREA debe ser una de: ${TAREAS.join(', ')}`)
-  if (env.CARGA_CONFIRMO !== CONFIRMACION) malas.push(`CARGA_CONFIRMO debe decir exactamente ${CONFIRMACION}`)
-  if (!esEntero(env.CARGA_CAMPANA)) malas.push('CARGA_CAMPANA: el número de la campaña de carga (Super Admin › Campañas)')
+  if (!SOLO_LEEN.includes(tarea)) {
+    if (env.CARGA_CONFIRMO !== CONFIRMACION) malas.push(`CARGA_CONFIRMO debe decir exactamente ${CONFIRMACION}`)
+    if (!esEntero(env.CARGA_CAMPANA)) malas.push('CARGA_CAMPANA: el número de la campaña de carga (lo dice TAREA=buscar)')
+  }
   if (CON_K6.includes(tarea) || tarea === 'sembrar') {
     if (!String(env.QA_CARGA_CLAVE ?? '')) malas.push('QA_CARGA_CLAVE: la clave de las cuentas carga.* (la pone el usuario a mano)')
   }

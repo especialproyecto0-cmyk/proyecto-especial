@@ -22,15 +22,16 @@ Amazon y el Super Admin en la web la hace el Claude de Chrome con un mensaje que
 
 - [x] **Usuario (6 dic 2026):** 2 vCPU y 4 GB en el servidor y en la base; fotos livianas; cerrar las cuentas
   `carga.*` al terminar (menos `carga.admin1`).
-- [ ] **Claude:** proponer cómo se suben las fotos (a qué registros, como lo hace la app) y la tarea para cerrar las
-  cuentas; con el «dale», programarlas.
+- [x] **Usuario (6 dic 2026):** creó la campaña «CARGA PRUEBA» (la pantalla muestra la clave de su Admin y el código
+  de seguridad: no la crea el Claude de Chrome).
+- [x] **Claude (6 dic 2026):** `TAREA=ninguna` (pausa entre pruebas) y `TAREA=buscar` (el número de la campaña).
+- [ ] **Claude:** `TAREA=fotos` (livianas, como lo hace la app) y `TAREA=cerrar` (las cuentas `carga.*` menos
+  `carga.admin1`).
 - [ ] **Claude de Chrome:** con el vigía, la línea «Disco de la base: …» y confirmar que quitó `DISCO_AVISO`.
-- [ ] **Claude de Chrome (Super Admin en la web):** crear la campaña «CARGA PRUEBA» (concejal, sin dos pasos para su
-  Admin) y decir su número. No mostrar el código de seguridad ni la clave del Admin.
 - [ ] **Claude de Chrome (Railway):** servicio «carga» (repo nuevo, rama de las pruebas, Root Directory `qa`,
-  `RAILWAY_DOCKERFILE_PATH=carga/Dockerfile`, sin dominio, reinicio Never) con `TAREA=sembrar`, `CARGA_CONFIRMO`,
-  `CARGA_CAMPANA`, `CARGA_DESTINO` (el servidor nuevo) y `DATABASE_URL` (referencia a Postgres). El usuario pone
-  `QA_CARGA_CLAVE` a mano. Desplegar y copiar el registro.
+  `RAILWAY_DOCKERFILE_PATH=carga/Dockerfile`, sin dominio, reinicio Never) con `TAREA=buscar`, `CARGA_CONFIRMO`,
+  `CARGA_DESTINO` (el servidor nuevo) y `DATABASE_URL` (referencia a Postgres). El usuario pone `QA_CARGA_CLAVE` a
+  mano. Desplegar y copiar el registro; con el número, `CARGA_CAMPANA` y `TAREA=sembrar`.
 - [ ] `TAREA=humo` (de día) → revisar el resumen.
 - [ ] De noche: `jornada` → `pico` → `quiebre` (las alarmas de CPU y tiempo) → `simulacro` → las alarmas por
   variable en el vigía → `aguante` (y el resumen de las 7 a. m.).

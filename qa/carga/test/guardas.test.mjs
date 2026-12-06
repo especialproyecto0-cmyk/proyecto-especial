@@ -19,7 +19,7 @@ const base = {
 
 describe('variables', () => {
   it('cada tarea con todo lo suyo, corre', () => {
-    for (const TAREA of ['humo', 'jornada', 'pico', 'quiebre', 'aguante', 'sembrar', 'simulacro'])
+    for (const TAREA of ['ninguna', 'buscar', 'humo', 'jornada', 'pico', 'quiebre', 'aguante', 'sembrar', 'simulacro'])
       assert.deepEqual(revisarVariables({ ...base, TAREA }), [], TAREA)
   })
   it('sin la confirmación exacta, nada corre', () => {
@@ -36,6 +36,14 @@ describe('variables', () => {
     assert.match(revisarVariables({ ...base, TAREA: 'sembrar', DATABASE_URL: '' })[0], /DATABASE_URL/)
     // El simulacro no entra a EVE: no pide la clave ni el destino
     assert.deepEqual(revisarVariables({ ...base, TAREA: 'simulacro', QA_CARGA_CLAVE: '', CARGA_DESTINO: '' }), [])
+  })
+  it('en pausa (ninguna) no pide nada; buscar solo pide la base', () => {
+    assert.deepEqual(revisarVariables({ TAREA: 'ninguna' }), [])
+    assert.deepEqual(revisarVariables({ TAREA: ' ninguna ' }), [])
+    assert.deepEqual(revisarVariables({ TAREA: 'buscar', DATABASE_URL: 'postgresql://u@h/db' }), [])
+    assert.match(revisarVariables({ TAREA: 'buscar' })[0], /DATABASE_URL/)
+    // Las que escriben o entran a EVE siguen pidiendo la confirmación y el número
+    assert.equal(revisarVariables({ TAREA: 'sembrar', DATABASE_URL: 'postgresql://u@h/db', QA_CARGA_CLAVE: 'x' }).length, 2)
   })
 })
 

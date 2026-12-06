@@ -4541,10 +4541,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       this database») y el usuario aceptó. No se pudo leer la documentación de Railway desde aquí (la red de la sesión
       no deja), así que no está confirmado si es reversible ni si afecta los respaldos de Railway. Anotado en
       `docs/por-checar-al-montar.md` (preguntar al soporte, revisar los respaldos propios y un simulacro de restaurar).
+    - **`ninguna` y `buscar` (6 dic 2026, con «si ya quedó creada continuemos»):** el usuario creó «CARGA PRUEBA» en
+      Super Admin › Campañas. Como la pantalla no muestra el número de la campaña, `TAREA=buscar` lo dice (solo lee,
+      en una transacción de solo lectura: número, nombre, tipo, si está activa y cuántos; nunca el código de
+      seguridad) y si está vacía o ya sembrada; `TAREA=ninguna` deja el servicio «carga» en pausa entre pruebas.
+      33 pruebas de Node bien; probado contra un Postgres local de prueba con una campaña real inventada, una
+      «Cargamento» (no la toma) y la de carga, vacía y sembrada.
     - **Sigue esperando:** revisar que los dos servicios quedaron andando con los límites nuevos, la revisión del ciclo de vida de los baldes, la campaña
-      «CARGA PRUEBA» (la crea el usuario: la pantalla muestra la clave de su Admin y el código de seguridad) y el
-      «dale» para `ninguna`, `buscar`, `fotos` y `cerrar` en `qa/carga/` (la pantalla del Super Admin no muestra el
-      número de la campaña). Los mensajes para el Claude de Chrome (crear la campaña y el servicio «carga») están en
+      servicio «carga» en Railway (Claude de Chrome) con la clave de las cuentas `carga.*` (el usuario, a mano), y
+      `fotos` y `cerrar` en `qa/carga/` (aprobadas: fotos livianas, cerrar las cuentas al final menos `carga.admin1`). Los mensajes para el Claude de Chrome (crear la campaña y el servicio «carga») están en
       `docs/superpowers/plans/2026-12-05-pruebas-de-carga-y-alarmas.md` y en el chat. El código (arreglo del disco del
       vigía y `qa/carga`) sigue en la rama `claude/dreamy-mendel-nnvhaw` hasta probarlo en Railway.
 

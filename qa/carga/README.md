@@ -10,6 +10,8 @@ líderes, pedagogos y Admin, con el ritmo de `qa/escala/jornada.mjs`) y mide cu�
 
 | Tarea (`TAREA`) | Qué hace | Cuánto dura |
 |---|---|---|
+| `ninguna` | En pausa: no corre nada. Es la que queda puesta entre prueba y prueba, porque el servicio se despliega solo con cada subida a la rama | — |
+| `buscar` | Dice el número de la campaña «CARGA…» (la pantalla del Super Admin no lo muestra) y si está vacía o ya sembrada. Solo lee: número, nombre, tipo y cuántos | segundos |
 | `sembrar` | Llena la campaña de carga con `qa/escala/jornada-base.sql`: 266.500 afiliados, 3.000 líderes, 300 coordinadores, 8 meses de historia y ~1.400 cuentas `carga.*` (1.000 de líderes) | ~30 s en local |
 | `humo` | 9 personas (una de cada rol y los tres tipos de Admin), todo más rápido | 2,5 min |
 | `jornada` | 300 personas (la mezcla «normal») | 30 min |
@@ -27,11 +29,11 @@ aguante; y «RESULTADO». No sube fotos ni usa Google.
 | Variable | Qué es |
 |---|---|
 | `TAREA` | Una de la tabla de arriba |
-| `CARGA_CONFIRMO` | Exactamente `SOLO-CAMPANA-DE-CARGA`. Sin esto no corre nada |
-| `CARGA_CAMPANA` | El número de la campaña de carga (Super Admin › Campañas) |
+| `CARGA_CONFIRMO` | Exactamente `SOLO-CAMPANA-DE-CARGA`. Sin esto no corre nada (menos `ninguna` y `buscar`, que no cambian nada) |
+| `CARGA_CAMPANA` | El número de la campaña de carga: lo dice `TAREA=buscar` |
 | `QA_CARGA_CLAVE` | La clave de las cuentas `carga.*`. **La escribe el usuario a mano**; nunca va en el chat ni en el repositorio |
 | `CARGA_DESTINO` | La dirección del servidor de EVE (k6) |
-| `DATABASE_URL` | La base (`sembrar` y `simulacro`). En Railway, la referencia a la de Postgres |
+| `DATABASE_URL` | La base (`buscar`, `sembrar` y `simulacro`). En Railway, la referencia a la de Postgres |
 | Opcionales | `GENTE`, `MINUTOS`, `SUBIDA_MIN`, `HORAS`, `QUIEBRE_DESDE`/`PASO`/`HASTA`, `RITMO`, `CORRIDA` (4–9, para repetir un escenario sin chocar cédulas), `SIMULACRO_BLOQUEO_S`/`CONSULTA_S`/`PAUSA_S`, `K6_BIN` |
 
 Guardas (`lib/guardas.js`): no siembra si la campaña no se llama «CARGA…», no está vacía o ya está sembrada; k6 entra
@@ -43,7 +45,9 @@ una campaña de carga sembrada.
 Un servicio temporal «carga» en el proyecto: el repositorio y la rama de las pruebas, **Root Directory `qa`**, la
 variable `RAILWAY_DOCKERFILE_PATH=carga/Dockerfile`, sin dominio, reinicio **Never**, y las variables de arriba
 (`DATABASE_URL` como referencia a la de Postgres; `QA_CARGA_CLAVE` a mano). Para cada prueba: cambiar `TAREA` y
-desplegar; el resultado queda en sus Deploy Logs. La imagen (`Dockerfile`) trae k6 1.8.3 y Node 22; con
+desplegar; el resultado queda en sus Deploy Logs. **Al terminar cada prueba, `TAREA=ninguna`**: el servicio se
+despliega solo con cada subida a la rama y correría otra vez la prueba que tenga puesta. El primer paso es
+`TAREA=buscar`, que dice qué poner en `CARGA_CAMPANA`. La imagen (`Dockerfile`) trae k6 1.8.3 y Node 22; con
 `.dockerignore` solo entran `carga/` y `escala/jornada-base.sql`.
 
 ## En local

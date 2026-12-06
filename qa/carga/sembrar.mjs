@@ -28,7 +28,8 @@ export function prepararSql(sql, { campana, cuentasLider, hash }) {
     .replace(/(?<!:):campana\b/g, String(campana))
 }
 
-async function cuantos(db, esquema) {
+// Cuántos afiliados, líderes, coordinadores y cuentas tiene la campaña (también lo usa buscar.mjs)
+export async function cuantos(db, esquema) {
   const q = (sql) => db.query(sql).then((r) => Number(r.rows[0].n))
   return {
     afiliados: await q(`SELECT count(*) AS n FROM ${esquema}.affiliates`),

@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import bcrypt from 'bcryptjs'
 import pg from 'pg'
-import { revisarParaSembrar } from './lib/guardas.js'
+import { CUENTA_DE_SEMILLA_SQL, revisarParaSembrar } from './lib/guardas.js'
 
 const SEMILLA = new URL('../escala/jornada-base.sql', import.meta.url)
 // Con 1.000 líderes con cuenta alcanzan para el pico (1.000 personas) sin repetir cuentas de líder
@@ -35,8 +35,8 @@ export async function cuantos(db, esquema) {
     afiliados: await q(`SELECT count(*) AS n FROM ${esquema}.affiliates`),
     lideres: await q(`SELECT count(*) AS n FROM ${esquema}.leaders`),
     coordinadores: await q(`SELECT count(*) AS n FROM ${esquema}.coordinators`),
-    cuentasCarga: await q(`SELECT count(*) AS n FROM ${esquema}.users WHERE username LIKE 'carga.%'`),
-    otrasCuentas: await q(`SELECT count(*) AS n FROM ${esquema}.users WHERE username NOT LIKE 'carga.%'`),
+    cuentasCarga: await q(`SELECT count(*) AS n FROM ${esquema}.users WHERE ${CUENTA_DE_SEMILLA_SQL}`),
+    otrasCuentas: await q(`SELECT count(*) AS n FROM ${esquema}.users WHERE NOT (${CUENTA_DE_SEMILLA_SQL})`),
   }
 }
 

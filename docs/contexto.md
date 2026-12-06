@@ -4547,6 +4547,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       seguridad) y si está vacía o ya sembrada; `TAREA=ninguna` deja el servicio «carga» en pausa entre pruebas.
       33 pruebas de Node bien; probado contra un Postgres local de prueba con una campaña real inventada, una
       «Cargamento» (no la toma) y la de carga, vacía y sembrada.
+    - **Primer `buscar` en Railway (6 dic 2026):** campaña **22** «CARGA PRUEBA». Límites aplicados (2 vCPU / 4 GB en
+      el servidor y la base, los dos andando); el servicio «carga» en US West, rama de las pruebas, Root `qa`, reinicio
+      Never, sin dominio. Dijo «ya sembrada» con 0 afiliados: el responsable se llamó «Carga Prueba» (lo sugirió
+      Claude) y su usuario quedó `carga.prueba`, y las pruebas contaban como suyas todas las `carga.*`. Arreglado: ahora
+      cuentan solo las que crea la semilla (`carga.admin1…3`, `carga.dig.NN`, `carga.ver.NN`, `carga.llam.NN`,
+      `carga.ped.NN`, `carga.coord.NNN`, `carga.lider.NNNN`), en la siembra, `buscar` y el simulacro. 35 pruebas de
+      Node bien y probado contra un Postgres local de prueba. No se escribió nada en la base (`buscar` solo lee).
     - **Sigue esperando:** revisar que los dos servicios quedaron andando con los límites nuevos, la revisión del ciclo de vida de los baldes, la campaña
       servicio «carga» en Railway (Claude de Chrome) con la clave de las cuentas `carga.*` (el usuario, a mano), y
       `fotos` y `cerrar` en `qa/carga/` (aprobadas: fotos livianas, cerrar las cuentas al final menos `carga.admin1`). Los mensajes para el Claude de Chrome (crear la campaña y el servicio «carga») están en

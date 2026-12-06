@@ -2,6 +2,8 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   CONFIRMACION,
+  CUENTA_DE_SEMILLA_SQL,
+  esCuentaDeSemilla,
   esNombreDeCarga,
   revisarCampana,
   revisarParaSembrar,
@@ -44,6 +46,19 @@ describe('variables', () => {
     assert.match(revisarVariables({ TAREA: 'buscar' })[0], /DATABASE_URL/)
     // Las que escriben o entran a EVE siguen pidiendo la confirmación y el número
     assert.equal(revisarVariables({ TAREA: 'sembrar', DATABASE_URL: 'postgresql://u@h/db', QA_CARGA_CLAVE: 'x' }).length, 2)
+  })
+})
+
+describe('las cuentas de la semilla', () => {
+  it('son solo las que crea jornada-base.sql, no el responsable de la campaña', () => {
+    const deLaSemilla = ['carga.admin1', 'carga.admin3', 'carga.dig.01', 'carga.ver.15', 'carga.llam.30', 'carga.ped.10']
+    for (const u of [...deLaSemilla, 'carga.coord.300', 'carga.lider.0001']) assert.ok(esCuentaDeSemilla(u), u)
+    for (const u of ['carga.prueba', 'carga.prueba2', 'carga.admin', 'carga.lider.', 'xcarga.admin1', 'carga.admin1x', 'carga', null])
+      assert.ok(!esCuentaDeSemilla(u), String(u))
+  })
+  it('la misma regla en SQL, sin comillas sueltas', () => {
+    assert.match(CUENTA_DE_SEMILLA_SQL, /^username ~ '\^carga\\\.\(admin\[0-9\]\+\|/)
+    assert.equal(CUENTA_DE_SEMILLA_SQL.split("'").length, 3)
   })
 })
 

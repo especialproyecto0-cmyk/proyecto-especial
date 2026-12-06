@@ -3,7 +3,7 @@
 // final. No toca nada de las campañas reales. Los tiempos están pensados para que el vigía, que mira cada 60 s, alcance a
 // verlos (aviso: bloqueo 30 s, consulta 60 s, 1 deadlock) y, en la pausa de después, mande «Normal otra vez».
 import pg from 'pg'
-import { revisarParaSimulacro } from './lib/guardas.js'
+import { CUENTA_DE_SEMILLA_SQL, revisarParaSimulacro } from './lib/guardas.js'
 
 const espera = (s) => new Promise((r) => setTimeout(r, s * 1000))
 const num = (x, porDefecto) => (Number(x) > 0 ? Number(x) : porDefecto)
@@ -26,7 +26,7 @@ export async function simulacro(env, { log = console.log } = {}) {
     const c = await a.query('SELECT name FROM public.campaigns WHERE id = $1', [campana])
     const existe = c.rows.length > 0 && (await a.query('SELECT to_regnamespace($1) IS NOT NULL AS ok', [`campaign_${campana}`])).rows[0].ok
     const cuentasCarga = existe
-      ? Number((await a.query(`SELECT count(*) AS n FROM "campaign_${campana}".users WHERE username LIKE 'carga.%'`)).rows[0].n)
+      ? Number((await a.query(`SELECT count(*) AS n FROM "campaign_${campana}".users WHERE ${CUENTA_DE_SEMILLA_SQL}`)).rows[0].n)
       : 0
     const motivo = revisarParaSimulacro({ nombre: c.rows[0]?.name, existe, cuentasCarga })
     if (motivo) throw new Error(`No corre el simulacro en la campaña ${campana}: ${motivo}`)

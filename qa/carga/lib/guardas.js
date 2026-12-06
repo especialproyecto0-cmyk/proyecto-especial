@@ -11,6 +11,13 @@ const SOLO_LEEN = ['ninguna', 'buscar']
 // Lo que hay que escribir en CARGA_CONFIRMO: sin esto no corre nada (ni en local)
 export const CONFIRMACION = 'SOLO-CAMPANA-DE-CARGA'
 
+// Las cuentas que crea la semilla (qa/escala/jornada-base.sql): carga.admin1…3, carga.dig.01, carga.ver.01,
+// carga.llam.01, carga.ped.01, carga.coord.001 y carga.lider.0001. Solo esas: el responsable de la campaña puede
+// llamarse «carga.prueba» (el Super Admin arma su usuario con nombre.apellido) y no es de la semilla.
+const PATRON_SEMILLA = '^carga\\.(admin[0-9]+|(dig|ver|llam|ped|coord|lider)\\.[0-9]+)$'
+export const esCuentaDeSemilla = (usuario) => new RegExp(PATRON_SEMILLA).test(String(usuario ?? ''))
+export const CUENTA_DE_SEMILLA_SQL = `username ~ '${PATRON_SEMILLA}'`
+
 // El nombre de la campaña de carga empieza con «CARGA» (la crea el Super Admin como «CARGA PRUEBA»)
 export const esNombreDeCarga = (nombre) => /^\s*CARGA\b/i.test(String(nombre ?? ''))
 

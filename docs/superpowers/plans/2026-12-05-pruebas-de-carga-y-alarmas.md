@@ -27,14 +27,15 @@ Amazon y el Super Admin en la web la hace el Claude de Chrome con un mensaje que
 - [x] **Claude (6 dic 2026):** `TAREA=ninguna` (pausa entre pruebas) y `TAREA=buscar` (el número de la campaña).
 - [ ] **Claude:** `TAREA=fotos` (livianas, como lo hace la app) y `TAREA=cerrar` (las cuentas `carga.*` menos
   `carga.admin1`).
-- [ ] **Claude de Chrome:** con el vigía, la línea «Disco de la base: …» y confirmar que quitó `DISCO_AVISO`.
-- [ ] **Claude de Chrome (Railway):** servicio «carga» (repo nuevo, rama de las pruebas, Root Directory `qa`,
+- [x] **Claude de Chrome:** con el vigía, la línea «Disco de la base: …» y confirmar que quitó `DISCO_AVISO`.
+- [x] **Claude de Chrome (Railway):** servicio «carga» (repo nuevo, rama de las pruebas, Root Directory `qa`,
   `RAILWAY_DOCKERFILE_PATH=carga/Dockerfile`, sin dominio, reinicio Never) con `TAREA=buscar`, `CARGA_CONFIRMO`,
   `CARGA_DESTINO` (el servidor nuevo) y `DATABASE_URL` (referencia a Postgres). El usuario pone `QA_CARGA_CLAVE` a
   mano. Desplegar y copiar el registro; con el número, `CARGA_CAMPANA` y `TAREA=sembrar`.
-- [ ] `TAREA=humo` (de día) → revisar el resumen.
-- [ ] De noche: `jornada` → `pico` → `quiebre` (las alarmas de CPU y tiempo) → `simulacro` → las alarmas por
-  variable en el vigía → `aguante` (y el resumen de las 7 a. m.).
+- [x] `TAREA=humo` (de día) → revisar el resumen.
+- [x] Seguidas el 6 dic desde las 3:56 p. m.: `jornada` → `pico` → `quiebre` (las alarmas de CPU y tiempo) →
+  `simulacro` → las alarmas por variable en el vigía.
+- [ ] `aguante` (lanzado a las 6:00 p. m.) y el resumen de las 7 a. m.
 - [ ] Informe y recomendaciones en `docs/contexto.md` y `docs/por-checar-al-montar.md`.
 - [ ] Al terminar: quitar el servicio «carga»; la campaña de carga se queda (decisión del usuario), con sus cuentas
   cerradas si el usuario lo aprueba.

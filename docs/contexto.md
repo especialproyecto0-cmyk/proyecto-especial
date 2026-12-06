@@ -4562,11 +4562,43 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       primer pedido); lo pesado p95 1,3 s. Para mirar con más gente: «Admin: informes (tabla de todos)» p50 1,3 s,
       p95 5,4 s y máximo 6,4 s con 266.500 afiliados, y «Admin: lista de coordinadores» p95 1,2 s. Quedó
       `TAREA=ninguna`.
-    - **Sigue esperando:** la decisión del usuario de correr las pruebas seguidas desde hoy (nadie usa EVE todavía) o
-      de noche, el permiso para cambiar un rato las variables del vigía (las alarmas por variable) y la revisión del
-      ciclo de vida de los baldes. Después: `fotos` y `cerrar` en `qa/carga/` (aprobadas: fotos livianas; cerrar las
-      cuentas al final menos `carga.admin1`). El código (arreglo del disco del vigía y `qa/carga`) sigue en la rama
-      `claude/dreamy-mendel-nnvhaw`.
+    - **El usuario (6 dic 2026):** «nadie va a usar EVE este mes», las pruebas seguidas hasta el final sin esperarlo
+      (y programar la continuación si a Claude se le acaba el espacio); permiso para cambiar un rato las variables del
+      vigía, con el detalle. Claude dejó tres revisiones programadas (7:30 p. m., 3:15 a. m. y 7:20 a. m.).
+    - **Jornada (6 dic 2026, 3:56–4:27 p. m.) — pasó:** 300 personas, 30 min, 25.696 pedidos (14 por segundo), 0
+      fallas, 0 5xx, 0 frenados. Lo diario p50 46 ms, p95 138 ms; entrar p95 225 ms; lo pesado p95 2,6 s. Lo más lento:
+      «informes (tabla de todos)» p50 2,4 s / p95 3,5 s y «organización (cuántos por líder)» p50 1,2 s / p95 2,6 s.
+    - **Pico (4:32–4:58 p. m.) — pasó:** 1.000 personas (entrando en 5 min), 25 min, 70.515 pedidos (46 por segundo),
+      0 fallas, 0 5xx, 0 frenados. Lo diario p50 44 ms, p95 199 ms, p99 979 ms; entrar p95 215 ms; lo pesado p95 2,9 s
+      («informes (tabla de todos)» p50 3,2 s, p95 5,6 s, máximo 6,2 s). Railway, por minuto: el servidor máximo 0,49
+      vCPU y 0,6 GB; la base máximo 0,63 vCPU y 1,7 GB. El vigía no avisó nada (nada pasó de sus límites).
+    - **Quiebre (5:00–5:26 p. m.) — aguantó bien hasta 2.400 personas; se frenó con 2.600:** de 200 en 200 (2 min por
+      nivel), 102.376 pedidos, **0 fallas y 0 5xx** en todos los niveles: con más gente se pone lento, no se cae. Lo
+      diario p95: 123 ms con 200, 160 con 1.000, 239 con 2.000, 208 con 2.400 y **3.032 ms con 2.600** (pasa de 2 s:
+      k6 para solo). Ni el servidor (máximo 0,59 vCPU por minuto) ni la base (1,33 de 2 vCPU) llegaron a su tope
+      por minuto: el freno parece de ráfagas (200 personas entrando a la vez: entrar p99 3,2 s; Node usa un solo hilo;
+      el servidor tiene 60 conexiones a la base). El vigía mandó «🚨 Servicio carga se cayó»: es k6, que sale con
+      código 99 al frenar (falsa alarma de la herramienta; se va al quitar «carga»).
+    - **Simulacro (5:31–5:42 p. m.) — todo avisó y volvió:** bloqueo de 100 s → «⚠ Consultas esperando un bloqueo» al
+      minuto y «✅ Normal otra vez» al terminar; consulta de 150 s → «⚠ La consulta más larga: lleva 69 s» y su
+      «Normal»; deadlock (Postgres cortó una) → «⚠ Bloqueos mutuos» y su «Normal».
+    - **Alarmas del vigía por variable (5:42–6:00 p. m., con permiso del usuario):** `MEMORIA_AVISO=1`,
+      `CONEXIONES_AVISO=1` y `DIARIO_AVISO=1` en un despliegue → avisaron memoria del servidor y de la base y el diario
+      de cambios (768 MB); conexiones no (4 de 497 = 0,8 % < 1) y se repitió con `0.5` → avisó. `EVE_API_URL` a una
+      dirección que no existe → «🚨 Servidor de EVE no responde en las últimas 3 revisiones» a los 2 min. Todo de
+      vuelta: el vigía quedó con sus 5 variables y `EVE_API_URL` igual a la de antes (comprobado). Cada cambio lo
+      reinicia: llegaron 5 «👀 Vigía encendido».
+    - **Visto de paso:** Railway da como límite de CPU del servidor **20 vCPU** (no 2) y del servicio «carga» 240; el de
+      la base sí 2. Con 20 (y Node en un solo hilo, ~1 vCPU), la alarma de CPU del servidor (80 % del límite) no puede
+      sonar. Por revisar en Railway › proyecto-especial › Settings si el límite quedó en 2 o si la métrica de Railway
+      lo da distinto; y medir lo del servidor de otra forma (propuesta en el informe final). Disco de la base 2.068 MB
+      de 10 GB (21 %).
+    - **Aguante (8 h):** lanzado a las 6:00 p. m. (300 personas; termina ~2:05 a. m.). El respaldo de la noche sale
+      entre 2 y 5 a. m. y ya incluye la campaña de carga (266.500 afiliados): se mira mañana cuánto tardó.
+    - **Sigue:** resultado del aguante, informe final con recomendaciones, `fotos` y `cerrar` en `qa/carga/`
+      (aprobadas: fotos livianas; cerrar las cuentas al final menos `carga.admin1`), quitar «carga» y que el usuario
+      borre el token de Railway; la revisión del ciclo de vida de los baldes. El código (arreglo del disco del vigía y
+      `qa/carga`) sigue en la rama `claude/dreamy-mendel-nnvhaw`.
 
 ## 10. Historial de entregas
 

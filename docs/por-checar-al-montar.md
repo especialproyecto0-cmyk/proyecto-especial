@@ -100,6 +100,14 @@ reales. Se van tachando a medida que se hacen.
       vez, 11 s; con el arreglo del 29 nov, 1,4 s). Mirar si Railway (o lo que se ponga delante, por ejemplo Cloudflare)
       limita cuántos pedidos llegan por conexión o en total, y si se puede prender. Junto con prender
       `LOGIN_IP_LIMIT=on` cuando se valide la dirección.
+- [ ] **Postgres sin el soporte de Railway (6 dic 2026).** Al aplicar a mano los límites de 2 vCPU y 4 GB, Railway
+      avisó «Postgres will lose Railway support … Railway support will not troubleshoot, configure or recover this
+      database» y el usuario aceptó. Los datos y la base siguen igual; lo que cambia es que, si la base falla,
+      recuperarla depende de nosotros. Por hacer: (1) preguntar por escrito al soporte de Railway si volver a los
+      límites de antes devuelve el soporte (y si los respaldos de Railway siguen funcionando); (2) revisar cada mañana
+      en Super Admin › Respaldos que esté el respaldo de la noche en el balde nuevo, y prender en Railway › Postgres ›
+      Backups los respaldos del volumen si los deja; (3) un simulacro de restaurar un respaldo en una base aparte
+      antes de cargar datos reales.
 - [ ] **El disco de la base (Railway › Postgres › volume) de 5 GB o más, con aviso al 80 %** (26 nov 2026). Con 287 mil
       afiliados la base pesa unos **420 MB** (medido en la base grande de prueba), más el censo completo (~200 MB), más
       el **diario de cambios de Postgres (WAL)**, que con la configuración de siempre (`max_wal_size` = 1 GB) puede llegar

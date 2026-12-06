@@ -4536,7 +4536,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `9affb9f` (main). El proyecto del servidor viejo (`distinguished-gentleness`) ya está **eliminado** (Railway lo
       borra del todo el 7 dic 2026, 13:56): queda un solo servidor sobre la base. No pudo abrir AWS (permiso del
       navegador), así que falta revisar las reglas de ciclo de vida de los baldes.
-    - **Sigue esperando:** el «Deploy» de los límites, la revisión del ciclo de vida de los baldes, la campaña
+    - **Límites aplicados (6 dic 2026):** el usuario pulsó «Deploy». Railway avisó que Postgres **pierde el soporte de
+      Railway** por cambiarle a mano la configuración («Railway support will not troubleshoot, configure or recover
+      this database») y el usuario aceptó. No se pudo leer la documentación de Railway desde aquí (la red de la sesión
+      no deja), así que no está confirmado si es reversible ni si afecta los respaldos de Railway. Anotado en
+      `docs/por-checar-al-montar.md` (preguntar al soporte, revisar los respaldos propios y un simulacro de restaurar).
+    - **Sigue esperando:** revisar que los dos servicios quedaron andando con los límites nuevos, la revisión del ciclo de vida de los baldes, la campaña
       «CARGA PRUEBA» (la crea el usuario: la pantalla muestra la clave de su Admin y el código de seguridad) y el
       «dale» para `ninguna`, `buscar`, `fotos` y `cerrar` en `qa/carga/` (la pantalla del Super Admin no muestra el
       número de la campaña). Los mensajes para el Claude de Chrome (crear la campaña y el servicio «carga») están en

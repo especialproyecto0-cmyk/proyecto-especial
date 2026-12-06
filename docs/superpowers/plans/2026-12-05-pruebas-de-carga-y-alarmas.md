@@ -20,8 +20,10 @@ Amazon y el Super Admin en la web la hace el Claude de Chrome con un mensaje que
 
 ## Por hacer (en orden)
 
-- [ ] **Usuario:** escoger los límites de Railway (recomendado: 2 vCPU y 4 GB en el servidor y en la base) y lo de
-  las fotos (tamaño, cuántas, a qué registros); cerrar o no las cuentas `carga.*` al terminar.
+- [x] **Usuario (6 dic 2026):** 2 vCPU y 4 GB en el servidor y en la base; fotos livianas; cerrar las cuentas
+  `carga.*` al terminar (menos `carga.admin1`).
+- [ ] **Claude:** proponer cómo se suben las fotos (a qué registros, como lo hace la app) y la tarea para cerrar las
+  cuentas; con el «dale», programarlas.
 - [ ] **Claude de Chrome:** con el vigía, la línea «Disco de la base: …» y confirmar que quitó `DISCO_AVISO`.
 - [ ] **Claude de Chrome (Super Admin en la web):** crear la campaña «CARGA PRUEBA» (concejal, sin dos pasos para su
   Admin) y decir su número. No mostrar el código de seguridad ni la clave del Admin.

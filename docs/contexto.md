@@ -4523,9 +4523,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `carga.lider.0001`, `carga.dig.01`, `carga.ver.01`, `carga.llam.01`, `carga.ped.01` para ver cada rol), o como
       Super Admin con «Entrar como soporte». Al cerrar las cuentas `carga.*` al final, `carga.admin1` queda abierta
       para que él siga entrando.
-    - **Sigue esperando:** las fotos (tamaño y costo), los límites de Railway (recomendado 2 vCPU y 4 GB en el servidor
-      y en la base), y el informe del Claude de Chrome sobre el vigía (la línea «Disco de la base: …» y que quitó
-      `DISCO_AVISO`). Los mensajes para el Claude de Chrome (crear la campaña y el servicio «carga») están en
+    - **Decisiones del usuario (6 dic 2026, «sí sigue tú, 2 vCPU y 4 GB, fotos livianas, cerrar cuentas»):** sigue
+      esta sesión; límites de Railway 2 vCPU y 4 GB en el servidor y en la base; fotos **livianas** (~35 GB, ~US$0,80
+      al mes y ~US$7 una vez, de los créditos de Amazon mientras duren); las cuentas `carga.*` se cierran al terminar
+      (menos `carga.admin1`). Costo estimado de toda la prueba: Railway ~US$3–5 por uso (unas 10 h de pruebas), más
+      las fotos. Cuidado: el servicio «carga» se despliega solo con cada subida a la rama y correría la `TAREA` que
+      tenga; después de cada prueba se deja `TAREA=ninguna` (no corre nada).
+    - **Sigue esperando:** el informe del Claude de Chrome sobre los límites, el vigía (la línea «Disco de la base: …»
+      y que quitó `DISCO_AVISO`), la campaña «CARGA PRUEBA» y el servicio «carga»; y la propuesta de cómo subir las
+      fotos. Los mensajes para el Claude de Chrome (crear la campaña y el servicio «carga») están en
       `docs/superpowers/plans/2026-12-05-pruebas-de-carga-y-alarmas.md` y en el chat. El código (arreglo del disco del
       vigía y `qa/carga`) sigue en la rama `claude/dreamy-mendel-nnvhaw` hasta probarlo en Railway.
 

@@ -4529,9 +4529,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (menos `carga.admin1`). Costo estimado de toda la prueba: Railway ~US$3–5 por uso (unas 10 h de pruebas), más
       las fotos. Cuidado: el servicio «carga» se despliega solo con cada subida a la rama y correría la `TAREA` que
       tenga; después de cada prueba se deja `TAREA=ninguna` (no corre nada).
-    - **Sigue esperando:** el informe del Claude de Chrome sobre los límites, el vigía (la línea «Disco de la base: …»
-      y que quitó `DISCO_AVISO`), la campaña «CARGA PRUEBA» y el servicio «carga»; y la propuesta de cómo subir las
-      fotos. Los mensajes para el Claude de Chrome (crear la campaña y el servicio «carga») están en
+    - **Informe del Claude de Chrome (6 dic 2026):** límites cambiados a 2 vCPU y 4 GB en `proyecto-especial` (tenía
+      4 vCPU / 9 GB) y en `Postgres` (tenía 24 / 24), **sin aplicar** (falta «Deploy», que reinicia los dos). El vigía
+      despliega la rama y dice «Disco de la base: lo dice Railway (gráfica 913 MB; volumen 363 MB; se usa el mayor)»:
+      el arreglo funciona; `DISCO_AVISO` ya no está. `CENSO_FULL` existe en el servidor. El servidor activo corre
+      `9affb9f` (main). El proyecto del servidor viejo (`distinguished-gentleness`) ya está **eliminado** (Railway lo
+      borra del todo el 7 dic 2026, 13:56): queda un solo servidor sobre la base. No pudo abrir AWS (permiso del
+      navegador), así que falta revisar las reglas de ciclo de vida de los baldes.
+    - **Sigue esperando:** el «Deploy» de los límites, la revisión del ciclo de vida de los baldes, la campaña
+      «CARGA PRUEBA» (la crea el usuario: la pantalla muestra la clave de su Admin y el código de seguridad) y el
+      «dale» para `ninguna`, `buscar`, `fotos` y `cerrar` en `qa/carga/` (la pantalla del Super Admin no muestra el
+      número de la campaña). Los mensajes para el Claude de Chrome (crear la campaña y el servicio «carga») están en
       `docs/superpowers/plans/2026-12-05-pruebas-de-carga-y-alarmas.md` y en el chat. El código (arreglo del disco del
       vigía y `qa/carga`) sigue en la rama `claude/dreamy-mendel-nnvhaw` hasta probarlo en Railway.
 

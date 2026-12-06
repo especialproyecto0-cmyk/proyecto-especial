@@ -4554,11 +4554,19 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       cuentan solo las que crea la semilla (`carga.admin1…3`, `carga.dig.NN`, `carga.ver.NN`, `carga.llam.NN`,
       `carga.ped.NN`, `carga.coord.NNN`, `carga.lider.NNNN`), en la siembra, `buscar` y el simulacro. 35 pruebas de
       Node bien y probado contra un Postgres local de prueba. No se escribió nada en la base (`buscar` solo lee).
-    - **Sigue esperando:** revisar que los dos servicios quedaron andando con los límites nuevos, la revisión del ciclo de vida de los baldes, la campaña
-      servicio «carga» en Railway (Claude de Chrome) con la clave de las cuentas `carga.*` (el usuario, a mano), y
-      `fotos` y `cerrar` en `qa/carga/` (aprobadas: fotos livianas, cerrar las cuentas al final menos `carga.admin1`). Los mensajes para el Claude de Chrome (crear la campaña y el servicio «carga») están en
-      `docs/superpowers/plans/2026-12-05-pruebas-de-carga-y-alarmas.md` y en el chat. El código (arreglo del disco del
-      vigía y `qa/carga`) sigue en la rama `claude/dreamy-mendel-nnvhaw` hasta probarlo en Railway.
+    - **Siembra y humo en producción (6 dic 2026, 3:47–3:51 p. m.):** Claude maneja el servicio «carga» con un token del
+      proyecto (secreto de red del ambiente de la nube, solo `backboard.railway.com/graphql/v2`; se borra al terminar);
+      el usuario puso `QA_CARGA_CLAVE` a mano. `sembrar` en **60 s**: 266.500 afiliados, 3.000 líderes, 300
+      coordinadores y 1.398 cuentas `carga.*` en la campaña 22. `humo` **pasó**: 9 personas, 2 min 26 s, 590 pedidos,
+      0 fallas, 0 5xx (18 «ya existe», esperados). Lo diario p50 48 ms y p95 211 ms; entrar p95 2,3 s (bcrypt y el
+      primer pedido); lo pesado p95 1,3 s. Para mirar con más gente: «Admin: informes (tabla de todos)» p50 1,3 s,
+      p95 5,4 s y máximo 6,4 s con 266.500 afiliados, y «Admin: lista de coordinadores» p95 1,2 s. Quedó
+      `TAREA=ninguna`.
+    - **Sigue esperando:** la decisión del usuario de correr las pruebas seguidas desde hoy (nadie usa EVE todavía) o
+      de noche, el permiso para cambiar un rato las variables del vigía (las alarmas por variable) y la revisión del
+      ciclo de vida de los baldes. Después: `fotos` y `cerrar` en `qa/carga/` (aprobadas: fotos livianas; cerrar las
+      cuentas al final menos `carga.admin1`). El código (arreglo del disco del vigía y `qa/carga`) sigue en la rama
+      `claude/dreamy-mendel-nnvhaw`.
 
 ## 10. Historial de entregas
 

@@ -8,6 +8,7 @@ import {
   revisarCampana,
   revisarParaSembrar,
   revisarParaSimulacro,
+  revisarSembrada,
   revisarVariables,
 } from '../lib/guardas.js'
 
@@ -21,7 +22,7 @@ const base = {
 
 describe('variables', () => {
   it('cada tarea con todo lo suyo, corre', () => {
-    for (const TAREA of ['ninguna', 'buscar', 'humo', 'jornada', 'pico', 'quiebre', 'aguante', 'sembrar', 'simulacro'])
+    for (const TAREA of ['ninguna', 'buscar', 'humo', 'jornada', 'pico', 'quiebre', 'aguante', 'sembrar', 'simulacro', 'fotos', 'cerrar'])
       assert.deepEqual(revisarVariables({ ...base, TAREA }), [], TAREA)
   })
   it('sin la confirmación exacta, nada corre', () => {
@@ -89,5 +90,28 @@ describe('la campaña de carga', () => {
     assert.equal(revisarParaSimulacro({ existe: true, nombre: 'CARGA PRUEBA', cuentasCarga: 1400 }), null)
     assert.match(revisarParaSimulacro({ existe: true, nombre: 'CARGA PRUEBA', cuentasCarga: 0 }), /no está sembrada/)
     assert.match(revisarParaSimulacro({ existe: true, nombre: 'REAL', cuentasCarga: 1400 }), /CARGA/)
+  })
+})
+
+describe('fotos y cerrar', () => {
+  it('fotos entra a EVE: pide la dirección, la clave y la base', () => {
+    const malas = revisarVariables({ TAREA: 'fotos', CARGA_CONFIRMO: CONFIRMACION, CARGA_CAMPANA: '22' })
+    assert.equal(malas.length, 3)
+    assert.match(malas.join(' '), /QA_CARGA_CLAVE/)
+    assert.match(malas.join(' '), /CARGA_DESTINO/)
+    assert.match(malas.join(' '), /DATABASE_URL/)
+  })
+  it('cerrar solo pide la base (la clave nueva es al azar)', () => {
+    assert.deepEqual(
+      revisarVariables({ TAREA: 'cerrar', CARGA_CONFIRMO: CONFIRMACION, CARGA_CAMPANA: '22', DATABASE_URL: 'postgres://u@h/db' }),
+      [],
+    )
+    assert.equal(revisarVariables({ TAREA: 'cerrar', CARGA_CAMPANA: '22', DATABASE_URL: 'postgres://u@h/db' }).length, 1)
+  })
+  it('las dos solo en la campaña de carga ya sembrada', () => {
+    assert.equal(revisarSembrada({ nombre: 'CARGA PRUEBA', existe: true, cuentasCarga: 1398 }, 'las fotos'), null)
+    assert.match(revisarSembrada({ nombre: 'Campaña principal', existe: true, cuentasCarga: 5 }, 'las fotos'), /las fotos solo corre/)
+    assert.match(revisarSembrada({ nombre: 'CARGA PRUEBA', existe: true, cuentasCarga: 0 }, 'cerrar'), /no está sembrada/)
+    assert.match(revisarSembrada({ nombre: 'CARGA PRUEBA', existe: false }, 'cerrar'), /no existe/)
   })
 })

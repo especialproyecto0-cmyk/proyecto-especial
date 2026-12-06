@@ -2,9 +2,11 @@
 // Sin dependencias: las usan Node (correr.mjs, sembrar.mjs, simulacro.mjs) y k6 (k6/carga.js).
 
 // ninguna: el servicio en pausa (no corre nada). buscar: dice el número de la campaña de carga (solo lee).
-export const TAREAS = ['ninguna', 'buscar', 'sembrar', 'humo', 'jornada', 'pico', 'quiebre', 'aguante', 'simulacro']
+export const TAREAS = ['ninguna', 'buscar', 'sembrar', 'humo', 'jornada', 'pico', 'quiebre', 'aguante', 'simulacro', 'fotos', 'cerrar']
 export const CON_K6 = ['humo', 'jornada', 'pico', 'quiebre', 'aguante']
-export const CON_BASE = ['buscar', 'sembrar', 'simulacro']
+export const CON_BASE = ['buscar', 'sembrar', 'simulacro', 'fotos', 'cerrar']
+// Las que entran a EVE con carga.admin1 (k6 y las fotos): piden la dirección del servidor y la clave
+const CON_API = [...CON_K6, 'fotos']
 // Las que no cambian nada: no piden la confirmación ni el número de la campaña
 const SOLO_LEEN = ['ninguna', 'buscar']
 
@@ -34,10 +36,10 @@ export function revisarVariables(env) {
     if (env.CARGA_CONFIRMO !== CONFIRMACION) malas.push(`CARGA_CONFIRMO debe decir exactamente ${CONFIRMACION}`)
     if (!esEntero(env.CARGA_CAMPANA)) malas.push('CARGA_CAMPANA: el número de la campaña de carga (lo dice TAREA=buscar)')
   }
-  if (CON_K6.includes(tarea) || tarea === 'sembrar') {
+  if (CON_API.includes(tarea) || tarea === 'sembrar') {
     if (!String(env.QA_CARGA_CLAVE ?? '')) malas.push('QA_CARGA_CLAVE: la clave de las cuentas carga.* (la pone el usuario a mano)')
   }
-  if (CON_K6.includes(tarea) && !esUrl(env.CARGA_DESTINO)) malas.push('CARGA_DESTINO: la dirección del servidor de EVE (https://…)')
+  if (CON_API.includes(tarea) && !esUrl(env.CARGA_DESTINO)) malas.push('CARGA_DESTINO: la dirección del servidor de EVE (https://…)')
   if (CON_BASE.includes(tarea) && !/^postgres(ql)?:\/\//.test(String(env.DATABASE_URL ?? '')))
     malas.push('DATABASE_URL: la base de Postgres (en Railway, la referencia a la de Postgres)')
   return malas
@@ -63,10 +65,11 @@ export function revisarParaSembrar({ nombre, existe, afiliados, lideres, coordin
   return null
 }
 
-// Antes del simulacro: la misma campaña de carga, ya sembrada
-export function revisarParaSimulacro({ nombre, existe, cuentasCarga }) {
+// Antes del simulacro, las fotos o cerrar: la misma campaña de carga, ya sembrada
+export function revisarSembrada({ nombre, existe, cuentasCarga }, que = 'el simulacro') {
   if (!existe) return 'no existe esa campaña'
-  if (!esNombreDeCarga(nombre)) return `la campaña se llama «${nombre}»: el simulacro solo corre en una «CARGA…»`
+  if (!esNombreDeCarga(nombre)) return `la campaña se llama «${nombre}»: ${que} solo corre en una «CARGA…»`
   if (!(cuentasCarga > 0)) return 'la campaña de carga todavía no está sembrada'
   return null
 }
+export const revisarParaSimulacro = (datos) => revisarSembrada(datos, 'el simulacro')

@@ -19,6 +19,8 @@ líderes, pedagogos y Admin, con el ritmo de `qa/escala/jornada.mjs`) y mide cu�
 | `quiebre` | Sube de 200 en 200 cada 2 min hasta 3.000; **se frena solo** si en un nivel lo diario pasa de 2 s (p95) o falla más del 1 % | hasta 30 min |
 | `aguante` | 300 personas 8 horas (entran otra vez a las 7,5 h: el pase dura 8) | 8 h 5 min |
 | `simulacro` | Para las alarmas del vigía: un bloqueo de 100 s, una consulta de 150 s y un bloqueo mutuo, sobre una tabla de juguete de la campaña de carga que se borra al final | ~10 min |
+| `fotos` | Fotos livianas (~130 KB con su miniatura; ~35 GB en total) para los líderes y coordinadores (de a 50, como Cargas › Fotos de personas) y para los afiliados (como las sube un líder: quedan «por revisar»). Entra con `carga.admin1`; EVE da el permiso y la foto va directo a Amazon. Retoma donde quedó. `FOTOS_HILOS` (24) a la vez y `FOTOS_MAX` para una corrida corta | ~1,5–3 h para todas (estimado) |
+| `cerrar` | Al terminar: las cuentas `carga.*` de la semilla, menos `carga.admin1`, con una clave al azar que nadie conoce y fuera de su sesión. Los datos se quedan. Después, k6 ya no corre (pide esas cuentas) | segundos |
 
 Lo que se acepta en cada una está en `k6/escenarios.js` (`umbrales`). Al final, k6 escribe en el registro un resumen:
 cada acción con cuántas, p50, p95, p99, máximo y fallas; por tipo; por nivel del quiebre (dónde se frenó); por hora del
@@ -32,9 +34,9 @@ aguante; y «RESULTADO». No sube fotos ni usa Google.
 | `CARGA_CONFIRMO` | Exactamente `SOLO-CAMPANA-DE-CARGA`. Sin esto no corre nada (menos `ninguna` y `buscar`, que no cambian nada) |
 | `CARGA_CAMPANA` | El número de la campaña de carga: lo dice `TAREA=buscar` |
 | `QA_CARGA_CLAVE` | La clave de las cuentas `carga.*`. **La escribe el usuario a mano**; nunca va en el chat ni en el repositorio |
-| `CARGA_DESTINO` | La dirección del servidor de EVE (k6) |
-| `DATABASE_URL` | La base (`buscar`, `sembrar` y `simulacro`). En Railway, la referencia a la de Postgres |
-| Opcionales | `GENTE`, `MINUTOS`, `SUBIDA_MIN`, `HORAS`, `QUIEBRE_DESDE`/`PASO`/`HASTA`, `RITMO`, `CORRIDA` (4–9, para repetir un escenario sin chocar cédulas), `SIMULACRO_BLOQUEO_S`/`CONSULTA_S`/`PAUSA_S`, `K6_BIN` |
+| `CARGA_DESTINO` | La dirección del servidor de EVE (k6 y `fotos`) |
+| `DATABASE_URL` | La base (`buscar`, `sembrar`, `simulacro`, `fotos`, que solo la lee, y `cerrar`). En Railway, la referencia a la de Postgres |
+| Opcionales | `GENTE`, `MINUTOS`, `SUBIDA_MIN`, `HORAS`, `QUIEBRE_DESDE`/`PASO`/`HASTA`, `RITMO`, `CORRIDA` (4–9, para repetir un escenario sin chocar cédulas), `SIMULACRO_BLOQUEO_S`/`CONSULTA_S`/`PAUSA_S`, `FOTOS_HILOS`, `FOTOS_MAX`, `K6_BIN` |
 
 Guardas (`lib/guardas.js`): no siembra si la campaña no se llama «CARGA…», no está vacía o ya está sembrada; k6 entra
 primero con `carga.admin1` y se detiene si es de otra campaña o la campaña no es de carga; el simulacro solo corre en
@@ -64,4 +66,10 @@ TAREA=humo CARGA_CONFIRMO=SOLO-CAMPANA-DE-CARGA CARGA_CAMPANA=3 QA_CARGA_CLAVE=�
 ## Al terminar
 
 La campaña de carga se borra desde Super Admin › Campañas (queda su respaldo «antes de borrar») o, si se decide
-dejarla, se cierran las cuentas `carga.*` (que nadie conozca su clave). El servicio «carga» se borra de Railway.
+dejarla (decisión del usuario, 6 dic 2026), `TAREA=cerrar`: las cuentas `carga.*` quedan con una clave que nadie conoce,
+menos `carga.admin1`. El servicio «carga» se borra de Railway.
+
+Probado en local (6 dic 2026) sobre una copia de la base de prueba con una campaña «CARGA…» creada por el Super Admin:
+`fotos` con 200 + 200 y después 20 + 20 (retoma), 880 archivos en el Amazon simulado (~130 KB por persona), la foto
+de un afiliado se ve en la app; `cerrar` dejó fuera a 1.397 cuentas, `carga.admin1` sigue entrando y la cuenta del
+responsable no se tocó.

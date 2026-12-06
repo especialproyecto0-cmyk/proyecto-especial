@@ -3,5 +3,6 @@
 *
 !carga
 !escala/jornada-base.sql
+!datos/fotos-prueba.mjs
 carga/node_modules
 carga/test

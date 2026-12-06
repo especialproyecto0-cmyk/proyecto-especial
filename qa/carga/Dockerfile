@@ -9,5 +9,7 @@ COPY carga/package.json carga/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY carga/ ./
 COPY escala/jornada-base.sql /qa/escala/jornada-base.sql
+# Las siluetas JPEG de las fotos de prueba (TAREA=fotos)
+COPY datos/fotos-prueba.mjs /qa/datos/fotos-prueba.mjs
 USER node
 CMD ["node", "correr.mjs"]

@@ -4,6 +4,8 @@
 //   sembrar   → la campaña de carga con la semilla grande (sembrar.mjs)
 //   humo | jornada | pico | quiebre | aguante → k6 con ese escenario (k6/carga.js)
 //   simulacro → bloqueo, consulta larga y deadlock para las alarmas del vigía (simulacro.mjs)
+//   fotos     → fotos livianas para líderes, coordinadores y afiliados, como las sube la app (fotos.mjs)
+//   cerrar    → al terminar: las cuentas carga.* con una clave que nadie conoce, menos carga.admin1 (cerrar.mjs)
 // Antes de nada revisa las variables (lib/guardas.js). Nunca escribe la clave.
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -27,6 +29,8 @@ try {
   if (tarea === 'buscar') await (await import('./buscar.mjs')).buscar(env)
   else if (tarea === 'sembrar') await (await import('./sembrar.mjs')).sembrar(env)
   else if (tarea === 'simulacro') await (await import('./simulacro.mjs')).simulacro(env)
+  else if (tarea === 'fotos') await (await import('./fotos.mjs')).fotos(env)
+  else if (tarea === 'cerrar') await (await import('./cerrar.mjs')).cerrar(env)
   else if (CON_K6.includes(tarea)) {
     const k6 = spawn(env.K6_BIN || 'k6', ['run', '--no-color', '--quiet', '--include-system-env-vars', 'k6/carga.js'], {
       cwd: fileURLToPath(new URL('.', import.meta.url)),

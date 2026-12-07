@@ -123,12 +123,13 @@ reales. Se van tachando a medida que se hacen.
       pruebas el servidor no pasó de 0,74 vCPU). **Decidido (7 dic 2026): 2 vCPU y 4 GB** (la memoria no baja a 2 GB:
       un Excel de 300 mil filas usa ~2,9 GB); la base sigue en 2 vCPU y 4 GB. Pedido al Claude de Chrome; comprobar
       después que la primera línea del vigía diga «proyecto-especial: CPU: … de 2 vCPU».
-- [ ] **Más hilos de trabajo para el servidor: `UV_THREADPOOL_SIZE=8`** (pruebas de carga, 7 dic 2026; no es una
-      clave). Con 2 vCPU y 4 GB EVE aguantó 2.400 personas a la vez sin fallas y se puso lento con 2.600 (lo diario p95
-      3 s), sin llegar al tope de CPU. Lo que frena son las entradas en ráfaga: revisar la clave (bcrypt) y comprimir
-      las respuestas (gzip) se turnan los 4 hilos que trae Node. Con 8 debería aguantar más; confirmarlo repitiendo el
-      quiebre (`qa/carga`, con las cuentas `carga.*` reabiertas un rato) y mirar en el vigía la memoria. Va junto con
-      lo de `BULK_HASH_AT_ONCE` y `LOGIN_AT_ONCE` (más abajo).
+- [ ] **Los hilos de ayuda del servidor se quedan en 4** (lo que trae Node: no poner `UV_THREADPOOL_SIZE`; decidido el
+      7 dic 2026 con el servidor en 2 vCPU). Con 2 vCPU y 4 GB EVE aguantó 2.400 personas a la vez sin fallas y se puso
+      lento con 2.600 (lo diario p95 3 s), sin llegar al tope de CPU; lo más probable es que lo frenara «Informes»
+      armando la tabla de todos en el hilo principal, no los hilos de ayuda (punto 88). Solo si el servidor pasa a
+      4 vCPU o más: probar `UV_THREADPOOL_SIZE=8` repitiendo el quiebre (`qa/carga`, con las cuentas `carga.*`
+      reabiertas un rato), junto con lo de `BULK_HASH_AT_ONCE` y `LOGIN_AT_ONCE` (más abajo). Nunca menos de 4: con
+      2, generar cuentas de staff ocuparía todos los hilos y nadie podría entrar mientras tanto.
 - [ ] **Quitar el servicio «carga» de Railway** al terminar las pruebas de carga, y borrar el token de Railway del
       proyecto que se usó para manejarlo (lo hace el usuario). Mientras exista, el vigía manda «🚨 Servicio carga se
       cayó» cuando k6 se frena a propósito (falsa alarma).

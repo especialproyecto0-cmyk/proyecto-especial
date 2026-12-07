@@ -4633,20 +4633,40 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       del 6 dic, con el aguante y las fotos encima; ntfy no dio error).
     - **Lo que dejan las pruebas:** con 2 vCPU y 4 GB EVE aguanta **2.400 personas a la vez** sin fallas (lo diario p95
       ≈ 0,2 s), 8 h seguidas sin ponerse lento ni perder memoria, y ~217 pedidos por segundo sostenidos. Con 2.600 se
-      pone lento (p95 3 s) pero no falla. El freno no es de cuánto trabajo aguanta sino de **entradas en ráfaga**:
-      revisar la clave (bcrypt) y comprimir las respuestas (gzip) se turnan los mismos 4 hilos de trabajo de Node.
-      Ni el servidor ni la base llegaron a su tope de CPU.
+      pone lento (p95 3 s) pero no falla. Ni el servidor ni la base llegaron a su tope de CPU. **Por qué se frenó
+      (corregido el 7 dic, mirando el detalle):** lo más probable es «Informes», no los hilos de ayuda. Las entradas
+      del quiebre (200 cada 2 min, ~7 por segundo) usaron ~15 % de los 4 hilos; los picos de lentitud salen cada 2 o 3
+      niveles (800, 1.400, 1.800, 2.200, 2.600), al ritmo del Admin de informes (cada 3–5 min), que arma la tabla de
+      los 271 mil afiliados en el hilo principal y mientras tanto nadie más es atendido; y el nivel de 2.600 se juzgó
+      con sus primeros ~30 s (k6 lo evalúa en cuanto tiene datos), justo cuando entraban las 200 nuevas. Ninguna de
+      las dos cosas está comprobada: se separan repitiendo el quiebre con cada nivel medido sus 2 minutos y una corrida
+      sin el Admin de informes (cambio en `qa/carga`, con su «dale»).
+    - **Cuántos aguantaría, en cuentas (7 dic):** cada persona manda un pedido cada ~22 s (dos de cada tres, el «sigo
+      aquí»). Con 2.400, en el minuto más cargado, el servidor usó 0,59 vCPU (su hilo principal no pasa de 1) y la
+      base 1,33 de 2. Alargando en línea recta: la base llega al 100 % con ~3.600 personas y el hilo principal con
+      ~4.000; con holgura (75–80 %), ~2.800–3.000. Lo que más subiría el techo, en orden: que «Informes» no trabe el
+      hilo principal; la base con 4 vCPU; dos copias del servidor (pasa de ~4.000); más hilos de ayuda solo con 4 vCPU
+      o más en el servidor.
+    - **Lo que se habló el 7 dic, después del informe:** los hilos de ayuda **se quedan en 4** (lo que trae Node, sin
+      poner `UV_THREADPOOL_SIZE`): con 2 vCPU, 8 no rinden, y con 2 las entradas se trabarían mientras se generan
+      cuentas de staff (que cifra 2 claves a la vez a propósito). **Copias del servidor (réplicas): para después**
+      (decisión del usuario); en Railway el número de copias se pone a mano, hasta donde se sabe, y antes hay que
+      revisar lo que cada copia guarda en memoria (unos 70 archivos con datos en memoria) y las conexiones a la base
+      (~180 por copia con las campañas de hoy; Postgres acepta 497). El respaldo de la noche y el restaurar ya usan un
+      candado en la base (no se duplicarían). Railway cobra lo usado, no el límite: ninguna de las recomendaciones sube
+      la cuenta salvo una copia más del servidor (~US$2,5–4 al mes, su memoria). Lo gastado en diciembre hasta el 7, por
+      Railway: ~US$3 (la mayor parte, la salida de las fotos de «carga» hacia Amazon). CloudFront: punto 89.
     - **Recomendaciones (ninguna aplicada; cada una con su «dale»):**
-      1. **`UV_THREADPOOL_SIZE=8`** en el servidor (variable de Railway, no es clave ni código) y repetir el quiebre
-         para ver si pasa de 2.400. Para repetirlo hay que reabrir las cuentas `carga.*` un rato (una `TAREA=abrir`
-         nueva en `qa/carga`, que vuelve a poner `QA_CARGA_CLAVE`, y `cerrar` al terminar). Si se suben los hilos, se
-         puede subir también `LOGIN_AT_ONCE` (hoy 32).
+      1. ~~**`UV_THREADPOOL_SIZE=8`**~~ **Quedó en 4 (7 dic):** con el servidor en 2 vCPU, 8 hilos no rinden, y el
+         freno probablemente fue «Informes» (arriba). Si algún día el servidor pasa a 4 vCPU o más, probar 8 (y
+         `LOGIN_AT_ONCE`) repitiendo el quiebre; para repetirlo hay que reabrir las cuentas `carga.*` un rato (una
+         `TAREA=abrir` nueva en `qa/carga`, que vuelve a poner `QA_CARGA_CLAVE`, y `cerrar` al terminar).
       2. **El límite de CPU del servidor:** Railway lo da en 20 vCPU (no 2). No cuesta más (se cobra lo usado), pero la
          alarma de CPU del vigía (80 % del límite) nunca sonaría. Ponerlo en 2–4 vCPU en Railway › proyecto-especial ›
          Settings. **Decidido (7 dic 2026):** el servidor con **2 vCPU y 4 GB** (el usuario pidió 2 GB; quedó en 4
          porque un Excel de 300 mil filas en Cargas usa ~2,9 GB y Railway cobra lo usado, no el límite); la base sigue
-         con 2 vCPU y 4 GB (en el pico llegó a 1,73 GB). Lo aplica el Claude de Chrome. Con 2 vCPU, los 8 hilos del
-         punto 1 rinden menos (no hay procesadores para todos a la vez).
+         con 2 vCPU y 4 GB (en el pico llegó a 1,73 GB). Lo aplica el Claude de Chrome (todavía no está; el mensaje
+         para él quedó listo en el chat: los límites del servidor y mirar si hay una distribución de CloudFront).
       3. **Una alarma que vea al servidor saturado:** Node trabaja en un solo hilo; aunque esté al tope, la CPU se ve
          baja (~1 de 2 vCPU). Propuesta: que EVE diga en su revisión de salud cuánto se está atrasando su hilo
          (`perf_hooks.monitorEventLoopDelay`) y el vigía avise si pasa de ~200 ms varias veces seguidas. Es código
@@ -4659,6 +4679,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
          carga (nunca se había probado con tantas).
       6. **Día de elecciones:** lo medido no pide réplicas del servidor. Si algún día se quieren, antes hay que revisar
          lo que el servidor guarda en memoria (la fila de entradas, los intentos de entrar, trabajos en curso, cachés).
+         **Para después (decisión del usuario, 7 dic).**
       7. **16 fotos en el repositorio** (`backend-eve/uploads/photos`, 11 MB, del primer commit del repositorio nuevo)
          con cédulas en el nombre: revisar si son de personas reales y, si lo son, sacarlas (no se abrieron).
       8. **Quitar «carga»:** se va la falsa alarma «Servicio carga se cayó» y deja de haber algo con permiso de

@@ -4593,11 +4593,31 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       sonar. Por revisar en Railway › proyecto-especial › Settings si el límite quedó en 2 o si la métrica de Railway
       lo da distinto; y medir lo del servidor de otra forma (propuesta en el informe final). Disco de la base 2.068 MB
       de 10 GB (21 %).
-    - **Aguante (8 h):** lanzado a las 6:00 p. m. (300 personas; termina ~2:05 a. m.). El respaldo de la noche sale
-      entre 2 y 5 a. m. y ya incluye la campaña de carga (266.500 afiliados): se mira mañana cuánto tardó.
-    - **Sigue:** resultado del aguante, informe final con recomendaciones, `fotos` y `cerrar` en `qa/carga/`
-      (aprobadas: fotos livianas; cerrar las cuentas al final menos `carga.admin1`), quitar «carga» y que el usuario
-      borre el token de Railway; la revisión del ciclo de vida de los baldes. El código (arreglo del disco del vigía y
+    - **Aguante (6 dic, 6:00 p. m. – 2:06 a. m.) — pasó:** 300 personas 8 h, 435.236 pedidos (15 por segundo), fallas
+      0,01 % (33 sin respuesta o 5xx de 435 mil; ninguna hora pasó de 0,02 %), 0 frenados. Lo diario p95 por hora: 163,
+      253, 162, 163, 166, 190, 176 y 176 ms; p50 45–48 ms todas las horas: **no se pone lento con las horas**. Servidor
+      0,13–0,15 vCPU y memoria de 0,35 a 0,42 GB, que al terminar bajó a 0,23 GB (**no hay fuga**); la base 0,14–0,17
+      vCPU y 0,38–0,52 GB. El vigía no avisó nada en toda la noche. Lo más lento, con 8 h de datos nuevos encima:
+      «informes (tabla de todos)» p50 4,1 s, p95 7,4 s, máximo 10,4 s; «organización (cuántos por líder)» p95 3,9 s;
+      «organización (afiliados)» p95 3,4 s; «integrar planilla» p95 2,4 s; «lista de coordinadores» p95 2,0 s.
+    - **Respaldo automático:** el primero del servidor nuevo salió a las 9:12 p. m., en medio del aguante (sin uno
+      anterior sale a cualquier hora): 17 s, 18,8 MB, 3 campañas, con la de carga (271 mil afiliados). Los siguientes
+      se corren solos hacia las 2–5 a. m.
+    - **`fotos` y `cerrar` (programadas y probadas en local el 6 dic; subidas el 7 dic a las 3:16 a. m.):** `fotos`
+      entra con `carga.admin1` y sube como la app (permiso de EVE, foto y miniatura directo a Amazon, avisar a EVE):
+      afiliados uno por uno («por revisar»), líderes y coordinadores de a 50; la base solo se lee; retoma donde quedó.
+      `cerrar` deja las cuentas de la semilla, menos `carga.admin1`, con una clave al azar que nadie conoce y fuera de
+      su sesión. 47 pruebas de Node; en local, sobre una copia: 440 fotos (~130 KB por persona), retoma, la foto se ve
+      en la app; 1.397 cuentas cerradas, `carga.admin1` sigue entrando y la cuenta del responsable no se tocó. Una
+      copia quedó en la rama `claude/dreamy-mendel-nnvhaw-fotos` (con permiso del usuario, para no perderla de noche);
+      no se pudo borrar desde aquí (GitHub no deja): se puede borrar a mano.
+    - **Fotos en producción (7 dic):** la corrida corta de 50 corrió dos veces a la vez (la subida a la rama hizo que
+      Railway desplegara «carga» solo, y ese despliegue alcanzó a tomar `TAREA=fotos`): la primera guardó 50 personas y
+      50 afiliados sin fallas; la segunda encontró a las personas ya con foto y EVE borró sus fotos repetidas sin pisar
+      las buenas. Sin daño; el lanzador ahora espera a que no haya un despliegue en camino. La completa arrancó a las
+      3:19 a. m. con 32 a la vez: 3.250 líderes y coordinadores y 271.468 afiliados (~34 GB).
+    - **Sigue:** terminar `fotos`, `cerrar`, informe final con recomendaciones, quitar «carga» y que el usuario borre el
+      token de Railway; la revisión del ciclo de vida de los baldes. El código (arreglo del disco del vigía y
       `qa/carga`) sigue en la rama `claude/dreamy-mendel-nnvhaw`.
 
 ## 10. Historial de entregas

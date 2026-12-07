@@ -279,7 +279,10 @@ export async function fotos(env, { log = console.log, fetchImpl = fetch } = {}) 
       await enParalelo(hilos, faltan(db, sqlAfiliados, totalAfiliados), async (cedula) => {
         if (parar) return
         try {
-          n.bytes += await fotoDeAfiliado(eve, cedula, { tiempos, fetchImpl })
+          // Primero esperar y después sumar: «n.bytes += await …» lee n.bytes antes de esperar y pisa lo que los otros
+          // hilos sumaron mientras tanto (el 7 dic dijo 1,46 GB por ~34 GB)
+          const bytes = await fotoDeAfiliado(eve, cedula, { tiempos, fetchImpl })
+          n.bytes += bytes
           n.afiliados++
         } catch (e) {
           anotar(e)

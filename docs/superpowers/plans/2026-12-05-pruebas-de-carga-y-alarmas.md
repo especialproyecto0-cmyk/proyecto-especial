@@ -25,8 +25,8 @@ Amazon y el Super Admin en la web la hace el Claude de Chrome con un mensaje que
 - [x] **Usuario (6 dic 2026):** creó la campaña «CARGA PRUEBA» (la pantalla muestra la clave de su Admin y el código
   de seguridad: no la crea el Claude de Chrome).
 - [x] **Claude (6 dic 2026):** `TAREA=ninguna` (pausa entre pruebas) y `TAREA=buscar` (el número de la campaña).
-- [ ] **Claude:** `TAREA=fotos` (livianas, como lo hace la app) y `TAREA=cerrar` (las cuentas `carga.*` menos
-  `carga.admin1`).
+- [x] **Claude (7 dic 2026):** `TAREA=fotos` (livianas, como lo hace la app: 274.718 fotos, 0 fallas) y `TAREA=cerrar`
+  (1.397 cuentas `carga.*` cerradas; `carga.admin1` abierta).
 - [x] **Claude de Chrome:** con el vigía, la línea «Disco de la base: …» y confirmar que quitó `DISCO_AVISO`.
 - [x] **Claude de Chrome (Railway):** servicio «carga» (repo nuevo, rama de las pruebas, Root Directory `qa`,
   `RAILWAY_DOCKERFILE_PATH=carga/Dockerfile`, sin dominio, reinicio Never) con `TAREA=buscar`, `CARGA_CONFIRMO`,
@@ -35,7 +35,7 @@ Amazon y el Super Admin en la web la hace el Claude de Chrome con un mensaje que
 - [x] `TAREA=humo` (de día) → revisar el resumen.
 - [x] Seguidas el 6 dic desde las 3:56 p. m.: `jornada` → `pico` → `quiebre` (las alarmas de CPU y tiempo) →
   `simulacro` → las alarmas por variable en el vigía.
-- [ ] `aguante` (lanzado a las 6:00 p. m.) y el resumen de las 7 a. m.
-- [ ] Informe y recomendaciones en `docs/contexto.md` y `docs/por-checar-al-montar.md`.
-- [ ] Al terminar: quitar el servicio «carga»; la campaña de carga se queda (decisión del usuario), con sus cuentas
-  cerradas si el usuario lo aprueba.
+- [x] `aguante` (6:00 p. m. – 2:06 a. m.: pasó) y el resumen de las 7 a. m. del 7 dic («✅ todo bien»).
+- [x] Informe y recomendaciones en `docs/contexto.md` (punto 88) y `docs/por-checar-al-montar.md` (7 dic 2026).
+- [ ] Al terminar: quitar el servicio «carga» (esperando al usuario); la campaña de carga se queda (decisión del
+  usuario), con sus cuentas ya cerradas. El usuario borra el token de Railway del proyecto y el secreto de red.

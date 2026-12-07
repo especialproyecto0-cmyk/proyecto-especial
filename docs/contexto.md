@@ -145,7 +145,9 @@ campo no la tienen. No se guarda la IP.
 - `backend-eve/`: NestJS + TypeORM + Postgres. Una base por campaña (`campaign_N`) y `public`.
   Las listas que pueden crecer van a la base por partes (`backend-eve/src/shared/in-parts.ts`).
 - `frontend-eve/`: React + Vite + Tailwind, se instala como app (funciona sin internet en partes).
-- `qa/`: pruebas de la API, del navegador (computador y celular) y de escala.
+- `qa/`: pruebas de la API, del navegador (computador y celular) y de escala. `qa/carga/`: las pruebas de carga (k6)
+  que corren en Railway como el servicio «carga» contra producción, solo sobre la campaña inventada «CARGA PRUEBA»
+  (punto 88; `qa/carga/README.md`).
 - `vigia/`: el vigía, un servicio aparte de EVE que mira Railway, Postgres y que EVE responda, y avisa al celular
   (punto 76, ADR 0019, `vigia/README.md`). No importa nada de EVE.
 - Fotos y respaldos en Amazon S3 (`S3_BUCKET_IMAGENES`, `S3_BUCKET_RESPALDOS`); producción en
@@ -4463,7 +4465,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         computador y celular, Gráficas en el celular y Configuración por sus elementos) y Gráficas en el computador, que
         quedó justo en el límite de «pegada» (1,0 s); nada de esta entrega toca esas pantallas.
 
-88. **Cuentas nuevas, el vigía en producción y las pruebas de carga** — **En curso (5 dic 2026)**, con el usuario y el
+88. **Cuentas nuevas, el vigía en producción y las pruebas de carga** — **Pruebas terminadas el 7 dic 2026** (empezó el
+    5 dic); falta quitar «carga», que el usuario borre el token de Railway y decidir las recomendaciones. Con el usuario y el
     Claude de Chrome (él configura Railway, Amazon y Vercel; los valores de las claves los pone el usuario a mano).
     - **Dónde quedó todo** (sin claves): el código en el repositorio nuevo `especialproyecto0-cmyk/proyecto-especial`
       (main en `9affb9f`, el mismo del punto 87); Railway Pro, proyecto `fabulous-renewal`, ambiente production, con
@@ -4616,12 +4619,63 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       50 afiliados sin fallas; la segunda encontró a las personas ya con foto y EVE borró sus fotos repetidas sin pisar
       las buenas. Sin daño; el lanzador ahora espera a que no haya un despliegue en camino. La completa arrancó a las
       3:19 a. m. con 32 a la vez: 3.250 líderes y coordinadores y 271.468 afiliados (~34 GB).
-    - **Sigue:** terminar `fotos`, `cerrar`, informe final con recomendaciones, quitar «carga» y que el usuario borre el
-      token de Railway; la revisión del ciclo de vida de los baldes. El código (arreglo del disco del vigía y
-      `qa/carga`) sigue en la rama `claude/dreamy-mendel-nnvhaw`.
+    - **Fotos completa (7 dic, 3:19–4:02 a. m.) — lista, 0 fallas:** 274.718 fotos en 42 min (109 por segundo), ~34 GB a
+      Amazon (~130 KB por persona). Por paso, p95: permiso 73 ms, foto a Amazon 180 ms, miniatura 128 ms, avisar a EVE
+      179 ms; líderes y coordinadores, guardar 50 p95 973 ms. **EVE atendió ~217 pedidos por segundo 40 min (3 veces lo
+      del quiebre) con p95 ≤ 180 ms**: servidor 0,64–0,74 vCPU, 0,31 GB; base 0,30–0,39 vCPU, 0,53–0,68 GB. El vigía no
+      avisó nada. Las 271.468 fotos de afiliados quedaron «por revisar» en la campaña de carga. El resumen de la corrida
+      dijo «1,46 GB»: el contador de bytes se pisaba entre hilos (arreglado en `589325e`; las fotos sí subieron todas).
+    - **Cerrar (7 dic, 4:02 a. m.):** 1.397 cuentas `carga.*` con una clave al azar que nadie conoce y fuera de su sesión;
+      `carga.admin1` sigue abierta. También corrió dos veces (el despliegue de la subida del arreglo llegó 10 s después
+      y tomó `TAREA=cerrar`); cerrar dos veces da lo mismo. **Lección:** una subida que toca `qa/carga/` despliega
+      «carga» sola y toma la `TAREA` que esté puesta: el lanzador ahora espera ese despliegue antes de poner otra.
+    - **Resumen del vigía de las 7 a. m. (7 dic):** «✅ Resumen del día: todo bien» (ningún aviso desde las 5:58 p. m.
+      del 6 dic, con el aguante y las fotos encima; ntfy no dio error).
+    - **Lo que dejan las pruebas:** con 2 vCPU y 4 GB EVE aguanta **2.400 personas a la vez** sin fallas (lo diario p95
+      ≈ 0,2 s), 8 h seguidas sin ponerse lento ni perder memoria, y ~217 pedidos por segundo sostenidos. Con 2.600 se
+      pone lento (p95 3 s) pero no falla. El freno no es de cuánto trabajo aguanta sino de **entradas en ráfaga**:
+      revisar la clave (bcrypt) y comprimir las respuestas (gzip) se turnan los mismos 4 hilos de trabajo de Node.
+      Ni el servidor ni la base llegaron a su tope de CPU.
+    - **Recomendaciones (ninguna aplicada; cada una con su «dale»):**
+      1. **`UV_THREADPOOL_SIZE=8`** en el servidor (variable de Railway, no es clave ni código) y repetir el quiebre
+         para ver si pasa de 2.400. Para repetirlo hay que reabrir las cuentas `carga.*` un rato (una `TAREA=abrir`
+         nueva en `qa/carga`, que vuelve a poner `QA_CARGA_CLAVE`, y `cerrar` al terminar). Si se suben los hilos, se
+         puede subir también `LOGIN_AT_ONCE` (hoy 32).
+      2. **El límite de CPU del servidor:** Railway lo da en 20 vCPU (no 2). No cuesta más (se cobra lo usado), pero la
+         alarma de CPU del vigía (80 % del límite) nunca sonaría. Ponerlo en 2–4 vCPU en Railway › proyecto-especial ›
+         Settings.
+      3. **Una alarma que vea al servidor saturado:** Node trabaja en un solo hilo; aunque esté al tope, la CPU se ve
+         baja (~1 de 2 vCPU). Propuesta: que EVE diga en su revisión de salud cuánto se está atrasando su hilo
+         (`perf_hooks.monitorEventLoopDelay`) y el vigía avise si pasa de ~200 ms varias veces seguidas. Es código
+         (servidor y vigía).
+      4. **Lo lento del Admin** (no falla, pero tarda; medido con 271 mil afiliados): «Informes (tabla de todos)» p50
+         4,1 s, p95 7,4 s, hasta 10,4 s; «Organización (cuántos por líder)» p95 3,9 s; «Organización (afiliados)» p95
+         3,4 s; «Integrar planilla» p95 2,4 s; «Lista de coordinadores» p95 2,0 s. Revisarlas con la base grande
+         (`EXPLAIN` y `escala:pantallas`).
+      5. **Revisión de fotos con 271 mil por revisar:** medir esa pantalla en computador y celular sobre la campaña de
+         carga (nunca se había probado con tantas).
+      6. **Día de elecciones:** lo medido no pide réplicas del servidor. Si algún día se quieren, antes hay que revisar
+         lo que el servidor guarda en memoria (la fila de entradas, los intentos de entrar, trabajos en curso, cachés).
+      7. **16 fotos en el repositorio** (`backend-eve/uploads/photos`, 11 MB, del primer commit del repositorio nuevo)
+         con cédulas en el nombre: revisar si son de personas reales y, si lo son, sacarlas (no se abrieron).
+      8. **Quitar «carga»:** se va la falsa alarma «Servicio carga se cayó» y deja de haber algo con permiso de
+         escribir en la base de producción desde las pruebas.
+    - **Lo que costó (aproximado):** Amazon, ~34 GB de fotos ≈ US$0,80 al mes mientras sigan (la campaña de carga se
+      queda) y ~550 mil subidas ≈ US$3 una vez; Railway, el corredor «carga» (sobre todo el aguante de 8 h) y la salida
+      de ~34 GB hacia Amazon: verlo en Railway › Usage. Si se quiere, las fotos de la campaña de carga se borran después
+      de medir Revisión de fotos.
+    - **Sigue:** que el usuario diga si se quita «carga» y borre el token de Railway del proyecto, el secreto de red del
+      ambiente de la nube y la rama `claude/dreamy-mendel-nnvhaw-fotos`; las recomendaciones de arriba; la revisión del
+      ciclo de vida de los baldes. El código (arreglo del disco del vigía y `qa/carga`) sigue en la rama
+      `claude/dreamy-mendel-nnvhaw`.
 
 ## 10. Historial de entregas
 
+- **7 dic 2026** — Punto 88, en la rama `claude/dreamy-mendel-nnvhaw` (solo documentos): terminaron las pruebas de carga
+  en producción. Pasaron jornada (300), pico (1.000) y aguante (8 h); el quiebre aguantó bien hasta 2.400 personas, sin
+  fallas; el simulacro y las alarmas del vigía avisaron todas; 274.718 fotos subidas sin fallas; 1.397 cuentas de carga
+  cerradas. Ocho recomendaciones esperando al usuario. Antes, en la misma rama: `fotos` y `cerrar` (`9ec4594`, 47
+  pruebas de Node bien, probado en una copia local) y el arreglo del contador de bytes (`589325e`).
 - **5 dic 2026** — **Subido a main** con «porfa sube el contexto a main»: solo documentos (este punto 88 y la
   especificación y tareas de las pruebas de carga en `docs/superpowers/`). El código de main no cambia (el del punto
   87, con la QA completa y el chequeo de escala del 3 dic); el arreglo del vigía y `qa/carga` siguen en la rama.

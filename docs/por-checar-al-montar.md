@@ -117,6 +117,19 @@ reales. Se van tachando a medida que se hacen.
       no completa su recuperación). Tenía **182 MB de datos y 224 MB de diario**; sin réplicas ni archivo del diario. Se
       arregló agrandando el disco (a 1 GB): arrancó solo con los datos. Con el disco lleno, Postgres deja de guardar y EVE
       falla; por eso el aviso al 80 %.
+- [ ] **El límite de CPU del servidor de EVE: Railway lo da en 20 vCPU, no en 2** (pruebas de carga, 7 dic 2026; punto
+      88). La base sí quedó en 2 vCPU / 4 GB. No cuesta más (se cobra lo usado), pero la alarma de CPU del vigía avisa al
+      80 % del límite y con 20 nunca sonaría. Mirar Railway › proyecto-especial › Settings y ponerlo en 2–4 vCPU (en las
+      pruebas el servidor no pasó de 0,74 vCPU).
+- [ ] **Más hilos de trabajo para el servidor: `UV_THREADPOOL_SIZE=8`** (pruebas de carga, 7 dic 2026; no es una
+      clave). Con 2 vCPU y 4 GB EVE aguantó 2.400 personas a la vez sin fallas y se puso lento con 2.600 (lo diario p95
+      3 s), sin llegar al tope de CPU. Lo que frena son las entradas en ráfaga: revisar la clave (bcrypt) y comprimir
+      las respuestas (gzip) se turnan los 4 hilos que trae Node. Con 8 debería aguantar más; confirmarlo repitiendo el
+      quiebre (`qa/carga`, con las cuentas `carga.*` reabiertas un rato) y mirar en el vigía la memoria. Va junto con
+      lo de `BULK_HASH_AT_ONCE` y `LOGIN_AT_ONCE` (más abajo).
+- [ ] **Quitar el servicio «carga» de Railway** al terminar las pruebas de carga, y borrar el token de Railway del
+      proyecto que se usó para manejarlo (lo hace el usuario). Mientras exista, el vigía manda «🚨 Servicio carga se
+      cayó» cuando k6 se frena a propósito (falsa alarma).
 
 - [ ] **Censo completo antes de cargar el censo real (hallazgo n.º 5, decidido el 25 nov 2026).** Con el censo
       recortado (sin `CENSO_FULL`, como estaba), una campaña puede saber si una cédula es afiliada de otra, y los
@@ -393,34 +406,12 @@ reales. Se van tachando a medida que se hacen.
         ese momento. La lista
         «Coordinadores» del admin muestra las alertas de datos raros de hasta
         hace 1 minuto.
-- [ ] **Prueba de carga en Railway, en un ambiente aparte** (pendiente, para
-      hacerla con el compañero). La jornada simulada de octubre 2026 corrió
-      en un computador local; falta medir con las máquinas y el plan de
-      Railway que se van a usar en la campaña. Lo acordado:
-      - **Un ambiente aparte, nunca el real:** en el proyecto de Railway,
-        un ambiente nuevo (ej. «prueba-carga») con su propio servidor de EVE
-        y su propia base de Postgres, con la misma potencia que se piensa
-        usar en la campaña (EVE 2 vCPU / 2 GB, base 4 vCPU / 4 GB).
-      - **Sin datos reales:** la base de prueba se llena con datos
-        inventados (`qa/escala/jornada-base.sql`: 250 mil afiliados, 3.000
-        líderes, 300 coordinadores). Nada de copiar la base real.
-      - **Variables propias:** si el ambiente se crea duplicando el real,
-        revisar que `DATABASE_URL` sea la de la base de prueba, poner otro
-        `JWT_SECRET`, y que las fotos vayan a un bucket de prueba (o a
-        ninguno), nunca al de la campaña. Las claves no se escriben en el
-        chat.
-      - **Ajustar el simulador** (`qa/escala/jornada.mjs`): hoy solo acepta
-        servidor y base en el mismo computador (para no escribir nunca sobre
-        algo real). Hay que permitirle, a propósito, la dirección de ese
-        ambiente de prueba y nada más. También adaptar `jornada-base.sql`,
-        que hoy asume la copia local.
-      - **Qué correr:** las rondas «normal», «fuerte» y «doble», desde un
-        computador con buen internet, y comparar con lo local (en el
-        commit 2bbe42c: con 1.500 personas, 0 errores; el día a día por
-        debajo de 0,1 s). Si hay tiempo, una ronda que además suba fotos,
-        importe un Excel grande y cruce con el censo al mismo tiempo.
-      - **Al terminar, apagar o borrar el ambiente** para que no siga
-        cobrando.
+- [x] **Prueba de carga en Railway** (hecha del 6 al 7 dic 2026; punto 88). Al final no fue en un ambiente aparte sino
+      en producción, sobre la campaña inventada «CARGA PRUEBA» (decisión del usuario: nadie usaba EVE ese mes), con el
+      servicio «carga» (`qa/carga/`, k6) y el servidor y la base en 2 vCPU / 4 GB. Pasaron jornada (300 personas), pico
+      (1.000) y aguante (8 h); el quiebre aguantó bien hasta 2.400 personas a la vez, sin fallas; 274.718 fotos subidas
+      sin fallas. Los números y las recomendaciones, en `docs/contexto.md` punto 88; lo que queda por hacer, en
+      «Servidores y base de datos (Railway)» y en «Fotos».
 - [ ] **Menú nuevo, la foto al verificar y el historial con descargas** (5 nov 2026; no
       cambia tablas). Después de montar, con una campaña de prueba:
       - Super Admin › **Verificación**: salen las tarjetas de las verificaciones
@@ -674,6 +665,13 @@ reales. Se van tachando a medida que se hacen.
       `c<campaña>/afiliados/aprobadas/`): el usuario de Amazon del servidor necesita permiso para copiar dentro del
       bucket de fotos (ya lo usa al integrar campañas). Si al aprobar sale «No se pudo guardar la foto aprobada», revisar
       ese permiso.
+- [ ] **Revisión de Fotos con 271 mil por revisar** (pruebas de carga, 7 dic 2026). La campaña «CARGA PRUEBA» quedó con
+      271.468 fotos de afiliados «por revisar» (y 3.250 de líderes y coordinadores), ~34 GB en el bucket de fotos.
+      Medir esa pantalla en computador y en celular (con el procesador 4 veces más lento): que abra, pase de página y
+      apruebe sin traerse todo. Después, si se quiere, borrar esas fotos (cuestan ~US$0,80 al mes).
+- [ ] **16 fotos guardadas en el repositorio** (`backend-eve/uploads/photos`, 11 MB, vienen del primer commit del
+      repositorio nuevo) con cédulas en el nombre del archivo. Revisar si son de personas reales (no se abrieron) y, si
+      lo son, sacarlas del repositorio y de su historia, y agregar `uploads/photos/` al `.gitignore` del servidor.
 
 ## Código y respaldos (tanda 3 de la fase 4 de seguridad, hallazgos n.º 40, 41 y 44, noviembre 2026)
 
@@ -733,6 +731,13 @@ vigía (`vigia/`, un servicio aparte de EVE; ADR 0019). Hacerlo en el Railway de
       avisos de más. Si sobran, subir el límite con su variable (`vigia/README.md`, «Las variables»).
 - [ ] Si los servicios de EVE en Railway no tienen Watch Paths, cada cambio del vigía los vuelve a desplegar (y al
       revés): ponerles `/backend-eve/**` y lo que corresponda.
+- [ ] **La alarma de CPU del servidor no ve a Node saturado** (pruebas de carga, 7 dic 2026). Node trabaja en un solo
+      hilo: aunque esté al tope, Railway muestra ~1 vCPU, lejos del 80 % del límite (y más con el límite en 20). En el
+      quiebre, con 2.600 personas, lo diario tardó 3 s y el vigía no avisó nada (sí avisa si la revisión de EVE tarda
+      más de 2 s tres veces seguidas). Propuesta, con su «dale»: que EVE diga en su revisión de salud cuánto se atrasa
+      su hilo (`perf_hooks.monitorEventLoopDelay`) y el vigía avise si pasa de ~200 ms varias veces seguidas.
+- [x] El resumen de las 7 a. m. llega: el 7 dic 2026 «✅ Resumen del día: todo bien», después de 8 h de aguante y las
+      fotos de la prueba de carga.
 
 ## Del análisis a gran escala (octubre 2026)
 

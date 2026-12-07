@@ -1,0 +1,190 @@
+# Pasada 2 de la fase 4: el reparto entre dos sesiones
+
+La fase 4 del plan de seguridad (`docs/plan-seguridad.md`) pide dos revisiones a fondo (perfil `deep`) antes de montar
+con datos reales. La pasada 1 está hecha (26–29 nov 2026) y sus hallazgos, arreglados. La pasada 2 arrancó el 30 nov
+en la sesión A y quedó en pausa el 3 dic por pedido del usuario. El 7 dic el usuario pidió retomarla entre dos
+sesiones: «quiero que te hagas un plan de trabajo […] para que ambos trabajen y no se pisen, para terminar esa fase de
+seguridad». Este archivo es el reparto. El método es el de siempre: `.claude/skills/security-audit` (Cloudflare) y
+`.claude/skills/eve-seguridad`, que manda.
+
+## Dónde estamos (7 dic 2026)
+
+- **Pasada 1:** 68 hallazgos en `docs/seguridad/hallazgos.md`, todos arreglados o resueltos, menos dos que se cierran al
+  montar: el n.º 5 (`CENSO_FULL`) y el n.º 64 (la memoria del servidor; se cierra cuando Railway quede con 4 GB).
+- **Pasada 2:** 52 temas, que salieron del reconocimiento de la sesión A sobre el código `d002290`.
+  - En la oleada 1 terminaron 8 de sus 37 revisores, que cubren 11 temas: lo que dejaron falta verificarlo.
+  - Los demás temas están pendientes.
+  - Desde `d002290` cambió el código: los puntos 86 y 87 (campos obligatorios al digitar; actividades para
+    coordinadores y «Qué ve cada pedagogo»), las pruebas de carga (`qa/carga`), el vigía y CloudFront para las fotos
+    (punto 89). Todo eso está en main desde la subida del 7 dic.
+- **Lo que se revisa:** main desde esa subida. Cada sesión trae main antes de empezar y revisa el código de hoy, no
+  el de `d002290`.
+
+## Quién hace qué
+
+| | Sesión A | Sesión B |
+|---|---|---|
+| Quién | La sesión que empezó la pasada 2: tiene su carpeta temporal con el reconocimiento, los 52 temas y lo de la oleada 1 | La otra sesión, en una cuenta Claude Pro (límite de uso más chico) |
+| Rama | `claude/ecstatic-maxwell-ky0tyy` | La de su sesión |
+| Temas | 33: los 11 de la oleada 1 y 22 pendientes (tabla A) | 19, todos pendientes (tabla B) |
+| Hallazgos nuevos | n.º 69 a 99 | n.º 100 a 149 |
+| Revisores a la vez | Hasta 8 | Hasta 3. Si el límite corta seguido, sin revisores, tema por tema |
+| Al final | El crítico de cobertura de los 52 temas, el informe y marcar la fase 4 | Su tabla al día y sus hallazgos verificados |
+
+**A, en palabras:** entrar y sesiones, la campaña de cada pedido y lo que se comparte en `public`, lo del Super Admin
+(soporte, censo, verificar e integrar campañas, respaldos, código de seguridad, cuentas), llaves y configuración, fotos
+con CloudFront, Google y las filas de espera, borrar y buscar personas. También verifica lo que dejó la oleada 1.
+
+**B, en palabras:** cada rol con solo su gente (coordinador, ayudante, líder, digitador, verificador, Visor, auxiliar,
+Supervisor, la Edil), las actividades con los líderes, lo que sale (registros, Historial, respuestas, exportes e
+informes), las cargas de Excel y lo que las pantallas guardan, pintan o reenvían.
+
+Los revisores de B, de a uno o dos temas, como los agrupó el reconocimiento. Son 13:
+
+- 17
+- 4 y 22
+- 18
+- 24
+- 28 y 37
+- 2
+- 31
+- 45
+- 33 y 50
+- 29 y 34
+- 47 y 51
+- 48
+- 49 y 52
+
+## Reglas para no pisarse
+
+- **Documentos:**
+  - Cada sesión edita solo su parte: su tabla aquí abajo, su sección al final de `docs/seguridad/hallazgos.md`
+    (corridas y hallazgos) y su parte del punto 90 de `docs/contexto.md`.
+  - El historial (§10) lo escribe cada una, y la que sube a main de segunda junta las dos entradas.
+- **Arreglos:**
+  - La auditoría no arregla. Cada hallazgo confirmado se le explica al usuario en palabras simples, con una
+    propuesta, y se arregla con su «dale», con pruebas, la QA completa y el chequeo de escala si toca pantallas o
+    listas.
+  - Cada sesión arregla solo los hallazgos de sus temas.
+  - Antes de tocar un archivo, se anota en «Archivos tomados» del punto 90 y se sube a la rama. Si la otra sesión ya lo
+    tiene, se espera o se coordina por el usuario.
+- **main:** solo con «súbelo a main», con la QA completa (la que mira y la que escribe) y el chequeo de escala. Las dos
+  traen main antes de empezar, antes de arreglar y antes de subir. La que sube de segunda trae main y corre la QA otra
+  vez.
+- **Lo que puede perderse:** cada sesión lleva un `ESTADO.md` en su carpeta temporal para retomar si el límite de uso
+  la corta, y sube su tabla de estado a su rama cada vez que cierra un tema. Si la carpeta temporal se pierde (el
+  contenedor se cierra), solo se rehacen los temas que estaban en curso.
+- **Las de siempre** (`.claude/skills/eve-seguridad`):
+  - solo en local; lo que escribe, sobre una copia;
+  - nada contra Railway, Vercel, Amazon ni datos reales, y nada de código de afuera;
+  - los informes completos van fuera del repositorio; aquí y en `hallazgos.md`, solo el estado y el resumen, sin
+    datos de personas, claves, códigos de campaña ni pasos para aprovechar un hueco.
+- **Si las dos encuentran lo mismo** (un tema roza el de la otra), lo anota la primera que lo confirma. La segunda
+  pone «igual al n.º N» en su tabla y no lo repite.
+
+## Cuándo se termina la fase 4
+
+1. Las dos tablas, con todos sus temas «cubierto», «cubierto: n.º …» o «por validar: falta …» (el dato exacto).
+2. La sesión A corre el crítico de cobertura sobre los 52 temas, leyendo las dos tablas y lo nuevo desde `d002290`, y
+   escribe su informe fuera del repositorio.
+3. Los hallazgos confirmados, arreglados en main o aceptados por el usuario.
+4. La fase 4 se marca en `docs/plan-seguridad.md` con el resultado. Lo que dependa de montar queda en
+   `docs/por-checar-al-montar.md`.
+
+## Para arrancar la sesión B
+
+Abrir una sesión de Claude Code con acceso al repositorio `especialproyecto0-cmyk/proyecto-especial` y pegarle esto:
+
+```text
+Eres la sesión B de la pasada 2 de la fase 4 de seguridad de EVE (repositorio especialproyecto0-cmyk/proyecto-especial).
+Responde siempre en español. Trabaja en la rama de tu sesión; a main solo cuando el usuario diga «súbelo a main».
+
+1. Trae main y lee, en este orden: CLAUDE.md, docs/seguridad/pasada-2.md (el reparto: tú eres B), docs/plan-seguridad.md,
+   docs/seguridad/modelo-de-amenazas.md, docs/seguridad/hallazgos.md, el punto 90 de docs/contexto.md,
+   .claude/skills/eve-seguridad/SKILL.md y .claude/skills/security-audit/SKILL.md (con los archivos que este pida).
+2. Tu parte: los 19 temas de la tabla B de docs/seguridad/pasada-2.md, nada más. Los de la tabla A los hace la sesión A:
+   en tu corrida van como out_of_scope («los hace la sesión A»).
+3. Corrida deep acotada a tus temas, con la carpeta fuera del repositorio (<tu carpeta temporal>/security-audit/eve/run-b1).
+   Haz un reconocimiento corto de tu parte y después un revisor por grupo (los 13 grupos de pasada-2.md). Valida y
+   verifica cada posible hallazgo antes de darlo por confirmado. Lo ya arreglado en hallazgos.md no es nuevo: revisa
+   que siga en pie.
+4. Tu cuenta es Claude Pro: como máximo 3 revisores a la vez. Si el límite de uso corta seguido, sigue sin revisores,
+   tema por tema. Lleva un ESTADO.md en tu carpeta temporal para retomar.
+5. Solo en local: levanta la base de prueba, el simulador de Amazon, el servidor y las pantallas como dice qa/README.md.
+   Lo que escribe, sobre una copia (como qa/escribe/run.mjs). Nada contra Railway, Vercel, Amazon ni datos reales.
+   Nada de código de afuera.
+6. Lo que sube a tu rama: tu tabla B en pasada-2.md (estado de cada tema), tu sección «Pasada 2 — sesión B» al final
+   de docs/seguridad/hallazgos.md (corridas y hallazgos n.º 100 a 149, sin datos de personas, claves ni pasos para
+   aprovecharlos) y tu parte del punto 90 de docs/contexto.md. No toques lo de la sesión A.
+7. La auditoría no arregla. Cada hallazgo confirmado se le explica al usuario en palabras simples (qué pasa, quién
+   podría hacerlo, qué tan grave) con una propuesta, y se arregla con su «dale». Antes de tocar un archivo, anótalo en
+   «Archivos tomados» del punto 90 y súbelo a tu rama; si la sesión A ya lo tiene, espera o pregúntale al usuario.
+8. Nunca muestres valores de claves, contraseñas, el código de seguridad de una campaña ni cédulas, celulares o
+   direcciones de personas: ni en el chat, ni en los documentos, ni en capturas.
+
+Empieza por el paso 1 y cuéntame en pocas líneas qué entendiste y cómo vas a arrancar.
+```
+
+## Tabla A (la edita solo la sesión A)
+
+Caminos de partida: `b/` es `backend-eve/src/` y `f/` es `frontend-eve/src/`. Son por dónde empezar, no el límite.
+
+| # | Tema | Clase | Dónde empezar | Estado |
+|---|---|---|---|---|
+| 6 | Verificación en dos pasos (Super Admin y Admin) | Permisos | `b/auth/two-factor.service.ts`, `b/auth/admin-two-factor.service.ts`, `b/auth/totp.ts` | oleada 1 hecha: verificar lo que dejó y mirar lo que cambió |
+| 9 | Dirección de quien pide (X-Forwarded-For, X-Real-IP) e iconBase | Cadena de confianza | `b/auth/client-connection.ts`, `b/platform/platform.controller.ts`, `b/tenancy/look.ts` | oleada 1 hecha: verificar lo que dejó y mirar lo que cambió |
+| 10 | Cada pedido con pase (JWT) | Permisos | `b/auth/jwt.strategy.ts`, `b/auth/login-sessions.service.ts`, `b/auth/jwt-secret.ts` | oleada 1 hecha: verificar lo que dejó y mirar lo que cambió |
+| 13 | Llamador, pedagogos y revisor | Permisos | `b/calls`, `b/pedagogy`, `b/affiliate-pedagogy` | oleada 1 hecha: verificar lo que dejó y mirar lo que cambió |
+| 25 | Lecturas del Super Admin sobre cualquier campaña | Permisos | `b/platform/campaign-ops.service.ts`, `b/platform/platform.controller.ts`, `b/platform/census-switch.service.ts` | oleada 1 hecha: verificar lo que dejó y mirar lo que cambió |
+| 26 | Integrar una campaña en otra | Cadena de confianza | `b/platform/campaign-ops.service.ts`, `b/platform/integration-photos.ts`, `b/backups/backup-before.interceptor.ts` | oleada 1 hecha: verificar lo que dejó y mirar lo que cambió |
+| 32 | Memorias compartidas (report-data, líderes, versiones de datos) y la de 30 s de las pantallas | Permisos | `b/shared/shared-json-cache.ts`, `b/tenancy/data-versions.ts`, `b/affiliates/affiliates.controller.ts` | oleada 1 hecha: verificar lo que dejó y mirar lo que cambió |
+| 38 | Modo discreto, dirección neutra y CORS | Inyección | `b/tenancy/look.controller.ts`, `b/tenancy/look.ts`, `b/shared/cors-origins.ts` | oleada 1 hecha: verificar lo que dejó y mirar lo que cambió |
+| 40 | Arranque del Super Admin desde variables (usuario, clave, reinicio de 2 pasos) | Lógica | `b/tenancy/tenancy.bootstrap.ts`, `b/tenancy/platform-admin.entity.ts`, `b/auth/two-factor.service.ts` | oleada 1 hecha: verificar lo que dejó y mirar lo que cambió |
+| 43 | Encargado de punto y el día de transporte | Permisos | `b/transport/transport-day.service.ts`, `b/transport/transport-day.controller.ts`, `b/transport/transport-events.service.ts` | oleada 1 hecha: verificar lo que dejó y mirar lo que cambió |
+| 44 | Plan de transporte del Admin | Lógica | `b/transport/transport-plan.service.ts`, `b/transport/transport-day.service.ts`, `b/transport/transport.rules.ts` | oleada 1 hecha: verificar lo que dejó y mirar lo que cambió |
+| 7 | Entrar con usuario y clave (sin sesión) | Abuso y fugas | `b/auth/auth.service.ts`, `b/auth/login-attempts.service.ts`, `b/auth/login-pace.ts` | pendiente |
+| 41 | Buscar la campaña de un usuario al entrar (UNION sobre todas) | Lógica | `b/tenancy/tenancy.service.ts`, `b/auth/login-attempts.service.ts`, `b/app.module.ts` | pendiente |
+| 8 | Cambiar de rol (coordinador y líder) | Cadena de confianza | `b/auth/auth.service.ts`, `b/auth/auth.controller.ts`, `b/auth/jwt.strategy.ts` | pendiente |
+| 27 | Entrar como soporte y volver | Cadena de confianza | `b/platform/platform.service.ts`, `b/auth/jwt.strategy.ts`, `f/utils/platformSession.js` | pendiente |
+| 46 | Restablecer claves, suspender, vencer y quitar cuentas | Lógica | `b/users/users.service.ts`, `b/users/users.controller.ts`, `b/users/removed-accounts.service.ts` | pendiente |
+| 39 | Código de seguridad de la campaña (25 usos) | Permisos | `b/tenancy/security-code.guard.ts`, `b/tenancy/security-code.service.ts`, `b/tenancy/campaign.entity.ts` | pendiente |
+| 42 | La campaña de cada pedido y el SQL a mano | Permisos | `b/tenancy/tenant.middleware.ts`, `b/tenancy/tenancy.service.ts`, `b/tenancy/entities.ts` | pendiente |
+| 30 | Tablas de public con datos de varias campañas | Permisos | `b/sensitive-log`, `b/movements`, `b/auth/login-sessions.service.ts` | pendiente |
+| 15 | Subir el censo (DBF) | Archivos y recursos | `b/census`, `b/scripts/dbf.ts` | pendiente |
+| 16 | Cruce con el censo y CENSO_FULL | Abuso y fugas | `b/census`, `b/map`, `b/lookup` | pendiente |
+| 23 | Escrituras de una campaña en catálogos de public (barrios, puestos, ciudades) | Lógica | `b/neighborhoods`, `b/transport/transport-walk.service.ts`, `b/cities` | pendiente |
+| 14 | Verificar otra campaña (escribe en el origen) | Permisos | `b/campaign-verify`, `b/platform/platform.controller.ts` | pendiente |
+| 11 | Llaves, cifrado y números al azar | Llaves | `b/auth/secret-box.ts`, `b/auth/jwt-secret.ts`, `b/auth/totp.ts` | pendiente |
+| 12 | Respaldos: crear, bajar, subir y restaurar | Abuso y fugas | `b/backups` | pendiente |
+| 36 | Fotos en S3 (permisos firmados) | Archivos y recursos | `b/storage`, `b/people/person-photo.service.ts`, `b/backups/foreign-photos.ts` | pendiente |
+| 1 | Dependencias y lo que está en el repositorio | Lo obvio | `backend-eve/package.json`, `backend-eve/package-lock.json`, `frontend-eve/package.json` | pendiente |
+| 21 | Configuración y modos (producción, sincronizar la base, TLS, ACCOUNT_ACTIVE, CLIENT_MODE) | Lógica | `b/main.ts`, `b/app.module.ts`, `b/auth/jwt-secret.ts` | pendiente |
+| 5 | Comodín: lo que mezcla partes que no se pensaron juntas | Comodín | `b/platform`, `b/backups`, `b/campaign-verify` | pendiente |
+| 19 | Gasto de Google | Lógica | `b/google-maps`, `b/shared/geocode-batch.ts`, `b/shared/google-geocoding.util.ts` | pendiente |
+| 35 | Filas de espera y trabajos que comparten todas las campañas | Lógica | `b/shared/xlsx-stream.ts`, `b/shared/spreadsheet-reader.ts`, `b/jobs` | pendiente |
+| 3 | Borrar, eliminados y volver a entrar | Cadena de confianza | `b/affiliates/affiliate-removals.service.ts`, `b/campaign-verify`, `b/affiliate-pedagogy` | pendiente |
+| 20 | Búsqueda y ficha de una persona | Abuso y fugas | `b/lookup`, `b/people` | pendiente |
+
+## Tabla B (la edita solo la sesión B)
+
+| # | Tema | Clase | Dónde empezar | Estado |
+|---|---|---|---|---|
+| 17 | Coordinador y ayudante | Permisos | `b/digitizers/coordinator-digit.service.ts`, `b/digitizers/coordinator-digit.rules.ts`, `b/digitizers/coordinator-helpers.service.ts` | pendiente |
+| 4 | Líder: sus afiliados y fotos | Permisos | `b/affiliates/affiliates.controller.ts`, `b/affiliates/affiliates.service.ts`, `b/storage/photo-storage.ts` | pendiente |
+| 22 | Mapa de planeación y puestos | Permisos | `b/map`, `b/voting-places` | pendiente |
+| 18 | Digitador y verificador | Permisos | `b/digitizers/digitizers.service.ts`, `b/digitizers/digitizer-sheets.service.ts`, `b/digitizers/digitizer-rate.ts` | pendiente |
+| 24 | Visor, auxiliar y libreta | Permisos | `b/notebook` | pendiente |
+| 28 | Lo que escriben o borran el Supervisor y el Visor | Permisos | `b/qa/__snapshots__/route-permissions.txt`, `b/auth/roles.guard.ts`, `b/leaders/leaders.controller.ts` | pendiente |
+| 37 | Lista blanca de la campaña Edil | Permisos | `b/tenancy/campaign-features.ts`, `b/tenancy/tenant.middleware.ts`, `b/affiliates/affiliates.controller.ts` | pendiente |
+| 2 | Actividades con los líderes | Permisos | `b/activities` | pendiente |
+| 31 | Registros, errores, Historial y Movimientos | Abuso y fugas | `b/sensitive-log`, `b/movements`, `b/shared/safe-exceptions.filter.ts` | pendiente |
+| 45 | Respuestas con más datos de los que el rol necesita | Abuso y fugas | `b/users`, `b/lookup`, `b/digitizers/coordinator-helpers.service.ts` | pendiente |
+| 33 | Cargas de Excel en el servidor | Archivos y recursos | `b/shared/upload-file.ts`, `b/shared/spreadsheet-reader.ts`, `b/shared/spreadsheet.worker.ts` | pendiente |
+| 50 | Archivos leídos en el navegador (Excel, zip, gz) | Archivos y recursos | `f/utils/zipReader.js`, `f/utils/backupExcel.js`, `f/pages/ExcelUploadCard.jsx` | pendiente |
+| 29 | Avisar al Historial de un exporte y los formatos de informe | Inyección | `b/sensitive-log`, `b/report-formats` | pendiente |
+| 34 | Exportes e informes (Excel y datos de los PDF) | Abuso y fugas | `b/shared/xlsx-stream.ts`, `b/affiliates/affiliate-report-data.ts`, `b/calls` | pendiente |
+| 47 | Lo guardado en el navegador al salir, en un 401, al cambiar de cuenta o de rol | Abuso y fugas | `f/App.jsx`, `f/api/axios.js`, `f/utils/offlineData.js` | pendiente |
+| 51 | Service worker y avisos al celular | Cadena de confianza | `frontend-eve/sw/sw.js`, `f/utils/webPush.js`, `b/transport/transport-push.service.ts` | pendiente |
+| 48 | Colas sin señal que se reenvían | Lógica | `f/hooks/useOfflineQueue.js`, `f/utils/offlineQueue.js`, `f/utils/transportQueue.js` | pendiente |
+| 49 | Parámetros de la dirección y lo que la pantalla pinta o abre | Inyección | `f/utils/hashRoute.js`, `f/pages/PersonDetailPanel.jsx`, `f/pages/PersonDetailProvider.jsx` | pendiente |
+| 52 | Encabezados, marcos y CORS del servidor | Lo obvio | `frontend-eve/vercel.json`, `frontend-eve/vite.config.js`, `frontend-eve/index.html` | pendiente |

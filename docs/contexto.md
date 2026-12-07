@@ -4694,8 +4694,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       ciclo de vida de los baldes. El código (arreglo del disco del vigía y `qa/carga`) sigue en la rama
       `claude/dreamy-mendel-nnvhaw`.
 
-89. **CloudFront para las fotos** — **En curso (7 dic 2026)**, en la rama `claude/cloudfront-fotos` (sale de la del
-    punto 88). El usuario: «puedes ir trabajando en la implementación en una rama» (todavía sin el Claude de Chrome para
+89. **CloudFront para las fotos** — **Subido a main el 7 dic 2026** (con el punto 90; apagado hasta poner sus tres
+    variables en Railway). Se hizo en la rama `claude/cloudfront-fotos` (sale de la del punto 88). El usuario: «puedes ir trabajando en la implementación en una rama» (todavía sin el Claude de Chrome para
     Amazon). Viene de la propuesta del punto 35 (CloudFront por uso, no el plan fijo).
     - **Para qué:** las fotos se ven por CloudFront en vez de directo desde el bucket (us-east-2): más cerca de
       Colombia; con HTTP/2 y HTTP/3 (desde S3 el navegador baja de a 6 fotos a la vez, y una lista con muchas
@@ -4742,6 +4742,26 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       el repositorio, y entra en la lista de cambio de claves. Cambiarla sin cortar: crear otra llave, agregar su parte
       pública al mismo grupo de llaves (caben 5), cambiar las dos variables, desplegar y después quitar la vieja del
       grupo.
+
+90. **Seguridad: terminar la fase 4 entre dos sesiones** — **Retomada el 7 dic 2026.** El compañero del usuario: «podemos
+    avanzar con el tema de seguridad?, quiero que te hagas un plan de trabajo […] para que ambos trabajen y no se pisen,
+    para terminar esa fase de seguridad». Plan aprobado. Antes de arrancar, con «Sí, súbelas a main», se suben las
+    ramas de las pruebas de carga (punto 88) y de CloudFront (punto 89), para que las dos sesiones revisen el mismo
+    código.
+    - **El reparto** (detalle en `docs/seguridad/pasada-2.md`):
+      - la sesión A (rama `claude/ecstatic-maxwell-ky0tyy`) sigue la pasada 2 que empezó el 30 nov: 33 de los 52
+        temas y, al final, el crítico de cobertura, el informe y marcar la fase 4;
+      - la sesión B, en otra cuenta (Claude Pro, con un límite de uso más chico), hace 19 temas: los permisos de cada
+        rol, lo que sale (registros, Historial, exportes) y lo que las pantallas guardan o reenvían.
+    - **Para no pisarse:**
+      - cada una escribe solo su tabla, su sección de `docs/seguridad/hallazgos.md` (A, n.º 69 a 99; B, n.º 100 a 149)
+        y su parte de este punto;
+      - arreglos solo de sus temas, con el «dale» del usuario, anotando antes el archivo en «Archivos tomados».
+    - **Cómo arrancar B:** abrir una sesión con acceso al repositorio y pegarle el texto de «Para arrancar la sesión B»
+      en `docs/seguridad/pasada-2.md`.
+    - **Archivos tomados** (para arreglar; se quitan al subir a main): ninguno.
+    - **Sesión A:** por arrancar, cuando main tenga lo de hoy.
+    - **Sesión B:** por arrancar.
 
 ## 10. Historial de entregas
 

@@ -61,6 +61,11 @@ más delicado aquí, para que no busque a ciegas:
 
 ## 4. Las dos sesiones, sin chocar
 
+- **Desde el 7 dic 2026, para terminar la fase 4 (pasada 2):** el reparto, las reglas y el estado están en
+  `docs/seguridad/pasada-2.md`. La sesión A es la de la rama `claude/ecstatic-maxwell-ky0tyy` (empezó la pasada 2 y
+  tiene su carpeta temporal); la sesión B es otra, en una cuenta Claude Pro. Cada una escribe solo su tabla de ese
+  archivo, su sección al final de `docs/seguridad/hallazgos.md` (A, n.º 69 a 99; B, n.º 100 a 149) y su parte del
+  punto 90 de `docs/contexto.md`. Lo de abajo sigue valiendo para lo demás.
 - **Desde el 23 nov 2026 (punto 69 de `docs/contexto.md`, aprobado por el usuario):** la sesión de seguridad es la
   de la rama `claude/ecstatic-maxwell-ky0tyy`. Hace las fases 1, 2 y 4 (auditoría por áreas, arreglos con «dale» y la
   revisión a fondo) y es la dueña de `.claude/skills/`, `docs/seguridad/` y `docs/plan-seguridad.md`.
@@ -127,4 +132,10 @@ más delicado aquí, para que no busque a ciegas:
       arregla el 15» y «dale hazlo sube a main y los arreglos»). El n.º 19, en `main` (24 nov, «dale, hazlo así» y «súbelo a main cuando pase la QA»). Los n.º 20 y 21, en `main` (24 nov, «dale, arregla el 20 y el 21» y «súbelo a main»). En `main`: el n.º 26 y con él el n.º 7, y los n.º 6 y 27 (24 nov); el n.º 11 era el mismo caso del 20. Los n.º 3 y 4, en `main` (24 nov, «Dale continúa con los arreglos» y «subelo a main y continua»). Los n.º 8, 9 y 10, en `main` (25 nov, «subelo a main y continua», «dale continua con los arreglos» y «súbelo a main y continúa»). El n.º 5 se cierra al montar (25 nov): `CENSO_FULL` no estaba en Railway y el usuario prefiere no guardar el censo completo hasta el montaje oficial (sin datos reales no expone a nadie); queda en `docs/por-checar-al-montar.md`.
 - [x] Fase 3: en cada entrega — se hace desde el 18 nov antes de cada subida a `main` (las filas «quick» de
       `docs/seguridad/hallazgos.md`).
-- [ ] Fase 4: a fondo, antes de montar. La hace la otra sesión (el usuario, 25 nov 2026); la nota para empezar está en `docs/contexto.md`, punto 53 («Fase 4…»).
+- [ ] Fase 4: a fondo, antes de montar.
+      - **Pasada 1:** hecha (26–29 nov 2026); sus hallazgos, arreglados.
+      - **Pasada 2:** empezó el 30 nov y quedó en pausa el 3 dic por pedido del usuario, con 11 de 52 temas en la
+        oleada 1.
+      - **Retomada el 7 dic 2026** entre dos sesiones, con el reparto de `docs/seguridad/pasada-2.md` (punto 90 de
+        `docs/contexto.md`).
+      - Se marca cuando se cumpla «Cuándo se termina la fase 4» de ese archivo.

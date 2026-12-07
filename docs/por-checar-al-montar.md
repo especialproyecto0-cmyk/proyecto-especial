@@ -766,6 +766,9 @@ vigía (`vigia/`, un servicio aparte de EVE; ADR 0019). Hacerlo en el Railway de
       avisos de más. Si sobran, subir el límite con su variable (`vigia/README.md`, «Las variables»).
 - [ ] Si los servicios de EVE en Railway no tienen Watch Paths, cada cambio del vigía los vuelve a desplegar (y al
       revés): ponerles `/backend-eve/**` y lo que corresponda.
+- [ ] **El vigía despliega todavía desde la rama** `claude/dreamy-mendel-nnvhaw` (para probar el arreglo del disco).
+      Con ese arreglo ya en main (7 dic 2026, punto 90), volverlo a main en Railway › vigia › Settings (la rama de
+      donde despliega). El servicio «carga» también despliega de esa rama: no se cambia, se quita (punto 88).
 - [ ] **La alarma de CPU del servidor no ve a Node saturado** (pruebas de carga, 7 dic 2026). Node trabaja en un solo
       hilo: aunque esté al tope, Railway muestra ~1 vCPU, lejos del 80 % del límite (y más con el límite en 20). En el
       quiebre, con 2.600 personas, lo diario tardó 3 s y el vigía no avisó nada (sí avisa si la revisión de EVE tarda

@@ -120,7 +120,9 @@ reales. Se van tachando a medida que se hacen.
 - [ ] **El límite de CPU del servidor de EVE: Railway lo da en 20 vCPU, no en 2** (pruebas de carga, 7 dic 2026; punto
       88). La base sí quedó en 2 vCPU / 4 GB. No cuesta más (se cobra lo usado), pero la alarma de CPU del vigía avisa al
       80 % del límite y con 20 nunca sonaría. Mirar Railway › proyecto-especial › Settings y ponerlo en 2–4 vCPU (en las
-      pruebas el servidor no pasó de 0,74 vCPU).
+      pruebas el servidor no pasó de 0,74 vCPU). **Decidido (7 dic 2026): 2 vCPU y 4 GB** (la memoria no baja a 2 GB:
+      un Excel de 300 mil filas usa ~2,9 GB); la base sigue en 2 vCPU y 4 GB. Pedido al Claude de Chrome; comprobar
+      después que la primera línea del vigía diga «proyecto-especial: CPU: … de 2 vCPU».
 - [ ] **Más hilos de trabajo para el servidor: `UV_THREADPOOL_SIZE=8`** (pruebas de carga, 7 dic 2026; no es una
       clave). Con 2 vCPU y 4 GB EVE aguantó 2.400 personas a la vez sin fallas y se puso lento con 2.600 (lo diario p95
       3 s), sin llegar al tope de CPU. Lo que frena son las entradas en ráfaga: revisar la clave (bcrypt) y comprimir

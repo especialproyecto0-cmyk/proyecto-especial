@@ -4643,7 +4643,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
          puede subir también `LOGIN_AT_ONCE` (hoy 32).
       2. **El límite de CPU del servidor:** Railway lo da en 20 vCPU (no 2). No cuesta más (se cobra lo usado), pero la
          alarma de CPU del vigía (80 % del límite) nunca sonaría. Ponerlo en 2–4 vCPU en Railway › proyecto-especial ›
-         Settings.
+         Settings. **Decidido (7 dic 2026):** el servidor con **2 vCPU y 4 GB** (el usuario pidió 2 GB; quedó en 4
+         porque un Excel de 300 mil filas en Cargas usa ~2,9 GB y Railway cobra lo usado, no el límite); la base sigue
+         con 2 vCPU y 4 GB (en el pico llegó a 1,73 GB). Lo aplica el Claude de Chrome. Con 2 vCPU, los 8 hilos del
+         punto 1 rinden menos (no hay procesadores para todos a la vez).
       3. **Una alarma que vea al servidor saturado:** Node trabaja en un solo hilo; aunque esté al tope, la CPU se ve
          baja (~1 de 2 vCPU). Propuesta: que EVE diga en su revisión de salud cuánto se está atrasando su hilo
          (`perf_hooks.monitorEventLoopDelay`) y el vigía avise si pasa de ~200 ms varias veces seguidas. Es código

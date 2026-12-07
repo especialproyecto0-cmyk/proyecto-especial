@@ -14,13 +14,45 @@ reales. Se van tachando a medida que se hacen.
       Propiedades → Control de versiones. Conviene ponerle también una regla
       de ciclo de vida que borre las versiones viejas pasado un tiempo (ej.
       90 días), para que no crezca sin fin.
-- [ ] **CloudFront para las fotos** (por definir el detalle). Hoy las fotos se
-      sirven directo del bucket de Amazon con enlaces firmados que duran 2
-      horas (`backend-eve/src/storage/photo-storage.ts`, `photoViewUrl`).
-      CloudFront (la red de distribución de Amazon) iría delante del bucket:
-      fotos más rápidas y transferencia más barata cuando muchos las miran,
-      con el bucket cerrado al público. Hay que crearlo en AWS y cambiar el
-      código para que firme los enlaces de CloudFront en vez de los de S3.
+- [ ] **CloudFront para las fotos** (el código, en la rama `claude/cloudfront-fotos`, punto 89 de
+      `docs/contexto.md`). Las fotos siguen en el mismo bucket; CloudFront va delante, con el bucket cerrado al
+      público, y solo entrega una foto con el enlace firmado que da el servidor. Lo hace el Claude de Chrome; lo que
+      dice «el usuario» no se le pasa a nadie (ni en el chat):
+      1. **Las llaves, en el computador del usuario** (una terminal; la privada no sale de ahí hasta Railway):
+         `openssl genrsa -out cloudfront-privada.pem 2048` y
+         `openssl rsa -pubout -in cloudfront-privada.pem -out cloudfront-publica.pem`. Guardar la privada en el
+         gestor de claves; la pública (`cloudfront-publica.pem`) sí se puede pegar en Amazon.
+      2. **CloudFront › Key management › Public keys › Create public key:** nombre `eve-fotos` y el contenido de
+         `cloudfront-publica.pem`. Anotar su **ID** (va en `CLOUDFRONT_KEY_PAIR_ID`).
+      3. **Key groups › Create key group:** nombre `eve-fotos`, con esa llave pública.
+      4. **Distributions › Create distribution**, cobrando **por uso** (si ofrece un plan fijo, no: punto 35):
+         - Origin domain: el bucket de fotos (la opción «….s3.us-east-2.amazonaws.com», no la de «website»).
+         - Origin access: **Origin access control settings (recommended)** → crear uno nuevo («Sign requests»).
+         - Viewer protocol policy: **Redirect HTTP to HTTPS**; Allowed HTTP methods: **GET, HEAD**.
+         - **Restrict viewer access: Yes** → Trusted key groups → `eve-fotos`.
+         - Cache policy: **CachingDisabled** (las fotos son privadas y el navegador ya las guarda una hora; con caché
+           en CloudFront podría salir una foto vieja después de reemplazarla). Origin request policy y Response
+           headers policy: ninguna.
+         - WAF: **no** (cuesta aparte y las fotos ya piden firma). Price class: **todas las ubicaciones** (incluye
+           Sudamérica; lo gratis alcanza). HTTP/2 y HTTP/3: sí. Default root object: vacío. Logging: no.
+      5. **La política del bucket:** al crearla, CloudFront ofrece «Copy policy». En S3 › bucket de fotos ›
+         Permissions › Bucket policy › Edit, **agregar** ese bloque a lo que ya haya (sin borrar lo de antes).
+         «Block all public access» sigue prendido. Si el bucket usa cifrado con KMS (no con la llave de S3), avisar:
+         hay que darle permiso a CloudFront también ahí.
+      6. Esperar a que la distribución diga **Deployed** y anotar su **Distribution domain name**
+         (`d….cloudfront.net`, va en `CLOUDFRONT_DOMAIN`).
+      7. **Railway › proyecto-especial › Variables** (cuando la rama ya esté en main, que es lo que corre el
+         servidor): `CLOUDFRONT_DOMAIN` y `CLOUDFRONT_KEY_PAIR_ID` (el Claude de Chrome) y `CLOUDFRONT_PRIVATE_KEY`
+         (**el usuario, a mano**: todo el contenido de `cloudfront-privada.pem`, desde «-----BEGIN» hasta el final).
+         Desplegar.
+      8. **Super Admin › Respaldos › «Revisar conexión»:** el paso «CloudFront (para ver las fotos)» debe salir ✅
+         («con firma entregó el archivo de prueba y sin firma no»). Si sale ❌, dice qué revisar. En Deploy Logs del
+         servidor sale «Las fotos se ven por CloudFront («d….cloudfront.net»)» o, si algo está mal, por qué no.
+      9. **En la app, en computador y en celular:** una lista con miniaturas (Revisión de fotos de la campaña de carga,
+         con 271 mil) y una foto grande; en las herramientas del navegador (Red), que vengan de `….cloudfront.net` con
+         protocolo h2 o h3. Medir Revisión de fotos antes y después (tiempo hasta ver la primera página de fotos).
+      10. **Volver atrás:** quitar las tres variables y desplegar: las fotos vuelven a salir de S3 al momento (no se
+          mueve ningún archivo).
 - [ ] **Bucket de respaldos** (`S3_BUCKET_RESPALDOS`): revisar que no tenga una
       regla propia de vencimiento que choque con la de la app (la app ya
       borra sola: los de cada noche se guardan 14; los manuales y los de

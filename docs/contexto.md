@@ -156,7 +156,8 @@ campo no la tienen. No se guarda la IP.
   `SUPERADMIN_USERNAME`, `SUPERADMIN_PASSWORD`, `SUPERADMIN_2FA_RESET`, `TENANT_POOL_MAX`,
   `BACKUP_STORE`, `BACKUP_DIR`, `BACKUP_AUTO`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`,
   `AWS_SECRET_ACCESS_KEY`, `S3_ENDPOINT`, `S3_BUCKET_IMAGENES`, `S3_BUCKET_RESPALDOS`,
-  `GOOGLE_MAPS_API_KEY`, `NOMINATIM_URL`, `LOGIN_IP_LIMIT`, `CLIENT_MODE`, `CENSO_FULL`.
+  `GOOGLE_MAPS_API_KEY`, `NOMINATIM_URL`, `LOGIN_IP_LIMIT`, `CLIENT_MODE`, `CENSO_FULL` y, si las fotos van por
+  CloudFront (punto 89), `CLOUDFRONT_DOMAIN`, `CLOUDFRONT_KEY_PAIR_ID` y `CLOUDFRONT_PRIVATE_KEY`.
 - Para entender el código: Graphify primero (ver `CLAUDE.md`).
 
 ## 6. Ambiente de pruebas y QA
@@ -909,7 +910,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       S3). El fijo «Gratis» se queda corto (~1 millón de peticiones) y el «Pro» son US$15 fijos; solo
       conviene con unas 10 veces más tráfico. Hay que crearlo en Amazon y cambiar la firma de los
       enlaces de las fotos (`photoViewUrl` en `backend-eve/src/storage/photo-storage.ts`), con su QA
-      (ver `docs/por-checar-al-montar.md`, CloudFront).
+      (ver `docs/por-checar-al-montar.md`, CloudFront). **Programado el 7 dic 2026 en una rama: punto 89.**
     - Alarmas de gasto: AWS Budgets (aviso en US$10 al mes), límite y alerta de consumo en Railway, tope
       de ~300 direcciones al día en Google Cloud.
     - Medir el uso real en Railway › Usage y hacer la prueba de carga en un ambiente aparte (punto 5)
@@ -4693,8 +4694,61 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       ciclo de vida de los baldes. El código (arreglo del disco del vigía y `qa/carga`) sigue en la rama
       `claude/dreamy-mendel-nnvhaw`.
 
+89. **CloudFront para las fotos** — **En curso (7 dic 2026)**, en la rama `claude/cloudfront-fotos` (sale de la del
+    punto 88). El usuario: «puedes ir trabajando en la implementación en una rama» (todavía sin el Claude de Chrome para
+    Amazon). Viene de la propuesta del punto 35 (CloudFront por uso, no el plan fijo).
+    - **Para qué:** las fotos se ven por CloudFront en vez de directo desde el bucket (us-east-2): más cerca de
+      Colombia; con HTTP/2 y HTTP/3 (desde S3 el navegador baja de a 6 fotos a la vez, y una lista con muchas
+      miniaturas llega por tandas); la salida de datos dentro de lo gratis de CloudFront (1 TB y 10 millones de
+      peticiones al mes), y el bucket sigue cerrado al público.
+    - **Cómo quedó (servidor):** `backend-eve/src/storage/photo-cdn.ts`. Con las tres variables `CLOUDFRONT_DOMAIN`,
+      `CLOUDFRONT_KEY_PAIR_ID` y `CLOUDFRONT_PRIVATE_KEY`, `photoViewUrl` firma enlaces de CloudFront (política fija,
+      RSA-SHA1, como la documentación de Amazon; uno por foto, igual que hoy con S3: ninguno sirve para ver otra
+      foto). Mismas reglas de hoy: se firma a la hora en punto (o al subirse, si fue después) y vence a las 2 horas;
+      si la foto se reemplaza, el enlace cambia. **Sin las variables, o si alguna está mal, todo sigue por S3** (y el
+      registro del servidor dice por qué, sin mostrar la llave). Subir fotos sigue directo a S3, e «Imprimir ficha» y
+      las hojas de fotos en PDF siguen leyendo del bucket desde el servidor: no cambian. Las pantallas no cambian
+      (solo muestran las fotos con `<img>`; no hay que tocar CORS).
+    - **Firmar sin trabar al servidor:** firmar con RSA cuesta ~0,4 ms por foto. Se firma en los hilos de ayuda de
+      Node y cada enlace se guarda durante su hora (hasta 10 mil). Medido con el código de la rama (llave de mentira):
+      200 enlaces (100 fotos con su miniatura), **S3 hoy 195 ms con el hilo principal ocupado 187 ms**; CloudFront la
+      primera vez 69 ms con el hilo principal ocupado 8 ms, y otra vez en la misma hora 1 ms. 1.000 enlaces: S3 414 ms
+      (414 ocupados); CloudFront 313 ms (93 ocupados). **Hallazgo de paso:** la firma de S3 de hoy ocupa el hilo
+      principal ~0,4 ms por foto (una lista de 500 fotos, ~0,4 s en que el servidor no atiende a nadie más).
+      Propuesta aparte, sin hacer: guardar también los enlaces de S3 durante su hora, igual que los de CloudFront.
+    - **Sin caché en CloudFront** (política «CachingDisabled»): las fotos se subieron con `private, max-age=3600` (el
+      navegador las guarda una hora, como hoy) y la misma llave se reusa al reemplazar algunas fotos (la del volante,
+      las de pedagogía, las de planillas): con caché en CloudFront podría salir la vieja. Lo que se gana igual: la
+      cercanía, HTTP/2 y la salida gratis.
+    - **Revisión en Super Admin › Respaldos › «Revisar conexión»:** si hay alguna de las tres variables, un paso más,
+      «CloudFront (para ver las fotos)»: sube un archivito a `pruebas/` del bucket de fotos, lo pide por CloudFront con
+      firma (debe entregarlo) y sin firma (debe negarlo), y lo borra; si falla, dice qué revisar en Amazon (la firma y
+      el grupo de llaves, el «Origin access control» y la política del bucket, el «Origin», o que entregue sin firma).
+      Sin las variables, la revisión queda igual que hoy.
+    - **Pruebas:** 13 nuevas (las variables, la firma comprobada con la llave pública sobre la política exacta de
+      Amazon, la hora, los caminos raros, que con una variable mal sigue S3, y la revisión con un CloudFront de
+      mentira); el servidor completo 1.405 bien, lint y compilación bien. QA completa (`cd qa && npm run qa`): 5.813
+      pasaron, 0 fallaron, 18 saltadas (las de siempre). No se pudo comparar con la librería oficial
+      de Amazon (correr código de afuera no está permitido aquí): la prueba de verdad es la revisión de arriba, ya con
+      CloudFront creado. Sin medición nueva con la base grande: ninguna pantalla, lista ni descarga cambió, y sin las
+      variables el servidor hace lo mismo que hoy; la medición que cuenta es la de Revisión de fotos ya con CloudFront
+      (abajo).
+    - **Falta (con el Claude de Chrome y el usuario):** crear en Amazon las llaves, el grupo de llaves y la
+      distribución, y poner las variables en Railway (paso a paso en `docs/por-checar-al-montar.md`, «CloudFront para
+      las fotos»); subir la rama a main (con la QA completa y el chequeo de escala) y después, con la revisión en ✅,
+      medir Revisión de fotos con las 271 mil fotos de la campaña de carga, en computador y en celular, antes y después.
+      Para volver atrás: quitar las tres variables y desplegar (las fotos no se mueven: siguen en el mismo bucket).
+    - **La llave privada** es una clave nueva del servidor: la pone el usuario a mano en Railway, nunca en el chat ni en
+      el repositorio, y entra en la lista de cambio de claves. Cambiarla sin cortar: crear otra llave, agregar su parte
+      pública al mismo grupo de llaves (caben 5), cambiar las dos variables, desplegar y después quitar la vieja del
+      grupo.
+
 ## 10. Historial de entregas
 
+- **7 dic 2026** — Punto 89, en la rama `claude/cloudfront-fotos`: las fotos se pueden ver por CloudFront con enlaces
+  firmados (con las tres variables; sin ellas, S3 como siempre) y la revisión «CloudFront» en Super Admin › Respaldos ›
+  «Revisar conexión». 13 pruebas nuevas; el servidor 1.405 bien, lint y compilación bien; QA completa 5.813 pasaron,
+  0 fallaron, 18 saltadas. Falta crear CloudFront en Amazon (Claude de Chrome) y subirlo a main.
 - **7 dic 2026** — Punto 88, en la rama `claude/dreamy-mendel-nnvhaw` (solo documentos): terminaron las pruebas de carga
   en producción. Pasaron jornada (300), pico (1.000) y aguante (8 h); el quiebre aguantó bien hasta 2.400 personas, sin
   fallas; el simulacro y las alarmas del vigía avisaron todas; 274.718 fotos subidas sin fallas; 1.397 cuentas de carga

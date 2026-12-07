@@ -10,6 +10,7 @@ import {
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { tenantStorage } from '../tenancy/tenant-context.js';
+import { cloudFrontUrl, photoCdn } from './photo-cdn.js';
 import { createS3Client, s3Settings } from './s3-settings.js';
 
 // Fotos en Amazon S3 (bucket de fotos), en este orden:
@@ -250,12 +251,13 @@ const HOUR = 3600 * 1000;
 // momento en que se subió, si fue después): durante esa hora la dirección es
 // la misma y el navegador no la vuelve a bajar; si la foto se reemplaza, la
 // dirección cambia y no sale la vieja. Vence a las 2 horas de firmada.
+// Con CloudFront (photo-cdn.ts) la dirección es de CloudFront, con las mismas
+// reglas; sin él, de S3.
 export async function photoViewUrl(
   key: string | null | undefined,
   uploadedAt?: Date | string | null,
 ): Promise<string | null> {
   if (!isS3Key(key)) return null;
-  const { client, bucket: Bucket } = bucket();
   const hourStart = Math.floor(Date.now() / HOUR) * HOUR;
   const uploaded = uploadedAt
     ? Math.floor(new Date(uploadedAt).getTime() / 1000) * 1000
@@ -263,6 +265,9 @@ export async function photoViewUrl(
   const signingDate = new Date(
     Math.max(hourStart, Number.isFinite(uploaded) ? uploaded : 0),
   );
+  const cdn = photoCdn();
+  if (cdn) return cloudFrontUrl(cdn, key, signingDate.getTime() + 2 * HOUR);
+  const { client, bucket: Bucket } = bucket();
   return getSignedUrl(client, new GetObjectCommand({ Bucket, Key: key }), {
     expiresIn: 2 * 3600,
     signingDate,

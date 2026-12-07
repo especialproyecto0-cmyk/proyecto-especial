@@ -12,6 +12,11 @@ import { createS3Client, s3Settings, type S3Settings } from './s3-settings.js';
 import { explainS3Error } from './s3-errors.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { countLegacyPhotoPaths, legacyTotal } from './legacy-photo-paths.js';
+import {
+  cloudFrontUrl,
+  photoCdnStatus,
+  type PhotoCdnStatus,
+} from './photo-cdn.js';
 
 export interface S3CheckStep {
   id: string;
@@ -88,6 +93,26 @@ export async function checkBucket(
   return step(true, 'Subió, leyó y borró un archivo de prueba.');
 }
 
+// Lo que respondió CloudFront al pedir el archivo de prueba con firma, en palabras: qué revisar en Amazon.
+// CloudFront y S3 responden con un XML corto; si trae <HostId>, el que dijo que no fue S3 (el bucket), no la firma.
+export function explainCdnAnswer(
+  status: number,
+  text: string,
+  bucket: string,
+): string {
+  if (status === 403 && text.includes('<HostId>'))
+    return `CloudFront llegó al bucket, pero Amazon S3 no lo dejó leer: revisa el «Origin access control» de la distribución y que la política del bucket «${bucket}» tenga la que propone CloudFront.`;
+  if (status === 403)
+    return 'CloudFront no aceptó la firma: revisa que CLOUDFRONT_KEY_PAIR_ID sea el ID de la llave pública que está en el grupo de llaves de la distribución (Behaviors › Restrict viewer access) y que CLOUDFRONT_PRIVATE_KEY sea su pareja.';
+  if (status === 404)
+    return `CloudFront no encontró el archivo de prueba: revisa que el «Origin» de la distribución sea el bucket de fotos «${bucket}».`;
+  if (status >= 500)
+    return `CloudFront no pudo hablar con el bucket (HTTP ${status}): revisa el «Origin» de la distribución.`;
+  if (status === 200)
+    return `CloudFront respondió, pero con otro contenido: revisa que el «Origin» sea el bucket de fotos «${bucket}».`;
+  return `CloudFront respondió HTTP ${status} al pedir el archivo de prueba con firma.`;
+}
+
 // Prueba de conexión con Amazon S3 (Super Admin): las variables de Railway,
 // y subir/leer/borrar en los dos buckets desde el servidor. La parte del
 // navegador (CORS) va aparte: browserTicket + browserVerify.
@@ -102,6 +127,18 @@ export class S3CheckService {
 
   protected client(settings: S3Settings): S3Client {
     return createS3Client(settings);
+  }
+
+  // protected: las pruebas usan otro CloudFront y otro «fetch»
+  protected cdnStatus(): PhotoCdnStatus {
+    return photoCdnStatus();
+  }
+
+  protected fetchUrl(url: string): Promise<Response> {
+    return fetch(url, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(15_000),
+    });
   }
 
   async serverCheck(): Promise<S3CheckResult> {
@@ -138,8 +175,81 @@ export class S3CheckService {
         `Respaldos («${settings.backupsBucket}»)`,
       ),
     ];
+    // Solo si se quiere CloudFront (alguna de sus variables tiene algo)
+    if (this.cdnStatus().configured)
+      steps.push(await this.cdnStep(client, settings.imagesBucket));
     if (this.tenancy) steps.push(await this.legacyStep());
     return result(steps);
+  }
+
+  // CloudFront de punta a punta, como lo usa la app: un archivito de prueba en el bucket de fotos que CloudFront
+  // debe entregar con firma y negar sin firma. Si falla, dice qué revisar en Amazon. El archivo se borra al final.
+  private async cdnStep(
+    client: S3Client,
+    bucket: string,
+  ): Promise<S3CheckStep> {
+    const step = (ok: boolean, detail: string): S3CheckStep => ({
+      id: 'cdn',
+      label: 'CloudFront (para ver las fotos)',
+      ok,
+      detail,
+    });
+    const { cdn, problem } = this.cdnStatus();
+    if (!cdn)
+      return step(
+        false,
+        `${problem} Mientras tanto, las fotos se ven directo desde Amazon S3.`,
+      );
+    const key = `${TEST_PREFIX}cloudfront-${stamp()}.txt`;
+    const body = `Prueba de CloudFront de EVE (${new Date().toISOString()})`;
+    try {
+      await client.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          Body: body,
+          ContentType: 'text/plain; charset=utf-8',
+        }),
+      );
+    } catch (err) {
+      return step(
+        false,
+        `No se pudo subir el archivo de prueba al bucket de fotos: ${explainS3Error(err, bucket)}`,
+      );
+    }
+    try {
+      let signed: Response;
+      try {
+        signed = await this.fetchUrl(
+          await cloudFrontUrl(cdn, key, Date.now() + 5 * 60_000),
+        );
+      } catch (err) {
+        return step(
+          false,
+          `El servidor no pudo llegar a «${cdn.domain}» (${(err as { name?: string })?.name ?? 'error'}): revisa CLOUDFRONT_DOMAIN y que la distribución esté «Enabled».`,
+        );
+      }
+      const text = await signed.text().catch(() => '');
+      if (signed.status !== 200 || text !== body)
+        return step(false, explainCdnAnswer(signed.status, text, bucket));
+      // Sin firma no debe entregar nada: el bucket está cerrado y las fotos son de personas
+      const open = await this.fetchUrl(`https://${cdn.domain}/${key}`).catch(
+        () => null,
+      );
+      if (open?.status === 200)
+        return step(
+          false,
+          'CloudFront entrega las fotos SIN firma: cualquiera con la dirección las vería. En la distribución › Behaviors › Edit, «Restrict viewer access: Yes» con el grupo de llaves.',
+        );
+      return step(
+        true,
+        `Las fotos se ven por «${cdn.domain}»: con firma entregó el archivo de prueba y sin firma no.`,
+      );
+    } finally {
+      await client
+        .send(new DeleteObjectCommand({ Bucket: bucket, Key: key }))
+        .catch(() => undefined);
+    }
   }
 
   // En la base no debe quedar ninguna ruta de Cloudinary (se borran solas al

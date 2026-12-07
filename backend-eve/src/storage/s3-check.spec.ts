@@ -1,6 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { S3Client } from '@aws-sdk/client-s3';
-import { checkBucket, S3CheckService } from './s3-check.service.js';
+import { generateKeyPairSync } from 'node:crypto';
+import {
+  checkBucket,
+  explainCdnAnswer,
+  S3CheckService,
+} from './s3-check.service.js';
+import { readPhotoCdn } from './photo-cdn.js';
 import { s3Settings, type S3Settings } from './s3-settings.js';
 import { explainS3Error } from './s3-errors.js';
 import type { TenancyService } from '../tenancy/tenancy.service.js';
@@ -194,5 +200,138 @@ describe('Amazon S3 — prueba de conexión', () => {
       'HeadObjectCommand',
       'DeleteObjectCommand',
     ]);
+  });
+});
+
+describe('CloudFront — prueba de conexión', () => {
+  const pem = generateKeyPairSync('rsa', { modulusLength: 2048 })
+    .privateKey.export({ type: 'pkcs8', format: 'pem' })
+    .toString();
+  const CDN_ENV = {
+    CLOUDFRONT_DOMAIN: 'd111111abcdef8.cloudfront.net',
+    CLOUDFRONT_KEY_PAIR_ID: 'KPRUEBA123456',
+    CLOUDFRONT_PRIVATE_KEY: pem,
+  };
+
+  // CloudFront de mentira: con firma entrega lo que hay en el bucket de mentira; sin firma responde `unsigned`
+  class CdnService extends TestService {
+    asked: string[] = [];
+    constructor(
+      private readonly cdnEnv: NodeJS.ProcessEnv,
+      private readonly fakeS3: ReturnType<typeof fakeClient>,
+      private readonly answer: {
+        signed?: (body: string) => Response;
+        unsigned?: number;
+        down?: boolean;
+      } = {},
+    ) {
+      super(ENV, fakeS3);
+    }
+    protected cdnStatus() {
+      return readPhotoCdn(this.cdnEnv);
+    }
+    protected async fetchUrl(url: string): Promise<Response> {
+      this.asked.push(url);
+      if (this.answer.down)
+        throw Object.assign(new Error('x'), { name: 'TimeoutError' });
+      const u = new URL(url);
+      const body = this.fakeS3.store.get(`eve-imagenes${u.pathname}`) ?? '';
+      if (!u.searchParams.has('Signature'))
+        return new Response(body, { status: this.answer.unsigned ?? 403 });
+      return this.answer.signed?.(body) ?? new Response(body, { status: 200 });
+    }
+  }
+
+  it('sin CloudFront no aparece el paso (como siempre)', async () => {
+    const result = await new CdnService({}, fakeClient()).serverCheck();
+    expect(result.steps.map((s) => s.id)).not.toContain('cdn');
+  });
+
+  it('con firma entrega el archivo de prueba y sin firma no: bien, y no deja nada en el bucket', async () => {
+    const s3 = fakeClient();
+    const service = new CdnService(CDN_ENV, s3);
+    const result = await service.serverCheck();
+    expect(result.ok).toBe(true);
+    expect(result.steps.at(-1)).toMatchObject({
+      id: 'cdn',
+      ok: true,
+      detail: expect.stringContaining('«d111111abcdef8.cloudfront.net»'),
+    });
+    expect(service.asked).toHaveLength(2);
+    expect(service.asked[0]).toMatch(
+      /^https:\/\/d111111abcdef8\.cloudfront\.net\/pruebas\/cloudfront-[0-9a-z-]+\.txt\?Expires=\d+&Signature=[A-Za-z0-9~_-]+&Key-Pair-Id=KPRUEBA123456$/,
+    );
+    expect(service.asked[1]).toBe(service.asked[0].split('?')[0]);
+    expect(s3.store.size).toBe(0);
+  });
+
+  it('si entrega sin firma, lo dice: las fotos quedarían a la vista', async () => {
+    const result = await new CdnService(CDN_ENV, fakeClient(), {
+      unsigned: 200,
+    }).serverCheck();
+    expect(result.ok).toBe(false);
+    expect(result.steps.at(-1)!.detail).toMatch(
+      /SIN firma.*Restrict viewer access/,
+    );
+  });
+
+  it('dice qué revisar según lo que responda CloudFront', async () => {
+    const casos: [(body: string) => Response, RegExp][] = [
+      [
+        () =>
+          new Response(
+            '<Error><Code>AccessDenied</Code><HostId>x</HostId></Error>',
+            { status: 403 },
+          ),
+        /Origin access control/,
+      ],
+      [
+        () =>
+          new Response('<Error><Code>InvalidKey</Code></Error>', {
+            status: 403,
+          }),
+        /no aceptó la firma/,
+      ],
+      [
+        () => new Response('', { status: 404 }),
+        /no encontró el archivo de prueba.*«eve-imagenes»/,
+      ],
+      [() => new Response('', { status: 502 }), /HTTP 502/],
+      [() => new Response('otra cosa', { status: 200 }), /con otro contenido/],
+    ];
+    for (const [signed, mensaje] of casos) {
+      const s3 = fakeClient();
+      const result = await new CdnService(CDN_ENV, s3, {
+        signed,
+      }).serverCheck();
+      expect(result.steps.at(-1)).toMatchObject({ id: 'cdn', ok: false });
+      expect(result.steps.at(-1)!.detail).toMatch(mensaje);
+      expect(s3.store.size).toBe(0);
+    }
+    expect(explainCdnAnswer(301, '', 'b')).toBe(
+      'CloudFront respondió HTTP 301 al pedir el archivo de prueba con firma.',
+    );
+  });
+
+  it('si no llega a CloudFront o falta una variable, lo dice sin probar de más', async () => {
+    const down = await new CdnService(CDN_ENV, fakeClient(), {
+      down: true,
+    }).serverCheck();
+    expect(down.steps.at(-1)!.detail).toMatch(
+      /no pudo llegar a «d111111abcdef8\.cloudfront\.net» \(TimeoutError\)/,
+    );
+    const s3 = fakeClient();
+    const service = new CdnService(
+      { ...CDN_ENV, CLOUDFRONT_PRIVATE_KEY: '' },
+      s3,
+    );
+    const half = await service.serverCheck();
+    expect(half.steps.at(-1)).toMatchObject({
+      id: 'cdn',
+      ok: false,
+      detail:
+        'Faltan en Railway: CLOUDFRONT_PRIVATE_KEY. Mientras tanto, las fotos se ven directo desde Amazon S3.',
+    });
+    expect(service.asked).toEqual([]);
   });
 });

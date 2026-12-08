@@ -155,11 +155,11 @@ Caminos de partida: `b/` es `backend-eve/src/` y `f/` es `frontend-eve/src/`. So
 | 23 | Escrituras de una campaña en catálogos de public (barrios, puestos, ciudades) | Lógica | `b/neighborhoods`, `b/transport/transport-walk.service.ts`, `b/cities` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
 | 14 | Verificar otra campaña (escribe en el origen) | Permisos | `b/campaign-verify`, `b/platform/platform.controller.ts` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
 | 11 | Llaves, cifrado y números al azar | Llaves | `b/auth/secret-box.ts`, `b/auth/jwt-secret.ts`, `b/auth/totp.ts` | revisor en curso |
-| 12 | Respaldos: crear, bajar, subir y restaurar | Abuso y fugas | `b/backups` | revisor en curso |
+| 12 | Respaldos: crear, bajar, subir y restaurar | Abuso y fugas | `b/backups` | revisado (8 dic): posible hallazgo probado en la copia local; falta la verificación final |
 | 36 | Fotos en S3 (permisos firmados) | Archivos y recursos | `b/storage`, `b/people/person-photo.service.ts`, `b/backups/foreign-photos.ts` | revisor en curso |
-| 1 | Dependencias y lo que está en el repositorio | Lo obvio | `backend-eve/package.json`, `backend-eve/package-lock.json`, `frontend-eve/package.json` | revisor por lanzar |
-| 21 | Configuración y modos (producción, sincronizar la base, TLS, ACCOUNT_ACTIVE, CLIENT_MODE) | Lógica | `b/main.ts`, `b/app.module.ts`, `b/auth/jwt-secret.ts` | revisor por lanzar |
-| 5 | Comodín: lo que mezcla partes que no se pensaron juntas | Comodín | `b/platform`, `b/backups`, `b/campaign-verify` | revisor por lanzar |
+| 1 | Dependencias y lo que está en el repositorio | Lo obvio | `backend-eve/package.json`, `backend-eve/package-lock.json`, `frontend-eve/package.json` | revisor en curso |
+| 21 | Configuración y modos (producción, sincronizar la base, TLS, ACCOUNT_ACTIVE, CLIENT_MODE) | Lógica | `b/main.ts`, `b/app.module.ts`, `b/auth/jwt-secret.ts` | revisor en curso |
+| 5 | Comodín: lo que mezcla partes que no se pensaron juntas | Comodín | `b/platform`, `b/backups`, `b/campaign-verify` | revisor en curso |
 | 19 | Gasto de Google | Lógica | `b/google-maps`, `b/shared/geocode-batch.ts`, `b/shared/google-geocoding.util.ts` | revisor en curso |
 | 35 | Filas de espera y trabajos que comparten todas las campañas | Lógica | `b/shared/xlsx-stream.ts`, `b/shared/spreadsheet-reader.ts`, `b/jobs` | revisor en curso |
 | 3 | Borrar, eliminados y volver a entrar | Cadena de confianza | `b/affiliates/affiliate-removals.service.ts`, `b/campaign-verify`, `b/affiliate-pedagogy` | revisor por lanzar |

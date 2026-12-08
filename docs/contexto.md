@@ -4760,10 +4760,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Cómo arrancar B:** abrir una sesión con acceso al repositorio y pegarle el texto de «Para arrancar la sesión B»
       en `docs/seguridad/pasada-2.md`.
     - **Archivos tomados** (para arreglar; se quitan al subir a main): ninguno.
-    - **Sesión A:** en curso (8 dic 2026). Revisados 24 de sus 33 temas; 21 posibles hallazgos se confirman en la copia
-      local, 1 queda «por validar» (depende del borde de Railway) y 2 eran repetidos (uno es el n.º 5). Falta: 9 temas
-      (4 revisores en curso y 2 por lanzar), la verificación final de cada posible hallazgo y anotarlos en su sección
-      de `docs/seguridad/hallazgos.md`. Una tarea programada cada hora la retoma cuando el límite de uso la corta.
+    - **Sesión A:** en curso (8 dic 2026). Revisados 26 de sus 33 temas; 22 posibles hallazgos se confirman en la copia
+      local, 1 queda «por validar» (depende del borde de Railway) y 3 eran repetidos (uno es el n.º 5). Falta: 7 temas
+      (4 revisores en curso), la verificación final de cada posible hallazgo y anotarlos en su sección de
+      `docs/seguridad/hallazgos.md`. Una tarea programada cada hora la retoma cuando el límite de uso la corta.
     - **Sesión B:** por arrancar.
 
 ## 10. Historial de entregas

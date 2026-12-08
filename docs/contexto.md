@@ -4765,6 +4765,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **8 dic 2026** — **Subido a main** (con «Sí, súbelas a main», punto 90): las pruebas de carga y el disco del vigía
+  (punto 88), CloudFront para las fotos (punto 89; apagado hasta poner sus variables) y el plan para terminar la fase 4
+  de seguridad entre dos sesiones (`docs/seguridad/pasada-2.md`). Revisión rápida de seguridad de lo que sube: sin
+  hallazgos, con tres observaciones (quitar «carga», cerrar `carga.admin1` cuando ya no se use y sumar la llave de
+  CloudFront a la lista de cambio de claves). Pruebas:
+  - QA que mira: 5.813 bien, 0 fallas (18 saltadas), sobre el mismo código;
+  - QA que escribe: 217 bien, 0 fallas;
+  - `qa/carga`: 47 bien; vigía: 31 bien;
+  - chequeo de escala con la base grande: 95 revisadas, 0 fallas y 5 avisos, los de siempre (Consolidado en el
+    celular, Cumpleaños y edades en los dos, Gráficas en el celular y Configuración).
+
+  La primera vuelta del chequeo dio 2 fallas en «Repartir» de las actividades: a la base grande local le faltaba la
+  actividad de coordinadores del punto 87. Se puso al día con `qa/escala/actividades-base.sql`, que se puede correr
+  otra vez, y quedó bien.
 - **7 dic 2026** — Punto 89, en la rama `claude/cloudfront-fotos`: las fotos se pueden ver por CloudFront con enlaces
   firmados (con las tres variables; sin ellas, S3 como siempre) y la revisión «CloudFront» en Super Admin › Respaldos ›
   «Revisar conexión». 13 pruebas nuevas; el servidor 1.405 bien, lint y compilación bien; QA completa 5.813 pasaron,

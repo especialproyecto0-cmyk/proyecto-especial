@@ -4754,21 +4754,24 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - la sesión B, en otra cuenta (Claude Pro, con un límite de uso más chico), hace 19 temas: los permisos de cada
         rol, lo que sale (registros, Historial, exportes) y lo que las pantallas guardan o reenvían.
     - **Para no pisarse:**
-      - cada una escribe solo su tabla, su sección de `docs/seguridad/hallazgos.md` (A, n.º 69 a 99; B, n.º 100 a 149)
+      - cada una escribe solo su tabla, su sección de `docs/seguridad/hallazgos.md` (A, n.º 69 a 99 y, llenos esos, desde el 150; B, n.º 100 a 149)
         y su parte de este punto;
       - arreglos solo de sus temas, con el «dale» del usuario, anotando antes el archivo en «Archivos tomados».
     - **Cómo arrancar B:** abrir una sesión con acceso al repositorio y pegarle el texto de «Para arrancar la sesión B»
       en `docs/seguridad/pasada-2.md`.
     - **Archivos tomados** (para arreglar; se quitan al subir a main): ninguno.
-    - **Sesión A:** sus 33 temas terminados y verificados (9 dic 2026). 30 hallazgos confirmados (n.º 69 a 97 en
-      `docs/seguridad/hallazgos.md`, con dos de filas de espera juntos en el n.º 88): 6 medios, 22 bajos y 2
-      informativos, ninguno alto ni crítico. 3 quedan «por validar»: el n.º 98 y el n.º 99 dependen de Railway (por dónde
-      va la conexión a la base y cómo trata un dato de red) y el tercero, del tema 1, espera una respuesta del dueño
-      (el detalle queda fuera del repositorio). 3 eran repetidos (uno es el n.º 5). Cada registro lo revisó un
-      verificador nuevo que no veía el veredicto anterior: ninguno se descartó; corrigieron líneas, alcances y
-      propuestas de arreglo. Tabla A al día. Informe completo fuera del repositorio. Falta: el crítico de cobertura
-      (el de A está corriendo; el de los 52 temas, cuando termine B), explicarle cada hallazgo al usuario y
-      arreglarlos con su «dale». Una tarea programada cada hora la retoma cuando el límite de uso la corta.
+    - **Sesión A:** sus 33 temas terminados y verificados (9 dic 2026). Dos críticos de cobertura agregaron 11 temas que
+      nadie miraba (c1 a c11 en la tabla A); los 5 primeros ya están revisados, probados en local y verificados. En
+      total, 36 hallazgos confirmados (n.º 69 a 97 y 150 a 155 en `docs/seguridad/hallazgos.md`; dos de filas de espera
+      van juntos en el n.º 88): 1 alto, 8 medios, 24 bajos y 3 informativos. El alto es el n.º 150: el Admin de una
+      campaña puede ver y borrar fotos de otra. 3 quedan «por validar»: el n.º 98 y el n.º 99 dependen de Railway (por
+      dónde va la conexión a la base y cómo trata un dato de red) y el tercero, del tema 1, espera una respuesta del
+      dueño (el detalle queda fuera del repositorio). Cada registro lo revisó un verificador nuevo que no veía el
+      veredicto anterior: ninguno se descartó. Tabla A al día. Informe completo fuera del repositorio. En curso: la
+      tercera ronda (c7 a c11). Falta: otro crítico hasta que uno no encuentre nada nuevo, el de los 52 temas cuando
+      termine B, explicarle cada hallazgo al usuario y arreglarlos con su «dale». `qa/carga` y el vigía (c6) quedaron
+      fuera de esta pasada: se propone revisarlos aparte. Una tarea programada cada hora la retoma cuando el límite
+      de uso la corta.
     - **Sesión B:** por arrancar.
 
 ## 10. Historial de entregas

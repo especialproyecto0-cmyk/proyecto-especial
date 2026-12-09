@@ -27,7 +27,7 @@ seguridad». Este archivo es el reparto. El método es el de siempre: `.claude/s
 | Quién | La sesión que empezó la pasada 2: tiene su carpeta temporal con el reconocimiento, los 52 temas y lo de la oleada 1 | La otra sesión, en una cuenta Claude Pro (límite de uso más chico) |
 | Rama | `claude/ecstatic-maxwell-ky0tyy` | La de su sesión |
 | Temas | 33: los 11 de la oleada 1 y 22 pendientes (tabla A) | 19, todos pendientes (tabla B) |
-| Hallazgos nuevos | n.º 69 a 99 | n.º 100 a 149 |
+| Hallazgos nuevos | n.º 69 a 99; llenos esos, desde el 150 (9 dic) | n.º 100 a 149 |
 | Revisores a la vez | Hasta 8 | Hasta 3. Si el límite corta seguido, sin revisores, tema por tema |
 | Al final | El crítico de cobertura de los 52 temas, el informe y marcar la fase 4 | Su tabla al día y sus hallazgos verificados |
 
@@ -164,6 +164,24 @@ Caminos de partida: `b/` es `backend-eve/src/` y `f/` es `frontend-eve/src/`. So
 | 35 | Filas de espera y trabajos que comparten todas las campañas | Lógica | `b/shared/xlsx-stream.ts`, `b/shared/spreadsheet-reader.ts`, `b/jobs` | cubierto: n.º 71, 88 (9 dic) |
 | 3 | Borrar, eliminados y volver a entrar | Cadena de confianza | `b/affiliates/affiliate-removals.service.ts`, `b/campaign-verify`, `b/affiliate-pedagogy` | cubierto: n.º 83 (9 dic) |
 | 20 | Búsqueda y ficha de una persona | Abuso y fugas | `b/lookup`, `b/people` | cubierto: n.º 84 (9 dic) |
+
+### Temas que agregó el crítico de cobertura de A (9 dic)
+
+Lo que ningún tema de arriba miraba. Los numera la sesión A con «c»; no son de B.
+
+| # | Tema | Clase | Dónde empezar | Estado |
+|---|---|---|---|---|
+| c1 | Personas por ruta directa (ver, buscar y crear) y la foto que se guarda con la persona | Cadena de confianza | `b/people/people.controller.ts`, `b/people/people.service.ts`, `b/people/person.entity.ts` | cubierto: n.º 150, 151 (9 dic) |
+| c2 | Cuentas de ayudante, auxiliar del Visor y usuario del punto: cambios que guardan la cuenta entera | Lógica | `b/digitizers/coordinator-helpers.service.ts`, `b/notebook/visor-aux.service.ts`, `b/transport/transport-plan.service.ts` | cubierto: misma causa que el n.º 95 (9 dic) |
+| c3 | Avisos en vivo de Transporte | Archivos y recursos | `b/transport/transport-day.controller.ts`, `b/transport/transport-events.service.ts`, `b/main.ts` | cubierto: n.º 152, 153 (9 dic) |
+| c4 | Campaña suspendida: trabajos de fondo que siguen corriendo | Lógica | `b/transport/transport-walk.service.ts`, `b/jobs/platform-jobs.service.ts`, `b/platform/platform.service.ts` | cubierto: n.º 154 (9 dic) |
+| c5 | QA que escribe (su copia de la base, su servidor y sus pantallas) | Cadena de confianza | `qa/escribe/run.mjs` | cubierto: n.º 155 (9 dic) |
+| c6 | Pruebas de carga contra la base de producción (`qa/carga`) y el vigía (`vigia`) | Cadena de confianza | `qa/carga/lib/guardas.js`, `qa/carga/sembrar.mjs`, `vigia` | fuera de esta pasada (no estaba en lo que se revisa): se le propone al dueño revisarlo aparte |
+| c7 | Listas de afiliados de toda la campaña (todos, por revisar, pendientes, reclamos) | Abuso y fugas | `b/affiliates/affiliates.controller.ts`, `b/affiliates/affiliates.service.ts`, `b/people/person.entity.ts` | en curso (9 dic) |
+| c8 | La fila de la campaña cambiada a la vez por el Admin y el Super Admin | Lógica | `b/tenancy/tenancy.service.ts`, `b/tenancy/campaign.entity.ts`, `b/digitizers/digitizers.controller.ts` | en curso (9 dic) |
+| c9 | Editar y borrar a la vez en Organización (afiliados, líderes, coordinadores) | Lógica | `b/affiliates/affiliates.controller.ts`, `b/affiliates/affiliates.service.ts`, `b/affiliates/affiliate-removals.service.ts` | en curso (9 dic) |
+| c10 | Avisos al celular que manda el Encargado de punto | Archivos y recursos | `b/transport/transport-day.controller.ts`, `b/transport/transport-day.service.ts`, `b/transport/transport-push.service.ts` | en curso (9 dic) |
+| c11 | Lo que el arranque del servidor reescribe en cada campaña, frente a restaurar un respaldo viejo | Cadena de confianza | `b/campaign-verify/campaign-verify.service.ts`, `b/campaign-verify/verify-rules.ts`, `b/backups/backups.service.ts` | en curso (9 dic) |
 
 ## Tabla B (la edita solo la sesión B)
 

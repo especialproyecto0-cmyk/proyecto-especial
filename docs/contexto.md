@@ -4760,10 +4760,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Cómo arrancar B:** abrir una sesión con acceso al repositorio y pegarle el texto de «Para arrancar la sesión B»
       en `docs/seguridad/pasada-2.md`.
     - **Archivos tomados** (para arreglar; se quitan al subir a main): ninguno.
-    - **Sesión A:** en curso (8 dic 2026). Revisados los 33 temas; 30 posibles hallazgos se confirman en la copia local,
-      3 quedan «por validar» (dependen del montaje o de una respuesta del dueño) y 3 eran repetidos (uno es el n.º 5).
-      Falta: la verificación final de cada uno (verificadores nuevos, de a 4) y anotarlos en su sección de
-      `docs/seguridad/hallazgos.md`. Una tarea programada cada hora la retoma cuando el límite de uso la corta.
+    - **Sesión A:** sus 33 temas terminados y verificados (9 dic 2026). 30 hallazgos confirmados (n.º 69 a 97 en
+      `docs/seguridad/hallazgos.md`, con dos de filas de espera juntos en el n.º 88): 6 medios, 22 bajos y 2
+      informativos, ninguno alto ni crítico. 3 quedan «por validar»: el n.º 98 y el n.º 99 dependen de Railway (por dónde
+      va la conexión a la base y cómo trata un dato de red) y el tercero, del tema 1, espera una respuesta del dueño
+      (el detalle queda fuera del repositorio). 3 eran repetidos (uno es el n.º 5). Cada registro lo revisó un
+      verificador nuevo que no veía el veredicto anterior: ninguno se descartó; corrigieron líneas, alcances y
+      propuestas de arreglo. Tabla A al día. Informe completo fuera del repositorio. Falta: el crítico de cobertura
+      (el de A está corriendo; el de los 52 temas, cuando termine B), explicarle cada hallazgo al usuario y
+      arreglarlos con su «dale». Una tarea programada cada hora la retoma cuando el límite de uso la corta.
     - **Sesión B:** por arrancar.
 
 ## 10. Historial de entregas

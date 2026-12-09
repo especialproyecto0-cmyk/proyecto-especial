@@ -131,39 +131,39 @@ Caminos de partida: `b/` es `backend-eve/src/` y `f/` es `frontend-eve/src/`. So
 
 | # | Tema | Clase | Dónde empezar | Estado |
 |---|---|---|---|---|
-| 6 | Verificación en dos pasos (Super Admin y Admin) | Permisos | `b/auth/two-factor.service.ts`, `b/auth/admin-two-factor.service.ts`, `b/auth/totp.ts` | revisado (8 dic): sin hallazgos |
-| 9 | Dirección de quien pide (X-Forwarded-For, X-Real-IP) e iconBase | Cadena de confianza | `b/auth/client-connection.ts`, `b/platform/platform.controller.ts`, `b/tenancy/look.ts` | revisado (8 dic): 1 posible hallazgo «por validar» (depende del borde de Railway) |
-| 10 | Cada pedido con pase (JWT) | Permisos | `b/auth/jwt.strategy.ts`, `b/auth/login-sessions.service.ts`, `b/auth/jwt-secret.ts` | revisado (8 dic): sin hallazgos |
-| 13 | Llamador, pedagogos y revisor | Permisos | `b/calls`, `b/pedagogy`, `b/affiliate-pedagogy` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
-| 25 | Lecturas del Super Admin sobre cualquier campaña | Permisos | `b/platform/campaign-ops.service.ts`, `b/platform/platform.controller.ts`, `b/platform/census-switch.service.ts` | revisado (8 dic): sin hallazgos |
-| 26 | Integrar una campaña en otra | Cadena de confianza | `b/platform/campaign-ops.service.ts`, `b/platform/integration-photos.ts`, `b/backups/backup-before.interceptor.ts` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
-| 32 | Memorias compartidas (report-data, líderes, versiones de datos) y la de 30 s de las pantallas | Permisos | `b/shared/shared-json-cache.ts`, `b/tenancy/data-versions.ts`, `b/affiliates/affiliates.controller.ts` | revisado (8 dic): sin hallazgos |
-| 38 | Modo discreto, dirección neutra y CORS | Inyección | `b/tenancy/look.controller.ts`, `b/tenancy/look.ts`, `b/shared/cors-origins.ts` | revisado (8 dic): sin hallazgos |
-| 40 | Arranque del Super Admin desde variables (usuario, clave, reinicio de 2 pasos) | Lógica | `b/tenancy/tenancy.bootstrap.ts`, `b/tenancy/platform-admin.entity.ts`, `b/auth/two-factor.service.ts` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
-| 43 | Encargado de punto y el día de transporte | Permisos | `b/transport/transport-day.service.ts`, `b/transport/transport-day.controller.ts`, `b/transport/transport-events.service.ts` | revisado (8 dic): sin hallazgos |
-| 44 | Plan de transporte del Admin | Lógica | `b/transport/transport-plan.service.ts`, `b/transport/transport-day.service.ts`, `b/transport/transport.rules.ts` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
-| 7 | Entrar con usuario y clave (sin sesión) | Abuso y fugas | `b/auth/auth.service.ts`, `b/auth/login-attempts.service.ts`, `b/auth/login-pace.ts` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
-| 41 | Buscar la campaña de un usuario al entrar (UNION sobre todas) | Lógica | `b/tenancy/tenancy.service.ts`, `b/auth/login-attempts.service.ts`, `b/app.module.ts` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
-| 8 | Cambiar de rol (coordinador y líder) | Cadena de confianza | `b/auth/auth.service.ts`, `b/auth/auth.controller.ts`, `b/auth/jwt.strategy.ts` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
-| 27 | Entrar como soporte y volver | Cadena de confianza | `b/platform/platform.service.ts`, `b/auth/jwt.strategy.ts`, `f/utils/platformSession.js` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
-| 46 | Restablecer claves, suspender, vencer y quitar cuentas | Lógica | `b/users/users.service.ts`, `b/users/users.controller.ts`, `b/users/removed-accounts.service.ts` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
-| 39 | Código de seguridad de la campaña (25 usos) | Permisos | `b/tenancy/security-code.guard.ts`, `b/tenancy/security-code.service.ts`, `b/tenancy/campaign.entity.ts` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
-| 42 | La campaña de cada pedido y el SQL a mano | Permisos | `b/tenancy/tenant.middleware.ts`, `b/tenancy/tenancy.service.ts`, `b/tenancy/entities.ts` | revisado (8 dic): sin hallazgos |
-| 30 | Tablas de public con datos de varias campañas | Permisos | `b/sensitive-log`, `b/movements`, `b/auth/login-sessions.service.ts` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
-| 15 | Subir el censo (DBF) | Archivos y recursos | `b/census`, `b/scripts/dbf.ts` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
-| 16 | Cruce con el censo y CENSO_FULL | Abuso y fugas | `b/census`, `b/map`, `b/lookup` | revisado (8 dic): lo que salió es el n.º 5 (ya conocido; se cierra al montar con `CENSO_FULL`) |
-| 23 | Escrituras de una campaña en catálogos de public (barrios, puestos, ciudades) | Lógica | `b/neighborhoods`, `b/transport/transport-walk.service.ts`, `b/cities` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
-| 14 | Verificar otra campaña (escribe en el origen) | Permisos | `b/campaign-verify`, `b/platform/platform.controller.ts` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
-| 11 | Llaves, cifrado y números al azar | Llaves | `b/auth/secret-box.ts`, `b/auth/jwt-secret.ts`, `b/auth/totp.ts` | revisado (8 dic): lo que salió es el mismo posible hallazgo del código común de la campaña, ya probado en la copia local |
-| 12 | Respaldos: crear, bajar, subir y restaurar | Abuso y fugas | `b/backups` | revisado (8 dic): posible hallazgo probado en la copia local; falta la verificación final |
-| 36 | Fotos en S3 (permisos firmados) | Archivos y recursos | `b/storage`, `b/people/person-photo.service.ts`, `b/backups/foreign-photos.ts` | revisado (8 dic): posible hallazgo probado en la copia local; falta la verificación final |
-| 1 | Dependencias y lo que está en el repositorio | Lo obvio | `backend-eve/package.json`, `backend-eve/package-lock.json`, `frontend-eve/package.json` | revisado (8 dic): 1 posible hallazgo «por validar» (lo confirma el dueño) |
-| 21 | Configuración y modos (producción, sincronizar la base, TLS, ACCOUNT_ACTIVE, CLIENT_MODE) | Lógica | `b/main.ts`, `b/app.module.ts`, `b/auth/jwt-secret.ts` | revisado (8 dic): posibles hallazgos probados en la copia local (1 «por validar», depende del montaje); falta la verificación final |
-| 5 | Comodín: lo que mezcla partes que no se pensaron juntas | Comodín | `b/platform`, `b/backups`, `b/campaign-verify` | revisado (8 dic): posible hallazgo probado en la copia local; falta la verificación final |
-| 19 | Gasto de Google | Lógica | `b/google-maps`, `b/shared/geocode-batch.ts`, `b/shared/google-geocoding.util.ts` | revisado (8 dic): posible hallazgo probado en la copia local; falta la verificación final |
-| 35 | Filas de espera y trabajos que comparten todas las campañas | Lógica | `b/shared/xlsx-stream.ts`, `b/shared/spreadsheet-reader.ts`, `b/jobs` | revisado (8 dic): posibles hallazgos probados en la copia local; falta la verificación final |
-| 3 | Borrar, eliminados y volver a entrar | Cadena de confianza | `b/affiliates/affiliate-removals.service.ts`, `b/campaign-verify`, `b/affiliate-pedagogy` | revisado (8 dic): posible hallazgo probado en la copia local; falta la verificación final |
-| 20 | Búsqueda y ficha de una persona | Abuso y fugas | `b/lookup`, `b/people` | revisado (8 dic): posible hallazgo probado en la copia local; falta la verificación final |
+| 6 | Verificación en dos pasos (Super Admin y Admin) | Permisos | `b/auth/two-factor.service.ts`, `b/auth/admin-two-factor.service.ts`, `b/auth/totp.ts` | cubierto (9 dic): sin hallazgos |
+| 9 | Dirección de quien pide (X-Forwarded-For, X-Real-IP) e iconBase | Cadena de confianza | `b/auth/client-connection.ts`, `b/platform/platform.controller.ts`, `b/tenancy/look.ts` | por validar: n.º 99 (9 dic) |
+| 10 | Cada pedido con pase (JWT) | Permisos | `b/auth/jwt.strategy.ts`, `b/auth/login-sessions.service.ts`, `b/auth/jwt-secret.ts` | cubierto (9 dic): sin hallazgos |
+| 13 | Llamador, pedagogos y revisor | Permisos | `b/calls`, `b/pedagogy`, `b/affiliate-pedagogy` | cubierto: n.º 75, 76 (9 dic) |
+| 25 | Lecturas del Super Admin sobre cualquier campaña | Permisos | `b/platform/campaign-ops.service.ts`, `b/platform/platform.controller.ts`, `b/platform/census-switch.service.ts` | cubierto (9 dic): sin hallazgos |
+| 26 | Integrar una campaña en otra | Cadena de confianza | `b/platform/campaign-ops.service.ts`, `b/platform/integration-photos.ts`, `b/backups/backup-before.interceptor.ts` | cubierto: n.º 86 (9 dic) |
+| 32 | Memorias compartidas (report-data, líderes, versiones de datos) y la de 30 s de las pantallas | Permisos | `b/shared/shared-json-cache.ts`, `b/tenancy/data-versions.ts`, `b/affiliates/affiliates.controller.ts` | cubierto (9 dic): sin hallazgos |
+| 38 | Modo discreto, dirección neutra y CORS | Inyección | `b/tenancy/look.controller.ts`, `b/tenancy/look.ts`, `b/shared/cors-origins.ts` | cubierto (9 dic): sin hallazgos |
+| 40 | Arranque del Super Admin desde variables (usuario, clave, reinicio de 2 pasos) | Lógica | `b/tenancy/tenancy.bootstrap.ts`, `b/tenancy/platform-admin.entity.ts`, `b/auth/two-factor.service.ts` | cubierto: n.º 73 (9 dic) |
+| 43 | Encargado de punto y el día de transporte | Permisos | `b/transport/transport-day.service.ts`, `b/transport/transport-day.controller.ts`, `b/transport/transport-events.service.ts` | cubierto (9 dic): sin hallazgos |
+| 44 | Plan de transporte del Admin | Lógica | `b/transport/transport-plan.service.ts`, `b/transport/transport-day.service.ts`, `b/transport/transport.rules.ts` | cubierto: n.º 92, 93 (9 dic) |
+| 7 | Entrar con usuario y clave (sin sesión) | Abuso y fugas | `b/auth/auth.service.ts`, `b/auth/login-attempts.service.ts`, `b/auth/login-pace.ts` | cubierto: n.º 69, 70, 77, 79 (9 dic) |
+| 41 | Buscar la campaña de un usuario al entrar (UNION sobre todas) | Lógica | `b/tenancy/tenancy.service.ts`, `b/auth/login-attempts.service.ts`, `b/app.module.ts` | cubierto: n.º 91 (9 dic) |
+| 8 | Cambiar de rol (coordinador y líder) | Cadena de confianza | `b/auth/auth.service.ts`, `b/auth/auth.controller.ts`, `b/auth/jwt.strategy.ts` | cubierto: n.º 78 (9 dic) |
+| 27 | Entrar como soporte y volver | Cadena de confianza | `b/platform/platform.service.ts`, `b/auth/jwt.strategy.ts`, `f/utils/platformSession.js` | cubierto: n.º 96 (9 dic) |
+| 46 | Restablecer claves, suspender, vencer y quitar cuentas | Lógica | `b/users/users.service.ts`, `b/users/users.controller.ts`, `b/users/removed-accounts.service.ts` | cubierto: n.º 94, 95 (9 dic) |
+| 39 | Código de seguridad de la campaña (25 usos) | Permisos | `b/tenancy/security-code.guard.ts`, `b/tenancy/security-code.service.ts`, `b/tenancy/campaign.entity.ts` | cubierto: n.º 74, 94 (9 dic) |
+| 42 | La campaña de cada pedido y el SQL a mano | Permisos | `b/tenancy/tenant.middleware.ts`, `b/tenancy/tenancy.service.ts`, `b/tenancy/entities.ts` | cubierto (9 dic): sin hallazgos |
+| 30 | Tablas de public con datos de varias campañas | Permisos | `b/sensitive-log`, `b/movements`, `b/auth/login-sessions.service.ts` | cubierto: n.º 81 (9 dic) |
+| 15 | Subir el censo (DBF) | Archivos y recursos | `b/census`, `b/scripts/dbf.ts` | cubierto: n.º 87 (9 dic) |
+| 16 | Cruce con el censo y CENSO_FULL | Abuso y fugas | `b/census`, `b/map`, `b/lookup` | cubierto: igual al n.º 5 (ya conocido; se cierra al montar con `CENSO_FULL`) (9 dic) |
+| 23 | Escrituras de una campaña en catálogos de public (barrios, puestos, ciudades) | Lógica | `b/neighborhoods`, `b/transport/transport-walk.service.ts`, `b/cities` | cubierto: n.º 85 (9 dic) |
+| 14 | Verificar otra campaña (escribe en el origen) | Permisos | `b/campaign-verify`, `b/platform/platform.controller.ts` | cubierto: n.º 97 (9 dic) |
+| 11 | Llaves, cifrado y números al azar | Llaves | `b/auth/secret-box.ts`, `b/auth/jwt-secret.ts`, `b/auth/totp.ts` | cubierto: n.º 74 (9 dic) |
+| 12 | Respaldos: crear, bajar, subir y restaurar | Abuso y fugas | `b/backups` | cubierto: n.º 72 (9 dic) |
+| 36 | Fotos en S3 (permisos firmados) | Archivos y recursos | `b/storage`, `b/people/person-photo.service.ts`, `b/backups/foreign-photos.ts` | cubierto: n.º 89 (9 dic) |
+| 1 | Dependencias y lo que está en el repositorio | Lo obvio | `backend-eve/package.json`, `backend-eve/package-lock.json`, `frontend-eve/package.json` | por validar: falta que el dueño confirme un dato (el detalle queda fuera del repositorio) (9 dic) |
+| 21 | Configuración y modos (producción, sincronizar la base, TLS, ACCOUNT_ACTIVE, CLIENT_MODE) | Lógica | `b/main.ts`, `b/app.module.ts`, `b/auth/jwt-secret.ts` | cubierto: n.º 90; por validar: n.º 98 (9 dic) |
+| 5 | Comodín: lo que mezcla partes que no se pensaron juntas | Comodín | `b/platform`, `b/backups`, `b/campaign-verify` | cubierto: n.º 80 (9 dic) |
+| 19 | Gasto de Google | Lógica | `b/google-maps`, `b/shared/geocode-batch.ts`, `b/shared/google-geocoding.util.ts` | cubierto: n.º 82 (9 dic) |
+| 35 | Filas de espera y trabajos que comparten todas las campañas | Lógica | `b/shared/xlsx-stream.ts`, `b/shared/spreadsheet-reader.ts`, `b/jobs` | cubierto: n.º 71, 88 (9 dic) |
+| 3 | Borrar, eliminados y volver a entrar | Cadena de confianza | `b/affiliates/affiliate-removals.service.ts`, `b/campaign-verify`, `b/affiliate-pedagogy` | cubierto: n.º 83 (9 dic) |
+| 20 | Búsqueda y ficha de una persona | Abuso y fugas | `b/lookup`, `b/people` | cubierto: n.º 84 (9 dic) |
 
 ## Tabla B (la edita solo la sesión B)
 

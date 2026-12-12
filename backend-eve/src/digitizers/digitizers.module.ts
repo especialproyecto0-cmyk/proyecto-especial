@@ -23,7 +23,14 @@ import { DigitizerSheetsService } from './digitizer-sheets.service.js';
 import { DigitizersService } from './digitizers.service.js';
 import { DigitizerController, DigitizerRequestsController, DigitizersController } from './digitizers.controller.js';
 import { CoordinatorDigitService } from './coordinator-digit.service.js';
-import { CoordinatorAccessController, CoordinatorDigitController, CoordinatorHelpersController, CoordinatorVerifyController } from './coordinator-digit.controller.js';
+import {
+  CoordinatorAccessController,
+  CoordinatorDigitController,
+  CoordinatorHelpersController,
+  CoordinatorVerifyController,
+  LeaderDigitController,
+} from './coordinator-digit.controller.js';
+import { LeaderDigitService } from './leader-digit.service.js';
 import { CoordinatorHelpersService } from './coordinator-helpers.service.js';
 
 @Module({
@@ -44,7 +51,8 @@ import { CoordinatorHelpersService } from './coordinator-helpers.service.js';
     CoordinatorVerifyController,
     CoordinatorAccessController,
     CoordinatorHelpersController,
+    LeaderDigitController,
   ],
-  providers: [DigitizersService, DigitizerSheetsService, CoordinatorDigitService, CoordinatorHelpersService],
+  providers: [DigitizersService, DigitizerSheetsService, CoordinatorDigitService, CoordinatorHelpersService, LeaderDigitService],
 })
 export class DigitizersModule {}

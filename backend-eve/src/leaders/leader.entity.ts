@@ -51,4 +51,17 @@ export class Leader {
 
   @Column({ type: 'text', nullable: true })
   enteredByName: string | null
+
+  // Si digita su propia gente (punto 91; lo prende el Admin en Digitadores › Líderes que digitan):
+  // 'on' prendido por él, 'off' apagado a mano (también si su coordinador es de confianza), null
+  // sin nada propio (vale lo de su coordinador). digitFor: el coordinador que tenía al prenderlo o
+  // apagarlo; si pasa a otro, lo propio deja de valer. Ver digitizers/leader-digit.rules.ts.
+  @Column({ type: 'text', nullable: true })
+  digitSetting: 'on' | 'off' | null
+
+  @Column({ type: 'timestamptz', nullable: true })
+  digitUntil: Date | null
+
+  @Column({ type: 'text', nullable: true })
+  digitFor: string | null
 }

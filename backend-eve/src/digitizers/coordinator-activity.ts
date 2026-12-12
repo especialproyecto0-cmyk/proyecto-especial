@@ -17,7 +17,8 @@ import { ADMIN_VERIFIER_NAME } from './coordinator-digit.rules.js';
 // Anotar nunca frena lo que se está haciendo: si falla, se avisa en el log y sigue.
 
 // helper: un Ayudante del coordinador (cuenta como lo que digitó el coordinador, y se ve aparte)
-export type ActivityRole = 'coordinator' | 'helper' | 'verifier' | 'admin';
+// leader: el líder que digita su propia gente (punto 91)
+export type ActivityRole = 'coordinator' | 'helper' | 'leader' | 'verifier' | 'admin';
 export const ACTIVITY_COUNTERS = ['typed', 'corrected', 'approved', 'notIn', 'returned', 'integrated'] as const;
 export type ActivityCounter = (typeof ACTIVITY_COUNTERS)[number];
 
@@ -277,6 +278,8 @@ export interface ActivityDay {
   admins: Array<{ name: string; integrated: number }>;
   // Lo de cada ayudante (ya va sumado en typed y corrected)
   helpers: Array<{ name: string; typed: number; corrected: number }>;
+  // Lo de cada líder que digitó su propia gente (punto 91; también va sumado en typed y corrected)
+  leaders: Array<{ name: string; typed: number; corrected: number }>;
 }
 
 const iso = (v: Date | string | null) => (v ? new Date(v).toISOString() : null);
@@ -302,10 +305,12 @@ export function assembleDays(rows: ActivityDbRow[]): ActivityDay[] {
       verifiers: [],
       admins: [],
       helpers: [],
+      leaders: [],
     };
     const name = (r.name ?? '').trim() || (r.username.startsWith('~') ? r.username.slice(1) : r.username);
-    if (r.role === 'helper') {
-      const h = d.helpers.find((x) => x.name === name) ?? (d.helpers.push({ name, typed: 0, corrected: 0 }), d.helpers[d.helpers.length - 1]);
+    if (r.role === 'helper' || r.role === 'leader') {
+      const list = r.role === 'leader' ? d.leaders : d.helpers;
+      const h = list.find((x) => x.name === name) ?? (list.push({ name, typed: 0, corrected: 0 }), list[list.length - 1]);
       h.typed += pos(r.typed);
       h.corrected += pos(r.corrected);
       d.typed += pos(r.typed);
@@ -343,6 +348,7 @@ export function assembleDays(rows: ActivityDbRow[]): ActivityDay[] {
       verifiers: d.verifiers.filter((v) => v.approved || v.notIn || v.returned),
       admins: d.admins.filter((a) => a.integrated),
       helpers: d.helpers.filter((h) => h.typed || h.corrected),
+      leaders: d.leaders.filter((h) => h.typed || h.corrected),
     }))
     .filter((d) => d.typed || d.corrected || d.login || d.approved || d.notIn || d.returned || d.integrated)
     .sort((a, b) => a.day.localeCompare(b.day));

@@ -33,7 +33,7 @@ import {
 // El navegador la sube directo a Amazon con un permiso firmado y después se
 // guarda aquí el camino (ver personPhotoKey).
 
-export type PhotoByRole = 'admin' | 'supervisor' | 'coordinator' | 'digitador';
+export type PhotoByRole = 'admin' | 'supervisor' | 'coordinator' | 'digitador' | 'leader';
 export interface PhotoBy {
   name: string;
   role: PhotoByRole;

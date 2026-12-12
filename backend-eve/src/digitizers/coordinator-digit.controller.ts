@@ -7,7 +7,8 @@ import { CoordinatorDigitService } from './coordinator-digit.service.js';
 import { CoordinatorHelpersService } from './coordinator-helpers.service.js';
 import type { DraftData } from './digitizer-sheets.service.js';
 import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
-import { COORDINATOR_ACCESS, serverExcel } from '../sensitive-log/sensitive-specs.js';
+import { COORDINATOR_ACCESS, LEADER_DIGIT, LEADER_TRUST, serverExcel } from '../sensitive-log/sensitive-specs.js';
+import { LeaderDigitService } from './leader-digit.service.js';
 
 // El coordinador que digita los afiliados de sus líderes (ver CoordinatorDigitService).
 // Sus ayudantes usan lo mismo (menos las fotos de personas): digitan para él.
@@ -27,97 +28,97 @@ export class CoordinatorDigitController {
   }
 
   @Get('me')
-  @Roles('coordinator', 'ayudante')
+  @Roles('coordinator', 'ayudante', 'leader')
   me(@Req() req: any) {
     return this.service.me(req.user);
   }
 
   @Get('leaders')
-  @Roles('coordinator', 'ayudante')
+  @Roles('coordinator', 'ayudante', 'leader')
   leaders(@Req() req: any) {
     return this.service.myLeaders(req.user);
   }
 
   // GET /coordinator-digit/check?cedula=…&leader=…
   @Get('check')
-  @Roles('coordinator', 'ayudante')
+  @Roles('coordinator', 'ayudante', 'leader')
   check(@Req() req: any, @Query('cedula') cedula: unknown, @Query('leader') leader: unknown) {
     return this.service.check(req.user, cedula, leader);
   }
 
   @Post('affiliates')
-  @Roles('coordinator', 'ayudante')
+  @Roles('coordinator', 'ayudante', 'leader')
   add(@Req() req: any, @Body() body: Record<string, unknown>) {
     return this.service.add(req.user, body ?? {});
   }
 
   @Get('leaders/:cedula/drafts')
-  @Roles('coordinator', 'ayudante')
+  @Roles('coordinator', 'ayudante', 'leader')
   drafts(@Req() req: any, @Param('cedula') cedula: string) {
     return this.service.myDrafts(req.user, cedula);
   }
 
   // GET /coordinator-digit/search?q=… — «Buscar en todo lo que enviaste» (cédula o nombre)
   @Get('search')
-  @Roles('coordinator', 'ayudante')
+  @Roles('coordinator', 'ayudante', 'leader')
   search(@Req() req: any, @Query('q') q: string) {
     return this.service.searchMine(req.user, q);
   }
 
   // GET /coordinator-digit/returned — lo que le devolvieron para corregir, de todos sus líderes
   @Get('returned')
-  @Roles('coordinator', 'ayudante')
+  @Roles('coordinator', 'ayudante', 'leader')
   returned(@Req() req: any) {
     return this.service.myReturned(req.user);
   }
 
   // «Lo que no entró» (si el Admin se lo deja ver)
   @Get('not-in')
-  @Roles('coordinator', 'ayudante')
+  @Roles('coordinator', 'ayudante', 'leader')
   notIn(@Req() req: any) {
     return this.service.myNotIn(req.user);
   }
 
   @Patch('drafts/:id')
-  @Roles('coordinator', 'ayudante')
+  @Roles('coordinator', 'ayudante', 'leader')
   correct(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body() body: Partial<DraftData>) {
     return this.service.correct(req.user, id, body ?? {});
   }
 
   @Delete('drafts/:id')
-  @Roles('coordinator', 'ayudante')
+  @Roles('coordinator', 'ayudante', 'leader')
   remove(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
     return this.service.remove(req.user, id);
   }
 
   @Get('drafts/:id/photo-ticket')
-  @Roles('coordinator', 'ayudante')
+  @Roles('coordinator', 'ayudante', 'leader')
   photoTicket(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
     return this.service.photoTicket(req.user, id);
   }
 
   @Post('drafts/:id/photo')
-  @Roles('coordinator', 'ayudante')
+  @Roles('coordinator', 'ayudante', 'leader')
   savePhoto(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body('photoPath') photoPath: unknown) {
     return this.service.savePhoto(req.user, id, photoPath);
   }
 
   @Delete('drafts/:id/photo')
-  @Roles('coordinator', 'ayudante')
+  @Roles('coordinator', 'ayudante', 'leader')
   removePhoto(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
     return this.service.removePhoto(req.user, id);
   }
 
   // La foto de la persona: la suya o la de uno de sus líderes, solo si no tiene
   @Get('person-photo/:cedula/ticket')
-  @Roles('coordinator')
+  @Roles('coordinator', 'leader')
   personPhotoTicket(@Req() req: any, @Param('cedula') cedula: string) {
     return this.service.personPhotoTicket(req.user, cedula);
   }
 
   // POST /coordinator-digit/person-photo/:cedula   body: { photoPath }
   @Post('person-photo/:cedula')
-  @Roles('coordinator')
+  @Roles('coordinator', 'leader')
   savePersonPhoto(@Req() req: any, @Param('cedula') cedula: string, @Body('photoPath') photoPath: unknown) {
     return this.service.savePersonPhoto(req.user, cedula, photoPath);
   }
@@ -347,5 +348,58 @@ export class CoordinatorHelpersController {
   @Roles('admin')
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.helpers.remove(id);
+  }
+}
+
+// Digitadores › «Líderes que digitan» (punto 91): a qué líderes les deja el Admin digitar su propia
+// gente y los coordinadores de confianza. Las cédulas de las personas van en la petición; en el
+// Historial solo los nombres.
+@Controller('leader-digit')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class LeaderDigitController {
+  constructor(private readonly service: LeaderDigitService) {}
+
+  // GET /leader-digit?coordinator=&q=&state=all|open|closed|off|noAccount&offset=
+  @Get()
+  @Roles('admin')
+  list(@Query() query: Record<string, unknown>) {
+    return this.service.list(query);
+  }
+
+  // GET /leader-digit/cedulas — «Marcar los N de este filtro»
+  @Get('cedulas')
+  @Roles('admin')
+  cedulas(@Query() query: Record<string, unknown>) {
+    return this.service.cedulas(query);
+  }
+
+  // PATCH /leader-digit   body: { cedulas, action: 'on' | 'off' | 'until', until?: 'coordinator' | null | fecha, extendAccount?, part? }
+  @Patch()
+  @Roles('admin')
+  @Sensitive(LEADER_DIGIT)
+  update(@Body() body: unknown) {
+    return this.service.update(body);
+  }
+
+  // GET /leader-digit/trusted — los coordinadores de confianza
+  @Get('trusted')
+  @Roles('admin')
+  trusted() {
+    return this.service.trusted();
+  }
+
+  // GET /leader-digit/coordinators?q= — todos, para escoger los de confianza
+  @Get('coordinators')
+  @Roles('admin')
+  coordinators(@Query() query: Record<string, unknown>) {
+    return this.service.coordinators(query);
+  }
+
+  // PATCH /leader-digit/trusted   body: { cedulas, trusted, until?: 'coordinator' | null | fecha }
+  @Patch('trusted')
+  @Roles('admin')
+  @Sensitive(LEADER_TRUST)
+  updateTrust(@Body() body: unknown) {
+    return this.service.updateTrust(body);
   }
 }

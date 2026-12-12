@@ -158,22 +158,22 @@ POST   /coordinator-access/follow-ups/:id                               admin
 GET    /coordinator-access/not-in                                       admin
 GET    /coordinator-access/presence                                     admin
 PATCH  /coordinator-access/settings                                     admin
-POST   /coordinator-digit/affiliates                                    coordinator, ayudante
-GET    /coordinator-digit/check                                         coordinator, ayudante
-DELETE /coordinator-digit/drafts/:id                                    coordinator, ayudante
-PATCH  /coordinator-digit/drafts/:id                                    coordinator, ayudante
-DELETE /coordinator-digit/drafts/:id/photo                              coordinator, ayudante
-POST   /coordinator-digit/drafts/:id/photo                              coordinator, ayudante
-GET    /coordinator-digit/drafts/:id/photo-ticket                       coordinator, ayudante
+POST   /coordinator-digit/affiliates                                    coordinator, ayudante, leader
+GET    /coordinator-digit/check                                         coordinator, ayudante, leader
+DELETE /coordinator-digit/drafts/:id                                    coordinator, ayudante, leader
+PATCH  /coordinator-digit/drafts/:id                                    coordinator, ayudante, leader
+DELETE /coordinator-digit/drafts/:id/photo                              coordinator, ayudante, leader
+POST   /coordinator-digit/drafts/:id/photo                              coordinator, ayudante, leader
+GET    /coordinator-digit/drafts/:id/photo-ticket                       coordinator, ayudante, leader
 GET    /coordinator-digit/helpers                                       coordinator
-GET    /coordinator-digit/leaders                                       coordinator, ayudante
-GET    /coordinator-digit/leaders/:cedula/drafts                        coordinator, ayudante
-GET    /coordinator-digit/me                                            coordinator, ayudante
-GET    /coordinator-digit/not-in                                        coordinator, ayudante
-POST   /coordinator-digit/person-photo/:cedula                          coordinator
-GET    /coordinator-digit/person-photo/:cedula/ticket                   coordinator
-GET    /coordinator-digit/returned                                      coordinator, ayudante
-GET    /coordinator-digit/search                                        coordinator, ayudante
+GET    /coordinator-digit/leaders                                       coordinator, ayudante, leader
+GET    /coordinator-digit/leaders/:cedula/drafts                        coordinator, ayudante, leader
+GET    /coordinator-digit/me                                            coordinator, ayudante, leader
+GET    /coordinator-digit/not-in                                        coordinator, ayudante, leader
+POST   /coordinator-digit/person-photo/:cedula                          coordinator, leader
+GET    /coordinator-digit/person-photo/:cedula/ticket                   coordinator, leader
+GET    /coordinator-digit/returned                                      coordinator, ayudante, leader
+GET    /coordinator-digit/search                                        coordinator, ayudante, leader
 POST   /coordinator-helpers                                             admin
 DELETE /coordinator-helpers/:id                                         admin
 POST   /coordinator-helpers/:id/password                                admin
@@ -272,6 +272,12 @@ GET    /history/alerts                                                  admin
 POST   /history/alerts/seen                                             admin
 GET    /history/export.xlsx                                             admin
 POST   /history/exports                                                 admin, coordinator, leader, reviewer, pedagogo, pedagogo_afiliados, supervisor, viewer, llamador, digitador, ayudante, visor_aux, encargado_punto
+GET    /leader-digit                                                    admin
+PATCH  /leader-digit                                                    admin
+GET    /leader-digit/cedulas                                            admin
+GET    /leader-digit/coordinators                                       admin
+GET    /leader-digit/trusted                                            admin
+PATCH  /leader-digit/trusted                                            admin
 GET    /leaders                                                         admin, supervisor, viewer
 POST   /leaders                                                         admin
 DELETE /leaders/:cedula                                                 admin, supervisor

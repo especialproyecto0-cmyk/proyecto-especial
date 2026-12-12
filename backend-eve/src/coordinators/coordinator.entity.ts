@@ -57,4 +57,13 @@ export class Coordinator {
   @Index()
   @Column({ type: 'text', nullable: true })
   verifier: string | null
+
+  // Coordinador de confianza (punto 91): todos sus líderes digitan su propia gente, también los
+  // que se le agreguen después, hasta leadersDigitUntil (null: sin fecha límite). A uno solo se
+  // le puede apagar a mano (Leader.digitSetting = 'off').
+  @Column({ default: false })
+  leadersDigit: boolean
+
+  @Column({ type: 'timestamptz', nullable: true })
+  leadersDigitUntil: Date | null
 }

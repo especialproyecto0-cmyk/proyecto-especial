@@ -1,8 +1,9 @@
 import { cleanAccessChange } from '../digitizers/coordinator-digit.rules.js';
+import { cleanLeaderDigitChange, cleanTrustChange, type UntilChoice } from '../digitizers/leader-digit.rules.js';
 import { readRequiredFields, requiredFieldsText, type RequiredFields } from '../digitizers/required-fields.rules.js';
 import { deletionDetail } from '../movements/movement-rules.js';
 import type { SensitiveContext, SensitiveSpec } from './sensitive.decorator.js';
-import { accessEntry, accountsEntry, createdEntry, dayText, es, exportEntry, settingsEntries, type SensitiveInput } from './sensitive-rules.js';
+import { accessEntry, accountsEntry, createdEntry, dayText, es, exportEntry, namesText, settingsEntries, type SensitiveInput } from './sensitive-rules.js';
 
 // Qué deja cada ruta delicada en el «Historial» (ver sensitive.decorator.ts y ADR 0012). Solo nombres
 // y números: las cédulas que llegan en la petición se usan para buscar el nombre y nada más.
@@ -167,6 +168,69 @@ export const COORDINATOR_ACCESS: SensitiveSpec = {
     const entry = accessEntry(clean.set, Number(ctx.res?.updated ?? clean.cedulas.length), names, verifierName);
     if (entry && Number(ctx.res?.accounts ?? 0) > 0) entry.tags = [...(entry.tags ?? []), `Se alargó la cuenta de ${es(Number(ctx.res.accounts))}`];
     return entry;
+  },
+};
+
+// ---- Los líderes que digitan su propia gente (Digitadores › Líderes que digitan, punto 91) ----
+
+const untilText = (until: UntilChoice | null): string | null =>
+  !until ? null : until.mode === 'coordinator' ? 'El de su coordinador' : until.mode === 'none' ? 'Sin fecha límite' : `Hasta el ${dayText(until.date)}`;
+
+// Prender, apagar o cambiar el plazo (la pantalla lo manda de a partes)
+export const LEADER_DIGIT: SensitiveSpec = withPart({
+  after: async (ctx) => {
+    const clean = cleanLeaderDigitChange(ctx.req.body);
+    if ('error' in clean) return null;
+    const total = Number(ctx.res?.updated ?? 0);
+    if (total <= 0) return null;
+    const { names } = await ctx.log.peopleNames(ctx.campaignId, clean.cedulas, 3);
+    const who = total === 1 && names[0] ? names[0] : `${es(total)} líderes`;
+    const title =
+      clean.action === 'on'
+        ? `Le prendió a ${who} digitar su propia gente`
+        : clean.action === 'off'
+          ? `Le apagó a ${who} digitar su propia gente`
+          : `Le cambió a ${who} el plazo para digitar su propia gente`;
+    const accountsExtended = Number(ctx.res?.accounts ?? 0);
+    return {
+      kind: 'cuenta',
+      title,
+      tags: [total > 1 ? namesText(names.slice(0, 3), total) : null, accountsExtended > 0 ? `Se alargó la cuenta de ${es(accountsExtended)}` : null],
+      facts: [
+        ['Plazo para digitar', untilText(clean.until)],
+        ...(total > 1 ? ([['A quién', namesText(names.slice(0, 3), total)]] as Array<[string, string]>) : []),
+      ],
+    };
+  },
+});
+
+// Hacer o quitar de confianza a coordinadores: todos sus líderes digitan, también los nuevos
+export const LEADER_TRUST: SensitiveSpec = {
+  after: async (ctx) => {
+    const clean = cleanTrustChange(ctx.req.body);
+    if ('error' in clean) return null;
+    const total = Number(ctx.res?.updated ?? 0);
+    if (total <= 0) return null;
+    const { names } = await ctx.log.peopleNames(ctx.campaignId, clean.cedulas, 3);
+    const who = total === 1 && names[0] ? names[0] : `${es(total)} coordinadores`;
+    const leaders = Number(ctx.res?.leaders ?? 0);
+    const tags = total > 1 ? [namesText(names.slice(0, 3), total)] : [];
+    return clean.trusted
+      ? {
+          kind: 'cuenta',
+          title: `Hizo de confianza a ${who}`,
+          tags,
+          facts: [
+            ['Sus líderes', `Todos pueden digitar su propia gente, también los que se le agreguen (hoy ${es(leaders)})`],
+            ['Plazo para digitar', untilText(clean.until)],
+          ],
+        }
+      : {
+          kind: 'cuenta',
+          title: `Le quitó la confianza a ${who}`,
+          tags,
+          facts: [['Sus líderes', 'Ya no digitan por ser de confianza (los que se prendieron uno por uno siguen)']],
+        };
   },
 };
 

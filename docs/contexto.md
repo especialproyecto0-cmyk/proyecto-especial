@@ -4763,7 +4763,37 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Sesión A:** por arrancar, cuando main tenga lo de hoy.
     - **Sesión B:** por arrancar.
 
+91. **El líder digita su propia gente (si el Admin se lo prende)** — **Propuesta con maqueta (12 dic 2026)**. El usuario:
+    «si mis jefes están en las calles conociendo amigos, y hay uno que dice "yo tengo 10 amigos"… lo mejor sería que yo
+    creara un coordinador, pusiera esa gente como líderes y ya les paso el link… también para coordinadores de
+    confianza… que le salga avisado "este líder tiene permiso para digitar", y que el coordinador pueda digitar también».
+    Decisiones: «1. solo el admin, 2. sí dale, 3. sí, hazme una maqueta, ten en cuenta el masivo, asignar y quitar
+    masivamente». Maqueta (9 pantallas, privada): https://claude.ai/artifact/4nAtWuyauFLHH87LKCyQjS
+    - Cómo: sobre lo de digitar del coordinador (`digitizers/coordinator-digit.*`, el mismo camino del ayudante): un
+      tercer «quién digita», el líder, que digita solo para sí mismo (lo obliga el servidor). Lo revisa el verificador de
+      su coordinador (si no tiene, el Admin). Las mismas reglas: plazo, su foto si «Foto obligatoria» está prendida,
+      campos obligatorios, avisos de datos raros, tope por minuto, sin señal, «Ya está con otro líder» sin decir con quién.
+    - Decidido: (1) solo el Admin prende y apaga; (2) coordinadores de confianza: todos sus líderes pueden digitar,
+      también los que se le agreguen después (viene apagado); (3) cada líder con su plazo; al prenderlo se propone el de
+      su coordinador. Nada de enlace que entre sin contraseña: el mensaje de WhatsApp lleva enlace, usuario y contraseña.
+    - Pantallas de la maqueta: Admin › Digitadores › «Líderes que digitan» (buscar, por coordinador, filtros; marcar los
+      que se ven, todos los del filtro o pegar cédulas / subir Excel; prender, cambiar plazo o apagar por partes y con
+      avance; generar las cuentas que falten con sus mensajes; coordinadores de confianza en bloque). Líder: pestañas
+      «Digitar» y «No entró» y sus avisos (plazo, cerrado, apagado, sin señal, foto). Coordinador: «Puede digitar · hasta
+      …» en «Mis líderes», «Quién digitó: Tú · El líder» y su calendario. Verificador: «Lo digitó el líder …» y el filtro
+      «Líderes». Queda en el Historial.
+    - Así lo dejé, por confirmar con la maqueta: si el líder pasa a otro coordinador, el permiso se apaga (salvo que el
+      nuevo sea de confianza); en un coordinador de confianza se puede apagar a uno solo («Apagado a mano»); al apagar, lo
+      digitado se revisa igual y lo guardado sin señal ya no sube (se le avisa); al quitar la confianza, sus líderes dejan
+      de poder digitar (lo pregunta antes). No aplica en las campañas Edil.
+    - Sigue: que el usuario mire la maqueta y diga «dale»; después servidor, pantallas, QA nueva y completa, medir con la
+      base grande (3.000 líderes) en computador y celular, y la revisión rápida de seguridad (rutas nuevas del líder).
+      La auditoría de la sesión B sigue en pausa («No continúes hasta que yo te diga»).
+
 ## 10. Historial de entregas
+
+- **12 dic 2026** — Punto 91, en la rama `claude/dreamy-mendel-nnvhaw` (solo documentos): propuesta y maqueta de «el
+  líder digita su propia gente», con las decisiones del usuario. Antes se unió main en la rama (puntos 89 y 90).
 
 - **8 dic 2026** — **Subido a main** (con «Sí, súbelas a main», punto 90): las pruebas de carga y el disco del vigía
   (punto 88), CloudFront para las fotos (punto 89; apagado hasta poner sus variables) y el plan para terminar la fase 4

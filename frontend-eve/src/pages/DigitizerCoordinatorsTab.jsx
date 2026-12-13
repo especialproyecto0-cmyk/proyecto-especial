@@ -27,6 +27,8 @@ import AlertBadge from './AlertBadge.jsx'
 import CoordinatorActivity from './CoordinatorActivity.jsx'
 import CoordinatorHelpersSheet from './CoordinatorHelpersSheet.jsx'
 import CoordinatorAlertSettings from './CoordinatorAlertSettings.jsx'
+import OwnFieldsSheet from './OwnFieldsSheet.jsx'
+import { hasOwn, ownSavedNotice, ownShort } from '../utils/requiredFields.js'
 
 // Cargas › Digitadores › Coordinadores: qué ve cada coordinador con su cuenta
 // (todo empieza apagado), uno por uno o a varios a la vez: digitar los
@@ -35,12 +37,19 @@ import CoordinatorAlertSettings from './CoordinatorAlertSettings.jsx'
 // línea (se pone al día sola cada 30 s), lo de hoy, y si le faltan fotos
 // (la suya o la de sus líderes) con «Foto obligatoria para digitar».
 // Ver backend-eve/src/digitizers/coordinator-digit.service.ts.
+// Punto 92: «Campos obligatorios…» a la medida de los marcados (vale también para sus ayudantes) y, al
+// apagarle digitar a un coordinador, el aviso de que sus líderes que digitan siguen pudiendo.
 
 const card = 'bg-surface rounded-card shadow-card-sm p-4'
 const small = 'h-9 px-3 rounded-full text-[13px] font-medium border border-hairline text-ink hover:bg-field disabled:opacity-50'
 const primary = 'h-11 px-4 rounded-card-sm bg-accent text-white text-[15px] font-semibold disabled:opacity-50'
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
 const people = (count) => (count === 1 ? '1 coordinador' : `${n(count)} coordinadores`)
+// Al apagarle digitar: sus líderes que digitan su propia gente siguen (se manejan en su pestaña)
+const leadersKeepText = (count) =>
+  count > 0
+    ? `${count === 1 ? 'Su líder que digita sigue' : `Sus ${n(count)} líderes que digitan siguen`} pudiendo; se manejan en «Líderes que digitan».`
+    : ''
 
 function Switch({ on, label, onChange, disabled }) {
   return (
@@ -72,6 +81,14 @@ function DigitizerCoordinatorsTab({ onVerify }) {
   const [activityOf, setActivityOf] = useState(null) // { cedula, name }: su calendario de actividad
   const [helpersOf, setHelpersOf] = useState(null) // { cedula, name }: sus ayudantes (ver CoordinatorHelpersSheet)
   const [presence, setPresence] = useState(null)
+  // Los campos obligatorios de la columna de coordinadores (para «Como todos» al ponerlos a su medida)
+  const [required, setRequired] = useState(null)
+  useEffect(() => {
+    api
+      .get('/digitizers/required-fields')
+      .then((res) => setRequired(res.data))
+      .catch(() => {})
+  }, [])
 
   const load = useCallback(async () => {
     try {
@@ -308,6 +325,7 @@ function DigitizerCoordinatorsTab({ onVerify }) {
                 busy={busy}
                 onMark={() => toggleOne(row.cedula)}
                 onChange={(set, okText) => change([row.cedula], set, okText)}
+                onFields={() => setDialog({ kind: 'fields', cedulas: [row.cedula] })}
                 onDigit={() => setDialog({ kind: 'digit', cedulas: [row.cedula], current: row })}
                 onDownload={() => downloadOne(row)}
                 onActivity={() => setActivityOf({ cedula: row.cedula, name: row.name })}
@@ -344,6 +362,9 @@ function DigitizerCoordinatorsTab({ onVerify }) {
             <button type="button" className={small} onClick={() => setDialog({ kind: 'leaders', cedulas: markedCedulas })}>
               Mis Líderes ▾
             </button>
+            <button type="button" className={small} onClick={() => setDialog({ kind: 'fields', cedulas: markedCedulas })}>
+              Campos obligatorios…
+            </button>
           </div>
         </div>
       )}
@@ -352,6 +373,22 @@ function DigitizerCoordinatorsTab({ onVerify }) {
       {helpersOf && <CoordinatorHelpersSheet cedula={helpersOf.cedula} name={helpersOf.name} onClose={() => setHelpersOf(null)} onChanged={load} />}
       {dialog?.kind === 'digit' && (
         <DigitSheet dialog={dialog} rows={markedRows(rows, dialog.cedulas)} busy={busy} onClose={() => setDialog(null)} onSave={change} />
+      )}
+      {dialog?.kind === 'fields' && (
+        <OwnFieldsSheet
+          group="coordinator"
+          cedulas={dialog.cedulas}
+          names={markedRows(rows, dialog.cedulas).map((r) => r.name)}
+          groupList={required?.coordinator ?? []}
+          current={dialog.cedulas.length === 1 ? (markedRows(rows, dialog.cedulas)[0]?.own ?? null) : null}
+          onClose={() => setDialog(null)}
+          onSaved={async (res) => {
+            setDialog(null)
+            setNotice(ownSavedNotice('coordinator', res))
+            if (dialog.cedulas.length > 1) setSelected(new Set())
+            await load()
+          }}
+        />
       )}
       {dialog?.kind === 'verifier' && (
         <ChoiceSheet
@@ -424,7 +461,7 @@ function DigitizerCoordinatorsTab({ onVerify }) {
   )
 }
 
-function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigit, onDownload, onActivity, onHelpers }) {
+function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onFields, onDigit, onDownload, onActivity, onHelpers }) {
   const state = digitState(row)
   const noVerifier = state !== 'off' && lacksVerifier(row)
   const presence = presenceText(row)
@@ -458,6 +495,17 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigi
           <button type="button" onClick={onHelpers} className="mt-0.5 text-[12px] font-medium text-accent hover:underline">
             {row.helpers > 0 ? `${row.helpers === 1 ? '1 ayudante' : `${n(row.helpers)} ayudantes`} ›` : '+ Ayudantes'}
           </button>
+          {hasOwn(row.own) && (
+            <button
+              type="button"
+              onClick={onFields}
+              aria-label={`Campos obligatorios a su medida: ${ownShort(row.own)}. Cambiar`}
+              className="mt-1 flex flex-wrap items-center gap-1.5 text-left text-[12px]"
+            >
+              <span className="rounded-full bg-accent/10 text-accent px-2 py-0.5 font-semibold">A su medida</span>
+              <span className="text-ink-2">{ownShort(row.own)}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -466,7 +514,12 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigi
           on={row.digitEnabled}
           label={`Digitar · ${row.name}`}
           disabled={busy}
-          onChange={(on) => onChange({ digitEnabled: on }, on ? `${row.name} ya puede digitar` : `${row.name} ya no puede digitar`)}
+          onChange={(on) =>
+            onChange(
+              { digitEnabled: on },
+              on ? `${row.name} ya puede digitar` : `${row.name} ya no puede digitar. ${leadersKeepText(row.leadersDigit)}`.trim(),
+            )
+          }
         />
         <span className="lg:hidden text-[13px] text-ink-2 w-24 shrink-0">Digitar</span>
         <button
@@ -611,10 +664,11 @@ function DigitSheet({ dialog, rows, busy, onClose, onSave }) {
   const problem = on && option !== 'none' ? deadlineProblem(until, now) : ''
   const shortAccount = on ? rows.filter((r) => accountEndsFirst(r, until)) : []
   const nowText = current && digitState(current, now) === 'open' ? digitText(current, now) : ''
+  const leadersKeep = leadersKeepText(rows.reduce((sum, r) => sum + (r.leadersDigit ?? 0), 0))
 
   function save(e) {
     e.preventDefault()
-    if (!on) return onSave(dialog.cedulas, { digitEnabled: false }, `${who}: digitar apagado`)
+    if (!on) return onSave(dialog.cedulas, { digitEnabled: false }, `${who}: digitar apagado. ${leadersKeep}`.trim())
     if (problem) return
     const okText = until ? `${who}: digitar ${untilPhrase(until, now)}` : `${who}: digitar sin fecha límite`
     return onSave(
@@ -639,6 +693,11 @@ function DigitSheet({ dialog, rows, busy, onClose, onSave }) {
             Apagado
           </label>
         </fieldset>
+        {!on && leadersKeep && (
+          <p role="note" className="text-[14px] text-ink bg-field rounded-card-sm px-3 py-2.5">
+            {leadersKeep}
+          </p>
+        )}
         {on && (
           <>
             {nowText && <p className="text-[12px] text-ink-2">Ahora: {nowText.charAt(0).toLowerCase() + nowText.slice(1)}</p>}

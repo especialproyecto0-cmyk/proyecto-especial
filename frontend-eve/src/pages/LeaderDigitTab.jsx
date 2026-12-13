@@ -8,12 +8,17 @@ import { ACCOUNTS_PART, partsOf, sendInParts } from '../utils/inParts.js'
 import { cedulasFromText, dayAndTime, leaderDigitCell, leaderMessage, typedText, whatsappLink } from '../utils/leaderDigit.js'
 import { campaignIsDiscreet, shareAddress } from '../utils/look.js'
 import { titleCaseName } from '../utils/homeSummary.js'
+import { hasOwn, ownSavedNotice, ownShort } from '../utils/requiredFields.js'
+import PersonLink from './PersonLink.jsx'
+import OwnFieldsSheet from './OwnFieldsSheet.jsx'
 
 // Cargas › Digitadores › «Líderes que digitan» (punto 91 de docs/contexto.md): a qué líderes les
 // deja el Admin digitar su propia gente desde su celular, con su plazo; y los coordinadores de
 // confianza (todos sus líderes, también los que se le agreguen después). Lo que digitan lo revisa el
 // verificador de su coordinador. Se marca en bloque (los que se ven, todos los del filtro, o pegando
 // cédulas / un Excel) y se manda de a partes. Ver backend-eve/src/digitizers/leader-digit.service.ts.
+// Punto 92: el nombre abre la ficha, los campos obligatorios a la medida de cada líder y el aviso de los
+// que siguen digitando aunque su coordinador está suspendido (o se le venció la cuenta).
 
 const card = 'bg-surface rounded-card shadow-card-sm p-4'
 const small = 'h-9 px-3 rounded-full text-[13px] font-medium border border-hairline text-ink hover:bg-field disabled:opacity-50'
@@ -29,6 +34,7 @@ const FILTERS = [
   ['closed', 'Se cerró el plazo'],
   ['off', 'No pueden'],
   ['noAccount', 'Les falta la cuenta'],
+  ['custom', 'Campos a su medida'],
 ]
 const CELL_TONES = { ok: 'text-ok', warn: 'text-warn', muted: 'text-ink-2' }
 
@@ -41,6 +47,8 @@ const partsOfSize = (list, size = PART) => {
 export default function LeaderDigitTab() {
   const [coordinators, setCoordinators] = useState([])
   const [trusted, setTrusted] = useState([])
+  // Los campos obligatorios de la columna «Líderes que digitan» (para «Como todos» al ponerlos a su medida)
+  const [required, setRequired] = useState(null)
   const [filters, setFilters] = useState({ coordinator: '', q: '', state: 'all' })
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(null)
@@ -88,6 +96,10 @@ export default function LeaderDigitTab() {
     api
       .get('/leader-digit/coordinators')
       .then((res) => setCoordinators(res.data))
+      .catch(() => {})
+    api
+      .get('/digitizers/required-fields')
+      .then((res) => setRequired(res.data))
       .catch(() => {})
   }, [])
   useEffect(() => loadSide(), [loadSide])
@@ -242,6 +254,20 @@ export default function LeaderDigitTab() {
     if (ok) runTrust([c.cedula], { trusted: false })
   }
 
+  // Campos obligatorios a la medida: de un líder (su fila) o de los marcados
+  function openFields(people) {
+    setDialog({
+      kind: 'fields',
+      cedulas: people.map((p) => p.cedula),
+      names: people.map((p) => p.name).filter(Boolean),
+      current: people.length === 1 ? (people[0].own ?? null) : null,
+    })
+  }
+  function markedPeople() {
+    const known = new Map(rows.map((r) => [r.cedula, r]))
+    return [...selected].map((cedula) => known.get(cedula) ?? { cedula })
+  }
+
   const counts = page?.counts
   const info = page?.coordinator
   const more = page ? rows.length < page.total : false
@@ -321,6 +347,33 @@ export default function LeaderDigitTab() {
           </button>
         ))}
       </div>
+      {filters.state === 'coordinatorBlocked' ? (
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-card-sm border border-warn/40 bg-warn/10 px-3.5 py-2.5 text-[14px] text-ink">
+          <span className="flex-1 min-w-[200px]">
+            Estos líderes siguen digitando aunque su coordinador está suspendido o se le venció la cuenta. Si no deben seguir, márcalos y
+            toca «Apagar».
+          </span>
+          <button type="button" className="min-h-10 font-semibold text-accent" onClick={() => setFilters((f) => ({ ...f, state: 'all' }))}>
+            Ver todos
+          </button>
+        </div>
+      ) : (
+        counts?.coordinatorBlocked > 0 && (
+          <div role="status" className="flex flex-wrap items-center gap-2 rounded-card-sm border border-warn/40 bg-warn/10 px-3.5 py-2.5 text-[14px] text-ink">
+            <span className="flex-1 min-w-[200px]">
+              <b>{leadersText(counts.coordinatorBlocked)}</b> {counts.coordinatorBlocked === 1 ? 'sigue' : 'siguen'} digitando aunque su
+              coordinador está suspendido o se le venció la cuenta.
+            </span>
+            <button
+              type="button"
+              className="min-h-10 font-semibold text-accent"
+              onClick={() => setFilters((f) => ({ ...f, state: 'coordinatorBlocked' }))}
+            >
+              Ver
+            </button>
+          </div>
+        )
+      )}
 
       {notice && (
         <div
@@ -364,7 +417,7 @@ export default function LeaderDigitTab() {
       </div>
 
       <div className={`${card} p-0 overflow-x-auto`}>
-        <table className="w-full min-w-[820px] text-[14px]">
+        <table className="w-full min-w-[960px] text-[14px]">
           <thead>
             <tr className="text-left text-ink-2 border-b border-hairline">
               <th scope="col" className="px-3 py-2.5 w-10">
@@ -387,6 +440,9 @@ export default function LeaderDigitTab() {
               <th scope="col" className="px-3 py-2.5 font-semibold">
                 Lo que digitó él
               </th>
+              <th scope="col" className="px-3 py-2.5 font-semibold">
+                Campos obligatorios
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -405,9 +461,15 @@ export default function LeaderDigitTab() {
                     />
                   </td>
                   <td className="px-3 py-2.5">
-                    <b className="text-ink">{titleCaseName(r.name)}</b>
+                    <PersonLink cedula={r.cedula} className="font-semibold">
+                      {titleCaseName(r.name)}
+                    </PersonLink>
                   </td>
-                  {!filters.coordinator && <td className="px-3 py-2.5 text-ink">{titleCaseName(r.coordinator.name)}</td>}
+                  {!filters.coordinator && (
+                    <td className="px-3 py-2.5 text-ink">
+                      <PersonLink cedula={r.coordinator.cedula}>{titleCaseName(r.coordinator.name)}</PersonLink>
+                    </td>
+                  )}
                   <td className="px-3 py-2.5">
                     {r.username ? (
                       <span className="font-mono text-[13px] text-ink">{r.username}</span>
@@ -423,8 +485,34 @@ export default function LeaderDigitTab() {
                     {r.state !== 'off' && !r.username && (
                       <span className="block text-[12px] text-warn">pero no puede entrar sin cuenta</span>
                     )}
+                    {r.state === 'open' && r.coordinator.blocked && (
+                      <span className="mt-1 inline-block rounded-full bg-warn/10 text-warn px-2.5 py-0.5 text-[12px] font-medium">
+                        {r.coordinator.blocked === 'expired' ? 'A su coordinador se le venció la cuenta' : 'Su coordinador está suspendido'}
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 py-2.5 text-ink-2">{typedText(r.typed)}</td>
+                  <td className="px-3 py-2.5">
+                    {hasOwn(r.own) ? (
+                      <>
+                        <span className="inline-block rounded-full bg-accent/10 text-accent px-2.5 py-0.5 text-[12px] font-semibold">
+                          A su medida
+                        </span>
+                        <span className="block text-[12px] text-ink-2">{ownShort(r.own)}</span>
+                      </>
+                    ) : (
+                      <span className="text-ink-2">Como todos</span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => openFields([r])}
+                      aria-label={`Cambiar los campos obligatorios de ${titleCaseName(r.name)}`}
+                      className="block min-h-8 text-[13px] font-semibold text-accent"
+                    >
+                      Cambiar
+                    </button>
+                  </td>
                 </tr>
               )
             })}
@@ -465,6 +553,14 @@ export default function LeaderDigitTab() {
             className="h-11 px-3.5 rounded-card-sm border border-white/40 text-[14px]"
           >
             Cambiar plazo
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => openFields(markedPeople())}
+            className="h-11 px-3.5 rounded-card-sm border border-white/40 text-[14px]"
+          >
+            Campos obligatorios…
           </button>
           <button
             type="button"
@@ -520,6 +616,22 @@ export default function LeaderDigitTab() {
         />
       )}
       {dialog?.kind === 'accounts' && <AccountsSheet people={dialog.people} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'fields' && (
+        <OwnFieldsSheet
+          group="leader"
+          cedulas={dialog.cedulas}
+          names={dialog.names}
+          groupList={required?.leader ?? []}
+          current={dialog.current}
+          onClose={() => setDialog(null)}
+          onSaved={(res) => {
+            setDialog(null)
+            setNotice({ tone: 'ok', text: ownSavedNotice('leader', res) })
+            if (dialog.cedulas.length > 1) setSelected(new Set())
+            load(0)
+          }}
+        />
+      )}
       {confirmDialog}
     </div>
   )
@@ -552,7 +664,9 @@ function TrustedList({ trusted, busy, onChange }) {
             key={c.cedula}
             className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-card-sm bg-field px-3 py-2 text-[14px] text-ink"
           >
-            <b>{titleCaseName(c.name)}</b>
+            <PersonLink cedula={c.cedula} className="font-semibold">
+              {titleCaseName(c.name)}
+            </PersonLink>
             <span className="text-ink-2">
               · {leadersText(c.leaders)}
               {c.manualOff ? ` (${n(c.manualOff)} apagado${c.manualOff === 1 ? '' : 's'} a mano)` : ''} ·{' '}

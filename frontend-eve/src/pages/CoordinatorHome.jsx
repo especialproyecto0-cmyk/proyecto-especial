@@ -120,7 +120,12 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
         setError('')
       })
       .catch((err) => {
-        if (hasMe.current) return
+        // 403: ya no puede entrar aquí (por ejemplo, el ayudante cuyo coordinador se suspendió, punto 92):
+        // se le dice aunque ya tuviera la pantalla abierta
+        if (err.response?.status === 403) {
+          hasMe.current = false
+          setMe(null)
+        } else if (hasMe.current) return
         setError(
           isUnreachable(err)
             ? 'Sin señal. La primera vez en este equipo necesitas internet.'

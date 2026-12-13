@@ -27,6 +27,8 @@ import { verifyingText } from '../utils/coordinatorDigit.js'
 import OfflineExcelPanel from './OfflineExcelPanel.jsx'
 import DigitizerActivity from './DigitizerActivity.jsx'
 import RequiredFieldsCard from './RequiredFieldsCard.jsx'
+import OwnFieldsSheet from './OwnFieldsSheet.jsx'
+import { hasOwn, ownSavedNotice, ownShort } from '../utils/requiredFields.js'
 import { holdingSummary } from '../utils/digitizerAssignments.js'
 import { control, Segmented } from './assignmentsUi.jsx'
 import { ExistedBeforeSheet, RemovedAccountsList } from './RemovedAccounts.jsx'
@@ -42,6 +44,7 @@ import useRemovedTotal from '../hooks/useRemovedTotal.js'
 // afiliados, lo que no entró, Mis Líderes) y quién le verifica. En
 // «Verificar» el admin verifica él mismo lo de cualquier coordinador (la
 // misma pantalla del verificador, ver CoordinatorVerify).
+// En Equipo se marcan digitadores para ponerles «Campos obligatorios…» a su medida (punto 92).
 // Ver backend-eve/src/digitizers.
 
 const card = 'bg-surface rounded-card shadow-card-sm p-4'
@@ -85,6 +88,16 @@ function DigitizersPanel({ onVerifyCount }) {
   const [removedKey, setRemovedKey] = useState(0)
   const [showRemoved, setShowRemoved] = useState(false)
   const removedTotal = useRemovedTotal('digitizers', `${removedKey}|${tab}`)
+  // Los marcados en Equipo (para «Campos obligatorios…») y lo que se le pide a la columna de digitadores
+  const [selected, setSelected] = useState(() => new Set())
+  const [required, setRequired] = useState(null)
+  const [ownChanged, setOwnChanged] = useState(0)
+  useEffect(() => {
+    api
+      .get('/digitizers/required-fields')
+      .then((res) => setRequired(res.data))
+      .catch(() => {})
+  }, [ownChanged])
 
   const load = useCallback(async () => {
     try {
@@ -182,6 +195,17 @@ function DigitizersPanel({ onVerifyCount }) {
     ...(showSheets ? [['sheets', sheets.open ? `Planillas (${sheets.open})` : 'Planillas']] : []),
   ]
   const shown = tabs.some(([id]) => id === tab) ? tab : 'team'
+  const team = overview.digitizers
+  const marked = team.filter((d) => selected.has(d.personCedula))
+  const allMarked = team.length > 0 && marked.length === team.length
+  function toggleMark(cedula) {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(cedula)) next.delete(cedula)
+      else next.add(cedula)
+      return next
+    })
+  }
   function openAssign(d) {
     setAssignFor(d?.personCedula ?? '')
     setTab('assign')
@@ -264,7 +288,7 @@ function DigitizersPanel({ onVerifyCount }) {
           </section>
 
           {/* Plegada en una línea; para cambiarla pide el código de seguridad (punto 86) */}
-          <RequiredFieldsCard withCoordinators={withCoordinators} />
+          <RequiredFieldsCard withCoordinators={withCoordinators} changed={ownChanged} onChanged={load} />
 
           {notice && (
             <p role="status" className="text-[14px] rounded-card-sm bg-field text-ink px-4 py-2.5 flex items-center gap-3">
@@ -275,12 +299,26 @@ function DigitizersPanel({ onVerifyCount }) {
             </p>
           )}
 
-          {overview.digitizers.length > 0 && (
+          {team.length > 1 && (
+            <label className="flex items-center gap-2.5 min-h-10 text-[14px] text-ink">
+              <input
+                type="checkbox"
+                checked={allMarked}
+                onChange={() => setSelected(allMarked ? new Set() : new Set(team.map((d) => d.personCedula)))}
+                className="w-5 h-5 accent-[var(--color-accent)]"
+              />
+              Marcar a los {team.length.toLocaleString('es-CO')}
+            </label>
+          )}
+          {team.length > 0 && (
             <div className="grid gap-3 md:grid-cols-2 md:items-start">
-              {overview.digitizers.map((d) => (
+              {team.map((d) => (
                 <DigitizerCard
                   key={d.personCedula}
                   digitizer={d}
+                  marked={selected.has(d.personCedula)}
+                  onMark={() => toggleMark(d.personCedula)}
+                  onFields={() => setSheet({ kind: 'fields', cedulas: [d.personCedula] })}
                   onAssign={() => openAssign(d)}
                   onEdit={() => setSheet({ kind: 'edit', digitizer: d })}
                   onResetPassword={() => resetPassword(d)}
@@ -318,6 +356,28 @@ function DigitizersPanel({ onVerifyCount }) {
               )}
             </section>
           )}
+
+          {marked.length > 0 && (
+            <div
+              role="region"
+              aria-label="Con los marcados"
+              className="sticky bottom-0 z-30 flex flex-wrap items-center gap-2 rounded-card bg-surface/95 backdrop-blur border border-hairline shadow-card px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            >
+              <p className="text-[14px] text-ink mr-auto">
+                <b>{marked.length === 1 ? '1 marcado' : `${marked.length.toLocaleString('es-CO')} marcados`}</b>{' '}
+                <button type="button" onClick={() => setSelected(new Set())} className="ml-2 text-accent font-medium">
+                  Desmarcar
+                </button>
+              </p>
+              <button
+                type="button"
+                className={`${small} bg-accent text-white border-accent hover:bg-accent`}
+                onClick={() => setSheet({ kind: 'fields', cedulas: marked.map((d) => d.personCedula) })}
+              >
+                Campos obligatorios…
+              </button>
+            </div>
+          )}
         </>
       )}
 
@@ -344,6 +404,21 @@ function DigitizersPanel({ onVerifyCount }) {
       {sheet?.kind === 'credentials' && <CredentialsSheet title={sheet.title} credentials={sheet.credentials} onClose={close} />}
       {sheet?.kind === 'remove' && <RemoveSheet digitizer={sheet.digitizer} onClose={close} onRemoved={done} />}
       {sheet?.kind === 'activity' && <DigitizerActivity cedula={sheet.digitizer.personCedula} name={sheet.digitizer.name} onClose={close} />}
+      {sheet?.kind === 'fields' && (
+        <OwnFieldsSheet
+          group="digitizer"
+          cedulas={sheet.cedulas}
+          names={team.filter((d) => sheet.cedulas.includes(d.personCedula)).map((d) => d.name)}
+          groupList={required?.digitizer ?? []}
+          current={sheet.cedulas.length === 1 ? (team.find((d) => d.personCedula === sheet.cedulas[0])?.own ?? null) : null}
+          onClose={close}
+          onSaved={(res) => {
+            if (sheet.cedulas.length > 1) setSelected(new Set())
+            setOwnChanged((k) => k + 1)
+            done(ownSavedNotice('digitizer', res))
+          }}
+        />
+      )}
       {confirmDialog}
     </div>
   )
@@ -386,7 +461,7 @@ function OfflineTab({ digitizers }) {
   )
 }
 
-function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onToggleSuspend, onRemove, onActivity }) {
+function DigitizerCard({ digitizer: d, marked = false, onMark, onFields, onAssign, onEdit, onResetPassword, onToggleSuspend, onRemove, onActivity }) {
   const online = isOnline(d)
   const summary = holdingSummary(d)
   const digits = scopeList(d.scope).length > 0
@@ -399,8 +474,15 @@ function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onTogg
         ? `Entró ${whenText(d.lastSeenAt)}`
         : 'Todavía no ha entrado'
   return (
-    <article className={`${card} ${d.suspended ? 'opacity-75' : ''}`} aria-label={d.name}>
+    <article className={`${card} ${d.suspended ? 'opacity-75' : ''} ${marked ? 'ring-2 ring-accent/40' : ''}`} aria-label={d.name}>
       <div className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          checked={marked}
+          onChange={onMark}
+          aria-label={`Marcar a ${d.name}`}
+          className="w-5 h-5 mt-3 shrink-0 accent-[var(--color-accent)]"
+        />
         <span className="w-11 h-11 rounded-full bg-green-100 text-green-800 font-bold text-[14px] flex items-center justify-center shrink-0">
           {initials(d.name)}
         </span>
@@ -458,6 +540,22 @@ function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onTogg
       {digits && (
         <p className="text-[12px] text-ink-2 mt-3">
           Digita: <span className="text-ink">{scopeList(d.scope).join(', ')}</span>
+        </p>
+      )}
+      {d.scope.affiliates && (
+        <p className="text-[12px] text-ink-2 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          Campos obligatorios:{' '}
+          {hasOwn(d.own) ? (
+            <>
+              <span className="rounded-full bg-accent/10 text-accent px-2 py-0.5 font-semibold">A su medida</span>
+              <span className="text-ink">{ownShort(d.own)}</span>
+            </>
+          ) : (
+            <span className="text-ink">como todos</span>
+          )}
+          <button type="button" onClick={onFields} aria-label={`Cambiar los campos obligatorios de ${d.name}`} className="font-semibold text-accent">
+            Cambiar
+          </button>
         </p>
       )}
       {d.scope.verify && (

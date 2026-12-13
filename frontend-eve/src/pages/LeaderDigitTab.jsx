@@ -267,29 +267,7 @@ export default function LeaderDigitTab() {
           </button>
         </div>
         {trusted.length > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {trusted.map((c) => (
-              <li
-                key={c.cedula}
-                className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-card-sm bg-field px-3 py-2 text-[14px] text-ink"
-              >
-                <b>{titleCaseName(c.name)}</b>
-                <span className="text-ink-2">
-                  · {leadersText(c.leaders)}
-                  {c.manualOff ? ` (${n(c.manualOff)} apagado${c.manualOff === 1 ? '' : 's'} a mano)` : ''} ·{' '}
-                  {c.until ? `hasta el ${dayAndTime(c.until)}` : 'sin fecha límite'}
-                </span>
-                <button
-                  type="button"
-                  className="text-accent font-medium"
-                  disabled={busy}
-                  onClick={() => setDialog({ kind: 'trustEdit', coordinator: c })}
-                >
-                  Cambiar
-                </button>
-              </li>
-            ))}
-          </ul>
+          <TrustedList trusted={trusted} busy={busy} onChange={(coordinator) => setDialog({ kind: 'trustEdit', coordinator })} />
         )}
       </section>
 
@@ -544,6 +522,55 @@ export default function LeaderDigitTab() {
       {dialog?.kind === 'accounts' && <AccountsSheet people={dialog.people} onClose={() => setDialog(null)} />}
       {confirmDialog}
     </div>
+  )
+}
+
+const TRUSTED_SHOWN = 6
+const plain = (text) =>
+  String(text ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+
+// Los coordinadores de confianza: los primeros 6 y «Ver los N» (pueden ser cientos); con muchos, un buscador
+function TrustedList({ trusted, busy, onChange }) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const words = plain(q).trim()
+  const found = words ? trusted.filter((c) => plain(c.name).includes(words)) : trusted
+  const shown = open || words ? found : found.slice(0, TRUSTED_SHOWN)
+  return (
+    <>
+      {trusted.length > 12 && (
+        <div className="mt-3 max-w-md">
+          <SearchBox value={q} onChange={setQ} placeholder="Buscar entre los de confianza…" />
+        </div>
+      )}
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {shown.map((c) => (
+          <li
+            key={c.cedula}
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-card-sm bg-field px-3 py-2 text-[14px] text-ink"
+          >
+            <b>{titleCaseName(c.name)}</b>
+            <span className="text-ink-2">
+              · {leadersText(c.leaders)}
+              {c.manualOff ? ` (${n(c.manualOff)} apagado${c.manualOff === 1 ? '' : 's'} a mano)` : ''} ·{' '}
+              {c.until ? `hasta el ${dayAndTime(c.until)}` : 'sin fecha límite'}
+            </span>
+            <button type="button" className="text-accent font-medium" disabled={busy} onClick={() => onChange(c)}>
+              Cambiar
+            </button>
+          </li>
+        ))}
+      </ul>
+      {words && found.length === 0 && <p className="mt-2 text-[14px] text-ink-2">Ningún coordinador de confianza con ese nombre.</p>}
+      {!words && trusted.length > TRUSTED_SHOWN && (
+        <button type="button" className="mt-2 min-h-10 text-accent font-semibold text-[14px]" onClick={() => setOpen((v) => !v)}>
+          {open ? 'Ver menos' : `Ver los ${n(trusted.length)}`}
+        </button>
+      )}
+    </>
   )
 }
 

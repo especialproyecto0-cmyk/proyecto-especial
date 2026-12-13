@@ -86,6 +86,14 @@ export function BottomTabs({ tabs, active, onSelect, label = 'Qué ver' }) {
 }
 
 const ICONS = {
+  // «Mis afiliados» del líder que digita (punto 91): una persona con su lista
+  affiliates: (
+    <>
+      <circle cx="8.5" cy="8.5" r="3.2" />
+      <path d="M3 19.5c0-3.2 2.5-5.5 5.5-5.5s5.5 2.3 5.5 5.5" />
+      <path d="M15.5 8h5M15.5 12h5M17.5 16h3" />
+    </>
+  ),
   digit: (
     <>
       <path d="M4 20h4L19 9l-4-4L4 16z" />

@@ -107,6 +107,15 @@ test('[adm-lider-digita] El Admin le prende digitar a un líder con el plazo de 
   const mine = listed.rows.find((r) => r.cedula === leaderA.cedula)
   expect(mine.state).toBe('open')
   expect(new Date(mine.until).toISOString()).toBe(new Date(coordUntil).toISOString())
+  // «Marcar los N de este filtro» con cada filtro, solo y con búsqueda y coordinador (antes «Le falta la cuenta» daba error)
+  for (const state of ['all', 'open', 'closed', 'off', 'noAccount']) {
+    for (const extra of ['', `&q=${leaderA.cedula}`, `&coordinator=${coord.cedula}`]) {
+      const r = await request('GET', `/leader-digit/cedulas?state=${state}${extra}`, { role: 'admin' })
+      expect(r.status, `cédulas con «${state}»${extra}`).toBe(200)
+    }
+  }
+  const missing = await getOk(`/leader-digit/cedulas?state=noAccount&coordinator=${coord.cedula}`, 'admin')
+  expect(missing.cedulas).toEqual([leaderB.cedula])
   await expectHealthy(page, w)
 })
 

@@ -203,8 +203,12 @@ export class LeaderDigitService {
   // «Marcar los N de este filtro»: las cédulas de todos (para mandarlas de a partes)
   async cedulas(query: Record<string, unknown>, now = new Date()) {
     const { params, conds, stateCond } = this.filters(query, now);
-    // $1 (la hora) va siempre en la consulta, aunque el filtro no lo use
-    const all = [...conds, stateCond ?? `$1::timestamptz IS NOT NULL`];
+    // $1 (la hora) va siempre en la consulta, aunque el filtro no lo use («Le falta la cuenta» no lo usa)
+    const all = [
+      ...conds,
+      ...(stateCond ? [stateCond] : []),
+      `$1::timestamptz IS NOT NULL`,
+    ];
     const rows: Array<{ cedula: string }> =
       await this.coordinatorsRepository.query(
         `SELECT l."personCedula" AS cedula ${FROM} WHERE ${all.join(' AND ')}

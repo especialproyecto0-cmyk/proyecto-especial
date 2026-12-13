@@ -177,11 +177,11 @@ Lo que ningún tema de arriba miraba. Los numera la sesión A con «c»; no son 
 | c4 | Campaña suspendida: trabajos de fondo que siguen corriendo | Lógica | `b/transport/transport-walk.service.ts`, `b/jobs/platform-jobs.service.ts`, `b/platform/platform.service.ts` | cubierto: n.º 154 (9 dic) |
 | c5 | QA que escribe (su copia de la base, su servidor y sus pantallas) | Cadena de confianza | `qa/escribe/run.mjs` | cubierto: n.º 155 (9 dic) |
 | c6 | Pruebas de carga contra la base de producción (`qa/carga`) y el vigía (`vigia`) | Cadena de confianza | `qa/carga/lib/guardas.js`, `qa/carga/sembrar.mjs`, `vigia` | fuera de esta pasada (no estaba en lo que se revisa): se le propone al dueño revisarlo aparte |
-| c7 | Listas de afiliados de toda la campaña (todos, por revisar, pendientes, reclamos) | Abuso y fugas | `b/affiliates/affiliates.controller.ts`, `b/affiliates/affiliates.service.ts`, `b/people/person.entity.ts` | en curso (9 dic) |
-| c8 | La fila de la campaña cambiada a la vez por el Admin y el Super Admin | Lógica | `b/tenancy/tenancy.service.ts`, `b/tenancy/campaign.entity.ts`, `b/digitizers/digitizers.controller.ts` | en curso (9 dic) |
-| c9 | Editar y borrar a la vez en Organización (afiliados, líderes, coordinadores) | Lógica | `b/affiliates/affiliates.controller.ts`, `b/affiliates/affiliates.service.ts`, `b/affiliates/affiliate-removals.service.ts` | en curso (9 dic) |
-| c10 | Avisos al celular que manda el Encargado de punto | Archivos y recursos | `b/transport/transport-day.controller.ts`, `b/transport/transport-day.service.ts`, `b/transport/transport-push.service.ts` | en curso (9 dic) |
-| c11 | Lo que el arranque del servidor reescribe en cada campaña, frente a restaurar un respaldo viejo | Cadena de confianza | `b/campaign-verify/campaign-verify.service.ts`, `b/campaign-verify/verify-rules.ts`, `b/backups/backups.service.ts` | en curso (9 dic) |
+| c7 | Listas de afiliados de toda la campaña (todos, por revisar, pendientes, reclamos) | Abuso y fugas | `b/affiliates/affiliates.controller.ts`, `b/affiliates/affiliates.service.ts`, `b/people/person.entity.ts` | cubierto: n.º 156 (13 dic) |
+| c8 | La fila de la campaña cambiada a la vez por el Admin y el Super Admin | Lógica | `b/tenancy/tenancy.service.ts`, `b/tenancy/campaign.entity.ts`, `b/digitizers/digitizers.controller.ts` | cubierto: n.º 157 (13 dic) |
+| c9 | Editar y borrar a la vez en Organización (afiliados, líderes, coordinadores) | Lógica | `b/affiliates/affiliates.controller.ts`, `b/affiliates/affiliates.service.ts`, `b/affiliates/affiliate-removals.service.ts` | cubierto: n.º 158 (13 dic) |
+| c10 | Avisos al celular que manda el Encargado de punto | Archivos y recursos | `b/transport/transport-day.controller.ts`, `b/transport/transport-day.service.ts`, `b/transport/transport-push.service.ts` | cubierto: n.º 159 (13 dic) |
+| c11 | Lo que el arranque del servidor reescribe en cada campaña, frente a restaurar un respaldo viejo | Cadena de confianza | `b/campaign-verify/campaign-verify.service.ts`, `b/campaign-verify/verify-rules.ts`, `b/backups/backups.service.ts` | cubierto: n.º 160 (13 dic) |
 
 ## Tabla B (la edita solo la sesión B)
 

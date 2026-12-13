@@ -4761,17 +4761,18 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       en `docs/seguridad/pasada-2.md`.
     - **Archivos tomados** (para arreglar; se quitan al subir a main): ninguno.
     - **Sesión A:** sus 33 temas terminados y verificados (9 dic 2026). Dos críticos de cobertura agregaron 11 temas que
-      nadie miraba (c1 a c11 en la tabla A); los 5 primeros ya están revisados, probados en local y verificados. En
-      total, 36 hallazgos confirmados (n.º 69 a 97 y 150 a 155 en `docs/seguridad/hallazgos.md`; dos de filas de espera
-      van juntos en el n.º 88): 1 alto, 8 medios, 24 bajos y 3 informativos. El alto es el n.º 150: el Admin de una
-      campaña puede ver y borrar fotos de otra. 3 quedan «por validar»: el n.º 98 y el n.º 99 dependen de Railway (por
-      dónde va la conexión a la base y cómo trata un dato de red) y el tercero, del tema 1, espera una respuesta del
-      dueño (el detalle queda fuera del repositorio). Cada registro lo revisó un verificador nuevo que no veía el
-      veredicto anterior: ninguno se descartó. Tabla A al día. Informe completo fuera del repositorio. En curso: la
-      tercera ronda (c7 a c11). Falta: otro crítico hasta que uno no encuentre nada nuevo, el de los 52 temas cuando
-      termine B, explicarle cada hallazgo al usuario y arreglarlos con su «dale». `qa/carga` y el vigía (c6) quedaron
-      fuera de esta pasada: se propone revisarlos aparte. Una tarea programada cada hora la retoma cuando el límite
-      de uso la corta.
+      nadie miraba (c1 a c11 en la tabla A); los 11 ya están revisados, probados en local y verificados (13 dic; el
+      límite semanal de uso la tuvo parada del 9 al 13 dic). En total, 41 hallazgos confirmados (n.º 69 a 97 y 150 a 160
+      en `docs/seguridad/hallazgos.md`; dos de filas de espera van juntos en el n.º 88): 1 alto, 10 medios, 27 bajos y
+      3 informativos. El alto es el n.º 150: el Admin de una campaña puede ver y borrar fotos de otra. 3 quedan «por
+      validar»: el n.º 98 y el n.º 99 dependen de Railway (por dónde va la conexión a la base y cómo trata un dato de
+      red) y el tercero, del tema 1, espera una respuesta del dueño (el detalle queda fuera del repositorio). Del n.º 160
+      falta saber si en Railway hay respaldos de antes del 24/28 nov de campañas con verificación. Cada registro lo
+      revisó un verificador nuevo que no veía el veredicto anterior: ninguno se descartó. Tabla A al día. Informe
+      completo fuera del repositorio. En curso: el tercer crítico de cobertura (después de la tercera ronda). Falta:
+      otro crítico hasta que uno no encuentre nada nuevo, el de los 52 temas cuando termine B, explicarle cada
+      hallazgo al usuario y arreglarlos con su «dale». `qa/carga` y el vigía (c6) quedaron fuera de esta pasada: se
+      propone revisarlos aparte. Una tarea programada cada hora la retoma cuando el límite de uso la corta.
     - **Sesión B:** por arrancar.
 
 ## 10. Historial de entregas

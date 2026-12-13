@@ -254,6 +254,8 @@ POST   /digitizers/requests                                             admin
 GET    /digitizers/required-fields                                      admin
 PATCH  /digitizers/required-fields                                      admin
 POST   /digitizers/required-fields/open                                 admin
+GET    /digitizers/required-fields/people                               admin
+POST   /digitizers/required-fields/people                               admin
 GET    /digitizers/sheets                                               admin
 POST   /digitizers/sheets/:id/discard                                   admin
 POST   /digitizers/sheets/:id/integrate                                 admin
@@ -276,6 +278,8 @@ GET    /leader-digit                                                    admin
 PATCH  /leader-digit                                                    admin
 GET    /leader-digit/cedulas                                            admin
 GET    /leader-digit/coordinators                                       admin
+POST   /leader-digit/of-coordinators                                    admin
+POST   /leader-digit/off-for-coordinators                               admin
 GET    /leader-digit/trusted                                            admin
 PATCH  /leader-digit/trusted                                            admin
 GET    /leaders                                                         admin, supervisor, viewer

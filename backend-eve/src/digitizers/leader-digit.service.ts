@@ -9,6 +9,7 @@ import {
 } from '../people/person-search.js';
 import { findInParts } from '../shared/in-parts.js';
 import {
+  cleanCedulas,
   cleanFilter,
   cleanLeaderDigitChange,
   cleanTrustChange,
@@ -19,6 +20,7 @@ import {
   untilParam,
   untilSql,
 } from './leader-digit.rules.js';
+import { ownFieldsText, readOwnFields } from './required-fields.rules.js';
 
 // Digitadores › «Líderes que digitan» (punto 91): a qué líderes les deja el Admin digitar su
 // propia gente, y los coordinadores de confianza (todos sus líderes, también los nuevos). Lo que
@@ -46,10 +48,17 @@ const returned = <T>(out: unknown): T[] =>
       ? (out as T[])
       : [];
 
+// $1 es siempre la hora de ahora (ver filters): con ella, si la cuenta de su coordinador está vencida
 const FROM = `FROM leaders l
   JOIN coordinators c ON c."personCedula" = l."coordinatorCedula"
   LEFT JOIN persons p ON p.cedula = l."personCedula"
-  LEFT JOIN LATERAL (SELECT u.username FROM users u WHERE u."personCedula" = l."personCedula" ORDER BY u.id LIMIT 1) u ON true`;
+  LEFT JOIN LATERAL (SELECT u.username FROM users u WHERE u."personCedula" = l."personCedula" ORDER BY u.id LIMIT 1) u ON true
+  LEFT JOIN required_field_overrides rf ON rf."group" = 'leader' AND rf."personCedula" = l."personCedula"
+  LEFT JOIN LATERAL (SELECT bool_or(cu."suspendedAt" IS NOT NULL) AS suspended,
+                            bool_and(cu."accessUntil" IS NOT NULL AND cu."accessUntil" <= $1::timestamptz) AS expired
+                       FROM users cu WHERE cu."personCedula" = l."coordinatorCedula" AND cu.role = 'coordinator') ca ON true`;
+// Su coordinador ya no puede entrar (suspendido o con la cuenta vencida): el líder sigue si tiene permiso (punto 92)
+const COORD_BLOCKED_SQL = `(coalesce(ca.suspended, false) OR coalesce(ca.expired, false))`;
 
 @Injectable()
 export class LeaderDigitService {
@@ -93,7 +102,11 @@ export class LeaderDigitService {
         ? `u.username IS NULL`
         : state === 'all'
           ? null
-          : `${leaderStateSql('$1::timestamptz')} = '${state}'`;
+          : state === 'custom'
+            ? `rf.id IS NOT NULL`
+            : state === 'coordinatorBlocked'
+              ? `${leaderStateSql('$1::timestamptz')} = 'open' AND ${COORD_BLOCKED_SQL}`
+              : `${leaderStateSql('$1::timestamptz')} = '${state}'`;
     return { params, conds, stateCond, state };
   }
 
@@ -113,14 +126,17 @@ export class LeaderDigitService {
                 (count(*) FILTER (WHERE ${STATE} = 'open'))::int AS open,
                 (count(*) FILTER (WHERE ${STATE} = 'closed'))::int AS closed,
                 (count(*) FILTER (WHERE ${STATE} = 'off'))::int AS off,
-                (count(*) FILTER (WHERE u.username IS NULL))::int AS "noAccount"
+                (count(*) FILTER (WHERE u.username IS NULL))::int AS "noAccount",
+                (count(*) FILTER (WHERE rf.id IS NOT NULL))::int AS custom,
+                (count(*) FILTER (WHERE ${STATE} = 'open' AND ${COORD_BLOCKED_SQL}))::int AS "coordinatorBlocked"
            ${FROM} ${where}`,
         params,
       ) as Promise<Array<Record<string, number>>>,
       this.coordinatorsRepository.query(
         `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", l."coordinatorCedula",
                 cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
-                ${STATE} AS state, ${LEADER_UNTIL_SQL} AS until, ${LEADER_SOURCE_SQL} AS source, u.username
+                ${STATE} AS state, ${LEADER_UNTIL_SQL} AS until, ${LEADER_SOURCE_SQL} AS source, u.username,
+                rf.fields AS "ownFields", ca.suspended AS "coordSuspended", ca.expired AS "coordExpired"
            ${FROM} LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
            ${pageWhere}
           ORDER BY p."firstName", p."lastName", l."personCedula"
@@ -158,7 +174,12 @@ export class LeaderDigitService {
         coordinator: {
           cedula: r.coordinatorCedula,
           name: fullName(r.coordFirst, r.coordLast) || r.coordinatorCedula,
+          // Si ya no puede entrar: 'suspended' o 'expired' (su cuenta se venció)
+          blocked: r.coordSuspended ? 'suspended' : r.coordExpired ? 'expired' : null,
         },
+        // Los campos obligatorios a su medida (punto 92): { neighborhood: 'skip', … } y en palabras
+        own: readOwnFields(r.ownFields),
+        ownText: ownFieldsText(readOwnFields(r.ownFields)),
         username: r.username ?? null,
         state: r.state as 'open' | 'closed' | 'off',
         until: r.state === 'off' ? null : (r.until ?? null),
@@ -307,6 +328,41 @@ export class LeaderDigitService {
       username: r.username ?? null,
       until: r.until ?? null,
     }));
+  }
+
+  // Al suspender o eliminar la cuenta de coordinadores (Credenciales, punto 92): cuántos de sus
+  // líderes pueden digitar hoy (para preguntar «¿Qué hacemos con ellos?»)
+  async ofCoordinators(input: unknown, now = new Date()) {
+    const cedulas = cleanCedulas((input as { cedulas?: unknown })?.cedulas, 'coordinadores');
+    if ('error' in cedulas) return { leaders: 0 };
+    const [{ leaders }]: Array<{ leaders: number }> =
+      await this.coordinatorsRepository.query(
+        `SELECT count(*)::int AS leaders FROM leaders l JOIN coordinators c ON c."personCedula" = l."coordinatorCedula"
+          WHERE l."coordinatorCedula" = ANY($2) AND ${leaderStateSql('$1::timestamptz')} = 'open'`,
+        [now, cedulas],
+      );
+    return { leaders };
+  }
+
+  // «Apagarles digitar también»: a los líderes de esos coordinadores, lo que se les prendió uno
+  // por uno y la confianza de su coordinador. Al reactivarlo, no se vuelve a prender solo.
+  async offForCoordinators(input: unknown, now = new Date()) {
+    const cedulas = cleanCedulas((input as { cedulas?: unknown })?.cedulas, 'coordinadores');
+    if ('error' in cedulas) throw new BadRequestException(cedulas.error);
+    const { leaders } = await this.ofCoordinators({ cedulas }, now);
+    await this.coordinatorsRepository.query(
+      `UPDATE leaders l SET "digitSetting" = NULL, "digitUntil" = NULL, "digitFor" = NULL
+        WHERE l."coordinatorCedula" = ANY($1) AND l."digitSetting" = 'on' AND l."digitFor" = l."coordinatorCedula"`,
+      [cedulas],
+    );
+    const untrusted = returned<{ cedula: string }>(
+      await this.coordinatorsRepository.query(
+        `UPDATE coordinators SET "leadersDigit" = false, "leadersDigitUntil" = NULL
+          WHERE "personCedula" = ANY($1) AND "leadersDigit" RETURNING "personCedula" AS cedula`,
+        [cedulas],
+      ),
+    ).length;
+    return { leaders, coordinators: cedulas.length, untrusted };
   }
 
   // Los coordinadores de confianza (arriba de la lista)

@@ -32,10 +32,12 @@ import {
 } from './coordinator-digit.controller.js';
 import { LeaderDigitService } from './leader-digit.service.js';
 import { CoordinatorHelpersService } from './coordinator-helpers.service.js';
+import { RequiredFieldsService } from './required-fields.service.js';
+import { RequiredFieldOverride } from './required-field-override.entity.js';
 
 @Module({
   imports: [
-    TenantDbModule.forFeature([User, Person, Leader, Coordinator, Affiliate, AffiliateClaimAttempt, Group, DigitizerAssignment, DigitizerRequest, DigitizerSheet, DigitizerDraft, DigitizerAlert, SystemSetting]),
+    TenantDbModule.forFeature([User, Person, Leader, Coordinator, Affiliate, AffiliateClaimAttempt, Group, DigitizerAssignment, DigitizerRequest, DigitizerSheet, DigitizerDraft, DigitizerAlert, SystemSetting, RequiredFieldOverride]),
     AuthModule,
     UsersModule,
     AffiliatesModule,
@@ -53,6 +55,6 @@ import { CoordinatorHelpersService } from './coordinator-helpers.service.js';
     CoordinatorHelpersController,
     LeaderDigitController,
   ],
-  providers: [DigitizersService, DigitizerSheetsService, CoordinatorDigitService, CoordinatorHelpersService, LeaderDigitService],
+  providers: [DigitizersService, DigitizerSheetsService, CoordinatorDigitService, CoordinatorHelpersService, LeaderDigitService, RequiredFieldsService],
 })
 export class DigitizersModule {}

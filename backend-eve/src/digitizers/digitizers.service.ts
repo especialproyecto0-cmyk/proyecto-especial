@@ -2,7 +2,8 @@ import { BadRequestException, ConflictException, ForbiddenException, HttpExcepti
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { SystemSetting } from '../system/system-setting.entity.js';
-import { cleanRequiredFieldsChange, readRequiredFields, type RequiredFields } from './required-fields.rules.js';
+import { cleanRequiredFieldsChange, ownFieldsText, readRequiredFields, type OwnFields, type RequiredFields } from './required-fields.rules.js';
+import { RequiredFieldsService } from './required-fields.service.js';
 import { oneAtATimeInQuota } from './digitizer-quota-lock.js';
 import { User } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
@@ -143,6 +144,8 @@ export class DigitizersService {
     private readonly personPhotos: PersonPhotoService,
     // Al final y opcional: las pruebas que arman el servicio a mano no cambian (ver requiredFields)
     @Optional() @InjectRepository(SystemSetting) private readonly settingsRepository?: Repository<SystemSetting>,
+    // Lo de cada persona «a su medida» (punto 92); opcional por lo mismo
+    @Optional() private readonly requiredFieldsService?: RequiredFieldsService,
   ) {}
 
   // Freno a «revisar cédula», «anotar cruce» y revisar su Excel (ver digitizer-rate.ts)
@@ -339,6 +342,10 @@ export class DigitizersService {
       this.alertsByUsername(),
       this.verifyLoad(now),
     ]);
+    // Los campos obligatorios a su medida (punto 92)
+    const own = this.requiredFieldsService
+      ? await this.requiredFieldsService.ownMap('digitizer', users.map((u) => u.personCedula))
+      : new Map<string, OwnFields>();
     const digitizers = users
       .map((u) => ({
         personCedula: u.personCedula,
@@ -362,6 +369,8 @@ export class DigitizersService {
         alerts: alerts.get(u.username) ?? { count: 0, lastAt: null },
         // Con el permiso «Verificar»: los coordinadores que le tocan, cuánto le falta y cuántos lleva hoy
         verifying: verifying.get(u.username) ?? { coordinators: [], toVerify: 0, today: 0 },
+        own: own.get(u.personCedula) ?? {},
+        ownText: ownFieldsText(own.get(u.personCedula) ?? {}),
       }))
       .sort((a, b) => a.name.localeCompare(b.name, 'es'));
     const sheets = this.sheets.settings();
@@ -1104,7 +1113,10 @@ export class DigitizersService {
       // Si ya tiene planillas (aunque el Admin haya vuelto al modo directo), ve «Mi trabajo»
       hasSheets: await this.sheets.hasSheets(user.username),
       // Los campos del afiliado que no puede dejar vacíos (punto 86; los pide la pantalla)
-      requiredFields: (await this.requiredFields()).digitizer,
+      // (con lo suyo, si el Admin le puso campos a su medida: punto 92)
+      requiredFields: this.requiredFieldsService
+        ? await this.requiredFieldsService.effective('digitizer', user.personCedula)
+        : (await this.requiredFields()).digitizer,
     };
   }
 
@@ -1115,14 +1127,14 @@ export class DigitizersService {
     return readRequiredFields(setting?.requiredAffiliateFields ?? null);
   }
 
-  // body: { coordinator?, digitizer? } con la lista completa de cada grupo (la ruta pide el código de seguridad)
+  // body: { coordinator?, leader?, digitizer? } con la lista completa de cada grupo (la ruta pide el código de seguridad)
   async updateRequiredFields(body: unknown): Promise<RequiredFields> {
     if (!this.settingsRepository) throw new BadRequestException('No se pudo guardar');
     const next = cleanRequiredFieldsChange(body, await this.requiredFields());
     if ('error' in next) throw new BadRequestException(next.error);
     let setting = await this.settingsRepository.findOneBy({ id: 1 });
     if (!setting) setting = this.settingsRepository.create({ id: 1 });
-    setting.requiredAffiliateFields = { coordinator: [...next.coordinator], digitizer: [...next.digitizer] };
+    setting.requiredAffiliateFields = { coordinator: [...next.coordinator], leader: [...next.leader], digitizer: [...next.digitizer] };
     await this.settingsRepository.save(setting);
     return next;
   }

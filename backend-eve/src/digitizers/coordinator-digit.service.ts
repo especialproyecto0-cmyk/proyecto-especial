@@ -48,7 +48,8 @@ import {
 } from './coordinator-digit.rules.js';
 import { findInParts, sumInParts } from '../shared/in-parts.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
-import { readRequiredFields } from './required-fields.rules.js';
+import { effectiveFields, ownFieldsText, readOwnFields, readRequiredFields } from './required-fields.rules.js';
+import { RequiredFieldsService } from './required-fields.service.js';
 import {
   AlertRow,
   AlertSettings,
@@ -85,7 +86,7 @@ import {
 import { normText, numberedParams, wordsCondition } from '../people/person-search.js';
 import { helperLabel, helperShortName } from './coordinator-helpers.rules.js';
 import { correctedByOf, ownOnly, teamScope, typedByOf, typistRows } from './coordinator-team.rules.js';
-import { isLeaderSheet, leaderDigitAccess, leaderDigitState, leaderSheetName, type LeaderDigitRow } from './leader-digit.rules.js';
+import { isLeaderSheet, leaderDigitAccess, leaderDigitState, leaderSheetName, leaderStateSql, type LeaderDigitRow } from './leader-digit.rules.js';
 
 // Coordinadores que digitan los afiliados de sus propios líderes, con su
 // cuenta de coordinador. El Admin decide, coordinador por coordinador (o a
@@ -244,6 +245,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     private readonly tenancy: TenancyService,
     // El rastro de los eliminados: la alerta «Ya se eliminó como afiliado…» al verificar
     @Optional() private readonly removals?: AffiliateRemovalsService,
+    // Los campos obligatorios «a su medida» de cada persona (punto 92)
+    @Optional() private readonly requiredFieldsService?: RequiredFieldsService,
   ) {}
 
   // Al arrancar, en cada campaña: la foto de registro de lo que ya entró (una sola vez)
@@ -288,10 +291,22 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     const cedula = helper ? me.helperOf : me.personCedula;
     const coordinator = cedula ? await this.coordinatorsRepository.findOne({ where: { personCedula: cedula }, relations: ['person'] }) : null;
     if (!coordinator) throw new ForbiddenException(helper ? 'El coordinador para quien digitabas ya no está' : 'Tu cuenta ya no es de coordinador');
+    // El Ayudante digita PARA su coordinador: con él suspendido, no (punto 92; vuelve al reactivarlo)
+    if (helper && (await this.coordinatorSuspended(coordinator.personCedula))) {
+      throw new ForbiddenException('Tu coordinador está suspendido: no puedes digitar hasta que el admin lo reactive.');
+    }
     return Object.assign(coordinator, {
       name: fullName(coordinator.person?.firstName, coordinator.person?.lastName) || me.username,
       self: null as LeaderSelf | null,
     });
+  }
+
+  private async coordinatorSuspended(cedula: string): Promise<boolean> {
+    const [row]: Array<{ suspended: boolean | null }> = await this.usersRepository.query(
+      `SELECT bool_or(u."suspendedAt" IS NOT NULL) AS suspended FROM users u WHERE u."personCedula" = $1 AND u.role = 'coordinator'`,
+      [cedula],
+    );
+    return row?.suspended === true;
   }
 
   // El líder que digita su propia gente (punto 91): su coordinador, pero con el permiso del líder
@@ -465,13 +480,16 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     return setting?.coordinatorPhotoRequired ?? true;
   }
 
-  // Lo que pide el formulario, de una sola lectura: la foto obligatoria y los campos del
-  // afiliado que no se pueden dejar vacíos (punto 86, los de los coordinadores y sus ayudantes)
-  private async formRules() {
+  // Lo que pide el formulario: la foto obligatoria y los campos del afiliado que no se pueden
+  // dejar vacíos (punto 86): los de los coordinadores (el ayudante, los de su coordinador) o los
+  // de los líderes que digitan, con lo de esa persona si el Admin se los puso a su medida (punto 92)
+  private async formRules(group: 'coordinator' | 'leader', cedula: string) {
     const setting = await this.settingsRepository.findOneBy({ id: 1 });
+    const groups = readRequiredFields(setting?.requiredAffiliateFields ?? null);
+    const own = this.requiredFieldsService ? await this.requiredFieldsService.ownOf(group, cedula) : {};
     return {
       photoRequired: setting?.coordinatorPhotoRequired ?? true,
-      requiredFields: readRequiredFields(setting?.requiredAffiliateFields ?? null).coordinator,
+      requiredFields: effectiveFields(groups[group], own),
     };
   }
 
@@ -484,7 +502,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     const leader = c.self;
     const [user, { photoRequired, requiredFields }, alerts] = await Promise.all([
       this.usersRepository.findOne({ where: { username: me.username }, select: ['id', 'username', 'accessUntil'], relations: ['person'] }),
-      this.formRules(),
+      leader ? this.formRules('leader', leader.cedula) : this.formRules('coordinator', c.personCedula),
       this.alertSettings(),
     ]);
     return {
@@ -1730,7 +1748,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
               coalesce(st.sent, 0) AS sent, coalesce(st."toVerify", 0) AS "toVerify", coalesce(st.returned, 0) AS returned, coalesce(st.verified, 0) AS verified,
               coalesce(st."notIn", 0) AS "notIn", coalesce(st."inBase", 0) AS "inBase", st."lastAt",
               coalesce(td.today, 0) AS today,
-              coalesce(hp.helpers, 0) AS helpers, coalesce(hp."helpersToday", 0) AS "helpersToday"
+              coalesce(hp.helpers, 0) AS helpers, coalesce(hp."helpersToday", 0) AS "helpersToday",
+              coalesce(ldg.n, 0) AS "leadersDigit", rf.fields AS "ownFields"
          FROM coordinators c
          LEFT JOIN persons p ON p.cedula = c."personCedula"
          LEFT JOIN groups g ON g.code = c."groupCode"
@@ -1740,6 +1759,10 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
                            (count(*) FILTER (WHERE lp."photoPath" IS NULL))::int AS "noPhoto"
                       FROM leaders l LEFT JOIN persons lp ON lp.cedula = l."personCedula"
                      GROUP BY l."coordinatorCedula") ld ON ld."coordinatorCedula" = c."personCedula"
+         LEFT JOIN (SELECT l."coordinatorCedula" AS cedula, count(*)::int AS n
+                      FROM leaders l JOIN coordinators c ON c."personCedula" = l."coordinatorCedula"
+                     WHERE ${leaderStateSql('now()')} = 'open' GROUP BY 1) ldg ON ldg.cedula = c."personCedula"
+         LEFT JOIN required_field_overrides rf ON rf."group" = 'coordinator' AND rf."personCedula" = c."personCedula"
          LEFT JOIN (${TODAY_SQL}) td ON td.cedula = c."personCedula"
          LEFT JOIN (${HELPERS_SQL}) hp ON hp.cedula = c."personCedula"
          LEFT JOIN (
@@ -1796,6 +1819,11 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         photo: r.photoPath ? await photoThumbUrl(r.photoPath, r.photoAt) : null,
         leaders: r.leaders,
         leadersNoPhoto: r.leadersNoPhoto,
+        // Sus líderes que pueden digitar su propia gente hoy (punto 91): siguen aunque se le apague a él
+        leadersDigit: r.leadersDigit,
+        // Los campos obligatorios a su medida (punto 92), los mismos para su ayudante
+        own: readOwnFields(r.ownFields),
+        ownText: ownFieldsText(readOwnFields(r.ownFields)),
         // Alertas de datos raros en lo que ha enviado: cuántos registros y de qué tipo
         // (guardadas hasta un minuto: nunca más que los enviados de ahora)
         alerts: { withAlerts: Math.min(alerts.get(r.cedula)?.withAlerts ?? 0, r.sent), kinds: alerts.get(r.cedula)?.kinds ?? {} },

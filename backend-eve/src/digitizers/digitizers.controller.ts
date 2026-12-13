@@ -18,10 +18,12 @@ import {
   MOVE_ASSIGNMENTS,
   RECOVER_ACCOUNT,
   REQUIRED_FIELDS,
+  REQUIRED_FIELDS_OWN,
   serverExcel,
 } from '../sensitive-log/sensitive-specs.js';
 import { RemovedAccountsService } from '../users/removed-accounts.service.js';
 import { UploadFile } from '../shared/upload-file.js';
+import { RequiredFieldsService } from './required-fields.service.js';
 
 // El Excel lleno de «Digitar sin internet» (a un temporal en disco; hasta 10 MB)
 const EXCEL_FILE = UploadFile('file', 10);
@@ -34,6 +36,7 @@ export class DigitizersController {
     private readonly digitizers: DigitizersService,
     private readonly sheets: DigitizerSheetsService,
     private readonly removed: RemovedAccountsService,
+    private readonly requiredFields_: RequiredFieldsService,
   ) {}
 
   // Cupo, última solicitud y el equipo (con sus asignaciones y lo que lleva cada uno)
@@ -68,13 +71,32 @@ export class DigitizersController {
     return this.digitizers.requiredFields();
   }
 
-  // PATCH /digitizers/required-fields   body: { specialCode, coordinator?, digitizer? } (la lista completa de cada grupo)
+  // PATCH /digitizers/required-fields   body: { specialCode, coordinator?, leader?, digitizer? } (la lista completa de cada grupo)
   @Patch('required-fields')
   @Roles('admin')
   @RequireSecurityCode()
   @Sensitive(REQUIRED_FIELDS)
   updateRequiredFields(@Body() body: unknown) {
     return this.digitizers.updateRequiredFields(body);
+  }
+
+  // GET /digitizers/required-fields/people?group=&q=&offset= — «A la medida de cada persona» (punto 92):
+  // cuántos hay en cada grupo y los que van a su medida, de a 50, con su nombre
+  @Get('required-fields/people')
+  @Roles('admin')
+  async requiredFieldsPeople(@Query() query: Record<string, unknown>) {
+    const [counts, page] = await Promise.all([this.requiredFields_.counts(), this.requiredFields_.people(query)]);
+    return { counts, ...page };
+  }
+
+  // POST /digitizers/required-fields/people   body: { specialCode, group, cedulas (de a 1.000), fields: { campo: 'group'|'require'|'skip' } }
+  // Les pone sus campos a los marcados; con todo «como todos», vuelven a lo de todos
+  @Post('required-fields/people')
+  @Roles('admin')
+  @RequireSecurityCode()
+  @Sensitive(REQUIRED_FIELDS_OWN)
+  setRequiredFieldsPeople(@Body() body: unknown) {
+    return this.requiredFields_.setOwn(body);
   }
 
   // Coordinadores y líderes para asignar

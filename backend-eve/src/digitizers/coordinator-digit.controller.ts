@@ -7,7 +7,7 @@ import { CoordinatorDigitService } from './coordinator-digit.service.js';
 import { CoordinatorHelpersService } from './coordinator-helpers.service.js';
 import type { DraftData } from './digitizer-sheets.service.js';
 import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
-import { COORDINATOR_ACCESS, LEADER_DIGIT, LEADER_TRUST, serverExcel } from '../sensitive-log/sensitive-specs.js';
+import { COORDINATOR_ACCESS, LEADER_DIGIT, LEADER_TRUST, LEADER_DIGIT_OFF_COORDINATORS, serverExcel } from '../sensitive-log/sensitive-specs.js';
 import { LeaderDigitService } from './leader-digit.service.js';
 
 // El coordinador que digita los afiliados de sus líderes (ver CoordinatorDigitService).
@@ -401,5 +401,21 @@ export class LeaderDigitController {
   @Sensitive(LEADER_TRUST)
   updateTrust(@Body() body: unknown) {
     return this.service.updateTrust(body);
+  }
+
+  // POST /leader-digit/of-coordinators   body: { cedulas } — al suspender o eliminar la cuenta de
+  // coordinadores (Credenciales, punto 92): cuántos de sus líderes pueden digitar hoy. Solo lee.
+  @Post('of-coordinators')
+  @Roles('admin')
+  ofCoordinators(@Body() body: unknown) {
+    return this.service.ofCoordinators(body);
+  }
+
+  // POST /leader-digit/off-for-coordinators   body: { cedulas } — «Apagarles digitar también»
+  @Post('off-for-coordinators')
+  @Roles('admin')
+  @Sensitive(LEADER_DIGIT_OFF_COORDINATORS)
+  offForCoordinators(@Body() body: unknown) {
+    return this.service.offForCoordinators(body);
   }
 }

@@ -126,7 +126,7 @@ function cleanUntil(
   return { mode: 'date', date };
 }
 
-function cleanCedulas(
+export function cleanCedulas(
   value: unknown,
   what: string,
 ): string[] | { error: string } {
@@ -224,6 +224,10 @@ export const LEADER_DIGIT_FILTERS = [
   'closed',
   'off',
   'noAccount',
+  // Punto 92: con campos obligatorios a su medida, y los que pueden digitar con su coordinador
+  // suspendido o con la cuenta vencida
+  'custom',
+  'coordinatorBlocked',
 ] as const;
 export type LeaderDigitFilter = (typeof LEADER_DIGIT_FILTERS)[number];
 export const cleanFilter = (value: unknown): LeaderDigitFilter =>

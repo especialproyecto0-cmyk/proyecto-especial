@@ -269,7 +269,7 @@ test('[ver-origen-verificacion] La campaña de origen ve el resumen y pide revis
   await settle(page, 800)
   await page.getByRole('tab', { name: /^Por corregir/ }).click()
   const returned = page.getByRole('region', { name: 'Lista por corregir' })
-  await expect(returned).toContainText(/FOTO MALA/)
+  await expect(returned).toContainText(/FOTO MALA/i)
   await expect(returned).toContainText('Revisa la foto.')
   await returned.getByRole('button', { name: 'Corregir' }).click()
   const form = page.getByLabel(/^Corregir a FOTO MALA/)

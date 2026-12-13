@@ -95,9 +95,9 @@ function PersonCard({ detail, actions, photo, canEdit }) {
     <div className="bg-white border border-gray-200 rounded-xl p-4">
       <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
         <div className="flex items-start gap-3 min-w-0">
-          {photo && <PersonPhotoHeader cedula={p.cedula} name={personName(p)} canEdit={canEdit} state={photo} />}
+          {photo && <PersonPhotoHeader cedula={p.cedula} name={titleCaseName(personName(p))} canEdit={canEdit} state={photo} />}
           <div className="min-w-0">
-          <h3 className="text-lg font-bold text-gray-900">{personName(p)}</h3>
+          <h3 className="text-lg font-bold text-gray-900">{titleCaseName(personName(p))}</h3>
           <p className="text-xs text-gray-500">CC {p.cedula}</p>
           {photo?.photo && <p className="text-xs text-gray-500 mt-0.5">{personPhotoCaption(photo.photo)}</p>}
           {detail.enteredBy && (
@@ -483,7 +483,7 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose, canEdit = false, no
         cache.current.set(current, data)
         if (cancelled) return
         setLoaded({ cedula: current, version, data, error: null })
-        setNames((prev) => ({ ...prev, [current]: personName(data.person) }))
+        setNames((prev) => ({ ...prev, [current]: titleCaseName(personName(data.person)) }))
       })
       .catch((err) => {
         if (cancelled) return

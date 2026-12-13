@@ -103,7 +103,7 @@ test('[val-visor-pantalla] En Credenciales, al Visor se le da contraseña nueva 
   try {
     const w = await enterWith(page, C.admin.token, C.admin.user)
     await page.goto('/#/credenciales')
-    const row = page.getByRole('row', { name: /VERA VISORA/ })
+    const row = page.getByRole('row', { name: /VERA VISORA/i })
     await row.getByRole('button', { name: 'Restablecer' }).click()
     const ask = page.getByRole('dialog', { name: '¿Contraseña nueva para el Visor?' })
     await expect(ask).toContainText('sus notas, que son privadas')
@@ -124,7 +124,7 @@ test('[val-visor-pantalla] En Credenciales, al Visor se le da contraseña nueva 
       .getByRole('button', { name: /^Eliminados/ })
       .click()
     await page
-      .getByRole('row', { name: /VERA VISORA/ })
+      .getByRole('row', { name: /VERA VISORA/i })
       .getByRole('button', { name: 'Recuperar' })
       .click()
     const dialog = page.getByRole('dialog')

@@ -4847,11 +4847,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       La auditoría de la sesión B sigue en pausa («No continúes hasta que yo te diga»).
 
 92. **Campos obligatorios a la medida de cada persona, la ficha en «Líderes que digitan» y una sola forma de escribir
-    los nombres** — **Aprobado, en curso (13 dic 2026)**. El usuario: «esos campos podemos habilitárselos en
-    específico… si a un líder le hago la excepción en algún campo, o x persona… lo tenemos de manera masiva, pero también
-    quisiera ponerlo en específico, ya sea masivo o algo así»; «en esos líderes que digitan, también pon el link para la
-    ficha, ahí en el nombre»; «veo que está en minúsculas, es mejor manejar un solo tamaño de letra, o mayúsculas o
-    minúsculas».
+    los nombres** — **Hecho, en la rama (13 dic 2026)**; falta subirlo a main. El usuario: «esos campos podemos
+    habilitárselos en específico… si a un líder le hago la excepción en algún campo, o x persona… lo tenemos de manera
+    masiva, pero también quisiera ponerlo en específico, ya sea masivo o algo así»; «en esos líderes que digitan,
+    también pon el link para la ficha, ahí en el nombre»; «veo que está en minúsculas, es mejor manejar un solo tamaño
+    de letra, o mayúsculas o minúsculas».
     - **Hoy:** una regla por campaña (punto 86) con dos columnas, Coordinadores (con su ayudante, y desde el punto 91
       también los líderes que digitan) y Digitadores; los campos son dirección, barrio, ciudad, celular y foto del
       afiliado. Los nombres salen mezclados: unas pantallas con mayúscula inicial («Ana Gómez», la regla del punto 84 para
@@ -4885,7 +4885,28 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       «Apagarles digitar también»; (3) en «Líderes que digitan», la etiqueta «Su coordinador está suspendido» y el
       aviso «N líderes siguen digitando aunque su coordinador está suspendido · Ver»; (4) el ayudante sí se corta solo
       con su coordinador suspendido y vuelve al reactivarlo (era el hallazgo de la auditoría B sobre el ayudante).
-    - **Aprobado (13 dic 2026): «dale, haz todo como me recomiendas».** En curso en la rama.
+    - **Aprobado (13 dic 2026): «dale, haz todo como me recomiendas».**
+    - **Entregado (13 dic 2026), en la rama `claude/dreamy-mendel-nnvhaw`** (ADR 0022):
+      - La tarjeta de Equipo con tres columnas: Coordinadores (y su ayudante), **Líderes que digitan** (nace igual a la
+        de coordinadores) y Digitadores; plegada dice «A la medida de cada persona · N · Ver».
+      - **A la medida de cada persona:** en Coordinadores, Líderes que digitan y Equipo se marcan (uno o muchos) y
+        «Campos obligatorios…»: cada campo «Como todos (sí/no)», «Pedirlo» o «No pedirlo», con el resumen de lo que va
+        a quedar, el código de seguridad y «Volver a lo de todos». De a 1.000 con avance; queda en el Historial con
+        nombres. La fila dice «A su medida · sin barrio · con foto» o «Como todos». El ayudante sigue lo de su
+        coordinador. Funciona sin señal (viaja con lo que ya se guarda en el celular). Tabla nueva por campaña:
+        `required_field_overrides`.
+      - **Líderes que digitan:** el nombre del líder, el de su coordinador y los de la tarjeta de confianza abren la
+        ficha; la columna «Campos obligatorios» y el filtro «Campos a su medida».
+      - **Suspender coordinadores:** al suspender o eliminar en Credenciales a coordinadores con líderes que digitan,
+        pregunta «¿Qué hacemos con ellos?» («Que sigan digitando» / «Apagarles digitar también») y no deja seguir sin
+        escoger. En «Líderes que digitan», la etiqueta «Su coordinador está suspendido» (o «se le venció la cuenta») y
+        el aviso «N líderes siguen digitando aunque su coordinador está suspendido… · Ver». Al quitarle digitar a un
+        coordinador, la ventana y el aviso dicen que sus líderes siguen. **El ayudante se corta** con su coordinador
+        suspendido («Tu coordinador está suspendido: no puedes digitar hasta que el admin lo reactive.», aunque tuviera
+        la pantalla abierta) y vuelve solo al reactivarlo.
+      - **Nombres con mayúscula inicial** en las pantallas (unos 400 lugares en unos 100 archivos: listas, fichas,
+        ventanas, avisos, Super Admin). En mayúsculas quedan los informes, Excel, PDF y planillas, y lo que se escribe
+        en los formularios. Las etiquetas para lectores de pantalla no cambiaron.
 
 ## 10. Historial de entregas
 

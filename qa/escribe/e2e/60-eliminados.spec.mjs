@@ -159,7 +159,7 @@ test('[rec-pantalla] [rec-ya-existio-pantalla] en Credenciales › Eliminados: r
   const w = await enterWith(page, A.token, A.user)
   await page.goto('/#/credenciales')
   await page.locator('main').getByRole('button', { name: /^Eliminados/ }).click()
-  const row = page.getByRole('row', { name: new RegExp(`SOFIA PANTALLA`) })
+  const row = page.getByRole('row', { name: new RegExp(`SOFIA PANTALLA`, 'i') })
   await expect(row).toContainText(Sup.username)
   await row.getByRole('button', { name: 'Recuperar' }).click()
   const dialog = page.getByRole('dialog')
@@ -169,7 +169,7 @@ test('[rec-pantalla] [rec-ya-existio-pantalla] en Credenciales › Eliminados: r
   await expect(dialog.getByText(/ya puede entrar/)).toBeVisible()
   const password = (await dialog.locator('dd').nth(1).innerText()).trim()
   await dialog.getByRole('button', { name: 'Listo', exact: true }).click()
-  await expect(page.getByRole('row', { name: new RegExp(`SOFIA PANTALLA`) }), 'sale de Eliminados').toHaveCount(0)
+  await expect(page.getByRole('row', { name: new RegExp(`SOFIA PANTALLA`, 'i') }), 'sale de Eliminados').toHaveCount(0)
   expect((await loginAs(Sup.username, password)).status, 'entra con la contraseña nueva').toBeLessThan(300)
 
   // «Ya existió»: al crear otro supervisor con el mismo nombre, pregunta; «Es otra persona» crea una cuenta nueva

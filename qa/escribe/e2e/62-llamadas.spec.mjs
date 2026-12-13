@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { QA_DIR } from '../../lib/env.mjs'
 import { request } from '../../lib/api.mjs'
 import { settle } from '../../e2e/lib.mjs'
+import { titleCaseName } from '../../../frontend-eve/src/utils/homeSummary.js'
 import { PRIVATE, enterWith, expectHealthy, makeAffiliate, makeCampaign, makeCoordinator, makeLeader, ok } from '../lib.mjs'
 
 // El historial de llamadas del Admin por páginas (docs/contexto.md, punto 58), en una campaña nueva
@@ -63,7 +64,7 @@ test('[lla-lista] [lla-excel] la pantalla filtra con el servidor y el Excel sale
   await settle(page, 800)
   const counter = page.getByText(/^[\d.]+ llamadas?$/)
   await expect(counter).toHaveText(howMany(4))
-  await page.getByLabel('Coordinador', { exact: true }).selectOption({ label: `${p.coordB.firstName} ${p.coordB.lastName}` })
+  await page.getByLabel('Coordinador', { exact: true }).selectOption({ label: titleCaseName(`${p.coordB.firstName} ${p.coordB.lastName}`) })
   await expect(counter, 'las del coordinador').toHaveText(howMany(2))
   await page.getByLabel('Resultado', { exact: true }).selectOption({ label: 'Confirmado — sí apoya' })
   await expect(counter, 'coordinador y resultado').toHaveText(howMany(1))

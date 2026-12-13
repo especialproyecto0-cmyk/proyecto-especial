@@ -7,7 +7,6 @@ import useShowMore from '../hooks/useShowMore.js'
 import { lastNameFirst, personName, sortRows } from '../utils/reportSort.js'
 import { orderLine } from '../utils/reportSortFields.js'
 import { breakdownRows, breakdownSortFields, pctOf, totalsBy } from '../utils/campaignTotals.js'
-import { titleCaseName } from '../utils/homeSummary.js'
 
 // Totales de la Campaña con un renglón por coordinador o por líder: las mismas
 // cifras del total (ver utils/campaignTotals.js), para comparar a unos con otros.
@@ -201,10 +200,10 @@ function CampaignTotalsBreakdown({ kind, data, groupName }) {
                 <tr key={r.cedula || 'sin'} className={`border-t border-gray-100 ${r.orphan ? 'text-gray-500 italic' : ''}`}>
                   <td className="px-3 py-2 text-gray-400">{r.orphan ? '' : i + 1}</td>
                   <td className="px-3 py-2 text-gray-800 whitespace-nowrap">
-                    {r.orphan ? personName(r.person) : <PersonLink cedula={r.cedula}>{personName(r.person, byLastName)}</PersonLink>}
+                    {r.orphan ? personName(r.person) : <PersonLink asIs cedula={r.cedula}>{personName(r.person, byLastName)}</PersonLink>}
                     {r.cedula && <span className="block text-xs text-gray-400">CC {r.cedula}</span>}
                   </td>
-                  {kind === 'leaders' && <td className="px-3 py-2 text-gray-600 hidden lg:table-cell whitespace-nowrap">{titleCaseName(r.coordName)}</td>}
+                  {kind === 'leaders' && <td className="px-3 py-2 text-gray-600 hidden lg:table-cell whitespace-nowrap">{r.coordName}</td>}
                   {NUMBER_COLUMNS.map(([label, value, , phoneHidden]) => (
                     <td
                       key={label}
@@ -265,13 +264,13 @@ function MobileCard({ row, n, kind, byLastName, total = false, label }) {
         ) : row.orphan ? (
           personName(row.person)
         ) : (
-          <PersonLink cedula={row.cedula}>{personName(row.person, byLastName)}</PersonLink>
+          <PersonLink asIs cedula={row.cedula}>{personName(row.person, byLastName)}</PersonLink>
         )}
       </p>
       {!total && row.cedula && (
         <p className="text-xs text-gray-400">
           CC {row.cedula}
-          {kind === 'leaders' && row.coordName ? ` · ${titleCaseName(row.coordName)}` : ''}
+          {kind === 'leaders' && row.coordName ? ` · ${row.coordName}` : ''}
         </p>
       )}
       <dl className="grid grid-cols-3 gap-x-2 gap-y-1 mt-1.5">

@@ -231,7 +231,7 @@ test.describe('Supervisor y Visor', () => {
     // La ficha, solo de consulta
     await page.goto('/#/organizacion/coordinadores')
     await settle(page)
-    await page.locator('main').getByRole('button', { name: /^[A-ZÁÉÍÓÚÑ ]{5,}$/ }).first().click()
+    await page.locator('main').getByRole('button', { name: /^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+( [a-záéíóúñA-ZÁÉÍÓÚÑ]+)+$/ }).first().click()
     await expect(ficha(page).getByText('Ficha de consulta — aquí solo se mira.')).toBeVisible()
     await expect(ficha(page).getByRole('button', { name: /^Editar/ })).toHaveCount(0)
     await expectHealthy(page, w)

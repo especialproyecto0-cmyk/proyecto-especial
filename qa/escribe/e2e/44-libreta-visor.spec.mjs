@@ -26,7 +26,7 @@ test('[lib-anotar] [lib-numero] [lib-privada] [lib-reunion] [lib-lista] [lib-sin
   await page.goto(`/#/libreta?ficha=${l1.cedula}`)
   await settle(page, 800)
   await page.getByRole('button', { name: /Anotar/ }).click()
-  const sheet = page.getByRole('dialog', { name: /^Anotar sobre LIDER LIBRETA ANA/ })
+  const sheet = page.getByRole('dialog', { name: /^Anotar sobre LIDER LIBRETA ANA/i })
   await sheet.getByRole('textbox').fill(`Pidió transporte para 20 personas (${RUN})`)
   await sheet.getByRole('button', { name: 'Escoger fecha' }).click()
   await sheet.locator('input[type="date"]').fill(colombiaToday())
@@ -65,7 +65,7 @@ test('[lib-anotar] [lib-numero] [lib-privada] [lib-reunion] [lib-lista] [lib-sin
   const pick = page.getByRole('dialog', { name: 'Líderes de…' })
   for (const c of [c1, c2]) {
     await pick.getByLabel('Buscar coordinador').fill(c.cedula)
-    await pick.getByRole('button', { name: new RegExp(`^${c.firstName}`) }).click()
+    await pick.getByRole('button', { name: new RegExp(`^${c.firstName}`, 'i') }).click()
   }
   await pick.getByRole('button', { name: 'Listo' }).click()
   await expect(page.getByText('En la lista: 5')).toBeVisible()
@@ -176,7 +176,7 @@ test('[lib-agregar] [lib-todos-coord] [lib-caras] [lib-sus-lideres] [lib-filtros
   await add.getByRole('button', { name: '+ Líderes de…' }).click()
   const pick = page.getByRole('dialog', { name: 'Líderes de…' })
   await pick.getByLabel('Buscar coordinador').fill(c4.cedula)
-  await pick.getByRole('button', { name: /^COORD LIBRETA CUATRO/ }).click()
+  await pick.getByRole('button', { name: /^COORD LIBRETA CUATRO/i }).click()
   await pick.getByRole('button', { name: 'Listo' }).click()
   await expect(add.getByRole('status')).toContainText('Se agregan 2: 1 coordinador y 1 líder')
   await shot(page, 'libreta-agregar')

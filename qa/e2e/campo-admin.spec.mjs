@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import { CONFIGURED_ROLES } from '../lib/env.mjs'
 import { get, getOk } from '../lib/api.mjs'
 import { enterAs, settle, expectHealthy, resetWatch, ficha } from './lib.mjs'
+import { titleCaseName } from '../../frontend-eve/src/utils/homeSummary.js'
 
 // Revisión de fotos, Comparar base externa, Gráficas, Pedagogía, Llamadas, Transporte y el Mapa,
 // usados como lo haría el Admin: filtros, pestañas, cifras que cuadran entre sí y con el servidor.
@@ -249,7 +250,7 @@ test.describe('Pantallas de campo y validación (Admin)', () => {
     await result.selectOption({ index: 0 })
     await settle(page, 400)
     const call = list[0]
-    const name = call.personName ?? call.affiliateName ?? (await page.locator('main tbody tr').first().getByRole('button').first().innerText())
+    const name = titleCaseName(call.personName ?? call.affiliateName ?? (await page.locator('main tbody tr').first().getByRole('button').first().innerText()))
     await page.locator('main').getByRole('button', { name, exact: true }).first().click()
     const f = ficha(page)
     await expect(f.getByRole('heading', { name, level: 3 })).toBeVisible()

@@ -105,11 +105,12 @@ export async function coordinatorAccess() {
 
 // Un 403 porque el Admin todavía no le habilitó eso a ese coordinador (no
 // porque su rol no pueda): «Mis Líderes» apagado, digitar apagado o con el
-// plazo vencido, o «lo que no entró» oculto
+// plazo vencido, o «lo que no entró» oculto. Lo mismo al líder al que el Admin
+// no le ha prendido digitar su propia gente (punto 91)
 export const FEATURE_GATED = /Todavía no (está disponible para ti|tienes habilitado)|El plazo para digitar se cerró/
 // El pedagogo, con «Los Pedagogos ven el historial de visitas» apagado en Configuración: no recibe las notas de un líder
 export const PEDAGOGY_HISTORY_OFF = /El admin no tiene abierto el historial de visitas/
 export const isFeatureGated = (role, r) =>
   r.status === 403 &&
-  ((role === 'coordinator' && FEATURE_GATED.test(String(r.data?.message ?? ''))) ||
+  (((role === 'coordinator' || role === 'leader') && FEATURE_GATED.test(String(r.data?.message ?? ''))) ||
     (role === 'pedagogo' && PEDAGOGY_HISTORY_OFF.test(String(r.data?.message ?? ''))))

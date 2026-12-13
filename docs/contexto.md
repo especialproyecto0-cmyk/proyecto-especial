@@ -4763,35 +4763,102 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Sesión A:** por arrancar, cuando main tenga lo de hoy.
     - **Sesión B:** por arrancar.
 
-91. **El líder digita su propia gente (si el Admin se lo prende)** — **Propuesta con maqueta (12 dic 2026)**. El usuario:
-    «si mis jefes están en las calles conociendo amigos, y hay uno que dice "yo tengo 10 amigos"… lo mejor sería que yo
-    creara un coordinador, pusiera esa gente como líderes y ya les paso el link… también para coordinadores de
-    confianza… que le salga avisado "este líder tiene permiso para digitar", y que el coordinador pueda digitar también».
-    Decisiones: «1. solo el admin, 2. sí dale, 3. sí, hazme una maqueta, ten en cuenta el masivo, asignar y quitar
-    masivamente». Maqueta (9 pantallas, privada): https://claude.ai/artifact/4nAtWuyauFLHH87LKCyQjS
-    - Cómo: sobre lo de digitar del coordinador (`digitizers/coordinator-digit.*`, el mismo camino del ayudante): un
-      tercer «quién digita», el líder, que digita solo para sí mismo (lo obliga el servidor). Lo revisa el verificador de
-      su coordinador (si no tiene, el Admin). Las mismas reglas: plazo, su foto si «Foto obligatoria» está prendida,
-      campos obligatorios, avisos de datos raros, tope por minuto, sin señal, «Ya está con otro líder» sin decir con quién.
-    - Decidido: (1) solo el Admin prende y apaga; (2) coordinadores de confianza: todos sus líderes pueden digitar,
-      también los que se le agreguen después (viene apagado); (3) cada líder con su plazo; al prenderlo se propone el de
-      su coordinador. Nada de enlace que entre sin contraseña: el mensaje de WhatsApp lleva enlace, usuario y contraseña.
-    - Pantallas de la maqueta: Admin › Digitadores › «Líderes que digitan» (buscar, por coordinador, filtros; marcar los
-      que se ven, todos los del filtro o pegar cédulas / subir Excel; prender, cambiar plazo o apagar por partes y con
-      avance; generar las cuentas que falten con sus mensajes; coordinadores de confianza en bloque). Líder: pestañas
-      «Digitar» y «No entró» y sus avisos (plazo, cerrado, apagado, sin señal, foto). Coordinador: «Puede digitar · hasta
-      …» en «Mis líderes», «Quién digitó: Tú · El líder» y su calendario. Verificador: «Lo digitó el líder …» y el filtro
-      «Líderes». Queda en el Historial.
-    - Así lo dejé, por confirmar con la maqueta: si el líder pasa a otro coordinador, el permiso se apaga (salvo que el
-      nuevo sea de confianza); en un coordinador de confianza se puede apagar a uno solo («Apagado a mano»); al apagar, lo
-      digitado se revisa igual y lo guardado sin señal ya no sube (se le avisa); al quitar la confianza, sus líderes dejan
-      de poder digitar (lo pregunta antes). No aplica en las campañas Edil.
-    - Sigue: que el usuario mire la maqueta y diga «dale»; después servidor, pantallas, QA nueva y completa, medir con la
-      base grande (3.000 líderes) en computador y celular, y la revisión rápida de seguridad (rutas nuevas del líder).
+91. **El líder digita su propia gente (si el Admin se lo prende)** — **Hecho, en main (13 dic 2026; ADR 0021)**, con
+    «dale programa» a la maqueta. El usuario: «si mis jefes están en las calles conociendo amigos, y hay uno que dice
+    "yo tengo 10 amigos"… lo mejor sería que yo creara un coordinador, pusiera esa gente como líderes y ya les paso el
+    link… también para coordinadores de confianza… que le salga avisado "este líder tiene permiso para digitar", y que
+    el coordinador pueda digitar también». Decisiones: «1. solo el admin, 2. sí dale, 3. sí, hazme una maqueta, ten en
+    cuenta el masivo, asignar y quitar masivamente». Maqueta (9 pantallas, privada):
+    https://claude.ai/artifact/4nAtWuyauFLHH87LKCyQjS
+    - **Cómo:** sobre lo de digitar del coordinador (`digitizers/coordinator-digit.*`, el mismo camino del ayudante): el
+      líder es un tercer «quién digita» y digita solo para sí mismo (lo obliga el servidor: solo su cédula y solo lo que
+      él digitó). Lo suyo va a las planillas de su coordinador como «NOMBRE, LÍDER» y lo revisa el verificador de su
+      coordinador (si no tiene, el Admin). Las mismas reglas: plazo, su foto si «Foto obligatoria» está prendida («Antes
+      de digitar, pon tu foto»), campos obligatorios, avisos de datos raros, tope por minuto, sin señal, «Ya está con
+      otro líder» sin decir con quién.
+    - **Admin › Digitadores › «Líderes que digitan»** (también `#/digitadores?pestana=lideres`): buscar por nombre,
+      cédula o usuario; por coordinador; filtros con sus números (Pueden digitar · Se cerró el plazo · No pueden · Les
+      falta la cuenta); marcar los 50 que se ven, «Marcar los N de este filtro» o «Pegar cédulas o subir Excel»; la barra
+      «Prender digitar · Cambiar plazo · Apagar», de a 1.000 y con avance. Al prender: el plazo de su coordinador (o los
+      atajos de Credenciales, una fecha o sin fecha límite), alargar la cuenta hasta esa fecha y generar las cuentas que
+      falten; al final la ventana con usuario, contraseña (solo esa vez) y el mensaje para cada uno: WhatsApp, «Copiar
+      mensaje» o «Descargar en Excel». Queda en el Historial (con nombres, sin cédulas).
+    - **Coordinadores de confianza** (viene apagado): todos sus líderes pueden, también los que se le agreguen después.
+      A uno se le puede apagar solo («Apagado a mano»: no se le vuelve a prender por su coordinador). Al quitar la
+      confianza (pregunta antes) sus líderes dejan de poder, menos los prendidos uno por uno. Con muchos, se ven 6 y
+      «Ver los N», con buscador.
+    - **El líder:** con permiso, entra a la pantalla con pestañas del coordinador: «Mis afiliados» (su panel de siempre,
+      con «Ya puedes digitar tu gente · Ir a Digitar»), «Digitar» («Tu gente», «Poner mi foto», lo que envió) y, si
+      aplica, «Lo que no entró». Sin permiso, su panel de siempre. Se revisa al entrar y cada 5 minutos; si se lo
+      apagan con algo guardado sin señal, ve qué pasó con eso.
+    - **El coordinador:** «Puede digitar · hasta el …» en sus líderes, el aviso «N de tus líderes pueden digitar su
+      propia gente. Tú también puedes seguir digitando para ellos» y el filtro «Digitan ellos». Calendario, «Quién
+      digitó» y el Historial de digitación cuentan lo de cada líder («X (líder)»). El verificador lo ve como del
+      coordinador. No aplica en las campañas Edil.
+    - **El permiso se calcula, no se copia:** columnas nuevas `leaders."digitSetting"`, `"digitUntil"`, `"digitFor"`
+      (lo propio vale solo mientras siga con el mismo coordinador) y `coordinators."leadersDigit"`,
+      `"leadersDigitUntil"`. Rutas nuevas `/leader-digit` (solo Admin); el líder entra a 13 rutas de
+      `coordinator-digit`, a su propia foto y a las listas de ciudades y barrios.
+    - **Pruebas:** servidor 1.420 y pantallas 934 bien, lint y compilación bien. QA nueva que escribe
+      (`escribe/e2e/91-lider-digita`, 5 pruebas): el Admin prende con el plazo del coordinador y genera la cuenta con su
+      mensaje; «Marcar los N» con cada filtro; el líder digita desde el celular, le llega al verificador como «NOMBRE,
+      LÍDER», no digita ni ve lo de otro líder; el que no tiene permiso no guarda; el coordinador ve la etiqueta; el
+      Admin apaga y el líder vuelve a su panel; confianza, «Apagado a mano», el líder nuevo que nace con permiso y
+      quitar la confianza. La matriz de permisos de la API toma sola las rutas nuevas.
+    - **Lo que encontraron la QA y la medición (arreglado):** (1) el formulario del líder no podía pedir ciudades ni
+      barrios (salían errores al abrir «Digitar»); (2) «Apagado a mano (su coordinador es de confianza)» seguía
+      diciéndose cuando ya no era de confianza; (3) «Marcar los N de este filtro» con «Les falta la cuenta» daba error
+      (justo el que sirve para generar cuentas en bloque; la prueba nueva falla sin el arreglo); (4) con 300
+      coordinadores de confianza, la tarjeta los mostraba todos y la lista quedaba muy abajo; (5) la pestaña «Mis
+      afiliados» salía sin ícono. En la QA, la matriz de permisos ahora cuenta al líder sin permiso como «no habilitado»
+      (igual que al coordinador).
+    - **Medido con la base grande** (266.500 afiliados, 3.000 líderes, 300 coordinadores; en una copia, borrada
+      después), con `npm run escala:pantallas` (ahora también mide estas pantallas):
+      | Pantalla | Computador | Celular 4× más lento |
+      |---|---|---|
+      | Admin › Líderes que digitan (nadie prendido) | 1,5 s · 6 KB · 1.048 elementos | 2,4 s · 7 KB · 1.048 |
+      | Admin › Líderes que digitan (300 de confianza, antes de mostrar solo 6) | 1,5 s · 7 KB · 2.299 | 2,6 s · 8 KB · 2.299 |
+      | Líder › Mis afiliados (111 afiliados) | — | 1,7 s · 5 KB · 531 |
+      | Líder › Digitar | — | 1,7 s · 2 KB · 338 |
+      | Coordinador › Mis líderes / Digitar | — | 1,3 s · 3 KB · 246 / 1,4 s · 2 KB · 203 |
+      | Verificador | — | 1,9 s · 7 KB · 267 |
+      Todas «bien». En el servidor, mientras otro usaba EVE (cada 50 ms): la lista del Admin 22–33 ms por página (11 KB,
+      con los números); todas las cédulas de un filtro 23 ms (3.000 cédulas, 38 KB); prender a los 3.000 en 3 partes
+      34–64 ms cada una (~100 KB con los mensajes); apagarlos 19–30 ms; hacer de confianza a los 300: 38 ms (304 KB con
+      los 3.000 mensajes); el líder guarda en 18 ms (el más lento 42 ms); generar cuentas, 2,8 s cada parte de 100 (las
+      2.500 que faltan: ~25 partes, poco más de un minuto con el avance). Los demás esperaron como máximo 17 ms. Aparte,
+      «Verificar» del Admin (el resumen de todos) tarda 0,35–0,38 s y los demás esperan hasta 0,28 s: es de antes, no
+      cambia con esto.
+    - En el navegador (computador, iPhone 13 y Pixel 7, sobre la copia grande): la pestaña del Admin, la barra de
+      marcados, la ventana de prender, pegar cédulas, el líder en «Mis afiliados» y «Digitar», y el coordinador; nada se
+      sale de la pantalla y sin errores.
+    - **Revisión rápida de seguridad:** sin hallazgos. Las rutas del Admin son solo del Admin (retrato de permisos al
+      día); el líder solo usa su cédula y solo ve y cambia lo que digitó; el SQL nuevo va con parámetros (el filtro, de
+      una lista fija); el Historial sin cédulas; las campañas Edil no tienen estas rutas; nada nuevo guardado en el
+      navegador.
+    - **Antes de subir a main** (con «súbelo a main cuando termines», sobre el código final): QA completa, la que mira
+      5.876 bien y la que escribe 222 bien, 0 fallaron (22 saltadas). Chequeo de escala completo (266.500 afiliados): 97
+      revisadas, 0 en falla y 5 avisos, los de siempre (Consolidado en el celular, Cumpleaños y edades en los dos,
+      Gráficas en el celular y Configuración por sus elementos; nada de esta entrega los toca). «Líderes que digitan»:
+      1,4 s en computador y 2,9 s en el celular. Las del líder que digita se saltan en esa base (nadie tiene el
+      permiso): se midieron en la copia (arriba). Los Excel grandes: el del Mapa 3,7 s (11,5 MB) y Llamadas 1,7 s; los
+      demás esperaron como máximo 31 ms.
+    - **Queda:** al montar, nadie queda con permiso hasta que el Admin lo prenda (ver `docs/por-checar-al-montar.md`).
       La auditoría de la sesión B sigue en pausa («No continúes hasta que yo te diga»).
 
 ## 10. Historial de entregas
 
+- **13 dic 2026** — **Subido a main** con «súbelo a main cuando termines» (main no había avanzado): el punto 91, el
+  líder digita su propia gente si el Admin se lo prende. QA completa sobre este mismo código: la que mira 5.876 bien y
+  la que escribe 222 bien, 0 fallaron. Chequeo de escala con la base grande: 97 revisadas, 0 en falla y 5 avisos, los
+  de siempre. Revisión rápida de seguridad: sin hallazgos.
+- **13 dic 2026** — Punto 91 (con «dale programa»), en la rama: el líder digita su propia gente si el Admin se lo
+  prende (Digitadores › «Líderes que digitan», uno o muchos, con su plazo, sus cuentas y el mensaje de WhatsApp;
+  coordinadores de confianza), con la pantalla del coordinador para el líder y la etiqueta «Puede digitar» para el
+  coordinador. ADR 0021. Pruebas servidor 1.420 y pantallas 934, lint y compilación bien; QA nueva (5 pruebas) y QA
+  completa: la que mira 5.876 bien y la que escribe 222 bien, 0 fallaron. La QA y la medición encontraron 5 cosas,
+  arregladas. Medido con la base grande (3.000 líderes): todo «bien». Revisión rápida de seguridad sin hallazgos.
+  Falta subirlo a main.
 - **12 dic 2026** — Punto 91, en la rama `claude/dreamy-mendel-nnvhaw` (solo documentos): propuesta y maqueta de «el
   líder digita su propia gente», con las decisiones del usuario. Antes se unió main en la rama (puntos 89 y 90).
 

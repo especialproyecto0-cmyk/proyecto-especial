@@ -4760,20 +4760,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Cómo arrancar B:** abrir una sesión con acceso al repositorio y pegarle el texto de «Para arrancar la sesión B»
       en `docs/seguridad/pasada-2.md`.
     - **Archivos tomados** (para arreglar; se quitan al subir a main): ninguno.
-    - **Sesión A:** sus 33 temas terminados y verificados (9 dic 2026). Dos críticos de cobertura agregaron 11 temas que
-      nadie miraba (c1 a c11 en la tabla A); los 11 ya están revisados, probados en local y verificados (13 dic; el
-      límite semanal de uso la tuvo parada del 9 al 13 dic). En total, 41 hallazgos confirmados (n.º 69 a 97 y 150 a 160
-      en `docs/seguridad/hallazgos.md`; dos de filas de espera van juntos en el n.º 88): 1 alto, 10 medios, 27 bajos y
-      3 informativos. El alto es el n.º 150: el Admin de una campaña puede ver y borrar fotos de otra. 3 quedan «por
+    - **Sesión A:** sus 33 temas terminados y verificados (9 dic 2026). Tres críticos de cobertura agregaron 14 temas que
+      nadie miraba (c1 a c14 en la tabla A); los 14 ya están revisados, probados en local y verificados (13 dic; el
+      límite semanal de uso la tuvo parada del 9 al 13 dic). En total, 47 hallazgos confirmados (n.º 69 a 97 y 150 a 166
+      en `docs/seguridad/hallazgos.md`; dos de filas de espera van juntos en el n.º 88): 2 altos, 15 medios, 27 bajos y
+      3 informativos. Los altos: el n.º 150 (el Admin de una campaña puede ver y borrar fotos de otra) y el n.º 161 (una
+      dirección con un texto armado a propósito deja al servidor de todas las campañas sin contestar). 3 quedan «por
       validar»: el n.º 98 y el n.º 99 dependen de Railway (por dónde va la conexión a la base y cómo trata un dato de
       red) y el tercero, del tema 1, espera una respuesta del dueño (el detalle queda fuera del repositorio). Del n.º 160
       falta saber si en Railway hay respaldos de antes del 24/28 nov de campañas con verificación. Cada registro lo
       revisó un verificador nuevo que no veía el veredicto anterior: ninguno se descartó. Tabla A al día. Informe
-      completo fuera del repositorio. El tercer crítico de cobertura agregó 3 temas más (c12 a c14): en curso, la
-      cuarta ronda. Falta: otro crítico hasta que uno no encuentre nada nuevo, el de los 52 temas cuando termine B,
-      explicarle cada hallazgo al usuario y arreglarlos con su «dale». `qa/carga` y el vigía (c6) quedaron fuera de
-      esta pasada: se propone revisarlos aparte. Una tarea programada cada hora la retoma cuando el límite de uso la
-      corta.
+      completo fuera del repositorio. Falta: el cuarto crítico de cobertura (en curso) y otro hasta que uno no encuentre
+      nada nuevo, el de los 52 temas cuando termine B, explicarle cada hallazgo al usuario y arreglarlos con su «dale».
+      `qa/carga` y el vigía (c6) quedaron fuera de esta pasada: se propone revisarlos aparte. Una tarea programada cada
+      hora la retoma cuando el límite de uso la corta.
     - **Sesión B:** por arrancar.
 
 ## 10. Historial de entregas

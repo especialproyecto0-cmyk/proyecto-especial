@@ -472,7 +472,7 @@ function ActivityFormSheet({ initial = null, onClose, onSaved }) {
                           }
                           className="w-4 h-4"
                         />
-                        {c.name || 'Sin nombre'}
+                        {titleCaseName(c.name) || 'Sin nombre'}
                       </label>
                     </li>
                   ))}

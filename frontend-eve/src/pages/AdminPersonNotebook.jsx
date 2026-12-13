@@ -5,6 +5,7 @@ import useConfirm from '../hooks/useConfirm.jsx'
 import { attendedLine, shortDate } from '../utils/notebook.js'
 import { askToOpenNotes, closeNotes } from '../utils/visorNotes.js'
 import { NoteCard } from './AdminNotebookPanel.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // En la ficha, para el Admin: las reuniones del Visor con esta persona (solo
 // para mirar) y cuántas notas tiene de ella. Las notas se leen con el código de
@@ -44,7 +45,7 @@ export default function AdminPersonNotebook({ cedula, name }) {
 function VisorBlock({ block, cedula, name, several }) {
   const { visor, meetings, notes } = block
   const line = meetings.total > 0 ? attendedLine(meetings) : null
-  const of = several ? ` de ${visor.name}` : ' del Visor'
+  const of = several ? ` de ${titleCaseName(visor.name)}` : ' del Visor'
 
   return (
     <>

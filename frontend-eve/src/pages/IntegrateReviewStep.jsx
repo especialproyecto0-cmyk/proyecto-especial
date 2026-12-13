@@ -6,6 +6,7 @@ import { BottomBar } from './platformShared.jsx'
 import { ROLE_LABEL, invalidReasonText, conflictTexts, outcomeLabel } from '../utils/platformItems.js'
 import { exportToExcel, todayStamp } from '../utils/reportUtils.js'
 import { IntegratingCover } from './IntegrationProgress.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const fmt = (n) => n.toLocaleString('es-CO')
 const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`
@@ -110,7 +111,7 @@ function IntegrateReviewStep({ source, destination, body, bring, onBring, onBack
           <ul className="divide-y divide-gray-100">
             {preview.invalid.map((i) => (
               <li key={`${i.role}-${i.cedula}`} className="px-4 py-2 text-sm">
-                <span className="font-medium text-gray-800">{i.name}</span>{' '}
+                <span className="font-medium text-gray-800">{titleCaseName(i.name)}</span>{' '}
                 <span className="text-gray-600">· {invalidReasonText(i, source.name)}</span>
               </li>
             ))}
@@ -225,7 +226,7 @@ function Conflicts({ conflicts, total, bring, onDecide, onBring, destination }) 
             <li key={`${c.role}-${c.cedula}`} className="px-4 py-3 flex flex-col md:flex-row md:items-center gap-2">
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-gray-800">
-                  {c.name}{' '}
+                  {titleCaseName(c.name)}{' '}
                   <span className="font-normal text-xs text-gray-500">
                     · {ROLE_LABEL[c.role]} · CC {c.cedula}
                   </span>
@@ -233,7 +234,7 @@ function Conflicts({ conflicts, total, bring, onDecide, onBring, destination }) 
                 <p className="text-xs text-gray-600">{t.what}</p>
               </div>
               <fieldset className="flex rounded-lg border border-gray-300 overflow-hidden shrink-0">
-                <legend className="sr-only">Qué hacer con {c.name}</legend>
+                <legend className="sr-only">Qué hacer con {titleCaseName(c.name)}</legend>
                 {[
                   ['keep', t.keep],
                   ['bring', t.bring],
@@ -303,14 +304,14 @@ export function Landing({ landing }) {
             {g.coordinators.map((c) => (
               <div key={c.cedula}>
                 <p className="text-gray-800">
-                  <span className="font-medium">{c.name}</span> · coordinador
+                  <span className="font-medium">{titleCaseName(c.name)}</span> · coordinador
                   <Badge status={c.status} />
                 </p>
                 {c.leaders.length > 0 && (
                   <ul className="ml-2 pl-4 border-l-2 border-gray-200 mt-1 space-y-1 text-gray-700">
                     {c.leaders.map((l) => (
                       <li key={l.cedula}>
-                        {l.name}
+                        {titleCaseName(l.name)}
                         {l.cedula === c.cedula ? ' (la misma persona)' : ''} · líder
                         {l.affiliatesIn > 0 && (
                           <span className="text-gray-600"> · recibe {plural(l.affiliatesIn, 'afiliado', 'afiliados')}</span>
@@ -355,7 +356,7 @@ function PeopleLists({ preview }) {
         <ul className="mt-2 max-h-72 overflow-y-auto divide-y divide-gray-100 text-sm border border-gray-200 rounded-lg">
           {current[2].map((p) => (
             <li key={`${p.role}-${p.cedula}`} className="px-3 py-1.5">
-              <span className="text-gray-800">{p.name}</span>{' '}
+              <span className="text-gray-800">{titleCaseName(p.name)}</span>{' '}
               <span className="text-xs text-gray-500">
                 · {ROLE_LABEL[p.role]} · con {p.toName}
               </span>

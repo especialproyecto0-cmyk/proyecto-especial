@@ -1,5 +1,6 @@
 import { LogoutButton } from './AccountControls.jsx'
 import { PersonAvatar } from './PersonPhotoPicker.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // El aviso va aparte: también lo usa el de «Sin conexión», que está en todas las pantallas
 export { NoticeBox } from './NoticeBox.jsx'
@@ -205,7 +206,7 @@ export function PersonRow({ photo, name, sub, right, children }) {
     <div className="flex items-center gap-3 min-w-0">
       <PersonAvatar src={photo} name={name} size="w-10 h-10 text-[13px]" />
       <div className="flex-1 min-w-0">
-        <p className="text-[15px] font-semibold text-ink truncate">{name}</p>
+        <p className="text-[15px] font-semibold text-ink truncate">{titleCaseName(name)}</p>
         {sub && <div className="text-[13px] text-ink-2">{sub}</div>}
         {children}
       </div>

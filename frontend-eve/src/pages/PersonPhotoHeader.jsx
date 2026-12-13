@@ -6,6 +6,7 @@ import Sheet from './Sheet.jsx'
 import { PhotoConfirm, PhotoSources } from './PersonPhotoPicker.jsx'
 import { personPhotoCaption } from '../utils/personPhotos.js'
 import { uploadPersonPhoto } from '../utils/photoUpload.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // La foto de la persona arriba en la ficha, junto al nombre: una por cédula,
 // la misma si es coordinador, líder y afiliado (no es la foto del volante que
@@ -44,8 +45,8 @@ function PersonPhotoHeader({ cedula, name, canEdit, state }) {
       title: '¿Quitar la foto?',
       message:
         photo.kind === 'registro'
-          ? `${name} queda sin foto arriba. La del registro sigue en «📷 Fotos», y le puedes poner otra cuando quieras.`
-          : `${name} queda sin foto de la persona. Puedes ponerle otra cuando quieras.`,
+          ? `${titleCaseName(name)} queda sin foto arriba. La del registro sigue en «📷 Fotos», y le puedes poner otra cuando quieras.`
+          : `${titleCaseName(name)} queda sin foto de la persona. Puedes ponerle otra cuando quieras.`,
       confirmLabel: 'Quitar foto',
       danger: true,
     })
@@ -93,7 +94,7 @@ function PersonPhotoHeader({ cedula, name, canEdit, state }) {
 
       {choosing && !file && (
         <Sheet
-          title={photo ? `Cambiar la foto de ${name}` : `La foto de ${name}`}
+          title={photo ? `Cambiar la foto de ${titleCaseName(name)}` : `La foto de ${titleCaseName(name)}`}
           subtitle="Que se le vea la cara."
           onClose={() => setChoosing(false)}
           overFicha
@@ -104,7 +105,7 @@ function PersonPhotoHeader({ cedula, name, canEdit, state }) {
       {file && (
         <PhotoConfirm
           file={file}
-          title={`¿Es la foto de ${name}?`}
+          title={`¿Es la foto de ${titleCaseName(name)}?`}
           note={photo ? 'Reemplaza la que tiene ahora.' : 'Es la misma en todos sus roles: coordinador, líder y afiliado.'}
           busy={busy}
           error={error}

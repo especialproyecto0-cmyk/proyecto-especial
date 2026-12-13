@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
 import NotebookPersonSearch from './NotebookPersonSearch.jsx'
 import { ROLE_LABEL, hasGroups, meetingWhen } from '../utils/notebook.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Armar la lista de una reunión juntando grupos: «Líderes de…» (uno o varios
 // coordinadores, con ellos o sin ellos), coordinadores (todos o algunos),
@@ -39,7 +40,7 @@ export default function MeetingGroupsPicker({
           <div className="flex flex-wrap gap-1.5">
             {groups.leadersOf.map((c) => (
               <span key={c.cedula} className={chip}>
-                {c.name} · {c.leaders}
+                {titleCaseName(c.name)} · {c.leaders}
                 <RemoveChip label={`Quitar a ${c.name}`} onClick={() => removeFrom('leadersOf', c.cedula)} />
               </span>
             ))}
@@ -72,7 +73,7 @@ export default function MeetingGroupsPicker({
             <div className="flex flex-wrap gap-1.5">
               {groups.coordinators.map((c) => (
                 <span key={c.cedula} className={chip}>
-                  {c.name}
+                  {titleCaseName(c.name)}
                   <RemoveChip label={`Quitar a ${c.name}`} onClick={() => removeFrom('coordinators', c.cedula)} />
                 </span>
               ))}
@@ -94,7 +95,7 @@ export default function MeetingGroupsPicker({
           <div className="flex flex-wrap gap-1.5">
             {groups.people.map((p) => (
               <span key={p.cedula} className={`${chip} bg-field text-ink`}>
-                {p.name} · {(ROLE_LABEL[p.role] ?? '').toLowerCase()}
+                {titleCaseName(p.name)} · {(ROLE_LABEL[p.role] ?? '').toLowerCase()}
                 <RemoveChip label={`Quitar a ${p.name}`} onClick={() => removeFrom('people', p.cedula)} />
               </span>
             ))}
@@ -281,7 +282,7 @@ function CopySheet({ notMeeting, onPick, onClose }) {
           {state.rows.map((m) => (
             <li key={m.id}>
               <button type="button" onClick={() => onPick(m)} className="w-full min-h-12 px-3 py-2 text-left hover:bg-field">
-                <span className="block text-[15px] font-medium text-ink">{m.name}</span>
+                <span className="block text-[15px] font-medium text-ink">{titleCaseName(m.name)}</span>
                 <span className="block text-[13px] text-ink-2">
                   {[m.place, meetingWhen(m.startsAt)].filter(Boolean).join(' · ')} · {m.total} en la lista
                 </span>

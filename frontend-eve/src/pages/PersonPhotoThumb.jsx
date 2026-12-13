@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // La foto de la persona (la de registro, no la del volante) en las listas del verificador de otra campaña: una miniatura
 // que se toca para verla grande. photo: { thumb, full } (ver backend campaign-verify/verify-photos.ts). Si la miniatura no
@@ -57,7 +58,7 @@ export function PhotoZoom({ src, name, onClose }) {
     >
       <figure className="flex flex-col items-center gap-2 max-w-full max-h-full" onClick={(e) => e.stopPropagation()}>
         <img src={src} alt={`Foto de ${name}`} className="max-w-[92vw] max-h-[80vh] object-contain rounded-card-sm bg-surface" />
-        <figcaption className="text-[14px] text-white">{name}</figcaption>
+        <figcaption className="text-[14px] text-white">{titleCaseName(name)}</figcaption>
       </figure>
       <button
         type="button"

@@ -241,7 +241,7 @@ function CampaignVerify({ source, onChanged }) {
       {last && (
         <div role="status" className="rounded-card-sm bg-field px-3.5 py-2.5 text-[14px] text-ink flex items-center gap-3">
           <span className="flex-1 min-w-0">
-            {DECISIONS[last.decision].done}: <b>{last.name}</b>
+            {DECISIONS[last.decision].done}: <b>{titleCaseName(last.name)}</b>
           </span>
           <button type="button" onClick={undo} className="shrink-0 text-accent font-semibold">
             Deshacer

@@ -4,6 +4,7 @@ import Sheet from './Sheet.jsx'
 import { PhotoConfirm, PhotoSources } from './PersonPhotoPicker.jsx'
 import { PersonPhotoThumb } from './PersonPhotoThumb.jsx'
 import { uploadPersonPhoto } from '../utils/photoUpload.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // «Verificación» de la campaña de origen: la otra campaña devolvió a alguien por la foto (o dijo que
 // es falsa o repetida) y aquí se le pone una nueva: la foto de registro de la persona, la misma de su
@@ -58,14 +59,14 @@ function ReplacePersonPhoto({ cedula, name, photo, changed, required = false, on
         {error && !file && <p className="text-[14px] text-bad">{error}</p>}
       </div>
       {choosing && !file && (
-        <Sheet title={`La foto de ${name}`} subtitle="Que se le vea la cara." onClose={() => setChoosing(false)}>
+        <Sheet title={`La foto de ${titleCaseName(name)}`} subtitle="Que se le vea la cara." onClose={() => setChoosing(false)}>
           <PhotoSources who={name} onPick={setFile} />
         </Sheet>
       )}
       {file && (
         <PhotoConfirm
           file={file}
-          title={`¿Es la foto de ${name}?`}
+          title={`¿Es la foto de ${titleCaseName(name)}?`}
           note="Reemplaza la que tiene ahora, también en su ficha."
           busy={busy}
           error={error}

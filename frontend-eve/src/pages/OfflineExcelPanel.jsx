@@ -329,7 +329,7 @@ function RowList({ title, note, rows, open = false, footer = null }) {
           <li key={`${r.line}-${r.cedula}`} className="py-1.5 text-[13px]">
             <span className="text-ink-2">Fila {r.line}</span>
             {r.cedula && <span className="text-ink-2"> · CC {r.cedula}</span>}
-            {r.name && <span className="text-ink"> · {r.name}</span>}
+            {r.name && <span className="text-ink"> · {titleCaseName(r.name)}</span>}
             <span className="block text-ink">{r.message}</span>
           </li>
         ))}

@@ -6,6 +6,7 @@ import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import { StatusBadge } from './pedagogyShared.jsx'
 import PersonLink from './PersonLink.jsx'
 import { matchesWords } from '../utils/search.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Listas largas de Pedagogía (Admin, Supervisor y Visor), con buscador,
 // filtros rápidos y "Ver más". Con 120 Pedagogos y cientos de líderes
@@ -81,7 +82,7 @@ export function PedagogoAssignmentsList({
         {visible.map(({ pedagogo, assignments: pedagogoAssignments, leaderAssignments: pedagogoLeaders }) => (
           <div key={pedagogo.personCedula} className="border border-gray-200 rounded p-3">
             <p className="text-sm font-medium text-gray-800 mb-1">
-              {fullName(pedagogo.person)}
+              {titleCaseName(fullName(pedagogo.person))}
               {showUsername && <span className="text-gray-400 font-normal"> ({pedagogo.username})</span>}
             </p>
             {pedagogoAssignments.length === 0 && pedagogoLeaders.length === 0 ? (
@@ -90,7 +91,7 @@ export function PedagogoAssignmentsList({
               <div className="flex flex-wrap gap-1.5">
                 {pedagogoAssignments.map((a) => (
                   <span key={a.id} className="flex items-center gap-1 text-xs bg-purple-50 text-purple-700 px-2 py-1 rounded-full">
-                    <PersonLink cedula={a.coordinatorCedula}>{fullName(a.coordinator?.person)}</PersonLink>
+                    <PersonLink cedula={a.coordinatorCedula}>{titleCaseName(fullName(a.coordinator?.person))}</PersonLink>
                     {onUnassign && (
                       <button onClick={() => onUnassign(a.id)} className="text-purple-400 hover:text-purple-700 px-1" aria-label="Quitar">
                         ×
@@ -106,8 +107,8 @@ export function PedagogoAssignmentsList({
                 <div className="flex flex-wrap gap-1.5">
                   {pedagogoLeaders.map((a) => (
                     <span key={a.id} className="flex items-center gap-1 text-xs bg-sky-50 text-sky-800 px-2 py-1 rounded-full">
-                      <PersonLink cedula={a.leaderCedula}>{fullName(a.leader?.person)}</PersonLink>
-                      <span className="text-sky-500">({fullName(a.leader?.coordinator?.person)})</span>
+                      <PersonLink cedula={a.leaderCedula}>{titleCaseName(fullName(a.leader?.person))}</PersonLink>
+                      <span className="text-sky-500">({titleCaseName(fullName(a.leader?.coordinator?.person))})</span>
                       {onUnassignLeader && (
                         <button onClick={() => onUnassignLeader(a.id)} className="text-sky-400 hover:text-sky-700 px-1" aria-label="Quitar">
                           ×
@@ -173,7 +174,7 @@ export function LeaderList({ leaders, onOpen, emptyMessage, tone = 'plain', show
             className={`w-full flex items-center justify-between gap-2 text-left px-3 py-2 rounded border ${TONES[tone]}`}
           >
             <div className="min-w-0">
-              <p className="text-sm text-gray-800">{fullName(l.person)}</p>
+              <p className="text-sm text-gray-800">{titleCaseName(fullName(l.person))}</p>
               <p className={`text-xs ${tone === 'plain' ? 'text-gray-400' : 'text-gray-500'}`}>
                 CC {l.personCedula}
                 {showCoordinator && ` — Coordinador: ${fullName(l.coordinator?.person)}`}
@@ -208,7 +209,7 @@ export function CoordinatorPickList({ coordinators, onPick }) {
             onClick={() => onPick(c)}
             className="w-full flex items-center justify-between gap-2 text-left px-3 py-2 rounded border border-gray-100 hover:bg-gray-50"
           >
-            <p className="text-sm text-gray-800">{fullName(c.person)}</p>
+            <p className="text-sm text-gray-800">{titleCaseName(fullName(c.person))}</p>
             <p className="text-xs text-gray-400 shrink-0">CC {c.personCedula}</p>
           </button>
         ))}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import api from '../api/axios.js'
 import { ROLE_LABEL } from '../utils/notebook.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Buscar a alguien de la campaña para «Mi libreta»: para una nota, para la
 // lista de una reunión o al pasar lista («De EVE»). kind: 'person' (cualquiera
@@ -81,7 +82,7 @@ export default function NotebookPersonSearch({
               kind === 'coordinator'
                 ? `${p.leaders} ${p.leaders === 1 ? 'líder' : 'líderes'}`
                 : kind === 'leader'
-                  ? [`${p.affiliates} ${p.affiliates === 1 ? 'afiliado' : 'afiliados'}`, p.coordinatorName ? `Coord. ${p.coordinatorName}` : null]
+                  ? [`${p.affiliates} ${p.affiliates === 1 ? 'afiliado' : 'afiliados'}`, p.coordinatorName ? `Coord. ${titleCaseName(p.coordinatorName)}` : null]
                       .filter(Boolean)
                       .join(' · ')
                   : [ROLE_LABEL[p.role], p.detail].filter(Boolean).join(' · ')
@@ -94,7 +95,7 @@ export default function NotebookPersonSearch({
                   className="w-full min-h-12 px-3 py-2 flex items-center gap-3 text-left hover:bg-field disabled:opacity-60 disabled:hover:bg-transparent"
                 >
                   <span className="flex-1 min-w-0">
-                    <span className="block text-[15px] font-medium text-ink truncate">{p.name}</span>
+                    <span className="block text-[15px] font-medium text-ink truncate">{titleCaseName(p.name)}</span>
                     <span className="block text-[13px] text-ink-2 truncate">{detail}</span>
                   </span>
                   <span className={`shrink-0 text-[13px] font-semibold ${already ? 'text-ink-2' : 'text-accent'}`}>

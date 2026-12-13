@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
 import { remindStatus, shortDate } from '../utils/notebook.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const PAGE = 20
 
@@ -35,7 +36,7 @@ export default function PersonNotesSheet({ cedula, name, onOpen, onClose }) {
 
   return (
     <Sheet
-      title={`Mis notas de ${name}`}
+      title={`Mis notas de ${titleCaseName(name)}`}
       subtitle={`${state.total.toLocaleString('es-CO')} · las más nuevas primero`}
       onClose={onClose}
       overFicha

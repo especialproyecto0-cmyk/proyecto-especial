@@ -4,6 +4,7 @@ import { fullName, formatDate, AFFILIATE_FLAG_REASON_LABEL } from '../utils/peda
 import PedagogoLocationsMap from './PedagogoLocationsMap.jsx'
 import { ProgressTab, HistoryTab } from './AffiliatePedagogyAdminPanel.jsx'
 import PersonLink from './PersonLink.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Vista de consulta para el Visor — mismos datos que AffiliatePedagogyAdminPanel,
 // reutilizando sus dos pestañas que ya eran 100% de solo lectura (Progreso e
@@ -94,15 +95,15 @@ function ViewerAffiliatePedagogyPanel() {
           <div className="space-y-3">
             {assignmentsByPedagogo.map(({ pedagogo, assignments: pedagogoAssignments }) => (
               <div key={pedagogo.personCedula} className="border border-gray-200 rounded p-3">
-                <p className="text-sm font-medium text-gray-800 mb-1">{fullName(pedagogo.person)}</p>
+                <p className="text-sm font-medium text-gray-800 mb-1">{titleCaseName(fullName(pedagogo.person))}</p>
                 {pedagogoAssignments.length === 0 ? (
                   <p className="text-xs text-gray-400">Sin líderes asignados en esta ronda</p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {pedagogoAssignments.map((a) => (
                       <span key={a.id} className="text-xs bg-purple-50 text-purple-700 px-2 py-1 rounded-full">
-                        <PersonLink cedula={a.leaderCedula}>{fullName(a.leader?.person)}</PersonLink>{' '}
-                        <span className="text-purple-400">({fullName(a.leader?.coordinator?.person)})</span>
+                        <PersonLink cedula={a.leaderCedula}>{titleCaseName(fullName(a.leader?.person))}</PersonLink>{' '}
+                        <span className="text-purple-400">({titleCaseName(fullName(a.leader?.coordinator?.person))})</span>
                         {a.closedBy && <span className="text-amber-700"> · cerrada, ya está en {a.closedBy.roundName}</span>}
                       </span>
                     ))}
@@ -159,21 +160,21 @@ function ViewerAffiliatePedagogyPanel() {
                   <tr key={r.personCedula} className="border-b border-gray-100">
                     <td className="py-1.5 pr-2 text-gray-800">
                       <PersonLink cedula={r.personCedula}>
-                        {r.firstName} {r.lastName}
+                        {titleCaseName(`${r?.firstName ?? ''} ${r?.lastName ?? ''}`)}
                       </PersonLink>{' '}
                       <span className="text-xs text-gray-400">CC {r.personCedula}</span>
                     </td>
                     <td className="py-1.5 pr-2 text-gray-600">
-                      <PersonLink cedula={r.leaderCedula}>{r.leaderName}</PersonLink>
+                      <PersonLink cedula={r.leaderCedula}>{titleCaseName(r.leaderName)}</PersonLink>
                     </td>
                     <td className="py-1.5 pr-2 text-gray-600">
-                      <PersonLink cedula={r.coordinatorCedula}>{r.coordinatorName}</PersonLink>
+                      <PersonLink cedula={r.coordinatorCedula}>{titleCaseName(r.coordinatorName)}</PersonLink>
                     </td>
                     <td className="py-1.5 pr-2 text-gray-600">
                       {AFFILIATE_FLAG_REASON_LABEL[r.reason] ?? r.reason}
                       {r.comment && <span className="text-xs text-gray-400"> — {r.comment}</span>}
                     </td>
-                    <td className="py-1.5 pr-2 text-gray-600">{r.flaggedByName}</td>
+                    <td className="py-1.5 pr-2 text-gray-600">{titleCaseName(r.flaggedByName)}</td>
                     <td className="py-1.5 text-gray-400 text-xs">{formatDate(r.flaggedAt)}</td>
                   </tr>
                 ))}

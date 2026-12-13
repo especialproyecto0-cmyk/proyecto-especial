@@ -299,7 +299,7 @@ function ForToday({ today, onOpenNote, onDone, onOpenMeeting }) {
                 🔔
               </span>
               <button type="button" onClick={() => onOpenNote(n)} className="flex-1 min-w-0 text-left">
-                <span className="block text-[15px] font-semibold text-ink">{n.personName ?? 'Nota'}</span>
+                <span className="block text-[15px] font-semibold text-ink">{titleCaseName(n.personName) || 'Nota'}</span>
                 <span className="block text-[14px] text-ink line-clamp-2">{n.text}</span>
                 <span className="block text-[12px] text-ink-2">
                   {[n.role ? ROLE_LABEL[n.role] : null, noteOf(n.createdAt), n.authorName && !aux ? `por ${titleCaseName(n.authorName)}` : null, remind?.tone === 'late' ? remind.text : null]
@@ -437,7 +437,7 @@ function NotesList({ version, onOpen }) {
                     onClick={() => ficha?.openPerson(n.personCedula)}
                     className="text-[15px] font-semibold text-ink hover:text-accent truncate"
                   >
-                    {n.personName}
+                    {titleCaseName(n.personName)}
                   </button>
                 ) : (
                   <span className="text-[15px] font-semibold text-ink">Nota</span>

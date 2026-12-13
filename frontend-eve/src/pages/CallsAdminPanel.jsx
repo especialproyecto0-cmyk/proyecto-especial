@@ -10,6 +10,7 @@ import useConfirm from '../hooks/useConfirm.jsx'
 import { showError, showInfo } from '../utils/notice.js'
 import usePagedList from '../hooks/usePagedList.js'
 import { plural } from '../utils/plural.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const ExcelUploadCard = lazy(() => import('./ExcelUploadCard.jsx'))
 
@@ -214,7 +215,7 @@ function CallsHistoryTab({ canDelete }) {
             <option value="todos">Todos los Llamadores</option>
             {options.callers.map(({ cedula, name }) => (
               <option key={cedula} value={cedula}>
-                {name}
+                {titleCaseName(name)}
               </option>
             ))}
           </select>
@@ -227,7 +228,7 @@ function CallsHistoryTab({ canDelete }) {
             <option value="todos">Todos los Coordinadores</option>
             {options.coordinators.map(({ cedula, name }) => (
               <option key={cedula} value={cedula}>
-                {name}
+                {titleCaseName(name)}
               </option>
             ))}
           </select>
@@ -301,7 +302,7 @@ function CallsHistoryTab({ canDelete }) {
                 )}
                 <div className="min-w-0 flex-1">
                   <PersonLink cedula={c.personCedula} className="font-medium">
-                    {c.affiliateName}
+                    {titleCaseName(c.affiliateName)}
                   </PersonLink>
                   <p className="text-xs text-gray-400">CC {c.personCedula}</p>
                 </div>
@@ -309,19 +310,19 @@ function CallsHistoryTab({ canDelete }) {
               </div>
               {c.note && <p className="text-sm text-gray-600 mt-1">{c.note}</p>}
               <p className="text-xs text-gray-500 mt-1">
-                {c.leaderName ? <PersonLink cedula={c.leaderCedula}>{c.leaderName}</PersonLink> : 'Sin afiliado'}
+                {c.leaderName ? <PersonLink cedula={c.leaderCedula}>{titleCaseName(c.leaderName)}</PersonLink> : 'Sin afiliado'}
                 {c.coordinatorName && (
                   <>
                     {' · '}
                     <PersonLink cedula={c.coordinatorCedula} className="text-gray-500">
-                      {c.coordinatorName}
+                      {titleCaseName(c.coordinatorName)}
                     </PersonLink>
                   </>
                 )}
               </p>
               <div className="flex items-center justify-between gap-2 mt-1">
                 <p className="text-xs text-gray-400">
-                  {c.callerName} · {formatDate(c.calledAt)}
+                  {titleCaseName(c.callerName)} · {formatDate(c.calledAt)}
                 </p>
                 {canDelete && (
                   <button onClick={() => handleDelete(c.id)} className="text-sm text-red-600 border border-red-200 rounded px-3 py-1">
@@ -373,7 +374,7 @@ function CallsHistoryTab({ canDelete }) {
                     </td>
                   )}
                   <td className="px-3 py-2 text-gray-800">
-                    <PersonLink cedula={c.personCedula}>{c.affiliateName}</PersonLink>
+                    <PersonLink cedula={c.personCedula}>{titleCaseName(c.affiliateName)}</PersonLink>
                     <span className="block text-xs text-gray-400">CC {c.personCedula}</span>
                   </td>
                   <td className="px-3 py-2">
@@ -383,16 +384,16 @@ function CallsHistoryTab({ canDelete }) {
                     {c.note ?? '—'}
                   </td>
                   <td className="px-3 py-2 text-gray-600 text-xs">
-                    {c.leaderName ? <PersonLink cedula={c.leaderCedula}>{c.leaderName}</PersonLink> : 'Sin afiliado'}
+                    {c.leaderName ? <PersonLink cedula={c.leaderCedula}>{titleCaseName(c.leaderName)}</PersonLink> : 'Sin afiliado'}
                     {c.coordinatorName && (
                       <span className="block">
                         <PersonLink cedula={c.coordinatorCedula} className="text-gray-500">
-                          {c.coordinatorName}
+                          {titleCaseName(c.coordinatorName)}
                         </PersonLink>
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-gray-600">{c.callerName}</td>
+                  <td className="px-3 py-2 text-gray-600">{titleCaseName(c.callerName)}</td>
                   <td className="px-3 py-2 text-gray-400 text-xs">{formatDate(c.calledAt)}</td>
                   {canDelete && (
                     <td className="px-3 py-2">

@@ -1,11 +1,16 @@
 import { usePersonDetail } from '../hooks/personDetailContext.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Nombre de una persona que abre su ficha de consulta al tocarlo. Sin
 // proveedor de fichas (ej. un rol que no tiene acceso), o sin cédula, se
 // pinta como texto normal — nunca un enlace que no lleva a nada.
-function PersonLink({ cedula, children, className = '' }) {
+//
+// Un nombre como se guarda (en mayúsculas) sale con mayúscula inicial, como en todas las pantallas
+// (punto 92). asIs: tal cual, para los informes que se imprimen o se bajan (ahí va en mayúsculas).
+function PersonLink({ cedula, children, className = '', asIs = false }) {
   const detail = usePersonDetail()
-  if (!detail || !cedula) return <span className={className}>{children}</span>
+  const shown = !asIs && typeof children === 'string' && children === children.toLocaleUpperCase('es') ? titleCaseName(children) : children
+  if (!detail || !cedula) return <span className={className}>{shown}</span>
 
   return (
     <button
@@ -16,7 +21,7 @@ function PersonLink({ cedula, children, className = '' }) {
       }}
       className={`text-left text-purple-700 hover:text-purple-900 hover:underline ${className}`}
     >
-      {children}
+      {shown}
     </button>
   )
 }

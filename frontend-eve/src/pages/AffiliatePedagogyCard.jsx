@@ -1,6 +1,7 @@
 import { fullName, AFFILIATE_FLAG_COMMENT_MAX, AFFILIATE_FLAG_REASONS, AFFILIATE_FLAG_REASON_LABEL } from '../utils/pedagogyUtils.js'
 import { affiliateContact, highlightParts, takenText } from '../utils/affiliateSearch.js'
 import PhotoThumb from './PhotoThumb.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Tarjeta de un afiliado en Pedagogía de Afiliados (ver AffiliatePedagogyFieldPanel).
 // El nombre completo siempre (el pedagogo no conoce a la persona: tiene que
@@ -111,7 +112,7 @@ function FlagForm({ affiliate, reason, comment, saving, error, onReason, onComme
   const group = `motivo-${affiliate.personCedula}`
   return (
     <fieldset className="mt-3 pt-3 border-t border-hairline">
-      <legend className="sr-only">Motivo para eliminar a {fullName(affiliate.person)}</legend>
+      <legend className="sr-only">Motivo para eliminar a {titleCaseName(fullName(affiliate.person))}</legend>
       <p className="text-[13.5px] text-ink-2" aria-hidden="true">
         ¿Por qué se marca para eliminar?
       </p>
@@ -196,7 +197,7 @@ function AffiliatePedagogyCard({
   onCloseFlag,
   onUnflag,
 }) {
-  const name = fullName(a.person)
+  const name = titleCaseName(fullName(a.person))
   // La subió otro Pedagogo: se ve, pero no se cambia ni se quita (solo el Admin)
   const locked = a.hasPhoto && a.uploadedByOther
   const mine = a.hasPhoto && !locked
@@ -249,7 +250,7 @@ function AffiliatePedagogyCard({
         </div>
       ) : locked ? (
         <p className="mt-2 text-[13px] text-amber-800">
-          La subió {a.uploadedByName || 'otro Pedagogo'}. Solo el Admin puede cambiarla o quitarla.
+          La subió {titleCaseName(a.uploadedByName) || 'otro Pedagogo'}. Solo el Admin puede cambiarla o quitarla.
         </p>
       ) : flag.open ? (
         <FlagForm

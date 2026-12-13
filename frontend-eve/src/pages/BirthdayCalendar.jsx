@@ -21,6 +21,7 @@ import {
   whatsappUrl,
   telUrl,
 } from '../utils/birthdayCalendar.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Cumpleaños de coordinadores y líderes (Buscar y cumpleaños). Antes era el
 // calendario y debajo TODO el mes en orden de día: con ~70 cumpleaños en un
@@ -96,7 +97,7 @@ function TodayCard({ list, next, today, onOpen }) {
               {' '}
               El próximo:{' '}
               <button type="button" onClick={() => onOpen(next)} className="text-accent hover:underline">
-                {next.name}
+                {titleCaseName(next.name)}
               </button>
               ,{' '}
               {next.next.days === 1
@@ -124,14 +125,14 @@ function TodayCard({ list, next, today, onOpen }) {
                   onClick={() => onOpen(p)}
                   className="text-left text-[15px] font-semibold leading-snug text-ink hover:underline break-words"
                 >
-                  {p.name}
+                  {titleCaseName(p.name)}
                 </button>
                 <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] text-ink-2">
                   <RoleBadges roles={p.roles} />
                   {p.next.turns && <span>· cumple {p.next.turns}</span>}
                   {p.roles.includes('Coordinador')
                     ? p.groupName && <span>· {groupLabel(p.groupName)}</span>
-                    : p.coordinatorName && <span>· Coord. {p.coordinatorName}</span>}
+                    : p.coordinatorName && <span>· Coord. {titleCaseName(p.coordinatorName)}</span>}
                 </div>
                 <ContactButtons person={p} />
               </div>
@@ -152,7 +153,7 @@ function PersonRow({ person, turns, onOpen }) {
         onClick={() => onOpen(person)}
         className="w-full min-h-11 flex items-center justify-between gap-3 py-2 text-left text-[14.5px] text-ink hover:bg-field rounded"
       >
-        <span className="min-w-0 break-words">{person.name}</span>
+        <span className="min-w-0 break-words">{titleCaseName(person.name)}</span>
         <span className="shrink-0 text-[12.5px] text-ink-2 whitespace-nowrap">
           {roleShort(person.roles)}
           {turns ? ` · ${turns}` : ''}
@@ -374,7 +375,7 @@ function BirthdayDetailModal({ person, today, onClose }) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between mb-2 gap-2">
-          <p className="font-semibold text-ink text-lg leading-snug">{person.name}</p>
+          <p className="font-semibold text-ink text-lg leading-snug">{titleCaseName(person.name)}</p>
           <button type="button" onClick={onClose} className="min-h-9 text-sm text-accent hover:underline shrink-0">
             Cerrar
           </button>
@@ -401,7 +402,7 @@ function BirthdayDetailModal({ person, today, onClose }) {
           </p>
           {person.roles.includes('Líder') && person.coordinatorName && (
             <p>
-              <span className="text-gray-400">Coordinador:</span> {person.coordinatorName}
+              <span className="text-gray-400">Coordinador:</span> {titleCaseName(person.coordinatorName)}
             </p>
           )}
           <p>

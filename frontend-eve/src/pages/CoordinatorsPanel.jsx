@@ -9,6 +9,7 @@ import PersonLink from './PersonLink.jsx'
 import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
 import { cedulaSortKey } from '../utils/cedulaOrder.js'
 import { matchesWords } from '../utils/search.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Mismo criterio que Afiliados/Líderes: se muestran de a PAGE_SIZE.
 const PAGE_SIZE = pageSizeForScreen(200)
@@ -218,7 +219,7 @@ function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
                 key={c.personCedula}
                 title={
                   <PersonLink cedula={c.personCedula}>
-                    {c.person.firstName} {c.person.lastName}
+                    {titleCaseName(`${c.person?.firstName ?? ''} ${c.person?.lastName ?? ''}`)}
                   </PersonLink>
                 }
                 action={!readOnly && <EditButton onClick={() => setSelected(c)} />}
@@ -273,7 +274,7 @@ function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
                   <tr key={c.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
                     <td className="px-4 py-3 text-gray-800">
                       <PersonLink cedula={c.personCedula}>
-                        {c.person.firstName} {c.person.lastName}
+                        {titleCaseName(`${c.person?.firstName ?? ''} ${c.person?.lastName ?? ''}`)}
                       </PersonLink>
                     </td>
                     <td className="px-4 py-3 text-gray-600">{c.personCedula}</td>

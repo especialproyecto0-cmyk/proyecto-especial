@@ -7,6 +7,7 @@ import useIsPhone from '../hooks/useIsPhone.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import PersonLink from './PersonLink.jsx'
 import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Con hasta 40 mil afiliados, la pantalla ya no los baja todos: antes pedía
 // GET /affiliates entero (~70 MB, 15 s en un celular) para mostrar 200 filas.
@@ -178,7 +179,7 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
           <option value="todos">Todos los líderes</option>
           {uniqueLeaders.map(([cedula, name]) => (
             <option key={cedula} value={cedula}>
-              {name}
+              {titleCaseName(name)}
             </option>
           ))}
         </select>
@@ -220,7 +221,7 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
               key={a.personCedula}
               title={
                 <PersonLink cedula={a.personCedula}>
-                  {a.person.firstName} {a.person.lastName}
+                  {titleCaseName(`${a.person?.firstName ?? ''} ${a.person?.lastName ?? ''}`)}
                 </PersonLink>
               }
               action={!readOnly && <EditButton onClick={() => setSelected(a)} />}
@@ -259,7 +260,7 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
                 <tr key={a.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
                   <td className="px-4 py-3 text-gray-800">
                     <PersonLink cedula={a.personCedula}>
-                      {a.person.firstName} {a.person.lastName}
+                      {titleCaseName(`${a.person?.firstName ?? ''} ${a.person?.lastName ?? ''}`)}
                     </PersonLink>
                   </td>
                   <td className="px-4 py-3 text-gray-600">{a.personCedula}</td>

@@ -39,6 +39,7 @@ import {
 } from '../utils/mapPlaces.js'
 import { sinceText } from '../utils/sinceText.js'
 import { refreshEvery, updatedText } from '../utils/mapRefresh.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Mapa de planeación: un círculo por puesto de votación, con los afiliados que votan ahí.
 // El backend ya limita lo que ve cada rol (líder: los suyos; coordinador: sus líderes; admin: todo).
@@ -440,7 +441,7 @@ function MapPlanner({ user }) {
                       <option value="">Todos los coordinadores</option>
                       {coordinators.map((c) => (
                         <option key={c.personCedula} value={c.personCedula}>
-                          {c.person?.firstName} {c.person?.lastName}
+                          {titleCaseName(`${c.person?.firstName ?? ''} ${c.person?.lastName ?? ''}`)}
                         </option>
                       ))}
                     </select>
@@ -460,7 +461,7 @@ function MapPlanner({ user }) {
                       </option>
                       {leaders.map((l) => (
                         <option key={l.personCedula} value={l.personCedula}>
-                          {l.person?.firstName} {l.person?.lastName}
+                          {titleCaseName(`${l.person?.firstName ?? ''} ${l.person?.lastName ?? ''}`)}
                         </option>
                       ))}
                     </select>
@@ -702,7 +703,7 @@ function MapPlanner({ user }) {
                         render={(a) => (
                           <>
                             <PersonLink cedula={a.cedula}>
-                              {a.firstName} {a.lastName}
+                              {titleCaseName(`${a?.firstName ?? ''} ${a?.lastName ?? ''}`)}
                             </PersonLink>{' '}
                             <span className="text-gray-400">
                               · {a.place?.name}, {a.place?.municipality} · mesa {a.mesa ?? '—'}
@@ -721,7 +722,7 @@ function MapPlanner({ user }) {
                         render={(a) => (
                           <>
                             <PersonLink cedula={a.cedula}>
-                              {a.firstName} {a.lastName}
+                              {titleCaseName(`${a?.firstName ?? ''} ${a?.lastName ?? ''}`)}
                             </PersonLink>{' '}
                             <span className="text-gray-400">· {a.cedula}</span>
                           </>
@@ -947,10 +948,10 @@ function RecentUploadsFeed({ params }) {
             </span>
             <span className="flex-grow min-w-0">
               <PersonLink cedula={a.cedula} className="block truncate">
-                {a.firstName} {a.lastName}
+                {titleCaseName(`${a?.firstName ?? ''} ${a?.lastName ?? ''}`)}
               </PersonLink>
               <span className="block text-gray-400 truncate">
-                {a.leader ? `Líder: ${a.leader.name} · ` : ''}
+                {a.leader ? `Líder: ${titleCaseName(a.leader.name)} · ` : ''}
                 {relativeTime(a.uploadedAt)}
               </span>
             </span>

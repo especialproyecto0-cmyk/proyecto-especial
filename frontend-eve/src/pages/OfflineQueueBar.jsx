@@ -260,7 +260,7 @@ function Item({ item, tag, message, children }) {
     <li className="py-2.5">
       <div className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
-          <p className="text-[14px] font-medium text-ink break-words">{item.name || '—'}</p>
+          <p className="text-[14px] font-medium text-ink break-words">{titleCaseName(item.name) || '—'}</p>
           <p className="text-[12px] text-ink-2">
             CC {item.cedula}
             {item.parentName ? ` · ${KIND[item.kind] ?? ''} ${titleCaseName(item.parentName)}` : ''}

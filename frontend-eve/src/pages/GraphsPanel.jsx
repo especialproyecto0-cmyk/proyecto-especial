@@ -10,6 +10,7 @@ import { countByPerson, topPeopleWithOther } from '../utils/chartData.js'
 import { usePersonDetail } from '../hooks/personDetailContext.js'
 import PersonLink from './PersonLink.jsx'
 import { useCampaignHas } from '../hooks/campaignContext.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const MONTH_NAMES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
@@ -51,7 +52,7 @@ function LocalityGroup({ locality, coordinators, color, expanded, onToggle }) {
               <div key={c.cedula} className="px-4 py-2.5">
                 <div className="flex items-center justify-between text-sm mb-1 gap-2">
                   <PersonLink cedula={c.cedula} className="truncate">
-                    {c.name}
+                    {titleCaseName(c.name)}
                   </PersonLink>
                   <span className="text-gray-500 text-xs flex-shrink-0">
                     {c.count.toLocaleString('es-CO')} de {c.total.toLocaleString('es-CO')} ({percent}%)
@@ -114,7 +115,7 @@ function buildTimeSeries(affiliates) {
 
 function fullName(person) {
   if (!person) return null
-  return `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() || null
+  return `${person?.firstName ?? ''} ${person?.lastName ?? ''}`.trim() || null
 }
 
 function GraphsPanel() {
@@ -371,7 +372,7 @@ function GraphsPanel() {
           >
             <option value="">Todos</option>
             {coordinatorOptions.map((c) => (
-              <option key={c.personCedula} value={c.personCedula}>{fullName(c.person) ?? c.personCedula}</option>
+              <option key={c.personCedula} value={c.personCedula}>{titleCaseName(fullName(c.person)) || c.personCedula}</option>
             ))}
           </select>
         </div>

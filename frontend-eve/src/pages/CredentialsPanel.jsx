@@ -36,6 +36,7 @@ import useRemovedTotal from '../hooks/useRemovedTotal.js'
 import { deleteNote } from '../utils/removedAccounts.js'
 import { currentUser } from '../utils/reportFormats.js'
 import { matchesWords } from '../utils/search.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // «Tú» junto al nombre de quien está mirando la lista (punto 50)
 function MeBadge() {
@@ -677,7 +678,7 @@ function CredentialsPanel() {
   const selectedActive = selectedUsers.filter((u) => !isSuspended(u)).map((u) => u.personCedula)
   const selectedSuspended = selectedUsers.filter(isSuspended).map((u) => u.personCedula)
   const selectedPaused = selectedUsers.filter((u) => isLoginPaused(u) && !isBlocked(u)).map((u) => u.personCedula)
-  const fullNameOf = (u) => `${u.person?.firstName ?? ''} ${u.person?.lastName ?? ''}`.trim()
+  const fullNameOf = (u) => titleCaseName(`${u.person?.firstName ?? ''} ${u.person?.lastName ?? ''}`)
   const howMany = (n) => (n === 1 ? '1 persona' : `${n} personas`)
   const allFilteredSelected =
     selectableFilteredUsers.length > 0 && selectableFilteredUsers.every((u) => selectedUserCedulas.has(u.personCedula))
@@ -756,7 +757,7 @@ function CredentialsPanel() {
                     <td className="px-3 py-2 text-gray-700">
                       {g.success
                         ? `${g.firstName} ${g.lastName}`
-                        : g.personCedula || `${g.firstName ?? ''} ${g.lastName ?? ''}`.trim() || '—'}
+                        : g.personCedula || `${g?.firstName ?? ''} ${g?.lastName ?? ''}`.trim() || '—'}
                     </td>
                     <td className="px-3 py-2 text-gray-600">{rolesLabel(g.roles, g.role)}</td>
                     <td className="px-3 py-2 font-mono text-gray-800">{g.success ? g.username : '—'}</td>
@@ -853,7 +854,7 @@ function CredentialsPanel() {
           <option value="todos">Todos los coordinadores</option>
           {coordinators.map((c) => (
             <option key={c.personCedula} value={c.personCedula}>
-              {c.person.firstName} {c.person.lastName}
+              {titleCaseName(`${c.person?.firstName ?? ''} ${c.person?.lastName ?? ''}`)}
             </option>
           ))}
         </select>
@@ -1064,7 +1065,7 @@ function CredentialsPanel() {
                     <div className="flex items-start justify-between gap-2">
                       <span className="min-w-0">
                         <PersonLink cedula={u.personCedula} className="font-medium">
-                          {u.person?.firstName} {u.person?.lastName}
+                          {titleCaseName(`${u.person?.firstName ?? ''} ${u.person?.lastName ?? ''}`)}
                         </PersonLink>
                         {isMe(u, me) && <MeBadge />}
                       </span>
@@ -1209,7 +1210,7 @@ function CredentialsPanel() {
                   </td>
                   <td className="px-4 py-3 text-gray-800">
                     <PersonLink cedula={u.personCedula}>
-                      {u.person?.firstName} {u.person?.lastName}
+                      {titleCaseName(`${u.person?.firstName ?? ''} ${u.person?.lastName ?? ''}`)}
                     </PersonLink>
                     {isMe(u, me) && <MeBadge />}
                     {/* La cédula va debajo del nombre: así cabe Acciones sin correr la tabla de lado */}
@@ -1432,7 +1433,7 @@ function CandidateSection({ title, candidates, selectedCedulas, onToggle, onTogg
                 className="accent-purple-600"
               />
               <span className="text-gray-700">
-                {c.person.firstName} {c.person.lastName}
+                {titleCaseName(`${c.person?.firstName ?? ''} ${c.person?.lastName ?? ''}`)}
               </span>
               <span className="text-gray-400 text-xs">CC {c.personCedula}</span>
             </label>

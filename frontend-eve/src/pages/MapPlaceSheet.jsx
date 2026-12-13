@@ -5,6 +5,7 @@ import { Switch } from './PlatformDiscreet.jsx'
 import { showError } from '../utils/notice.js'
 import { sinceText } from '../utils/sinceText.js'
 import { coveredText, directionsUrl, groupAffiliates, placeWhere } from '../utils/mapPlaces.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // La ficha de un puesto en el Mapa de planeación (punto 55), en vez del globo: cómo
 // llegar, el Excel del puesto, «Cubierto» con quién y cuándo, votantes y cobertura,
@@ -283,7 +284,7 @@ function PlaceAffiliates({ place, params }) {
             >
               <Chevron open={isOpen(cKey)} />
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-gray-900">
-                {c.name || 'Sin coordinador'}
+                {titleCaseName(c.name) || 'Sin coordinador'}
                 {c.name && <span className="font-normal text-gray-600"> · coordinador</span>}
               </span>
               <span className="text-sm font-semibold text-purple-700">{c.count}</span>
@@ -303,7 +304,7 @@ function PlaceAffiliates({ place, params }) {
                       >
                         <Chevron open={isOpen(lKey)} small />
                         <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900">
-                          {l.name || 'Sin líder'}
+                          {titleCaseName(l.name) || 'Sin líder'}
                           {l.name && <span className="font-normal text-gray-600"> · líder</span>}
                         </span>
                         <span className="text-sm text-gray-700">{l.count}</span>
@@ -313,7 +314,7 @@ function PlaceAffiliates({ place, params }) {
                           {shown.map((a) => (
                             <li key={a.cedula} className="flex min-h-9 items-center justify-between gap-2 border-t border-gray-100 text-sm">
                               <PersonLink cedula={a.cedula} className="min-w-0 truncate">
-                                {a.firstName} {a.lastName}
+                                {titleCaseName(`${a?.firstName ?? ''} ${a?.lastName ?? ''}`)}
                               </PersonLink>
                               <span className="shrink-0 text-gray-700">{a.mesa ? `Mesa ${a.mesa}` : 'Sin mesa'}</span>
                             </li>

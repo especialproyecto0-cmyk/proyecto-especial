@@ -17,6 +17,7 @@ import PersonNotebookSection from './PersonNotebookSection.jsx'
 import AdminPersonNotebook from './AdminPersonNotebook.jsx'
 import PersonRemovalHistory from './PersonRemovalHistory.jsx'
 import LeaderActivities from './LeaderActivities.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const LIST_PAGE = 50
 
@@ -65,13 +66,13 @@ function Chain({ group, coordinator, leader }) {
   if (coordinator)
     parts.push(
       <PersonLink key="c" cedula={coordinator.cedula}>
-        {coordinator.name}
+        {titleCaseName(coordinator.name)}
       </PersonLink>,
     )
   if (leader)
     parts.push(
       <PersonLink key="l" cedula={leader.cedula}>
-        {leader.name}
+        {titleCaseName(leader.name)}
       </PersonLink>,
     )
   if (parts.length === 0) return null
@@ -220,7 +221,7 @@ function CoordinatorSection({ data, cedula, name }) {
             <div key={l.cedula} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
               <div className="min-w-0">
                 <PersonLink cedula={l.cedula} className="text-sm font-medium">
-                  {l.name}
+                  {titleCaseName(l.name)}
                 </PersonLink>
                 <p className="text-xs text-gray-400">
                   CC {l.cedula}
@@ -324,7 +325,7 @@ function LeaderSection({ data, cedula, name }) {
             <div key={a.cedula} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
               <div className="min-w-0">
                 <PersonLink cedula={a.cedula} className="text-sm font-medium">
-                  {a.name}
+                  {titleCaseName(a.name)}
                 </PersonLink>
                 {a.isSelf && <span className="ml-1 text-xs text-gray-400">(él mismo)</span>}
                 <p className="text-xs text-gray-400">
@@ -410,7 +411,7 @@ function AffiliateSection({ data, alsoLeader }) {
                   <Badge className={CALL_RESULT_CLASS[data.calls.last.result]}>{CALL_RESULT_LABEL[data.calls.last.result]}</Badge>
                   <span className="text-xs text-gray-400">
                     {formatDate(data.calls.last.calledAt)}
-                    {data.calls.last.callerName ? ` por ${data.calls.last.callerName}` : ''}
+                    {data.calls.last.callerName ? ` por ${titleCaseName(data.calls.last.callerName)}` : ''}
                   </span>
                 </span>
               )}

@@ -777,7 +777,7 @@ function PersonPhotoStep({ cedula, name, own = false, optional = false, photos, 
       {file && (
         <PhotoConfirm
           file={file}
-          title={own ? '¿Guardar esta foto tuya?' : `¿Es la foto de ${name}?`}
+          title={own ? '¿Guardar esta foto tuya?' : `¿Es la foto de ${titleCaseName(name)}?`}
           note="Después de guardarla, solo el admin la puede cambiar."
           busy={busy}
           error={error}
@@ -833,7 +833,7 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focu
     // Lo de un ayudante (o del líder mismo): quién lo digitó y que sale de su lista también
     const whose = d.typedBy?.kind === 'leader' ? '' : ', tu ayudante'
     const message = d.typedBy
-      ? `${typedByText(d.typedBy)}${d.typedBy.gone ? '' : whose} (${whenText(d.registeredAt)}). Todavía no lo han verificado: sale de la lista de ${leaderName}${
+      ? `${typedByText(d.typedBy)}${d.typedBy.gone ? '' : whose} (${whenText(d.registeredAt)}). Todavía no lo han verificado: sale de la lista de ${titleCaseName(leaderName)}${
           d.typedBy.gone ? '' : ` y de lo que envió ${typistFirst(d.typedBy)}`
         }. Si fue un error, se puede digitar otra vez.`
       : 'Todavía no se había verificado: se borra de tu planilla y ya.'
@@ -1118,7 +1118,7 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
       {done?.queued && (
         <div role="status" className="mb-3 rounded-card-sm bg-amber-50 border border-amber-300 px-3 py-2 text-[13px] text-ink">
           <p>
-            ✓ Guardado en este equipo: <b>{done.name}</b>
+            ✓ Guardado en este equipo: <b>{titleCaseName(done.name)}</b>
           </p>
           <p className="text-ink-2 mt-0.5">
             {queue.offline ? 'Sin señal: se sube solo cuando vuelva.' : 'Se sube en un momento, en orden con lo demás.'}
@@ -1131,7 +1131,7 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
       {done && !done.queued && (
         <div role="status" className="mb-3 rounded-card-sm border px-3 py-2 text-[13px] text-ink bg-ok/10 border-ok/40">
           <p>
-            ✓ Enviado a verificar: <b>{done.name}</b>
+            ✓ Enviado a verificar: <b>{titleCaseName(done.name)}</b>
           </p>
           {done.message && <p className="text-ink-2 mt-0.5">{done.message}</p>}
           {done.photo === 'uploading' && <p className="text-ink-2 mt-0.5">📷 Subiendo la foto…</p>}
@@ -1283,7 +1283,7 @@ function Drafts({ drafts, error, kept, focusCedula = '', showRejected, team = fa
           {kept.map((k) => (
             <li key={k.id} className="py-2.5 flex items-center gap-3">
               <div className="flex-1 min-w-0">
-                <p className="text-[14px] font-medium text-ink truncate">{k.name}</p>
+                <p className="text-[14px] font-medium text-ink truncate">{titleCaseName(k.name)}</p>
                 <p className="text-[12px] text-ink-2 truncate">CC {k.cedula}</p>
               </div>
               <span className="shrink-0 text-[12px] font-semibold rounded-full px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-300">

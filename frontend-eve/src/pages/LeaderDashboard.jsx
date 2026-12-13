@@ -13,6 +13,7 @@ import AuthenticatedPhoto from './AuthenticatedPhoto.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
 import { matchesWords } from '../utils/search.js'
 import NoSignalBanner from './NoSignalBanner.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // embedded: dentro de la pantalla con pestañas del líder que digita su propia gente (punto 91,
 // ver CoordinatorHome): sin su encabezado, y el «sigo aquí» lo manda esa pantalla
@@ -253,7 +254,7 @@ function AffiliateCard({ affiliate, onPhotoUpload, onConfirmRemove, onRemovePhot
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[17px] font-semibold leading-snug text-ink">
-            {affiliate.person.firstName} {affiliate.person.lastName}
+            {titleCaseName(`${affiliate.person?.firstName ?? ''} ${affiliate.person?.lastName ?? ''}`)}
           </p>
           <p className="text-[15px] text-ink-2">CC {affiliate.personCedula}</p>
         </div>

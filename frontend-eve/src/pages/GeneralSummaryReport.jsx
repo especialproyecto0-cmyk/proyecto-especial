@@ -439,7 +439,7 @@ function GeneralSummaryReport() {
         {shown.visible.map((group) => (
           <div key={group.coordinator.personCedula} className="border border-gray-200 rounded-lg overflow-hidden">
             <div className="bg-gray-50 px-3 py-2 flex justify-between items-center">
-              <PersonLink cedula={group.coordinator.personCedula} className="text-sm font-medium">
+              <PersonLink asIs cedula={group.coordinator.personCedula} className="text-sm font-medium">
                 {personName(group.coordinator.person, coordByLastName)}
               </PersonLink>
               <p className="text-xs text-gray-500">
@@ -452,7 +452,7 @@ function GeneralSummaryReport() {
                 {group.leaderRows.map((lr) => (
                   <tr key={lr.leader.personCedula} className="border-t border-gray-100">
                     <td className="px-3 py-1.5 text-gray-700">
-                      <PersonLink cedula={lr.leader.personCedula}>{personName(lr.leader.person, leaderByLastName)}</PersonLink>
+                      <PersonLink asIs cedula={lr.leader.personCedula}>{personName(lr.leader.person, leaderByLastName)}</PersonLink>
                     </td>
                     <td className="px-3 py-1.5 text-right text-gray-500 text-xs">
                       {crossFilter === 'all' ? (

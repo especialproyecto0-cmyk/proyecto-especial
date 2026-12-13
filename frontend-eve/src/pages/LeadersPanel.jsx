@@ -9,6 +9,7 @@ import PersonLink from './PersonLink.jsx'
 import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
 import { cedulaSortKey } from '../utils/cedulaOrder.js'
 import { matchesWords } from '../utils/search.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Igual que en Afiliados: con muchos líderes, pintarlos todos de una cuelga
 // el navegador un rato — se muestran de a PAGE_SIZE con un botón "Ver más".
@@ -162,7 +163,7 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = f
           <option value="todos">Todos los coordinadores</option>
           {uniqueCoordinators.map(([cedula, name]) => (
             <option key={cedula} value={cedula}>
-              {name}
+              {titleCaseName(name)}
             </option>
           ))}
         </select>
@@ -190,7 +191,7 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = f
               key={l.personCedula}
               title={
                 <PersonLink cedula={l.personCedula}>
-                  {l.person.firstName} {l.person.lastName}
+                  {titleCaseName(`${l.person?.firstName ?? ''} ${l.person?.lastName ?? ''}`)}
                 </PersonLink>
               }
               action={!readOnly && <EditButton onClick={() => setSelected(l)} />}
@@ -248,7 +249,7 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = f
                 <tr key={l.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
                   <td className="px-4 py-3 text-gray-800">
                     <PersonLink cedula={l.personCedula}>
-                      {l.person.firstName} {l.person.lastName}
+                      {titleCaseName(`${l.person?.firstName ?? ''} ${l.person?.lastName ?? ''}`)}
                     </PersonLink>
                   </td>
                   <td className="px-4 py-3 text-gray-600">{l.personCedula}</td>

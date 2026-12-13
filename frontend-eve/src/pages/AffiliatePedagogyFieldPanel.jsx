@@ -10,6 +10,7 @@ import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
 import AffiliatePedagogyCard from './AffiliatePedagogyCard.jsx'
 import { matchesWords } from '../utils/search.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Filtros de los afiliados de un líder: a quién le falta la foto en esta ronda.
 const AFFILIATE_CHIPS = [
@@ -364,7 +365,7 @@ function AffiliatePedagogyFieldPanel() {
             ← Volver a la lista de líderes
           </button>
           <p className="text-xs uppercase tracking-wide text-ink-2 mt-1">Líder</p>
-          <p className="text-[17px] font-semibold leading-snug text-ink break-words">{fullName(selectedLeader.person)}</p>
+          <p className="text-[17px] font-semibold leading-snug text-ink break-words">{titleCaseName(fullName(selectedLeader.person))}</p>
           <p className="text-[13px] text-ink-2 mt-0.5">
             CC {selectedLeader.personCedula} · {currentRound?.name}
           </p>
@@ -528,7 +529,7 @@ function AffiliatePedagogyFieldPanel() {
                 >
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-purple-700 uppercase tracking-wide truncate">
-                      Coordinador: {fullName(group.coordinator?.person) || '—'} — CC {group.coordinatorCedula}
+                      Coordinador: {titleCaseName(fullName(group.coordinator?.person)) || '—'} — CC {group.coordinatorCedula}
                     </p>
                     {group.coordinator?.person?.phone && <p className="text-xs text-purple-500">Tel: {group.coordinator.person.phone}</p>}
                   </div>
@@ -544,7 +545,7 @@ function AffiliatePedagogyFieldPanel() {
                         onClick={() => openLeader(l)}
                         className="w-full text-left px-3 py-2 rounded border border-gray-100 hover:bg-gray-50"
                       >
-                        <p className="text-sm text-gray-800">{fullName(l.person)}</p>
+                        <p className="text-sm text-gray-800">{titleCaseName(fullName(l.person))}</p>
                         <p className="text-xs text-gray-400">CC {l.personCedula}</p>
                         {l.person?.phone && <p className="text-xs text-gray-400">Tel: {l.person.phone}</p>}
                         {l.person?.address && <p className="text-xs text-gray-400">Dir: {l.person.address}</p>}

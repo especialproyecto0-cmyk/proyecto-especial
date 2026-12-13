@@ -5,6 +5,7 @@ import { fullName } from '../utils/pedagogyUtils.js'
 import { PersonSearchList } from './pedagogyShared.jsx'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import { sinceText } from '../utils/sinceText.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const BARRANQUILLA = [10.98, -74.8]
 const ONLINE_COLOR = '#22c55e' // verde — mismo criterio que CredentialsPanel.jsx
@@ -111,7 +112,7 @@ function PedagogoLocationsMap({ endpoint, title = 'Dónde están los Pedagogos a
                     <Popup>
                       <p className="font-medium text-gray-800 flex items-center gap-1.5">
                         <span className={`w-2 h-2 rounded-full shrink-0 ${online ? 'bg-green-500' : 'bg-gray-400'}`}></span>
-                        {fullName(p.person)}
+                        {titleCaseName(fullName(p.person))}
                       </p>
                       <p className="text-xs text-gray-500">
                         {online ? 'En línea ahora' : offlineText(p)}

@@ -471,7 +471,7 @@ function PersonRow({ p, n, isBirthdays, byLastName, today }) {
         </td>
       )}
       <td className={`${td} text-gray-800`}>
-        <PersonLink cedula={p.cedula}>{personName(p.person, byLastName)}</PersonLink>
+        <PersonLink asIs cedula={p.cedula}>{personName(p.person, byLastName)}</PersonLink>
         {/* En el celular la cédula y el rol van debajo del nombre */}
         <span className="block sm:hidden text-xs text-gray-400">
           CC {p.cedula} · {p.role}

@@ -4,6 +4,7 @@ import NotebookFace from './NotebookFace.jsx'
 import useNotebookFaces from '../hooks/useNotebookFaces.js'
 import { usePersonDetail } from '../hooks/personDetailContext.js'
 import { leaderAttendanceText, shortDate } from '../utils/notebook.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const PAGE = 30
 
@@ -104,7 +105,7 @@ export default function PersonLeadersAttendance({ cedula, summary }) {
             >
               <NotebookFace name={l.name} thumb={faces.get(l.cedula)} />
               <span className="flex-1 min-w-0">
-                <span className="block text-[14px] font-semibold text-ink truncate">{l.name}</span>
+                <span className="block text-[14px] font-semibold text-ink truncate">{titleCaseName(l.name)}</span>
                 <span className="block text-[12px] text-ink-2">{l.affiliates.toLocaleString('es-CO')} afiliados</span>
               </span>
               <span className="shrink-0 w-[132px] text-right">

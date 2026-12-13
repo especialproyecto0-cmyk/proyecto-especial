@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
 import { meetingStateText, shortDate } from '../utils/notebook.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const PAGE = 20
 const TONE = { ok: 'text-ok', bad: 'text-bad', next: 'text-accent' }
@@ -48,7 +49,7 @@ export default function PersonMeetingsSheet({ cedula, name, counts, onOpenMeetin
 
   return (
     <Sheet
-      title={`Las ${c.all.toLocaleString('es-CO')} reuniones de ${name}`}
+      title={`Las ${c.all.toLocaleString('es-CO')} reuniones de ${titleCaseName(name)}`}
       subtitle="Las más nuevas primero"
       onClose={onClose}
       overFicha

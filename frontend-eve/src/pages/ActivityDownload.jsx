@@ -12,6 +12,7 @@ import {
   rangeOf,
   rangeText,
 } from '../utils/activityHistory.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // «Descargar» de la actividad de un coordinador o de un digitador: de qué fechas (todo, un plazo o
 // desde/hasta) y en qué formato. El Excel lo arma el servidor (todo, por partes); el PDF es un resumen
@@ -59,7 +60,7 @@ function ActivityDownload({ base, mode, name, subtitle, data, onClose }) {
 
   const radio = 'w-5 h-5 accent-[var(--apple-accent)] shrink-0'
   return (
-    <Sheet title={`Descargar la actividad de ${name}`} subtitle={`${who}, y cómo va cada uno.`} onClose={busy ? () => {} : onClose}>
+    <Sheet title={`Descargar la actividad de ${titleCaseName(name)}`} subtitle={`${who}, y cómo va cada uno.`} onClose={busy ? () => {} : onClose}>
       <div className="space-y-4">
         <fieldset className="space-y-1.5">
           <legend className="text-[14px] font-semibold text-ink mb-1">¿De qué fechas?</legend>

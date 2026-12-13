@@ -114,7 +114,7 @@ function VerifyReturnsPanel({ status, onChange }) {
               <div key={r.cedula} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
                 <div className="flex-1 min-w-[220px]">
                   <p className="text-sm font-semibold text-gray-900">
-                    {r.firstName} {r.lastName}
+                    {titleCaseName(`${r?.firstName ?? ''} ${r?.lastName ?? ''}`)}
                   </p>
                   <p className="text-xs text-gray-500">
                     CC {r.cedula} · <span className="capitalize">{r.role}</span>
@@ -175,7 +175,7 @@ function CorrectForm({ row, destination, onCancel, onDone }) {
   const [data, setData] = useState(() => ({ cedula: row.cedula, ...Object.fromEntries(FIELDS.map((k) => [k, row[k] ?? ''])) }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const name = `${row.firstName} ${row.lastName}`
+  const name = titleCaseName(`${row.firstName ?? ''} ${row.lastName ?? ''}`)
   // Devuelta por la foto: no se manda otra vez sin una nueva (el servidor también lo revisa)
   const askPhoto = row.fields.includes('photo')
   const [photo, setPhoto] = useState({ now: row.photo ?? null, changed: !!row.photoChanged })
@@ -203,7 +203,7 @@ function CorrectForm({ row, destination, onCancel, onDone }) {
 
   async function remove() {
     const yes = await confirm({
-      title: `¿Quitar a ${name} de tu campaña?`,
+      title: `¿Quitar a ${titleCaseName(name)} de tu campaña?`,
       message: 'Se borra como afiliado de tu campaña (antes se guarda un respaldo). Hazlo solo si no es de tu campaña.',
       confirmLabel: 'Quitarla',
     })
@@ -212,7 +212,7 @@ function CorrectForm({ row, destination, onCancel, onDone }) {
     setError('')
     try {
       await api.post(`/verify-returns/${encodeURIComponent(row.cedula)}/remove`)
-      onDone(`Quitaste a ${name} de tu campaña.`)
+      onDone(`Quitaste a ${titleCaseName(name)} de tu campaña.`)
     } catch (err) {
       setError(err.response?.data?.message || 'No se pudo quitar. Revisa la conexión e inténtalo otra vez.')
       setBusy(false)

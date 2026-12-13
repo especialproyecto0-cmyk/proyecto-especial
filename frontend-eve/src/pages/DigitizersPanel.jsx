@@ -34,6 +34,7 @@ import { control, Segmented } from './assignmentsUi.jsx'
 import { ExistedBeforeSheet, RemovedAccountsList } from './RemovedAccounts.jsx'
 import { findExisted } from '../api/removedAccounts.js'
 import useRemovedTotal from '../hooks/useRemovedTotal.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Cargas › Digitadores (Admin de la campaña, Edil o Concejal): su equipo de
 // digitación. Pide cupo al Super Admin, crea a cada digitador (qué puede
@@ -149,7 +150,7 @@ function DigitizersPanel({ onVerifyCount }) {
 
   async function resetPassword(d) {
     const ok = await confirm({
-      title: `¿Contraseña nueva para ${d.name}?`,
+      title: `¿Contraseña nueva para ${titleCaseName(d.name)}?`,
       message: 'La de ahora deja de servir y, si estaba adentro, sale.',
       confirmLabel: 'Generar',
     })
@@ -160,16 +161,16 @@ function DigitizersPanel({ onVerifyCount }) {
 
   async function toggleSuspend(d) {
     if (d.suspended) {
-      await act(() => api.post(`/digitizers/${d.personCedula}/reactivate`), `${d.name} puede entrar otra vez`)
+      await act(() => api.post(`/digitizers/${d.personCedula}/reactivate`), `${titleCaseName(d.name)} puede entrar otra vez`)
       return
     }
     const ok = await confirm({
-      title: `¿Suspender a ${d.name}?`,
+      title: `¿Suspender a ${titleCaseName(d.name)}?`,
       message: 'No podrá entrar hasta que lo reactives. Lo que digitó se queda.',
       confirmLabel: 'Suspender',
       danger: true,
     })
-    if (ok) await act(() => api.post(`/digitizers/${d.personCedula}/suspend`), `${d.name} quedó suspendido`)
+    if (ok) await act(() => api.post(`/digitizers/${d.personCedula}/suspend`), `${titleCaseName(d.name)} quedó suspendido`)
   }
 
   if (error) return <p className="text-sm text-bad bg-red-50 rounded-card-sm px-4 py-3">{error}</p>
@@ -450,7 +451,7 @@ function OfflineTab({ digitizers }) {
         >
           {digitizers.map((d) => (
             <option key={d.personCedula} value={d.personCedula}>
-              {d.name}
+              {titleCaseName(d.name)}
               {d.suspended ? ' (suspendido)' : ''}
             </option>
           ))}
@@ -488,7 +489,7 @@ function DigitizerCard({ digitizer: d, marked = false, onMark, onFields, onAssig
         </span>
         <div className="flex-1 min-w-0">
           <button type="button" onClick={onActivity} className="text-left text-[15px] font-semibold text-ink break-words hover:text-accent hover:underline">
-            {d.name}
+            {titleCaseName(d.name)}
           </button>
           <p className="text-[12px] text-ink-2">
             <span className="font-mono">{d.username}</span> ·{' '}
@@ -673,7 +674,7 @@ function DigitizerFormSheet({ digitizer, canVerify, onClose, onCreated, onSaved,
 
   const anyScope = SCOPE_KEYS.some((k) => scope[k]) || (canVerify && scope.verify)
   return (
-    <Sheet title={editing ? `Editar a ${digitizer.name}` : 'Crear digitador'} onClose={onClose}>
+    <Sheet title={editing ? `Editar a ${titleCaseName(digitizer.name)}` : 'Crear digitador'} onClose={onClose}>
       {existed && (
         <ExistedBeforeSheet
           base="digitizers"
@@ -815,7 +816,7 @@ function RemoveSheet({ digitizer: d, onClose, onRemoved }) {
     setError('')
     try {
       await api.delete(`/digitizers/${d.personCedula}`, { data: { specialCode: code.trim() } })
-      onRemoved(`Quitaste a ${d.name}`)
+      onRemoved(`Quitaste a ${titleCaseName(d.name)}`)
     } catch (err) {
       setError(err.response?.data?.message || 'No se pudo. Revisa tu conexión e inténtalo de nuevo.')
       setSaving(false)
@@ -824,7 +825,7 @@ function RemoveSheet({ digitizer: d, onClose, onRemoved }) {
 
   return (
     <Sheet
-      title={`¿Quitar a ${d.name}?`}
+      title={`¿Quitar a ${titleCaseName(d.name)}?`}
       subtitle="Ya no podrá entrar y se libera su cupo. Lo que digitó se queda, con su nombre. Queda en «Eliminados»: si vuelve, lo recuperas con su mismo usuario y sus asignaciones."
       onClose={onClose}
     >

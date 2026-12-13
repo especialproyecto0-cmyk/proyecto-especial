@@ -29,6 +29,7 @@ import CoordinatorHelpersSheet from './CoordinatorHelpersSheet.jsx'
 import CoordinatorAlertSettings from './CoordinatorAlertSettings.jsx'
 import OwnFieldsSheet from './OwnFieldsSheet.jsx'
 import { hasOwn, ownSavedNotice, ownShort } from '../utils/requiredFields.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Cargas › Digitadores › Coordinadores: qué ve cada coordinador con su cuenta
 // (todo empieza apagado), uno por uno o a varios a la vez: digitar los
@@ -401,7 +402,7 @@ function DigitizerCoordinatorsTab({ onVerify }) {
               key: v.username,
               label: v.name,
               detail: verifierLoadText(v),
-              pick: () => change(dialog.cedulas, { verifier: v.username }, `${v.name} verifica a ${people(dialog.cedulas.length)}`),
+              pick: () => change(dialog.cedulas, { verifier: v.username }, `${titleCaseName(v.name)} verifica a ${people(dialog.cedulas.length)}`),
             })),
             {
               key: '-',
@@ -482,7 +483,7 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onFiel
         <Avatar row={row} />
         <div className="min-w-0">
           <button type="button" onClick={onActivity} className="text-left text-[15px] font-semibold text-ink break-words hover:text-accent hover:underline">
-            {row.name}
+            {titleCaseName(row.name)}
           </button>
           {presence && <p className={`text-[12px] ${presence.online ? 'text-green-700 font-medium' : 'text-ink-2'}`}>{presence.text}</p>}
           <p className="text-[12px] text-ink-2">
@@ -517,7 +518,7 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onFiel
           onChange={(on) =>
             onChange(
               { digitEnabled: on },
-              on ? `${row.name} ya puede digitar` : `${row.name} ya no puede digitar. ${leadersKeepText(row.leadersDigit)}`.trim(),
+              on ? `${titleCaseName(row.name)} ya puede digitar` : `${titleCaseName(row.name)} ya no puede digitar. ${leadersKeepText(row.leadersDigit)}`.trim(),
             )
           }
         />
@@ -537,7 +538,7 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onFiel
           label={`Ve lo que no entró · ${row.name}`}
           disabled={busy}
           onChange={(on) =>
-            onChange({ showRejected: on }, on ? `${row.name} ya ve lo que no entró` : `${row.name} ya no ve lo que no entró`)
+            onChange({ showRejected: on }, on ? `${titleCaseName(row.name)} ya ve lo que no entró` : `${titleCaseName(row.name)} ya no ve lo que no entró`)
           }
         />
         <span className="lg:hidden text-[13px] text-ink-2">Ve lo que no entró</span>
@@ -548,7 +549,7 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onFiel
           on={row.showLeaders}
           label={`Mis Líderes · ${row.name}`}
           disabled={busy}
-          onChange={(on) => onChange({ showLeaders: on }, on ? `${row.name} ya ve «Mis Líderes»` : `${row.name} ya no ve «Mis Líderes»`)}
+          onChange={(on) => onChange({ showLeaders: on }, on ? `${titleCaseName(row.name)} ya ve «Mis Líderes»` : `${titleCaseName(row.name)} ya no ve «Mis Líderes»`)}
         />
         <span className="lg:hidden text-[13px] text-ink-2">Mis Líderes</span>
       </div>
@@ -560,14 +561,14 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onFiel
           aria-label={`Verificador de ${row.name}`}
           onChange={(e) => {
             const v = verifiers.find((x) => x.username === e.target.value)
-            onChange({ verifier: v ? v.username : null }, v ? `${v.name} verifica a ${row.name}` : `Lo de ${row.name} lo verificas tú`)
+            onChange({ verifier: v ? v.username : null }, v ? `${titleCaseName(v.name)} verifica a ${titleCaseName(row.name)}` : `Lo de ${titleCaseName(row.name)} lo verificas tú`)
           }}
           className={`h-10 w-full rounded-card-sm border px-2 text-[14px] ${noVerifier ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-hairline bg-field text-ink'}`}
         >
           <option value="">{noVerifier ? '⚠ Lo verificas tú' : 'Lo verificas tú'}</option>
           {verifiers.map((v) => (
             <option key={v.username} value={v.username}>
-              {v.name}
+              {titleCaseName(v.name)}
             </option>
           ))}
         </select>

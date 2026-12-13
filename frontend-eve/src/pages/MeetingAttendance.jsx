@@ -32,6 +32,7 @@ import {
   writeCachedMeeting,
   writePending,
 } from '../utils/notebook.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const PAGE = 150
 const OFFLINE_TEXT = 'Sin conexión: lo que marques en la lista queda en este equipo y se sube solo cuando vuelva la señal.'
@@ -175,7 +176,7 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
         } catch (err) {
           if (isNetworkError(err)) throw err
           changePending((s) => dropGuest(s, guest.clientId))
-          setSyncError(`${guest.name}: ${err.response?.data?.message || 'no se pudo guardar.'}`)
+          setSyncError(`${titleCaseName(guest.name)}: ${err.response?.data?.message || 'no se pudo guardar.'}`)
         }
       }
     } catch {
@@ -233,7 +234,7 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
 
   function addGuest(guest) {
     changePending((s) => queueGuest(s, { meetingId: id, clientId: newClientId(), ...guest, at: new Date().toISOString() }))
-    setNotice(`${guest.name} quedó en esta reunión como alguien que no está en la campaña.`)
+    setNotice(`${titleCaseName(guest.name)} quedó en esta reunión como alguien que no está en la campaña.`)
     setSheet(null)
   }
 
@@ -481,7 +482,7 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
                   >
                     <NotebookFace name={a.name} thumb={faces.get(a.cedula)} strong={coord} />
                     <span className="flex-1 min-w-0">
-                      <span className="block text-[15px] font-semibold text-ink truncate">{a.name}</span>
+                      <span className="block text-[15px] font-semibold text-ink truncate">{titleCaseName(a.name)}</span>
                       <span className="flex items-center gap-1.5 mt-0.5 text-[12px] min-w-0">
                         <span
                           className={`shrink-0 px-1.5 rounded-md font-semibold ${coord ? 'bg-accent/10 text-accent' : 'bg-field text-ink-2'}`}

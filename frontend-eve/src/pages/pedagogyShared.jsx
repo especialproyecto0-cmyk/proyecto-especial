@@ -4,6 +4,7 @@ import { STATUS_LABELS, STATUS_BADGE_CLASSES, fullName, formatDate } from '../ut
 import { shortDate } from '../utils/personPhotos.js'
 import PhotoViewer from './PhotoViewer.jsx'
 import { matchesWords, searchMatcher } from '../utils/search.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 export function StatusBadge({ status }) {
   if (!status) {
@@ -82,7 +83,7 @@ export function CoordinatorFilter({ options, selected, onToggle, onClear }) {
                       onChange={() => onToggle(o.cedula)}
                       className="accent-purple-600 shrink-0"
                     />
-                    <span className="text-gray-700 truncate">{o.name}</span>
+                    <span className="text-gray-700 truncate">{titleCaseName(o.name)}</span>
                   </label>
                 ))
               )}
@@ -126,7 +127,7 @@ export function PersonSearchList({ items, selectedCedula, onSelect, placeholder 
                 selectedCedula === it.cedula ? 'bg-green-50 text-green-800 font-medium' : 'text-gray-700 hover:bg-gray-50'
               }`}
             >
-              {it.name}
+              {titleCaseName(it.name)}
               {it.subtitle && <span className="block text-xs text-gray-400 truncate">{it.subtitle}</span>}
             </button>
           ))}
@@ -197,7 +198,7 @@ export function NoteHistoryList({ notes, loading }) {
               <span className="text-xs text-gray-400">{formatDate(note.createdAt)}</span>
             </div>
             <p className="text-xs text-gray-500">
-              Visitado por: {fullName(note.reviewedByPerson)}
+              Visitado por: {titleCaseName(fullName(note.reviewedByPerson))}
               {(note.leaderPhotoPath || note.housePhotoPath) && (
                 <span className="text-gray-400"> · 📷 {note.leaderPhotoPath && note.housePhotoPath ? '2 fotos' : '1 foto'}</span>
               )}
@@ -223,7 +224,7 @@ export function NoteHistoryList({ notes, loading }) {
               <StatusBadge status={openNote.status} />
               <span className="text-xs text-gray-400">{formatDate(openNote.createdAt)}</span>
             </div>
-            <p className="text-sm text-gray-500 mb-3">Visitado por: {fullName(openNote.reviewedByPerson)}</p>
+            <p className="text-sm text-gray-500 mb-3">Visitado por: {titleCaseName(fullName(openNote.reviewedByPerson))}</p>
 
             <div className="bg-gray-50 rounded-md p-3 mb-3 text-sm space-y-1">
               <div className="flex justify-between">

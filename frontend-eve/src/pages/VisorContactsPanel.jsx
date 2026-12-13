@@ -174,7 +174,7 @@ export default function VisorContactsPanel({ onCountChange }) {
               >
                 <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
                   <label className="pt-2.5 shrink-0">
-                    <span className="sr-only">Marcar a {contactName(r)}</span>
+                    <span className="sr-only">Marcar a {titleCaseName(contactName(r))}</span>
                     <input
                       type="checkbox"
                       checked={marked.has(r.id)}
@@ -192,7 +192,7 @@ export default function VisorContactsPanel({ onCountChange }) {
                       <ContactFace initials={initials(r)} label={contactName(r)} />
                     )}
                     <span className="min-w-0">
-                      <span className="block text-[16px] font-semibold text-ink">{contactName(r)}</span>
+                      <span className="block text-[16px] font-semibold text-ink">{titleCaseName(contactName(r))}</span>
                       <span className="block text-[13px] text-ink-2">
                         CC {r.cedula}
                         {r.phone ? ` · ${r.phone}` : ''} ·{' '}

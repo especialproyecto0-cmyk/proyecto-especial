@@ -254,12 +254,12 @@ function NotFoundReport() {
             {visible.map((a) => (
               <tr key={a.personCedula} className="border-t border-gray-100">
                 <td className="px-3 py-2 text-gray-800">
-                  <PersonLink cedula={a.personCedula}>{personName(a.person, byLastName)}</PersonLink>
+                  <PersonLink asIs cedula={a.personCedula}>{personName(a.person, byLastName)}</PersonLink>
                 </td>
                 <td className="px-3 py-2 text-gray-600">{a.personCedula}</td>
                 <td className="px-3 py-2 text-gray-600">
                   {a.leader?.person ? (
-                    <PersonLink cedula={a.leaderCedula}>
+                    <PersonLink asIs cedula={a.leaderCedula}>
                       {a.leader.person.firstName} {a.leader.person.lastName}
                     </PersonLink>
                   ) : (
@@ -268,7 +268,7 @@ function NotFoundReport() {
                 </td>
                 <td className="px-3 py-2 text-gray-600">
                   {a.leader?.coordinator?.person ? (
-                    <PersonLink cedula={a.leader.coordinatorCedula}>
+                    <PersonLink asIs cedula={a.leader.coordinatorCedula}>
                       {a.leader.coordinator.person.firstName} {a.leader.coordinator.person.lastName}
                     </PersonLink>
                   ) : (

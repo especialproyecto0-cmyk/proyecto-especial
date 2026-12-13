@@ -7,6 +7,7 @@ import { chipOptions, applyChip } from '../utils/showMore.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import { showError } from '../utils/notice.js'
 import { matchesWords } from '../utils/search.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Filtro rápido de coordinadores: los que tienen fotos esperando revisión.
 const COORDINATOR_CHIPS = [
@@ -179,7 +180,7 @@ function PhotoReviewPanel({ onCountChange }) {
 
             <p className="font-medium text-gray-800 text-center">
               <PersonLink cedula={previewAffiliateView.personCedula}>
-                {previewAffiliateView.person.firstName} {previewAffiliateView.person.lastName}
+                {titleCaseName(`${previewAffiliateView.person?.firstName ?? ''} ${previewAffiliateView.person?.lastName ?? ''}`)}
               </PersonLink>
             </p>
             <p className="text-sm text-gray-500 text-center mb-3">CC {previewAffiliateView.personCedula}</p>
@@ -250,7 +251,7 @@ function ReviewedBy({ affiliate }) {
   if (!verb || !affiliate.reviewedByPerson) return null
   return (
     <span className="text-[10px] text-gray-400 whitespace-nowrap">
-      {verb} {affiliate.reviewedByPerson.firstName} {affiliate.reviewedByPerson.lastName}
+      {verb} {titleCaseName(`${affiliate.reviewedByPerson?.firstName ?? ''} ${affiliate.reviewedByPerson?.lastName ?? ''}`)}
       {affiliate.reviewedAt && ` · ${relativeTime(affiliate.reviewedAt)}`}
     </span>
   )
@@ -477,7 +478,7 @@ function AffiliateRow({ affiliate, photoUrl, onDecision, onPreview }) {
 
       <div className="flex-1 min-w-0">
         <PersonLink cedula={affiliate.personCedula} className="text-sm font-medium">
-          {affiliate.person.firstName} {affiliate.person.lastName}
+          {titleCaseName(`${affiliate.person?.firstName ?? ''} ${affiliate.person?.lastName ?? ''}`)}
         </PersonLink>
         <p className="text-xs text-gray-500">CC {affiliate.personCedula}</p>
       </div>

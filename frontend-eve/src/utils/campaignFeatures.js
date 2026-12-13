@@ -18,6 +18,8 @@ const EDIL_WITHOUT = new Set([
   'settingsToggles',
   'mapColorModes',
   'activities',
+  // El líder que digita su propia gente (punto 91): en la Edil tampoco digita el coordinador
+  'leaderDigit',
 ])
 
 export function campaignHas(campaignType, feature) {

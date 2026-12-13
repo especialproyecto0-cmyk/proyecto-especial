@@ -19,6 +19,7 @@ import DigitizerRequestSheet from './DigitizerRequestSheet.jsx'
 import DigitizerSheetsPanel from './DigitizerSheetsPanel.jsx'
 import DigitizerAssignmentsTab from './DigitizerAssignmentsTab.jsx'
 import DigitizerCoordinatorsTab from './DigitizerCoordinatorsTab.jsx'
+import LeaderDigitTab from './LeaderDigitTab.jsx'
 import CoordinatorVerify from './CoordinatorVerify.jsx'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import { verifyingText } from '../utils/coordinatorDigit.js'
@@ -69,7 +70,7 @@ function DigitizersPanel({ onVerifyCount }) {
   const [sheet, setSheet] = useState(null) // { kind: 'request'|'create'|'edit'|'credentials'|'remove'|'activity', digitizer?, credentials? }
   const [notice, setNotice] = useState('')
   // (verificar otra campaña ya no es una pestaña: es su propia opción del menú, ver VerifyTeamTab)
-  const [tab, setTab] = useState('team') // 'team' | 'assign' | 'coordinators' | 'verify' | 'offline' (sin internet) | 'sheets' (modo planilla)
+  const [tab, setTab] = useState('team') // 'team' | 'assign' | 'coordinators' | 'leaders' | 'verify' | 'offline' (sin internet) | 'sheets' (modo planilla)
   const [toVerify, setToVerify] = useState(0) // lo que espera verificación, de todos los coordinadores
   const [assignFor, setAssignFor] = useState('') // «Ver y asignar» desde la tarjeta: ese digitador ya elegido
   const [confirm, confirmDialog] = useConfirm()
@@ -170,6 +171,8 @@ function DigitizersPanel({ onVerifyCount }) {
     ['team', 'Equipo'],
     ...(showAssign ? [['assign', 'Asignaciones']] : []),
     ...(withCoordinators ? [['coordinators', 'Coordinadores']] : []),
+    // Los líderes que digitan su propia gente (punto 91)
+    ...(withCoordinators ? [['leaders', 'Líderes que digitan']] : []),
     ...(withCoordinators ? [['verify', toVerify ? `Verificar (${toVerify.toLocaleString('es-CO')})` : 'Verificar']] : []),
     ...(offlineDigitizers.length ? [['offline', 'Sin internet']] : []),
     ...(showSheets ? [['sheets', sheets.open ? `Planillas (${sheets.open})` : 'Planillas']] : []),
@@ -197,6 +200,8 @@ function DigitizersPanel({ onVerifyCount }) {
         <DigitizerSheetsPanel settings={sheets} onChanged={load} />
       ) : shown === 'coordinators' ? (
         <DigitizerCoordinatorsTab onVerify={() => setTab('verify')} />
+      ) : shown === 'leaders' ? (
+        <LeaderDigitTab />
       ) : shown === 'verify' ? (
         <CoordinatorVerify onChanged={loadVerifyCount} />
       ) : shown === 'assign' ? (

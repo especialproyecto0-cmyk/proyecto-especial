@@ -81,7 +81,7 @@ function ActivityHistory({ base, mode }) {
               <option value="">Todos</option>
               {(data?.typists ?? []).map((t) => (
                 <option key={t.username} value={t.username}>
-                  {t.helper ? titleCaseName(t.name) : t.name}
+                  {t.helper || t.leader ? titleCaseName(t.name) : t.name}
                 </option>
               ))}
             </select>

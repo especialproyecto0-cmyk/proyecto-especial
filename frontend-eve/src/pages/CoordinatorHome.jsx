@@ -36,6 +36,8 @@ import ReturnedFlow from './ReturnedFlow.jsx'
 import CoordinatorHelpersCard from './CoordinatorHelpersCard.jsx'
 import { coordinatorFirstName, helperLacksPhotosText } from '../utils/coordinatorHelpers.js'
 import CoordinatorSearch from './CoordinatorSearch.jsx'
+import LeaderDashboard from './LeaderDashboard.jsx'
+import { leaderDigitTag, leaderInviteText } from '../utils/leaderDigit.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import {
   draftChipOptions,
@@ -82,8 +84,9 @@ import {
 // de sus ayudantes, cada registro con quién lo digitó, y puede ver lo de uno solo
 // («Quién digitó»). El ayudante sigue viendo solo lo suyo (ver utils/coordinatorTeam.js).
 
-const SLUGS = { digit: 'digitar', notIn: 'no-entraron', leaders: 'mis-lideres', transport: 'transporte', activities: 'actividades' }
-const LABELS = { digit: 'Digitar', notIn: 'Lo que no entró', leaders: 'Mis líderes', transport: 'Transporte', activities: 'Actividades' }
+// affiliates: el líder que digita su propia gente (punto 91) tiene también su «Mis afiliados»
+const SLUGS = { affiliates: 'mis-afiliados', digit: 'digitar', notIn: 'no-entraron', leaders: 'mis-lideres', transport: 'transporte', activities: 'actividades' }
+const LABELS = { affiliates: 'Mis afiliados', digit: 'Digitar', notIn: 'Lo que no entró', leaders: 'Mis líderes', transport: 'Transporte', activities: 'Actividades' }
 // En la barra de abajo del celular, con 5 pestañas, «Lo que no entró» no cabe
 const SHORT_LABELS = { notIn: 'No entró' }
 const POST = '/coordinator-digit/affiliates'
@@ -97,8 +100,11 @@ const STEP = 30
 const TONES = { warn: 'bg-warn/10 text-ink border-warn/40', bad: 'bg-bad/10 text-ink border-bad/40' }
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
 
+// El líder que digita su propia gente (punto 91) usa esta misma pantalla, con «Mis afiliados»,
+// «Digitar» (solo para él) y «Lo que no entró» (ver LeaderHome).
 function CoordinatorHome({ user, onLogout, onSwitchRole }) {
   useHeartbeat()
+  const leaderMode = user?.role === 'leader'
   const route = useHashRoute()
   const [me, setMe] = useState(null)
   const [error, setError] = useState('')
@@ -161,8 +167,15 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
   useVisibleInterval(loadMe, 60_000)
 
   // Las pestañas que el Admin le habilitó, en este orden
-  const views = me
-    ? [
+  const views = !me
+    ? []
+    : leaderMode
+      ? [
+          'affiliates',
+          ...(me.digit !== 'off' ? ['digit'] : []),
+          ...(me.showRejected && (me.digit !== 'off' || me.leaderSelf?.typedBefore) ? ['notIn'] : []),
+        ]
+      : [
         ...(me.digit !== 'off' ? ['digit'] : []),
         ...(me.showRejected ? ['notIn'] : []),
         ...(me.showLeaders ? ['leaders'] : []),
@@ -170,7 +183,6 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
         ...(transport && (transport.cars > 0 || transport.canRecommend || transport.list?.length > 0) ? ['transport'] : []),
         ...(activities?.length > 0 || activityQueue > 0 ? ['activities'] : []),
       ]
-    : []
   const [slug, target] = route.path
   const view = views.find((v) => SLUGS[v] === slug) ?? views[0]
 
@@ -192,7 +204,7 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
   if (!me) {
     return (
       <FieldPage
-        title="Coordinador"
+        title={leaderMode ? 'Mis afiliados' : 'Coordinador'}
         name={titleCaseName(user?.username ?? '')}
         avatar={<PersonAvatar name={user?.name ?? user?.username} size="w-9 h-9 text-[12px]" />}
         onLogout={onLogout}
@@ -211,8 +223,9 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
     )
   }
 
-  // Si también es Líder: «Ver como» solo con «Mis Líderes» (ver canSwitchToLeader)
-  const switchRole = canSwitchToLeader(me) ? onSwitchRole : undefined
+  // Si también es Líder: «Ver como» solo con «Mis Líderes» (ver canSwitchToLeader). El líder que
+  // también es coordinador vuelve a su vista de coordinador como siempre.
+  const switchRole = leaderMode || canSwitchToLeader(me) ? onSwitchRole : undefined
   // Los números de las pestañas: lo que tiene por corregir (en rojo), lo que no entró y las
   // actividades abiertas
   const sumOf = (key) => (digitLeaders ?? []).reduce((sum, l) => sum + (l[key] ?? 0), 0)
@@ -269,6 +282,33 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
       </FieldPage>
     )
   }
+  // El líder: sus afiliados y la foto del volante, como siempre, con el aviso de que ya puede digitar
+  if (view === 'affiliates') {
+    const invite = leaderInviteText(me)
+    return (
+      <FieldPage {...shell}>
+        <NoSignalBanner inline />
+        {invite && (
+          <NoticeBox
+            tone="ok"
+            icon="📝"
+            action={
+              <button
+                type="button"
+                onClick={() => navigate({ path: [SLUGS.digit] }, { replace: true })}
+                className="shrink-0 min-h-10 px-3 rounded-full bg-accent text-white text-[14px] font-semibold"
+              >
+                Ir a Digitar
+              </button>
+            }
+          >
+            {invite}
+          </NoticeBox>
+        )}
+        <LeaderDashboard user={user} embedded />
+      </FieldPage>
+    )
+  }
   return (
     <DigitPage
       user={user}
@@ -283,9 +323,13 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
   )
 }
 
-// Debajo del título: su nombre (el Ayudante, también de quién es ayudante)
+// Debajo del título: su nombre (el Ayudante, también de quién es ayudante; el líder, «líder»)
 const personLine = (me) =>
-  me.helperOf ? `${titleCaseName(me.name)} · ayudante de ${titleCaseName(me.helperOf.name)}` : titleCaseName(me.name)
+  me.helperOf
+    ? `${titleCaseName(me.name)} · ayudante de ${titleCaseName(me.helperOf.name)}`
+    : me.leaderSelf
+      ? `${titleCaseName(me.name)} · líder`
+      : titleCaseName(me.name)
 
 // shell: lo de la página de campo (encabezado, pestañas y «Ver como», ver CoordinatorHome). leaders y
 // loadLeaders: sus líderes con lo de cada uno (los trae CoordinatorHome, para los números de las pestañas).
@@ -322,7 +366,10 @@ function DigitPage({ user, me, view, target, shell, leaders, loadLeaders, onRelo
     if (window.history.state?.fromList) window.history.back()
     else navigate({ path: [SLUGS.digit] }, { replace: true })
   }
-  const inPlanilla = view === 'digit' && target
+  // El líder digita solo para sí mismo: su planilla de una vez, con sus pestañas
+  const self = me.leaderSelf ?? null
+  const inPlanilla = view === 'digit' && Boolean(target || self)
+  const hideShell = inPlanilla && !self
   const closed = me.digit === 'closed'
   const ownPending = photos.pending[me.cedula]
   const needsOwnPhoto = view === 'digit' && me.photoRequired && me.digit === 'open' && !me.helperOf && !me.photo && !ownPending
@@ -343,8 +390,8 @@ function DigitPage({ user, me, view, target, shell, leaders, loadLeaders, onRelo
     <FieldPage
       {...shell}
       avatar={<PersonAvatar src={ownPhoto} name={me.name} size="w-9 h-9 text-[12px]" />}
-      tabs={inPlanilla ? [] : shell.tabs}
-      roleSwitch={inPlanilla ? null : shell.roleSwitch}
+      tabs={hideShell ? [] : shell.tabs}
+      roleSwitch={hideShell ? null : shell.roleSwitch}
       pill={<OfflinePill queue={queue} onOpen={() => setReviewing(true)} />}
       logoutMessage={
         queue.pending.length > 0
@@ -363,7 +410,9 @@ function DigitPage({ user, me, view, target, shell, leaders, loadLeaders, onRelo
         >
           {me.helperOf
             ? `Lo que enviaste sigue su camino: lo revisa el verificador. Cuando el admin le dé más tiempo a ${titleCaseName(me.helperOf.name)}, puedes seguir.`
-            : 'Lo que enviaste sigue su camino: lo revisa el verificador. Si necesitas más tiempo, comunícate con el admin.'}
+            : self
+              ? 'Lo que enviaste sigue su camino: lo revisa el verificador de tu coordinador. Si necesitas más tiempo, díselo a tu coordinador.'
+              : 'Lo que enviaste sigue su camino: lo revisa el verificador. Si necesitas más tiempo, comunícate con el admin.'}
         </NoticeBox>
       )}
       {view === 'digit' && !closed && banner && (
@@ -415,11 +464,16 @@ function DigitPage({ user, me, view, target, shell, leaders, loadLeaders, onRelo
           renderPhoto={(draft, done) => <PhotoSheet draft={draft} onClose={done} onDone={done} />}
         />
       )}
+      {view === 'digit' && !blocked && self && !closed && (
+        <NoticeBox role="note" icon="📋">
+          Digita a tu gente. Lo que guardas lo revisa el verificador de tu coordinador antes de entrar a la base.
+        </NoticeBox>
+      )}
       {view === 'digit' &&
         !blocked &&
-        (target ? (
+        (target || self ? (
           <LeaderDigit
-            cedula={target}
+            cedula={self ? self.cedula : target}
             leaders={leaders}
             me={me}
             closed={closed}
@@ -428,8 +482,8 @@ function DigitPage({ user, me, view, target, shell, leaders, loadLeaders, onRelo
             version={version}
             focusCedula={focus}
             team={team}
-            onFix={() => setFixing({ leader: target })}
-            onBack={back}
+            onFix={() => setFixing({ leader: self ? self.cedula : target })}
+            onBack={self ? null : back}
             onSaved={loadLeaders}
             onPhotoSaved={reloadPhotos}
           />
@@ -573,6 +627,11 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title 
               <PersonAvatar src={pending[l.cedula] ?? l.photo} name={l.name} size="w-11 h-11 text-[14px]" />
               <div className="flex-1 min-w-0">
                 <p className="text-[15px] font-medium text-ink truncate">{titleCaseName(l.name)}</p>
+                {leaderDigitTag(l.leaderDigit) && (
+                  <p>
+                    <StatusTag tone={leaderDigitTag(l.leaderDigit).tone}>{leaderDigitTag(l.leaderDigit).text}</StatusTag>
+                  </p>
+                )}
                 {pending[l.cedula] ? (
                   <p className="text-[12px] text-ink-2">📷 Foto por subir (sin señal)</p>
                 ) : (
@@ -766,9 +825,10 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focu
   }
 
   async function remove(d) {
-    // Lo de un ayudante: quién lo digitó y que sale de su lista también
+    // Lo de un ayudante (o del líder mismo): quién lo digitó y que sale de su lista también
+    const whose = d.typedBy?.kind === 'leader' ? '' : ', tu ayudante'
     const message = d.typedBy
-      ? `${typedByText(d.typedBy)}${d.typedBy.gone ? '' : ', tu ayudante'} (${whenText(d.registeredAt)}). Todavía no lo han verificado: sale de la lista de ${leaderName}${
+      ? `${typedByText(d.typedBy)}${d.typedBy.gone ? '' : whose} (${whenText(d.registeredAt)}). Todavía no lo han verificado: sale de la lista de ${leaderName}${
           d.typedBy.gone ? '' : ` y de lo que envió ${typistFirst(d.typedBy)}`
         }. Si fue un error, se puede digitar otra vez.`
       : 'Todavía no se había verificado: se borra de tu planilla y ya.'
@@ -806,20 +866,22 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focu
   ]
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={onBack} className="h-10 px-3 -ml-2 rounded-full text-accent text-[14px] font-medium hover:bg-field">
-          ‹ Tus líderes
-        </button>
-      </div>
+      {onBack && (
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={onBack} className="h-10 px-3 -ml-2 rounded-full text-accent text-[14px] font-medium hover:bg-field">
+            ‹ Tus líderes
+          </button>
+        </div>
+      )}
       <div className="flex items-center gap-3">
         {leader && <PersonAvatar src={pendingPhoto ?? leader.photo} name={leader.name} size="w-16 h-16 text-[20px]" />}
         <div className="min-w-0">
-          <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">Afiliados de</p>
+          <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">{me.leaderSelf ? 'Tu gente' : 'Afiliados de'}</p>
           <p className="text-[19px] font-semibold text-ink">{leader ? leaderName : 'Cargando…'}</p>
           {leader && hasPhoto && !pendingPhoto && <p className="text-[12px] text-ink-2">🔒 Para cambiar la foto, comunícate con el admin.</p>}
           {leader && !hasPhoto && !needsPhoto && !closed && !addingPhoto && !me.helperOf && (
             <button type="button" onClick={() => setAddingPhoto(true)} className="mt-1 text-[14px] font-medium text-accent">
-              📷 Ponerle foto
+              {me.leaderSelf ? '📷 Poner mi foto' : '📷 Ponerle foto'}
             </button>
           )}
         </div>
@@ -866,7 +928,7 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focu
           focusCedula={focusCedula}
           showRejected={me.showRejected}
           team={team}
-          helper={Boolean(me.helperOf)}
+          helper={Boolean(me.helperOf || me.leaderSelf)}
           onCorrect={setCorrecting}
           onRemove={remove}
           onPhoto={setPhotoFor}
@@ -1120,7 +1182,7 @@ function LeaderTotals({ leader, me, team = false }) {
   const pending = leaderPendingText(leader, { showNotIn: me.showRejected })
   return (
     <div className="rounded-card-sm bg-surface shadow-card-sm px-3.5 py-3 text-[14px] text-ink">
-      <p className="font-semibold">{leaderTotalsText(leader)}</p>
+      <p className="font-semibold">{leaderTotalsText(leader, { self: Boolean(me.leaderSelf) })}</p>
       {pending && (
         <p className="text-[13px] text-ink-2 mt-0.5">
           {team ? 'Todavía no están en la base' : 'Lo tuyo que falta'}: {pending}

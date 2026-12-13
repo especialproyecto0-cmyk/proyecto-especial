@@ -12,9 +12,12 @@ import { uploadAffiliatePhoto } from '../utils/photoUpload.js'
 import AuthenticatedPhoto from './AuthenticatedPhoto.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
 import { matchesWords } from '../utils/search.js'
+import NoSignalBanner from './NoSignalBanner.jsx'
 
-function LeaderDashboard({ user, onLogout, onSwitchRole }) {
-  useHeartbeat()
+// embedded: dentro de la pantalla con pestañas del líder que digita su propia gente (punto 91,
+// ver CoordinatorHome): sin su encabezado, y el «sigo aquí» lo manda esa pantalla
+function LeaderDashboard({ user, onLogout, onSwitchRole, embedded = false }) {
+  useHeartbeat({ enabled: !embedded })
   useCopyProtection()
   const [affiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
@@ -92,9 +95,11 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
   const barColor = percentage >= 100 ? 'bg-ok' : percentage >= 50 ? 'bg-warn' : 'bg-bad'
 
   return (
-    <div className="min-h-screen bg-canvas px-4 py-5 md:p-8">
-      <div className="max-w-2xl mx-auto">
-        <Header title="Mis Afiliados" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
+    <div className={embedded ? '' : 'min-h-screen bg-canvas px-4 py-5 md:p-8'}>
+      <div className={embedded ? '' : 'max-w-2xl mx-auto'}>
+        {!embedded && <Header title="Mis Afiliados" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />}
+        {/* El aviso de «Sin señal» lo pone esta pantalla (el líder guarda en el equipo, ver DIGITS_OFFLINE) */}
+        {!embedded && <NoSignalBanner inline />}
 
         {total > 0 && (
           <div className="bg-surface rounded-card shadow-card-sm p-5 mb-5">

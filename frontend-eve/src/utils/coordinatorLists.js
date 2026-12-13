@@ -40,13 +40,15 @@ export function leaderTotals(l) {
   return { inBase, mine, byAdmin: left, ...(helpers.length ? { helpers } : {}) }
 }
 
-export function leaderTotalsText(l) {
+// self: lo ve el líder que digita su propia gente (punto 91): lo demás lo agregaron su coordinador o el admin
+export function leaderTotalsText(l, { self = false } = {}) {
   const { inBase, mine, byAdmin, helpers = [] } = leaderTotals(l)
-  if (inBase === 0) return 'Todavía no tiene afiliados en la base'
+  if (inBase === 0) return self ? 'Todavía no tienes afiliados en la base' : 'Todavía no tiene afiliados en la base'
   const parts = [`${n(inBase)} ${inBase === 1 ? 'afiliado' : 'afiliados'} en la base`]
   if (mine > 0) parts.push(`${n(mine)} los digitaste tú`)
   for (const h of helpers) parts.push(`${n(h.inBase)} ${titleCaseName(h.name)}`)
-  if (byAdmin > 0) parts.push(`${n(byAdmin)} ${byAdmin === 1 ? 'lo agregó' : 'los agregó'} el admin`)
+  if (byAdmin > 0)
+    parts.push(self ? `${n(byAdmin)} ${byAdmin === 1 ? 'lo agregaron' : 'los agregaron'} tu coordinador o el admin` : `${n(byAdmin)} ${byAdmin === 1 ? 'lo agregó' : 'los agregó'} el admin`)
   return parts.join(' · ')
 }
 

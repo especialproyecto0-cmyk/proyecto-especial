@@ -325,12 +325,21 @@ export function dayDetail(day, data) {
           : `de ${timeText(new Date(d.firstAt))} a ${timeText(new Date(d.lastAt))}`
         : ''
     coordinator.push({ key: 'typed', text: `Digitó ${n(d.typed)}`, sub, list: 'typed', count: d.typed })
-    // Con ayudantes: cuánto fue de él y cuánto de cada uno («Él 40 · María Pérez 24»)
+    // Con ayudantes o líderes que digitan su propia gente (punto 91): cuánto fue de él y cuánto de
+    // cada uno («Él 40 · María Pérez 24 · Pedro Gómez (líder) 4»)
     const helpers = (d.helpers ?? []).filter((h) => h.typed > 0)
-    if (helpers.length) {
-      const own = Math.max(0, d.typed - helpers.reduce((s, h) => s + h.typed, 0))
-      const parts = [`Él ${n(own)}`, ...helpers.map((h) => `${helperShortName(h.name)} ${n(h.typed)}`)]
-      coordinator.push({ key: 'byWho', text: parts.join(' · '), sub: helpers.length === 1 ? 'Con su ayudante' : 'Con sus ayudantes' })
+    const leaders = (d.leaders ?? []).filter((h) => h.typed > 0)
+    if (helpers.length || leaders.length) {
+      const own = Math.max(0, d.typed - [...helpers, ...leaders].reduce((s, h) => s + h.typed, 0))
+      const parts = [
+        `Él ${n(own)}`,
+        ...helpers.map((h) => `${helperShortName(h.name)} ${n(h.typed)}`),
+        ...leaders.map((h) => `${helperShortName(h.name)} (líder) ${n(h.typed)}`),
+      ]
+      const withHelpers = helpers.length === 1 ? 'su ayudante' : 'sus ayudantes'
+      const withLeaders = leaders.length === 1 ? 'un líder' : 'sus líderes'
+      const sub = helpers.length && leaders.length ? `Con ${withHelpers} y ${withLeaders}` : `Con ${helpers.length ? withHelpers : withLeaders}`
+      coordinator.push({ key: 'byWho', text: parts.join(' · '), sub })
     }
   }
   if (d?.corrected) coordinator.push({ key: 'corrected', text: `Corrigió ${n(d.corrected)} de los que le devolvieron`, sub: '' })

@@ -46,13 +46,14 @@ describe('el historial y la descarga de la actividad', () => {
       days: [
         { day: '2026-10-14', typed: 86, approved: 70, notIn: 1, returned: 3, integrated: 60, helpers: [{ name: 'AYUDANTE JUAN', typed: 34 }] },
         { day: '2026-10-16', typed: 0, approved: 0, notIn: 0, returned: 0, integrated: 0, helpers: [] },
-        { day: '2026-10-21', typed: 10, approved: 0, notIn: 0, returned: 0, integrated: 0, helpers: [] },
+        { day: '2026-10-21', typed: 10, approved: 0, notIn: 0, returned: 0, integrated: 0, helpers: [], leaders: [{ name: 'PEDRO GÓMEZ, LÍDER', typed: 4 }] },
       ],
     }
     const all = coordinatorSummary(data, { from: null, to: null })
+    // Él · Ayudantes · Líderes (los que digitan su propia gente, punto 91)
     expect(all.body).toEqual([
-      ['14 oct 2026', '86', '52', '34', '70', '1', '3', '60'],
-      ['21 oct 2026', '10', '10', '0', '0', '0', '0', '0'],
+      ['14 oct 2026', '86', '52', '34', '0', '70', '1', '3', '60'],
+      ['21 oct 2026', '10', '6', '0', '4', '0', '0', '0', '0'],
     ])
     expect(all.tiles[0]).toEqual(['días digitó', '2'])
     expect(coordinatorSummary(data, { from: '2026-10-20', to: null }).body).toHaveLength(1)

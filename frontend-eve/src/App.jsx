@@ -21,7 +21,8 @@ import { showInfo } from './utils/notice.js'
 
 // Cada dashboard se carga solo cuando se sabe el rol — así alguien que apenas
 // va a hacer login no descarga de una vez el código de los otros dos roles.
-const LeaderDashboard = lazy(() => import('./pages/LeaderDashboard.jsx'))
+// El líder: su panel de siempre, o con «Digitar» si el Admin se lo prendió (punto 91)
+const LeaderHome = lazy(() => import('./pages/LeaderHome.jsx'))
 // Coordinador: Mis Líderes y/o digitar los afiliados de sus líderes (lo decide el Admin)
 const CoordinatorHome = lazy(() => import('./pages/CoordinatorHome.jsx'))
 // Admin, Supervisor y Visor comparten dashboard (ver StaffDashboard.jsx).
@@ -210,7 +211,7 @@ function App() {
           {!DIGITS_OFFLINE.includes(user.role) && <NoSignalBanner />}
         </TopBanners>
         {user.role === 'superadmin' && <PlatformDashboard user={user} onLogout={handleLogout} />}
-        {user.role === 'leader' && <LeaderDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
+        {user.role === 'leader' && <LeaderHome user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
         {/* El Ayudante de un coordinador digita en la misma pantalla, para él (ver CoordinatorHome) */}
         {['coordinator', 'ayudante'].includes(user.role) && <CoordinatorHome user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
         {['admin', 'supervisor', 'viewer'].includes(user.role) && <StaffDashboard user={user} onLogout={handleLogout} />}

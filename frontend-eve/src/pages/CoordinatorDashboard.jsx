@@ -7,6 +7,7 @@ import { chipOptions, applyChip } from '../utils/showMore.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import { SearchBox, Stat } from './assignmentsUi.jsx'
 import { Card, NoticeBox, PersonRow, ProgressBar, StatusTag } from './FieldUi.jsx'
+import { leaderDigitTag, leadersDigitNotice } from '../utils/leaderDigit.js'
 import { matchesWords } from '../utils/search.js'
 import { percentOf, titleCaseName } from '../utils/homeSummary.js'
 
@@ -141,6 +142,12 @@ function CoordinatorDashboard({ user }) {
             <p className="text-[14px] text-ink-2">No tienes líderes asignados todavía. Cuando el admin te asigne, te aparecen aquí.</p>
           ) : (
             <div className="space-y-3">
+              {/* Los que digitan su propia gente (punto 91): lo prende el admin */}
+              {leadersDigitNotice(leaders) && (
+                <NoticeBox role="note" icon="📝">
+                  {leadersDigitNotice(leaders)}
+                </NoticeBox>
+              )}
               <SearchBox value={search} onChange={setSearch} placeholder="Buscar líder por nombre o cédula" />
               <FilterChips options={chips} active={chip} onSelect={setChip} />
               {filteredLeaders.length === 0 ? (
@@ -174,6 +181,8 @@ function leaderProgressChips(progressByLeader) {
     { id: 'halfway', label: 'A medias', match: (l) => progressOf(l).uploaded > 0 && progressOf(l).uploaded < progressOf(l).total },
     { id: 'done', label: 'Completos', match: (l) => progressOf(l).total > 0 && progressOf(l).uploaded >= progressOf(l).total },
     { id: 'empty', label: 'Sin afiliados', match: (l) => progressOf(l).total === 0 },
+    // Los que digitan su propia gente (punto 91)
+    { id: 'digit', label: 'Digitan ellos', match: (l) => l.leaderDigit?.state === 'open' },
   ]
 }
 
@@ -217,6 +226,9 @@ function LeaderItem({ leader, progress, refreshTick, isLowest }) {
           <div className="flex flex-wrap gap-1.5 mt-1.5">
             {isLowest && <StatusTag tone="orange">Necesita atención</StatusTag>}
             <ReviewTag status={leader.reviewStatus} />
+            {leaderDigitTag(leader.leaderDigit) && (
+              <StatusTag tone={leaderDigitTag(leader.leaderDigit).tone}>{leaderDigitTag(leader.leaderDigit).text}</StatusTag>
+            )}
           </div>
         </PersonRow>
       </button>

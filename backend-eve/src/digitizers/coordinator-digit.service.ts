@@ -495,7 +495,9 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       // (con la foto obligatoria, sin la del coordinador el Ayudante tampoco digita)
       helperOf: helper ? { cedula: c.personCedula, name: c.name, hasPhoto: !!c.person?.photoPath } : null,
       // El líder que digita su propia gente (punto 91): él mismo y su coordinador (lo revisa su verificador)
-      leaderSelf: leader ? { cedula: leader.cedula, name: leader.name, hasPhoto: leader.hasPhoto, coordinatorName: c.name } : null,
+      leaderSelf: leader
+        ? { cedula: leader.cedula, name: leader.name, hasPhoto: leader.hasPhoto, coordinatorName: c.name, typedBefore: await this.typedBefore(me, leader.cedula) }
+        : null,
       digit: digitState(c, now),
       digitUntil: c.digitUntil ?? null,
       accessUntil: user?.accessUntil ?? null,
@@ -516,6 +518,15 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   }
 
   // Los ayudantes que tiene hoy el coordinador (los demás que salen en su lista ya no están)
+  // ¿El líder ya digitó algo alguna vez? (para que vea «No entró» aunque se le acabe el permiso)
+  private async typedBefore(me: CurrentUser, leaderCedula: string): Promise<boolean> {
+    const rows: unknown[] = await this.draftsRepository.query(
+      `SELECT 1 FROM digitizer_drafts WHERE "leaderCedula" = $1 AND "enteredBy" = $2 LIMIT 1`,
+      [leaderCedula, me.username],
+    );
+    return rows.length > 0;
+  }
+
   private async currentHelpers(me: CurrentUser, c: Coordinator): Promise<Set<string>> {
     if (ownOnly(me)) return new Set();
     const rows: Array<{ username: string }> = await this.usersRepository.query(

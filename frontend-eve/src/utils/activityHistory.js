@@ -147,10 +147,22 @@ export function coordinatorSummary(data, range) {
       ['devueltos', n(sum('returned'))],
       ['ya en la base', n(sum('integrated'))],
     ],
-    head: ['Día', 'Digitó', 'Él', 'Ayudantes', 'Aprob.', 'No entr.', 'Devuel.', 'A la base'],
+    head: ['Día', 'Digitó', 'Él', 'Ayudantes', 'Líderes', 'Aprob.', 'No entr.', 'Devuel.', 'A la base'],
     body: days.map((d) => {
       const helpers = (d.helpers ?? []).reduce((s, h) => s + h.typed, 0)
-      return [isoDayShort(d.day), n(d.typed), n(d.typed - helpers), n(helpers), n(d.approved), n(d.notIn), n(d.returned), n(d.integrated)]
+      // Los líderes que digitan su propia gente (punto 91)
+      const leaders = (d.leaders ?? []).reduce((s, h) => s + h.typed, 0)
+      return [
+        isoDayShort(d.day),
+        n(d.typed),
+        n(d.typed - helpers - leaders),
+        n(helpers),
+        n(leaders),
+        n(d.approved),
+        n(d.notIn),
+        n(d.returned),
+        n(d.integrated),
+      ]
     }),
   }
 }

@@ -4847,7 +4847,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       La auditoría de la sesión B sigue en pausa («No continúes hasta que yo te diga»).
 
 92. **Campos obligatorios a la medida de cada persona, la ficha en «Líderes que digitan» y una sola forma de escribir
-    los nombres** — **Propuesta (13 dic 2026)**, pendiente del «dale». El usuario: «esos campos podemos habilitárselos en
+    los nombres** — **Propuesta con maqueta (13 dic 2026)**, pendiente del «dale». El usuario: «esos campos podemos habilitárselos en
     específico… si a un líder le hago la excepción en algún campo, o x persona… lo tenemos de manera masiva, pero también
     quisiera ponerlo en específico, ya sea masivo o algo así»; «en esos líderes que digitan, también pon el link para la
     ficha, ahí en el nombre»; «veo que está en minúsculas, es mejor manejar un solo tamaño de letra, o mayúsculas o
@@ -4869,7 +4869,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       la regla que ya tienen las pantallas del coordinador); en mayúsculas solo lo que es documento (Excel, PDF,
       planillas e informes impresos) y lo que se escribe. Se arreglan las pantallas que hoy salen en mayúsculas.
     - Preguntas: ¿la tercera columna para líderes?; ¿las tres opciones por campo o solo «No pedirlo»?; ¿con el mismo
-      código de seguridad?; ¿la regla de los nombres como en la propuesta 3? Se ofrece maqueta de la 1 y la 2.
+      código de seguridad?; ¿la regla de los nombres como en la propuesta 3? **Respuesta (13 dic 2026): «sí a todo,
+      hazme la maqueta».** La columna nueva arranca igual a la de los coordinadores, para que nada cambie solo.
+    - **Maqueta** (5 pantallas, privada): https://claude.ai/artifact/QLfmbdkje8UHypsp1andLN — la tarjeta con la columna
+      «Líderes que digitan» y «A la medida de cada persona · 12»; «Líderes que digitan» con la ficha en el nombre, la
+      columna «Campos obligatorios» («A su medida» / «Como todos»), el filtro «Campos a su medida» y «Campos
+      obligatorios…» en la barra; la ventana para los marcados (cada campo: Como todos (sí/no) · Pedirlo · No pedirlo,
+      el resumen, el código de seguridad y «Volver a lo de todos»); el celular del líder (solo cambian los *); y la
+      tabla de cómo quedan los nombres. Sigue: que el usuario la mire y diga «dale».
 
 ## 10. Historial de entregas
 

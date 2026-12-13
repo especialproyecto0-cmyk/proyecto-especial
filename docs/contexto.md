@@ -4847,7 +4847,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       La auditoría de la sesión B sigue en pausa («No continúes hasta que yo te diga»).
 
 92. **Campos obligatorios a la medida de cada persona, la ficha en «Líderes que digitan» y una sola forma de escribir
-    los nombres** — **Hecho, en la rama (13 dic 2026)**; falta subirlo a main. El usuario: «esos campos podemos
+    los nombres** — **Hecho y subido a main (13 dic 2026)**. El usuario: «esos campos podemos
     habilitárselos en específico… si a un líder le hago la excepción en algún campo, o x persona… lo tenemos de manera
     masiva, pero también quisiera ponerlo en específico, ya sea masivo o algo así»; «en esos líderes que digitan,
     también pon el link para la ficha, ahí en el nombre»; «veo que está en minúsculas, es mejor manejar un solo tamaño
@@ -4941,6 +4941,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **13 dic 2026** — **Subido a main** con «dale, súbelo a main» (main no había avanzado): el punto 92, campos
+  obligatorios a la medida de cada persona, suspender coordinadores con sus líderes que digitan y los nombres con
+  mayúscula inicial. QA completa sobre este código: la que mira 320 bien y 0 fallaron; la que escribe 222 bien y 1
+  ajustada (su archivo otra vez, 4 de 4 bien). Chequeo de escala con la base grande, otra vez con los últimos cambios:
+  97 revisadas, 0 en falla y 6 avisos: los de siempre (Consolidado y Cumpleaños y edades en los dos, Gráficas en el
+  celular y Configuración); Consolidado en el computador dio 3,4 s y repetido 2,4 s (ese informe no cambió). Revisión
+  rápida de seguridad sin hallazgos (anotada en `docs/seguridad/hallazgos.md`).
 - **13 dic 2026** — Punto 92 (con «dale haz todo como me recomiendas»), en la rama: campos obligatorios a la medida de
   cada persona (coordinador con su ayudante, líder que digita y digitador; uno o muchos, con el código de seguridad) y
   la columna «Líderes que digitan»; el nombre abre la ficha en «Líderes que digitan»; al suspender o eliminar a un
@@ -4949,7 +4956,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   ADR 0022. Pruebas servidor 1.428 y pantallas 940; QA completa: la que mira 320 bien y 0 fallaron, la que escribe
   222 bien y 1 ajustada (su archivo otra vez 4 de 4 bien). Medido con la base grande: todo bien, y el chequeo de
   escala 0 en falla. Las pruebas encontraron 2 errores del servidor, arreglados con su prueba. Revisión rápida de
-  seguridad sin hallazgos. Falta subirlo a main.
+  seguridad sin hallazgos.
 - **13 dic 2026** — **Subido a main** con «súbelo a main cuando termines» (main no había avanzado): el punto 91, el
   líder digita su propia gente si el Admin se lo prende. QA completa sobre este mismo código: la que mira 5.876 bien y
   la que escribe 222 bien, 0 fallaron. Chequeo de escala con la base grande: 97 revisadas, 0 en falla y 5 avisos, los

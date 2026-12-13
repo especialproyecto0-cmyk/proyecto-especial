@@ -44,8 +44,13 @@ export function leaderDigitAccess(
   coordinator: TrustRow | null | undefined,
 ): LeaderDigitAccess {
   const own = ownSetting(leader);
+  // «Apagado a mano» solo dice algo mientras su coordinador sea de confianza
   if (own === 'off')
-    return { digitEnabled: false, digitUntil: null, source: 'manualOff' };
+    return {
+      digitEnabled: false,
+      digitUntil: null,
+      source: coordinator?.leadersDigit ? 'manualOff' : null,
+    };
   if (own === 'on')
     return {
       digitEnabled: true,
@@ -81,7 +86,7 @@ export const LEADER_ENABLED_SQL = `(CASE WHEN ${LEADER_OWN_SQL} THEN l."digitSet
 export const LEADER_UNTIL_SQL = `(CASE WHEN ${LEADER_OWN_SQL} THEN l."digitUntil" ELSE c."leadersDigitUntil" END)`;
 export const leaderStateSql = (now: string) =>
   `(CASE WHEN NOT ${LEADER_ENABLED_SQL} THEN 'off' WHEN ${LEADER_UNTIL_SQL} IS NOT NULL AND ${LEADER_UNTIL_SQL} <= ${now} THEN 'closed' ELSE 'open' END)`;
-export const LEADER_SOURCE_SQL = `(CASE WHEN ${LEADER_OWN_SQL} THEN (CASE WHEN l."digitSetting" = 'on' THEN 'own' ELSE 'manualOff' END)
+export const LEADER_SOURCE_SQL = `(CASE WHEN ${LEADER_OWN_SQL} THEN (CASE WHEN l."digitSetting" = 'on' THEN 'own' WHEN coalesce(c."leadersDigit", false) THEN 'manualOff' ELSE NULL END)
   WHEN coalesce(c."leadersDigit", false) THEN 'trusted' ELSE NULL END)`;
 
 // La planilla del líder: «PEDRO GÓMEZ, LÍDER» (así la reconocen el coordinador, el verificador y el calendario)

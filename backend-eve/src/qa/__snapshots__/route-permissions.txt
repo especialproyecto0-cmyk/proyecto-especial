@@ -301,7 +301,7 @@ PATCH  /map/voting-places/:key/covered                                  admin, c
 PUT    /map/voting-places/:key/note                                     admin, coordinator, supervisor
 POST   /map/voting-places/covered                                       admin, coordinator, supervisor
 GET    /map/voting-places/empty                                         admin, supervisor, viewer, coordinator, leader
-GET    /neighborhoods                                                   admin, digitador, pedagogo, coordinator, ayudante
+GET    /neighborhoods                                                   admin, digitador, pedagogo, coordinator, ayudante, leader
 GET    /notebook-admin/:visor/meetings                                  admin
 GET    /notebook-admin/:visor/meetings/:id                              admin
 GET    /notebook-admin/:visor/notes                                     admin
@@ -518,7 +518,7 @@ PATCH  /platform/verify/team                                            superadm
 GET    /report-formats                                                  admin, supervisor, viewer
 POST   /report-formats                                                  admin, supervisor
 DELETE /report-formats/:id                                              admin, supervisor
-GET    /system/cities                                                   admin, supervisor, digitador, coordinator, ayudante
+GET    /system/cities                                                   admin, supervisor, digitador, coordinator, ayudante, leader
 DELETE /system/orphaned-persons                                         admin
 GET    /system/orphaned-persons/preview-delete                          admin
 GET    /system/settings                                                 admin, pedagogo, pedagogo_afiliados

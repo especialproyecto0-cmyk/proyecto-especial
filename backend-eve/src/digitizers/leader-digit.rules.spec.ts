@@ -83,6 +83,12 @@ describe('si el líder puede digitar', () => {
       digitUntil: null,
       source: 'manualOff',
     });
+    // Si después le quitan la confianza, sigue apagado, pero ya no es «apagado a mano»
+    expect(leaderDigitAccess(off, plain)).toEqual({
+      digitEnabled: false,
+      digitUntil: null,
+      source: null,
+    });
   });
 
   it('si pasa a otro coordinador, lo propio deja de valer', () => {

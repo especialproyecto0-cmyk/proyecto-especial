@@ -4769,10 +4769,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       red) y el tercero, del tema 1, espera una respuesta del dueño (el detalle queda fuera del repositorio). Del n.º 160
       falta saber si en Railway hay respaldos de antes del 24/28 nov de campañas con verificación. Cada registro lo
       revisó un verificador nuevo que no veía el veredicto anterior: ninguno se descartó. Tabla A al día. Informe
-      completo fuera del repositorio. En curso: el tercer crítico de cobertura (después de la tercera ronda). Falta:
-      otro crítico hasta que uno no encuentre nada nuevo, el de los 52 temas cuando termine B, explicarle cada
-      hallazgo al usuario y arreglarlos con su «dale». `qa/carga` y el vigía (c6) quedaron fuera de esta pasada: se
-      propone revisarlos aparte. Una tarea programada cada hora la retoma cuando el límite de uso la corta.
+      completo fuera del repositorio. El tercer crítico de cobertura agregó 3 temas más (c12 a c14): en curso, la
+      cuarta ronda. Falta: otro crítico hasta que uno no encuentre nada nuevo, el de los 52 temas cuando termine B,
+      explicarle cada hallazgo al usuario y arreglarlos con su «dale». `qa/carga` y el vigía (c6) quedaron fuera de
+      esta pasada: se propone revisarlos aparte. Una tarea programada cada hora la retoma cuando el límite de uso la
+      corta.
     - **Sesión B:** por arrancar.
 
 ## 10. Historial de entregas

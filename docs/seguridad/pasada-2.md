@@ -165,7 +165,7 @@ Caminos de partida: `b/` es `backend-eve/src/` y `f/` es `frontend-eve/src/`. So
 | 3 | Borrar, eliminados y volver a entrar | Cadena de confianza | `b/affiliates/affiliate-removals.service.ts`, `b/campaign-verify`, `b/affiliate-pedagogy` | cubierto: n.º 83 (9 dic) |
 | 20 | Búsqueda y ficha de una persona | Abuso y fugas | `b/lookup`, `b/people` | cubierto: n.º 84 (9 dic) |
 
-### Temas que agregó el crítico de cobertura de A (9 dic)
+### Temas que agregó el crítico de cobertura de A (9 y 13 dic)
 
 Lo que ningún tema de arriba miraba. Los numera la sesión A con «c»; no son de B.
 
@@ -182,6 +182,9 @@ Lo que ningún tema de arriba miraba. Los numera la sesión A con «c»; no son 
 | c9 | Editar y borrar a la vez en Organización (afiliados, líderes, coordinadores) | Lógica | `b/affiliates/affiliates.controller.ts`, `b/affiliates/affiliates.service.ts`, `b/affiliates/affiliate-removals.service.ts` | cubierto: n.º 158 (13 dic) |
 | c10 | Avisos al celular que manda el Encargado de punto | Archivos y recursos | `b/transport/transport-day.controller.ts`, `b/transport/transport-day.service.ts`, `b/transport/transport-push.service.ts` | cubierto: n.º 159 (13 dic) |
 | c11 | Lo que el arranque del servidor reescribe en cada campaña, frente a restaurar un respaldo viejo | Cadena de confianza | `b/campaign-verify/campaign-verify.service.ts`, `b/campaign-verify/verify-rules.ts`, `b/backups/backups.service.ts` | cubierto: n.º 160 (13 dic) |
+| c12 | Otros guardados de una fila leída antes: entregas y pedidos de carros, carros de confianza, «Corregir» del digitador, los 2 pasos del Super Admin, los interruptores de la campaña y Grupos | Lógica | `b/transport/transport-day.service.ts`, `b/transport/transport-plan.service.ts`, `b/digitizers/digitizers.service.ts`, `b/auth/two-factor.service.ts`, `b/system/system.service.ts`, `b/groups/groups.service.ts` | en curso (13 dic) |
+| c13 | Otras listas de toda la campaña sin tope: afiliados para llamar y el historial de visitas de Pedagogía (con notas sin tope de largo) | Archivos y recursos | `b/calls/calls.service.ts`, `b/pedagogy/pedagogy.controller.ts`, `b/pedagogy/pedagogy.service.ts`, `b/main.ts` | en curso (13 dic) |
+| c14 | Lo que vuelve a correr solo después de una caída o en cada arranque (respaldo de la noche, arranque de todas las campañas, tareas «una sola vez», totales de Movimientos, reintento de los avisos en vivo) | Archivos y recursos | `b/backups/backups.service.ts`, `b/tenancy/tenancy.module.ts`, `b/tenancy/tenancy.bootstrap.ts`, `b/affiliate-pedagogy/affiliate-pedagogy.service.ts`, `b/movements/movements.service.ts` | en curso (13 dic) |
 
 ## Tabla B (la edita solo la sesión B)
 

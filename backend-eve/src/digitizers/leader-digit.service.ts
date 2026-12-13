@@ -52,7 +52,10 @@ const returned = <T>(out: unknown): T[] =>
 const FROM = `FROM leaders l
   JOIN coordinators c ON c."personCedula" = l."coordinatorCedula"
   LEFT JOIN persons p ON p.cedula = l."personCedula"
-  LEFT JOIN LATERAL (SELECT u.username FROM users u WHERE u."personCedula" = l."personCedula" ORDER BY u.id LIMIT 1) u ON true
+  LEFT JOIN LATERAL (SELECT u.username FROM users u WHERE u."personCedula" = l."personCedula" ORDER BY u.id LIMIT 1) u ON true`;
+// La lista y sus filtros (punto 92): además, sus campos a la medida y si su coordinador ya no puede entrar.
+// Usa $1 como «ahora»: solo con los parámetros de filters()
+const FROM_LIST = `${FROM}
   LEFT JOIN required_field_overrides rf ON rf."group" = 'leader' AND rf."personCedula" = l."personCedula"
   LEFT JOIN LATERAL (SELECT bool_or(cu."suspendedAt" IS NOT NULL) AS suspended,
                             bool_and(cu."accessUntil" IS NOT NULL AND cu."accessUntil" <= $1::timestamptz) AS expired
@@ -129,7 +132,7 @@ export class LeaderDigitService {
                 (count(*) FILTER (WHERE u.username IS NULL))::int AS "noAccount",
                 (count(*) FILTER (WHERE rf.id IS NOT NULL))::int AS custom,
                 (count(*) FILTER (WHERE ${STATE} = 'open' AND ${COORD_BLOCKED_SQL}))::int AS "coordinatorBlocked"
-           ${FROM} ${where}`,
+           ${FROM_LIST} ${where}`,
         params,
       ) as Promise<Array<Record<string, number>>>,
       this.coordinatorsRepository.query(
@@ -137,7 +140,7 @@ export class LeaderDigitService {
                 cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
                 ${STATE} AS state, ${LEADER_UNTIL_SQL} AS until, ${LEADER_SOURCE_SQL} AS source, u.username,
                 rf.fields AS "ownFields", ca.suspended AS "coordSuspended", ca.expired AS "coordExpired"
-           ${FROM} LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
+           ${FROM_LIST} LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
            ${pageWhere}
           ORDER BY p."firstName", p."lastName", l."personCedula"
           LIMIT ${PAGE} OFFSET ${offset}`,
@@ -175,7 +178,11 @@ export class LeaderDigitService {
           cedula: r.coordinatorCedula,
           name: fullName(r.coordFirst, r.coordLast) || r.coordinatorCedula,
           // Si ya no puede entrar: 'suspended' o 'expired' (su cuenta se venció)
-          blocked: r.coordSuspended ? 'suspended' : r.coordExpired ? 'expired' : null,
+          blocked: r.coordSuspended
+            ? 'suspended'
+            : r.coordExpired
+              ? 'expired'
+              : null,
         },
         // Los campos obligatorios a su medida (punto 92): { neighborhood: 'skip', … } y en palabras
         own: readOwnFields(r.ownFields),
@@ -232,7 +239,7 @@ export class LeaderDigitService {
     ];
     const rows: Array<{ cedula: string }> =
       await this.coordinatorsRepository.query(
-        `SELECT l."personCedula" AS cedula ${FROM} WHERE ${all.join(' AND ')}
+        `SELECT l."personCedula" AS cedula ${FROM_LIST} WHERE ${all.join(' AND ')}
         ORDER BY p."firstName", p."lastName", l."personCedula" LIMIT ${MAX_CEDULAS + 1}`,
         params,
       );
@@ -333,7 +340,10 @@ export class LeaderDigitService {
   // Al suspender o eliminar la cuenta de coordinadores (Credenciales, punto 92): cuántos de sus
   // líderes pueden digitar hoy (para preguntar «¿Qué hacemos con ellos?»)
   async ofCoordinators(input: unknown, now = new Date()) {
-    const cedulas = cleanCedulas((input as { cedulas?: unknown })?.cedulas, 'coordinadores');
+    const cedulas = cleanCedulas(
+      (input as { cedulas?: unknown })?.cedulas,
+      'coordinadores',
+    );
     if ('error' in cedulas) return { leaders: 0 };
     const [{ leaders }]: Array<{ leaders: number }> =
       await this.coordinatorsRepository.query(
@@ -347,7 +357,10 @@ export class LeaderDigitService {
   // «Apagarles digitar también»: a los líderes de esos coordinadores, lo que se les prendió uno
   // por uno y la confianza de su coordinador. Al reactivarlo, no se vuelve a prender solo.
   async offForCoordinators(input: unknown, now = new Date()) {
-    const cedulas = cleanCedulas((input as { cedulas?: unknown })?.cedulas, 'coordinadores');
+    const cedulas = cleanCedulas(
+      (input as { cedulas?: unknown })?.cedulas,
+      'coordinadores',
+    );
     if ('error' in cedulas) throw new BadRequestException(cedulas.error);
     const { leaders } = await this.ofCoordinators({ cedulas }, now);
     await this.coordinatorsRepository.query(

@@ -1233,6 +1233,17 @@ Quedaron, en orden:
       abierta la app (o la neutra, con el modo discreto): que el Admin entre
       por la dirección nueva, no por la vieja.
 
+- [ ] **Campos a la medida y suspender coordinadores** (punto 92, ADR 0022): al
+      montar, el servidor crea solo la tabla `required_field_overrides` en cada
+      campaña (vacía); no hay variables nuevas. La columna «Líderes que
+      digitan» nace igual a la de coordinadores, así que nada cambia solo.
+      Revisar en una campaña de prueba: la tarjeta de Equipo muestra las tres
+      columnas; a un coordinador de prueba ponerle «No pedirlo» en un campo
+      (con el código de seguridad) y ver que su ayudante tampoco lo tiene con
+      *; suspender en Credenciales a un coordinador con un líder que digita y
+      ver la pregunta; los nombres salen con mayúscula inicial en pantalla y
+      en mayúsculas en un Excel.
+
 ## Funciones que quedaron para después
 
 - [x] **Datos personales en las tarjetas del Pedagogo de Afiliados**

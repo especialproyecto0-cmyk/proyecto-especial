@@ -1220,6 +1220,19 @@ Quedaron, en orden:
       Los informes por coordinadores se arman de a 2 a la vez en cada
       servidor: con varios servidores, cada uno tiene sus 2.
 
+- [ ] **El líder digita su propia gente** (punto 91, ADR 0021): al montar, el
+      servidor agrega solo las columnas `leaders."digitSetting"`,
+      `leaders."digitUntil"`, `leaders."digitFor"`, `coordinators."leadersDigit"`
+      (empieza apagado) y `coordinators."leadersDigitUntil"` en cada campaña;
+      no hay variables nuevas. Nadie queda con permiso hasta que el Admin lo
+      prenda. Revisar en una campaña de prueba: Digitadores › «Líderes que
+      digitan» abre; prenderle a un líder de prueba con su cuenta nueva, que
+      entre desde el celular, digite uno y le llegue al verificador como
+      «NOMBRE, LÍDER»; apagarlo y ver que vuelve a su panel de siempre. El
+      enlace del mensaje de WhatsApp es la dirección donde el Admin tiene
+      abierta la app (o la neutra, con el modo discreto): que el Admin entre
+      por la dirección nueva, no por la vieja.
+
 ## Funciones que quedaron para después
 
 - [x] **Datos personales en las tarjetas del Pedagogo de Afiliados**

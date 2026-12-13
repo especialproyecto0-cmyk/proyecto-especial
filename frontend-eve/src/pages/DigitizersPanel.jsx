@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { campaignIsDiscreet, neutralAddress } from '../utils/look.js'
 import api from '../api/axios.js'
+import { parseHash } from '../utils/hashRoute.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { isOnline } from '../utils/accountStatus.js'
 import {
@@ -64,13 +65,16 @@ async function copyText(text) {
 }
 
 // onVerifyCount: lo que solo el admin puede verificar (el número del menú)
+// Se puede abrir directo en una pestaña: #/digitadores?pestana=lideres
+const TAB_LINKS = { coordinadores: 'coordinators', lideres: 'leaders', verificar: 'verify' }
+
 function DigitizersPanel({ onVerifyCount }) {
   const [overview, setOverview] = useState(null)
   const [error, setError] = useState('')
   const [sheet, setSheet] = useState(null) // { kind: 'request'|'create'|'edit'|'credentials'|'remove'|'activity', digitizer?, credentials? }
   const [notice, setNotice] = useState('')
   // (verificar otra campaña ya no es una pestaña: es su propia opción del menú, ver VerifyTeamTab)
-  const [tab, setTab] = useState('team') // 'team' | 'assign' | 'coordinators' | 'leaders' | 'verify' | 'offline' (sin internet) | 'sheets' (modo planilla)
+  const [tab, setTab] = useState(() => TAB_LINKS[parseHash(window.location.hash).query.pestana] ?? 'team') // 'team' | 'assign' | 'coordinators' | 'leaders' | 'verify' | 'offline' (sin internet) | 'sheets' (modo planilla)
   const [toVerify, setToVerify] = useState(0) // lo que espera verificación, de todos los coordinadores
   const [assignFor, setAssignFor] = useState('') // «Ver y asignar» desde la tarjeta: ese digitador ya elegido
   const [confirm, confirmDialog] = useConfirm()

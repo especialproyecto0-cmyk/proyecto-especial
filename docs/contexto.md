@@ -4846,6 +4846,31 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Queda:** al montar, nadie queda con permiso hasta que el Admin lo prenda (ver `docs/por-checar-al-montar.md`).
       La auditoría de la sesión B sigue en pausa («No continúes hasta que yo te diga»).
 
+92. **Campos obligatorios a la medida de cada persona, la ficha en «Líderes que digitan» y una sola forma de escribir
+    los nombres** — **Propuesta (13 dic 2026)**, pendiente del «dale». El usuario: «esos campos podemos habilitárselos en
+    específico… si a un líder le hago la excepción en algún campo, o x persona… lo tenemos de manera masiva, pero también
+    quisiera ponerlo en específico, ya sea masivo o algo así»; «en esos líderes que digitan, también pon el link para la
+    ficha, ahí en el nombre»; «veo que está en minúsculas, es mejor manejar un solo tamaño de letra, o mayúsculas o
+    minúsculas».
+    - **Hoy:** una regla por campaña (punto 86) con dos columnas, Coordinadores (con su ayudante, y desde el punto 91
+      también los líderes que digitan) y Digitadores; los campos son dirección, barrio, ciudad, celular y foto del
+      afiliado. Los nombres salen mezclados: unas pantallas con mayúscula inicial («Ana Gómez», la regla del punto 84 para
+      las del coordinador) y otras en mayúsculas («ANA GÓMEZ», como se guardan), a veces en la misma pantalla.
+    - **Propuesta 1, campos a la medida:** (a) una tercera columna «Líderes que digitan» en la tarjeta; (b) por persona
+      (coordinador, líder que digita o digitador), cada campo con «Como todos» (lo de siempre), «Pedirlo» o «No pedirlo»;
+      (c) uno por uno con «Campos» en su fila, o a muchos con la misma selección del punto 91 (marcar los que se ven,
+      todos los del filtro, pegar cédulas o Excel) y «Volver a lo de todos»; (d) la etiqueta «Campos a su medida» en su
+      fila y en la tarjeta «N personas con campos a su medida · Ver»; (e) el ayudante sigue lo de su coordinador; (f) con
+      el código de seguridad, como la tarjeta, y en el Historial; (g) sin señal funciona igual (la lista ya viaja con lo
+      que se guarda en el celular). Una tabla por campaña, por partes de 1.000.
+    - **Propuesta 2:** en «Líderes que digitan», el nombre del líder y el del coordinador abren su ficha (y los de la
+      tarjeta de confianza).
+    - **Propuesta 3:** en pantalla, siempre con mayúscula inicial («Ana Gómez Gómez»: se lee mejor en listas largas y es
+      la regla que ya tienen las pantallas del coordinador); en mayúsculas solo lo que es documento (Excel, PDF,
+      planillas e informes impresos) y lo que se escribe. Se arreglan las pantallas que hoy salen en mayúsculas.
+    - Preguntas: ¿la tercera columna para líderes?; ¿las tres opciones por campo o solo «No pedirlo»?; ¿con el mismo
+      código de seguridad?; ¿la regla de los nombres como en la propuesta 3? Se ofrece maqueta de la 1 y la 2.
+
 ## 10. Historial de entregas
 
 - **13 dic 2026** — **Subido a main** con «súbelo a main cuando termines» (main no había avanzado): el punto 91, el

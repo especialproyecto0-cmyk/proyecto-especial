@@ -4770,8 +4770,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       red) y el tercero, del tema 1, espera una respuesta del dueño (el detalle queda fuera del repositorio). Del n.º 160
       falta saber si en Railway hay respaldos de antes del 24/28 nov de campañas con verificación. Cada registro lo
       revisó un verificador nuevo que no veía el veredicto anterior: ninguno se descartó. Tabla A al día. Informe
-      completo fuera del repositorio. Falta: el cuarto crítico de cobertura (en curso) y otro hasta que uno no encuentre
-      nada nuevo, el de los 52 temas cuando termine B, explicarle cada hallazgo al usuario y arreglarlos con su «dale».
+      completo fuera del repositorio. El cuarto crítico de cobertura agregó 4 temas más (c15 a c18): en curso, la quinta
+      ronda. Falta: otro crítico hasta que uno no encuentre nada nuevo, el de los 52 temas cuando termine B, explicarle cada hallazgo al usuario y arreglarlos con su «dale».
       `qa/carga` y el vigía (c6) quedaron fuera de esta pasada: se propone revisarlos aparte. Una tarea programada cada
       hora la retoma cuando el límite de uso la corta.
     - **Sesión B:** por arrancar.

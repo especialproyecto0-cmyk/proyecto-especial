@@ -4847,7 +4847,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       La auditoría de la sesión B sigue en pausa («No continúes hasta que yo te diga»).
 
 92. **Campos obligatorios a la medida de cada persona, la ficha en «Líderes que digitan» y una sola forma de escribir
-    los nombres** — **Propuesta con maqueta (13 dic 2026)**, pendiente del «dale». El usuario: «esos campos podemos habilitárselos en
+    los nombres** — **Aprobado, en curso (13 dic 2026)**. El usuario: «esos campos podemos habilitárselos en
     específico… si a un líder le hago la excepción en algún campo, o x persona… lo tenemos de manera masiva, pero también
     quisiera ponerlo en específico, ya sea masivo o algo así»; «en esos líderes que digitan, también pon el link para la
     ficha, ahí en el nombre»; «veo que está en minúsculas, es mejor manejar un solo tamaño de letra, o mayúsculas o
@@ -4876,7 +4876,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       columna «Campos obligatorios» («A su medida» / «Como todos»), el filtro «Campos a su medida» y «Campos
       obligatorios…» en la barra; la ventana para los marcados (cada campo: Como todos (sí/no) · Pedirlo · No pedirlo,
       el resumen, el código de seguridad y «Volver a lo de todos»); el celular del líder (solo cambian los *); y la
-      tabla de cómo quedan los nombres. Sigue: que el usuario la mire y diga «dale».
+      tabla de cómo quedan los nombres. Los nombres: «mayúscula primero» en todas las pantallas (confirmado).
+    - **Pregunta del usuario antes de empezar** («si yo suspendo a un coordinador que está para digitar, ¿esos líderes
+      pueden seguir digitando?… se me puede olvidar… también tiene sentido que si le quito digitar a un coordinador, el
+      líder pueda seguir»). Hoy sí siguen (el permiso del líder es suyo) y nada lo avisa. **Se suma al punto 92:** (1) al
+      quitarle digitar al coordinador, sus líderes siguen, con un aviso en esa ventana; (2) al suspender o eliminar la
+      cuenta de un coordinador (uno o varios), la app pregunta «¿Qué hacemos con ellos?»: «Que sigan digitando» o
+      «Apagarles digitar también»; (3) en «Líderes que digitan», la etiqueta «Su coordinador está suspendido» y el
+      aviso «N líderes siguen digitando aunque su coordinador está suspendido · Ver»; (4) el ayudante sí se corta solo
+      con su coordinador suspendido y vuelve al reactivarlo (era el hallazgo de la auditoría B sobre el ayudante).
+    - **Aprobado (13 dic 2026): «dale, haz todo como me recomiendas».** En curso en la rama.
 
 ## 10. Historial de entregas
 

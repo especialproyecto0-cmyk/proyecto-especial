@@ -4918,9 +4918,38 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         - Suspender a los 300 coordinadores: contar sus líderes que digitan 17 ms; suspender 159 ms; «Líderes que
           digitan» con el aviso 27 ms (3.000 siguen); «Apagarles digitar también» a los 300, 40 ms; reactivar 103 ms.
         - Lo que se le pide a cada uno (`me` del coordinador y del líder): 22–25 ms.
+        - Chequeo de escala de las pantallas (`escala:pantallas`, computador y celular con el procesador 4 veces más
+          lento): 99 revisadas, 0 en falla y 4 avisos, los de siempre (Cumpleaños y edades en los dos, Gráficas en el
+          celular y Configuración). Digitadores › Líderes que digitan: 1,3 s en computador y 2,2 s en el celular;
+          Credenciales: 1,4 s y 2,4 s.
+      - **Lo que encontraron las pruebas, arreglado:** prender a un líder fallaba (la consulta de la lista se usaba
+        también para armar los mensajes; ahora va aparte, con una prueba que revisa los parámetros de cada consulta);
+        a los digitadores no se les podían poner campos a su medida (su id interno «DIG-…» no pasaba la revisión);
+        el título de la ficha y el nombre de quien está adentro seguían en mayúsculas; el desglose de «Totales de la
+        Campaña» había quedado con mayúscula inicial y es un informe (vuelve a mayúsculas); la ventana para varios con
+        los mismos campos abre con eso y avisa que quedan con lo que se escoja.
+      - **Verificación:** servidor 1.428 pruebas, pantallas 940, lint (servidor 35 avisos, los de antes; pantallas 2,
+        los de antes) y compilación bien. QA nueva `92-campos-a-la-medida` (2 pruebas) y la 84 al día. QA completa:
+        la que mira 320 bien, 0 fallaron (22 saltadas); la que escribe 222 bien y 1 falló (otra prueba que buscaba un
+        nombre en mayúsculas, «Corregir a FOTO MALA»): ajustada, su archivo completo otra vez, 4 de 4 bien. Las
+        pruebas de la QA que buscaban nombres en mayúsculas ahora usan la misma función de la app o no distinguen
+        mayúsculas. Revisión rápida de seguridad: sin hallazgos (rutas nuevas solo del Admin y en el retrato de
+        permisos; la tabla nueva dentro de cada campaña; SQL con parámetros; el Historial con nombres y sin cédulas).
+        Observación: en una Edil, `POST /digitizers/required-fields/people` también deja guardar los grupos de
+        coordinadores y líderes (está en la lista blanca con todo `/digitizers*`); no hace daño, porque allí no
+        digitan.
 
 ## 10. Historial de entregas
 
+- **13 dic 2026** — Punto 92 (con «dale haz todo como me recomiendas»), en la rama: campos obligatorios a la medida de
+  cada persona (coordinador con su ayudante, líder que digita y digitador; uno o muchos, con el código de seguridad) y
+  la columna «Líderes que digitan»; el nombre abre la ficha en «Líderes que digitan»; al suspender o eliminar a un
+  coordinador, la pregunta de qué hacer con sus líderes que digitan, el aviso en su pestaña y el ayudante cortado;
+  los nombres con mayúscula inicial en todas las pantallas (en mayúsculas los informes, Excel, PDF y planillas).
+  ADR 0022. Pruebas servidor 1.428 y pantallas 940; QA completa: la que mira 320 bien y 0 fallaron, la que escribe
+  222 bien y 1 ajustada (su archivo otra vez 4 de 4 bien). Medido con la base grande: todo bien, y el chequeo de
+  escala 0 en falla. Las pruebas encontraron 2 errores del servidor, arreglados con su prueba. Revisión rápida de
+  seguridad sin hallazgos. Falta subirlo a main.
 - **13 dic 2026** — **Subido a main** con «súbelo a main cuando termines» (main no había avanzado): el punto 91, el
   líder digita su propia gente si el Admin se lo prende. QA completa sobre este mismo código: la que mira 5.876 bien y
   la que escribe 222 bien, 0 fallaron. Chequeo de escala con la base grande: 97 revisadas, 0 en falla y 5 avisos, los

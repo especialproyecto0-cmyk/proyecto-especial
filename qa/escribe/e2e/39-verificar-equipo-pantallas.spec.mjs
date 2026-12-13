@@ -272,7 +272,7 @@ test('[ver-origen-verificacion] La campaña de origen ve el resumen y pide revis
   await expect(returned).toContainText(/FOTO MALA/i)
   await expect(returned).toContainText('Revisa la foto.')
   await returned.getByRole('button', { name: 'Corregir' }).click()
-  const form = page.getByLabel(/^Corregir a FOTO MALA/)
+  const form = page.getByLabel(/^Corregir a FOTO MALA/i)
   await expect(form).toContainText('Te piden revisar la foto')
   const send = form.getByRole('button', { name: 'Guardar y mandar a verificar' })
   await expect(send, 'sin foto nueva no se manda').toBeDisabled()

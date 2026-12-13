@@ -28,7 +28,7 @@ import CoordinatorActivity from './CoordinatorActivity.jsx'
 import CoordinatorHelpersSheet from './CoordinatorHelpersSheet.jsx'
 import CoordinatorAlertSettings from './CoordinatorAlertSettings.jsx'
 import OwnFieldsSheet from './OwnFieldsSheet.jsx'
-import { hasOwn, ownSavedNotice, ownShort } from '../utils/requiredFields.js'
+import { hasOwn, ownSavedNotice, ownShort, sharedOwn } from '../utils/requiredFields.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 
 // Cargas › Digitadores › Coordinadores: qué ve cada coordinador con su cuenta
@@ -381,7 +381,7 @@ function DigitizerCoordinatorsTab({ onVerify }) {
           cedulas={dialog.cedulas}
           names={markedRows(rows, dialog.cedulas).map((r) => r.name)}
           groupList={required?.coordinator ?? []}
-          current={dialog.cedulas.length === 1 ? (markedRows(rows, dialog.cedulas)[0]?.own ?? null) : null}
+          current={sharedOwn(markedRows(rows, dialog.cedulas).map((r) => r.own))}
           onClose={() => setDialog(null)}
           onSaved={async (res) => {
             setDialog(null)

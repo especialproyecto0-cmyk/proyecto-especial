@@ -8,7 +8,7 @@ import { ACCOUNTS_PART, partsOf, sendInParts } from '../utils/inParts.js'
 import { cedulasFromText, dayAndTime, leaderDigitCell, leaderMessage, typedText, whatsappLink } from '../utils/leaderDigit.js'
 import { campaignIsDiscreet, shareAddress } from '../utils/look.js'
 import { titleCaseName } from '../utils/homeSummary.js'
-import { hasOwn, ownSavedNotice, ownShort } from '../utils/requiredFields.js'
+import { hasOwn, ownSavedNotice, ownShort, sharedOwn } from '../utils/requiredFields.js'
 import PersonLink from './PersonLink.jsx'
 import OwnFieldsSheet from './OwnFieldsSheet.jsx'
 
@@ -260,7 +260,8 @@ export default function LeaderDigitTab() {
       kind: 'fields',
       cedulas: people.map((p) => p.cedula),
       names: people.map((p) => p.name).filter(Boolean),
-      current: people.length === 1 ? (people[0].own ?? null) : null,
+      // Si todos los que se ven tienen lo mismo, la ventana abre con eso
+      current: people.every((p) => 'own' in p) ? sharedOwn(people.map((p) => p.own)) : null,
     })
   }
   function markedPeople() {

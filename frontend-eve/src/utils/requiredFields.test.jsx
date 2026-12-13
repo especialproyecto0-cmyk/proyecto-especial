@@ -14,6 +14,7 @@ import {
   ownText,
   peopleText,
   requiredText,
+  sharedOwn,
 } from './requiredFields.js'
 import { PersonFields } from '../pages/PersonFormFields.jsx'
 import OptionalPhotoField from '../pages/OptionalPhotoField.jsx'
@@ -110,6 +111,13 @@ describe('campos obligatorios: a la medida de cada persona', () => {
     expect(peopleText('coordinator', 3000)).toBe('3.000 coordinadores')
     expect(ownSummary(['address', 'neighborhood'], own, 1)).toBe('Desde ahora se le pide dirección y foto; barrio no.')
     expect(ownSummary([], {}, 3)).toBe('Desde ahora, a estos 3 no se les pide ningún campo de más.')
+  })
+
+  it('varios con lo mismo abren con eso; si son distintos, como todos', () => {
+    expect(sharedOwn([{ phone: 'skip' }, { phone: 'skip', address: 'group' }])).toEqual({ phone: 'skip' })
+    expect(sharedOwn([{ phone: 'skip' }, {}])).toBeNull()
+    expect(sharedOwn([null, {}])).toEqual({})
+    expect(sharedOwn([])).toBeNull()
   })
 
   it('el aviso al guardar dice cuántos y qué quedó', () => {

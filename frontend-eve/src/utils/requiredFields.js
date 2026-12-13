@@ -84,6 +84,12 @@ export function effectiveFields(groupList, own) {
   return REQUIRED_FIELD_KEYS.filter((key) => (mine[key] === 'require' ? true : mine[key] === 'skip' ? false : cleanRequired(groupList).includes(key)))
 }
 
+// Lo de varias personas, si todas tienen lo mismo (para abrir la ventana con eso); si no, null
+export function sharedOwn(list) {
+  const shown = (list ?? []).map((own) => JSON.stringify(REQUIRED_FIELD_KEYS.map((key) => (own ?? {})[key] ?? 'group')))
+  return shown.length > 0 && shown.every((s) => s === shown[0]) ? (list[0] ?? {}) : null
+}
+
 // «1 líder», «3.000 coordinadores»
 export function peopleText(group, count) {
   const info = GROUP_INFO[group]

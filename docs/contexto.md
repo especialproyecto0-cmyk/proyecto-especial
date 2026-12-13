@@ -4907,6 +4907,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **Nombres con mayúscula inicial** en las pantallas (unos 400 lugares en unos 100 archivos: listas, fichas,
         ventanas, avisos, Super Admin). En mayúsculas quedan los informes, Excel, PDF y planillas, y lo que se escribe
         en los formularios. Las etiquetas para lectores de pantalla no cambiaron.
+      - **Medido con la base grande** (copia de `jornada-base.sql`: 287 mil afiliados, 3.000 líderes y 300
+        coordinadores; mientras otro usa EVE, pidiendo cada 50 ms):
+        - Poner a su medida a los 3.000 líderes (3 partes de 1.000): 31–33 ms cada parte; a los 300 coordinadores,
+          24 ms. Lo que esperó el otro: como máximo 13 ms.
+        - Con 3.300 a su medida: «Líderes que digitan» 33 ms (17 KB); el filtro «Campos a su medida» 41 ms; «Marcar
+          los N» 38 ms (38 KB); Coordinadores (los 300, con sus líderes que digitan y lo suyo) 54 ms (175 KB; la
+          primera vez después de prender el servidor, 491 ms); la lista «A la medida de cada persona» 13–20 ms (8 KB,
+          de a 50); Equipo 217 ms (58 KB).
+        - Suspender a los 300 coordinadores: contar sus líderes que digitan 17 ms; suspender 159 ms; «Líderes que
+          digitan» con el aviso 27 ms (3.000 siguen); «Apagarles digitar también» a los 300, 40 ms; reactivar 103 ms.
+        - Lo que se le pide a cada uno (`me` del coordinador y del líder): 22–25 ms.
 
 ## 10. Historial de entregas
 

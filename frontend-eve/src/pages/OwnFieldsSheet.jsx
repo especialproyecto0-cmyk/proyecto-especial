@@ -124,6 +124,9 @@ export default function OwnFieldsSheet({ group, cedulas, names = [], groupList =
             />
           </label>
         )}
+        {count > 1 && (
+          <p className="text-[13px] text-ink">Si alguno ya tenía campos a su medida, queda con lo que escojas aquí.</p>
+        )}
         <p className="text-[12px] text-ink-2">
           {count > PART ? 'Son muchos: se hace por partes y ves el avance. ' : ''}Queda en el Historial. No se le avisa a nadie: lo ven en
           los * de su formulario. Lo guardado antes no cambia.

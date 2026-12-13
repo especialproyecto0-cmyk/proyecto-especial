@@ -28,7 +28,7 @@ import OfflineExcelPanel from './OfflineExcelPanel.jsx'
 import DigitizerActivity from './DigitizerActivity.jsx'
 import RequiredFieldsCard from './RequiredFieldsCard.jsx'
 import OwnFieldsSheet from './OwnFieldsSheet.jsx'
-import { hasOwn, ownSavedNotice, ownShort } from '../utils/requiredFields.js'
+import { hasOwn, ownSavedNotice, ownShort, sharedOwn } from '../utils/requiredFields.js'
 import { holdingSummary } from '../utils/digitizerAssignments.js'
 import { control, Segmented } from './assignmentsUi.jsx'
 import { ExistedBeforeSheet, RemovedAccountsList } from './RemovedAccounts.jsx'
@@ -411,7 +411,7 @@ function DigitizersPanel({ onVerifyCount }) {
           cedulas={sheet.cedulas}
           names={team.filter((d) => sheet.cedulas.includes(d.personCedula)).map((d) => d.name)}
           groupList={required?.digitizer ?? []}
-          current={sheet.cedulas.length === 1 ? (team.find((d) => d.personCedula === sheet.cedulas[0])?.own ?? null) : null}
+          current={sharedOwn(team.filter((d) => sheet.cedulas.includes(d.personCedula)).map((d) => d.own))}
           onClose={close}
           onSaved={(res) => {
             if (sheet.cedulas.length > 1) setSelected(new Set())

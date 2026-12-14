@@ -21,7 +21,7 @@ test.describe.configure({ mode: 'serial' })
 const NAME = 'Agenda QA'
 const HOST = 'registro-qa.test'
 const OUTSIDE = ['coordinator', 'leader', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'llamador', 'supervisor', 'viewer']
-const OFF_LOOK = { discreet: false, name: null, bare: false, icon: null }
+const OFF_LOOK = { discreet: false, name: null, bare: false, icon: null, phrase: null, color: null, background: null }
 const c = {}
 
 test.beforeAll(async () => {
@@ -332,7 +332,7 @@ test('[sup-discreto-apagar] Apagarlo pide confirmar y la gente vuelve a ver EVE;
   baseURL,
 }) => {
   // Sin sesión, con el modo prendido: neutra desde cualquier dirección, con el nombre
-  expect((await request('GET', '/look?host=localhost')).data).toEqual({ neutral: true, discreet: true, name: NAME, bare: false, icon: null })
+  expect((await request('GET', '/look?host=localhost')).data).toEqual({ neutral: true, discreet: true, name: NAME, bare: false, icon: null, phrase: null, color: null, background: null })
 
   const w = await enterAs(page, 'superadmin')
   const card = await openCard(page)

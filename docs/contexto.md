@@ -4779,8 +4779,18 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Cómo arrancar B:** abrir una sesión con acceso al repositorio y pegarle el texto de «Para arrancar la sesión B»
       en `docs/seguridad/pasada-2.md`.
     - **Archivos tomados** (para arreglar; se quitan al subir a main): ninguno.
-    - **Sesión A:** por arrancar, cuando main tenga lo de hoy.
-    - **Sesión B:** por arrancar.
+    - **Sesión A:** según el repositorio, 11 temas de la oleada 1 por verificar y 22 pendientes (su rama no ha subido
+      nada desde el 7 dic); falta que diga si avanzó algo sin subirlo.
+    - **Sesión B (14 dic):** las 13 tandas de revisores terminadas (19 temas); la verificación también: 24 candidatos →
+      17 confirmados (11 medios, 5 bajos, 1 informativo), 5 por validar y 2 rechazados, todos probados en una copia
+      local. De la revisión final van 10 de 24. En pausa por el usuario desde el 9 dic.
+    - **Plan para terminar (propuesto el 14 dic 2026, esperando el «dale»):** ver la propuesta en el chat de ese día.
+      B: terminar la revisión final por grupos de 3 (unas 5 tandas en vez de 14), volver a correr las 24 pruebas
+      locales contra main de hoy (el código auditado es del 7 dic; el punto 92 ya cortó al ayudante con su
+      coordinador suspendido), escribir su tabla, su sección de hallazgos (n.º 100 en adelante) y explicarle al
+      usuario los hallazgos con propuestas. A: decir su estado, revisar sobre main de hoy, los temas pendientes por
+      grupos de 3, un solo verificador por candidato (validar y revisión final juntos), y al final el crítico de
+      cobertura de los 52 temas, el informe y marcar la fase 4. Arreglos después, con el «dale» del usuario.
 
 91. **El líder digita su propia gente (si el Admin se lo prende)** — **Hecho, en main (13 dic 2026; ADR 0021)**, con
     «dale programa» a la maqueta. El usuario: «si mis jefes están en las calles conociendo amigos, y hay uno que dice

@@ -6,6 +6,7 @@ import { carsText, cedulaLabel, dateTimeLabel, dayLabel, phoneLabel, titleName }
 import { Plate, primaryButton } from './transportUi.jsx'
 import { TrustedCarSheet } from './TransportTrustedTab.jsx'
 import { Card, NoticeBox } from './FieldUi.jsx'
+import { useWords } from '../utils/words.js'
 
 // El coordinador › Transporte (ver docs/adr/0002 y 0017): sus carros para el día
 // de elecciones (el número y el punto los pone la campaña) y, si el admin lo
@@ -13,6 +14,8 @@ import { Card, NoticeBox } from './FieldUi.jsx'
 // su número. Hasta la fecha de cierre los recomienda, corrige y quita; después
 // (o si el admin le quita el permiso) solo los ve.
 export default function CoordinatorTransport({ data, onChanged }) {
+  // Con las palabras neutras, «el programa» y «el día de la jornada» (punto 94, utils/words.js)
+  const w = useWords()
   const [editing, setEditing] = useState(null)
   const [confirm, confirmDialog] = useConfirm()
   const open = data.settings.trustedOpen
@@ -46,7 +49,7 @@ export default function CoordinatorTransport({ data, onChanged }) {
             </span>
           </p>
           <p className="mt-2 text-[12px] leading-relaxed text-ink-2">
-            El número y el punto los define la campaña. Ese día, {data.cars} de tus líderes pueden ir al punto a buscar carro
+            El número y el punto los define {w.campaign.the}. Ese día, {data.cars} de tus {w.leader.many} pueden ir al punto a buscar carro
             {data.points[0]?.deadline ? `, antes de las ${data.points[0].deadline}` : ''}. Avísales tú a cuáles.
           </p>
           {data.points.some((p) => p.address) && (
@@ -87,7 +90,7 @@ export default function CoordinatorTransport({ data, onChanged }) {
           <Card label={`Tus carros recomendados · ${data.list.length}`}>
           {data.list.length === 0 ? (
             <p className="text-[14px] text-ink-2">
-              Todavía no recomiendas ninguno. Recomienda gente que quiera trabajar con la empresa el día de elecciones: anótala con la placa,
+              Todavía no recomiendas ninguno. Recomienda gente que quiera trabajar con la empresa el {w.electionDay.one}: anótala con la placa,
               el conductor, su cédula y su celular.
             </p>
           ) : (

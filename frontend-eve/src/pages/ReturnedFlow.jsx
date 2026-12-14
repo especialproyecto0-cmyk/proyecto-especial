@@ -9,6 +9,7 @@ import { isUnreachable } from '../utils/offlineQueue.js'
 import { DEFAULT_ALERTS, typingWarnings } from '../utils/coordinatorAlerts.js'
 import { matchesWho, typedByText, whoChips } from '../utils/coordinatorTeam.js'
 import { FilterChips } from './ListControls.jsx'
+import { useWords } from '../utils/words.js'
 
 // «Corregir ahora» (el coordinador): lo que le devolvió el verificador, uno
 // por uno y con todo ya lleno. Arriba, qué hay que revisar; cambia solo eso y
@@ -27,6 +28,7 @@ const n = (value) => (value ?? 0).toLocaleString('es-CO')
 const dataOf = (d) => Object.fromEntries(FIELDS.map((k) => [k, d[k] ?? '']))
 
 function ReturnedFlow({ leaderCedula = null, initialWho = 'all', leaders = [], me, onClose, onDone, renderPhoto }) {
+  const w = useWords()
   const [items, setItems] = useState(null)
   const [who, setWho] = useState(initialWho)
   // Los ya corregidos (no vuelven a salir al cambiar de «Quién»)
@@ -105,7 +107,7 @@ function ReturnedFlow({ leaderCedula = null, initialWho = 'all', leaders = [], m
   return (
     <Sheet
       title="Corregir lo devuelto"
-      subtitle={items && !done && item ? `Vas en ${n(index + 1)} de ${n(queue.length)} · líder ${titleCaseName(item.leaderName)}` : undefined}
+      subtitle={items && !done && item ? `Vas en ${n(index + 1)} de ${n(queue.length)} · ${w.leader.one} ${titleCaseName(item.leaderName)}` : undefined}
       onClose={() => (fixed > 0 ? onDone(fixed) : onClose())}
       wide
     >

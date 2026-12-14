@@ -2,6 +2,7 @@
 // sus líderes y de lo que envió a cada uno, y el total de cada líder en la base.
 
 import { titleCaseName } from './homeSummary.js'
+import { words } from './words.js'
 
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
 
@@ -43,12 +44,14 @@ export function leaderTotals(l) {
 // self: lo ve el líder que digita su propia gente (punto 91): lo demás lo agregaron su coordinador o el admin
 export function leaderTotalsText(l, { self = false } = {}) {
   const { inBase, mine, byAdmin, helpers = [] } = leaderTotals(l)
-  if (inBase === 0) return self ? 'Todavía no tienes afiliados en la base' : 'Todavía no tiene afiliados en la base'
-  const parts = [`${n(inBase)} ${inBase === 1 ? 'afiliado' : 'afiliados'} en la base`]
+  // Con las palabras neutras, «contactos» y «tu gestor» (punto 94, utils/words.js)
+  const w = words()
+  if (inBase === 0) return self ? `Todavía no tienes ${w.affiliate.many} en la base` : `Todavía no tiene ${w.affiliate.many} en la base`
+  const parts = [`${n(inBase)} ${inBase === 1 ? w.affiliate.one : w.affiliate.many} en la base`]
   if (mine > 0) parts.push(`${n(mine)} los digitaste tú`)
   for (const h of helpers) parts.push(`${n(h.inBase)} ${titleCaseName(h.name)}`)
   if (byAdmin > 0)
-    parts.push(self ? `${n(byAdmin)} ${byAdmin === 1 ? 'lo agregaron' : 'los agregaron'} tu coordinador o el admin` : `${n(byAdmin)} ${byAdmin === 1 ? 'lo agregó' : 'los agregó'} el admin`)
+    parts.push(self ? `${n(byAdmin)} ${byAdmin === 1 ? 'lo agregaron' : 'los agregaron'} tu ${w.coordinator.one} o el admin` : `${n(byAdmin)} ${byAdmin === 1 ? 'lo agregó' : 'los agregó'} el admin`)
   return parts.join(' · ')
 }
 

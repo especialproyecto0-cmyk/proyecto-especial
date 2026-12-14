@@ -16,6 +16,7 @@ import PlatformSecurity from './PlatformSecurity.jsx'
 import PlatformMovements from './PlatformMovements.jsx'
 import HistoryView from './HistoryView.jsx'
 import { DiscreetModeCard } from './PlatformDiscreet.jsx'
+import { NeutralWordsCard } from './PlatformNeutralWords.jsx'
 import { AdminTwoFactorCreateField, CampaignAdminTwoFactor } from './PlatformAdminTwoFactor.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
@@ -283,6 +284,8 @@ function PlatformDashboard({ user, onLogout }) {
 
             {/* El modo discreto es uno solo para toda la app, plegado en una línea (ver PlatformDiscreet.jsx y docs/adr/0015) */}
             <DiscreetModeCard />
+            {/* Las palabras neutras, con su propio interruptor (punto 94, ver PlatformNeutralWords.jsx) */}
+            <NeutralWordsCard />
 
             <div className="space-y-3 mb-8">
               {loading && <p className="text-sm text-gray-500">Cargando campañas...</p>}

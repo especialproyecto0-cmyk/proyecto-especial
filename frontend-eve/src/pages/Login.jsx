@@ -20,7 +20,11 @@ function LoginTitle() {
   return (
     <div className="flex flex-col items-center gap-3">
       <img src={logoFor(look)} alt="" className="w-16 h-16 rounded-[14px]" />
-      <h1 className="font-display text-4xl font-bold tracking-title-tight text-ink">{look.name || 'Ingresa'}</h1>
+      <div className="flex flex-col items-center gap-1">
+        <h1 className="font-display text-4xl font-bold tracking-title-tight text-ink">{look.name || 'Ingresa'}</h1>
+        {/* La frase que puso el Super Admin (punto 94), si puso una */}
+        {look.phrase && <p className="text-[16px] text-ink-2 text-center">{look.phrase}</p>}
+      </div>
     </div>
   )
 }

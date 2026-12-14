@@ -6,6 +6,7 @@ import { isUnreachable } from '../utils/offlineQueue.js'
 import { DRAFT_STATES } from '../utils/coordinatorDigit.js'
 import { whenText } from '../utils/digitizers.js'
 import { typedByText } from '../utils/coordinatorTeam.js'
+import { useWords } from '../utils/words.js'
 
 // «Buscar en todo lo que enviaste» (el coordinador, arriba en Digitar): por
 // cédula o por nombre, en todos sus líderes. Dice a qué líder lo puso y en
@@ -16,6 +17,7 @@ import { typedByText } from '../utils/coordinatorTeam.js'
 const WAIT_MS = 350
 
 function CoordinatorSearch({ onOpen, team = false }) {
+  const w = useWords()
   const [query, setQuery] = useState('')
   const [found, setFound] = useState(null) // null: sin buscar
   const [error, setError] = useState('')
@@ -76,7 +78,7 @@ function CoordinatorSearch({ onOpen, team = false }) {
                   <span className="flex-1 min-w-0">
                     <span className="block text-[14px] font-medium text-ink break-words">{titleCaseName(d.name)}</span>
                     <span className="block text-[12px] text-ink-2">
-                      CC {d.cedula} · líder {titleCaseName(d.leaderName)} · {whenText(d.registeredAt)}
+                      CC {d.cedula} · {w.leader.one} {titleCaseName(d.leaderName)} · {whenText(d.registeredAt)}
                     </span>
                     {d.reason && <span className="block text-[12px] text-ink-2">{d.reason}</span>}
                     {team && (

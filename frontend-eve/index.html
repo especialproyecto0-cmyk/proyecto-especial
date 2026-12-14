@@ -9,7 +9,7 @@
     <link id="look-touch" rel="apple-touch-icon" href="/neutral/apple-touch-icon.png" />
     <link id="look-manifest" rel="manifest" href="/neutral.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0066cc" />
+    <meta id="look-theme" name="theme-color" content="#0066cc" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta id="look-app-title" name="apple-mobile-web-app-title" content="Registro" />
@@ -25,6 +25,13 @@
           document.getElementById('look-manifest').href = painted.manifest
           document.getElementById('look-app-title').content = painted.appTitle
         }
+        // El color y el fondo del modo discreto (punto 94), antes de que se vea la app
+        if (painted && painted.theme) document.getElementById('look-theme').content = painted.theme
+        if (painted && Array.isArray(painted.brand) && painted.brand.length === 11) {
+          var tones = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
+          for (var i = 0; i < 11; i++) document.documentElement.style.setProperty('--brand-' + tones[i], painted.brand[i])
+        }
+        if (painted && typeof painted.canvas === 'string') document.documentElement.style.setProperty('--apple-canvas', painted.canvas)
       } catch (e) {}
     </script>
   </head>

@@ -35,6 +35,7 @@ const NO_LOOK = {
   discreetBackground: null,
   neutralWords: null,
   neutralWordsOn: false,
+  neutralWordsPlan: null,
 };
 // Lo de la entrada con el modo apagado o sin frase, color ni fondo (punto 94)
 const NO_DRESS = { phrase: null, color: null, background: null };

@@ -9,6 +9,7 @@ import {
   rememberMunicipality,
   suggestMunicipality,
 } from '../utils/municipalities.js'
+import { useWords } from '../utils/words.js'
 
 // El campo Ciudad (Cargas › Manual, el digitador, Editar en Organización):
 // busca en la lista de municipios mientras se escribe, sin importar tildes ni
@@ -32,6 +33,7 @@ export default function CityField({
   className = 'mb-3',
 }) {
   const id = useId()
+  const w = useWords()
   const { campaign: campaignCity } = useCityOptions()
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -149,7 +151,7 @@ export default function CityField({
                   <span key={j}>{part.text}</span>
                 ),
               )}
-              {!text.trim() && name === campaignCity && <span className="ml-2 text-xs text-ink-2">la de la campaña</span>}
+              {!text.trim() && name === campaignCity && <span className="ml-2 text-xs text-ink-2">la {w.campaign.ofThe}</span>}
             </li>
           ))}
         </ul>

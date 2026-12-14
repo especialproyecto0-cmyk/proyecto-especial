@@ -147,9 +147,11 @@ export function userLook(look: Partial<PlatformLook> | undefined, role?: string)
     discreetPhrase: discreet && look?.bare !== true ? (look?.phrase ?? null) : null,
     discreetColor: discreet ? (look?.color ?? null) : null,
     discreetBackground: discreet ? (look?.background ?? null) : null,
-    // Las palabras que ve esta persona (null = las de siempre) y si están prendidas (para el aviso del Admin)
+    // Las palabras que ve esta persona (null = las de siempre) y si están prendidas
     neutralWords: wordsForRole(look?.words, role),
     neutralWordsOn: look?.words?.on === true,
+    // Para la línea de Configuración del Admin: qué palabras ve la gente de calle y quiénes
+    neutralWordsPlan: role === 'admin' && look?.words?.on === true ? { words: { ...look.words.choice }, roles: [...look.words.roles] } : null,
   };
 }
 

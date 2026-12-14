@@ -39,6 +39,7 @@ describe('UsersController', () => {
         discreetBackground: null,
         neutralWords: null,
         neutralWordsOn: false,
+        neutralWordsPlan: null,
       },
     });
   });
@@ -56,6 +57,9 @@ describe('UsersController', () => {
     expect(leader.campaign).toMatchObject({ neutralWords: { leader: 'promotor', coordinator: 'gestor' }, neutralWordsOn: true });
     const admin = await controller.heartbeat({ user: { personCedula: '2', campaignId: 3, role: 'admin' } }, {});
     expect(admin.campaign).toMatchObject({ neutralWords: null, neutralWordsOn: true });
+    // El Admin sabe qué palabras ve la gente de calle y quiénes (la línea de Configuración); los demás no
+    expect(admin.campaign.neutralWordsPlan).toMatchObject({ words: { leader: 'promotor' } });
+    expect(leader.campaign.neutralWordsPlan).toBeNull();
   });
 
   // Dando soporte, el Super Admin entra como el Admin: el Admin no queda «en línea» (punto 50)

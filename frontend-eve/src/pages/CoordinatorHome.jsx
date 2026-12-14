@@ -37,6 +37,7 @@ import CoordinatorHelpersCard from './CoordinatorHelpersCard.jsx'
 import { coordinatorFirstName, helperLacksPhotosText } from '../utils/coordinatorHelpers.js'
 import CoordinatorSearch from './CoordinatorSearch.jsx'
 import LeaderDashboard from './LeaderDashboard.jsx'
+import { slug as slugOf, useWords, words } from '../utils/words.js'
 import { leaderDigitTag, leaderInviteText } from '../utils/leaderDigit.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import {
@@ -84,9 +85,26 @@ import {
 // de sus ayudantes, cada registro con quién lo digitó, y puede ver lo de uno solo
 // («Quién digitó»). El ayudante sigue viendo solo lo suyo (ver utils/coordinatorTeam.js).
 
-// affiliates: el líder que digita su propia gente (punto 91) tiene también su «Mis afiliados»
-const SLUGS = { affiliates: 'mis-afiliados', digit: 'digitar', notIn: 'no-entraron', leaders: 'mis-lideres', transport: 'transporte', activities: 'actividades' }
-const LABELS = { affiliates: 'Mis afiliados', digit: 'Digitar', notIn: 'Lo que no entró', leaders: 'Mis líderes', transport: 'Transporte', activities: 'Actividades' }
+// affiliates: el líder que digita su propia gente (punto 91) tiene también su «Mis afiliados».
+// Con las palabras neutras (punto 94, utils/words.js): «Mis promotores» y #/mis-promotores; las
+// direcciones de siempre (#/mis-lideres, #/mis-afiliados) siguen sirviendo.
+const slugs = (w = words()) => ({
+  affiliates: `mis-${slugOf(w.affiliate.many)}`,
+  digit: 'digitar',
+  notIn: 'no-entraron',
+  leaders: `mis-${slugOf(w.leader.many)}`,
+  transport: 'transporte',
+  activities: 'actividades',
+})
+const OLD_SLUGS = { 'mis-afiliados': 'affiliates', 'mis-lideres': 'leaders' }
+const labels = (w) => ({
+  affiliates: `Mis ${w.affiliate.many}`,
+  digit: 'Digitar',
+  notIn: 'Lo que no entró',
+  leaders: `Mis ${w.leader.many}`,
+  transport: 'Transporte',
+  activities: 'Actividades',
+})
 // En la barra de abajo del celular, con 5 pestañas, «Lo que no entró» no cabe
 const SHORT_LABELS = { notIn: 'No entró' }
 const POST = '/coordinator-digit/affiliates'
@@ -171,6 +189,10 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
   // Si el Admin le cambia algo (le abre o le cierra el plazo), se entera solo
   useVisibleInterval(loadMe, 60_000)
 
+  // Las palabras de las pestañas y sus direcciones (palabras neutras, punto 94)
+  const w = useWords()
+  const SLUGS = slugs(w)
+  const LABELS = labels(w)
   // Las pestañas que el Admin le habilitó, en este orden
   const views = !me
     ? []
@@ -189,7 +211,7 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
         ...(activities?.length > 0 || activityQueue > 0 ? ['activities'] : []),
       ]
   const [slug, target] = route.path
-  const view = views.find((v) => SLUGS[v] === slug) ?? views[0]
+  const view = views.find((v) => SLUGS[v] === slug || OLD_SLUGS[slug] === v) ?? views[0]
 
   // Sus líderes con lo de cada uno (enviados, por corregir, lo que no entró): los usa «Digitar» y de
   // aquí salen los números de sus pestañas, así se ven desde cualquier pestaña. Se piden al entrar y
@@ -209,7 +231,7 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
   if (!me) {
     return (
       <FieldPage
-        title={leaderMode ? 'Mis afiliados' : 'Coordinador'}
+        title={leaderMode ? `Mis ${w.affiliate.many}` : w.coordinator.One}
         name={titleCaseName(user?.username ?? '')}
         avatar={<PersonAvatar name={user?.name ?? user?.username} size="w-9 h-9 text-[12px]" />}
         onLogout={onLogout}
@@ -238,8 +260,8 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
   // La misma página en todas las pestañas (punto 79): el encabezado con su foto, el nombre de la
   // pestaña y el suyo, las pestañas abajo y «Ver como» si también es Líder
   const shell = {
-    title: view ? LABELS[view] : me.helperOf ? 'Ayudante' : 'Coordinador',
-    name: personLine(me),
+    title: view ? LABELS[view] : me.helperOf ? 'Ayudante' : w.coordinator.One,
+    name: personLine(me, w),
     avatar: <PersonAvatar src={me.photo?.thumbUrl} name={me.name} size="w-9 h-9 text-[12px]" />,
     onLogout,
     tabs: views.map((v) => ({ id: v, label: LABELS[v], short: SHORT_LABELS[v], count: counts[v], alert: v === 'digit' })),
@@ -329,16 +351,18 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
 }
 
 // Debajo del título: su nombre (el Ayudante, también de quién es ayudante; el líder, «líder»)
-const personLine = (me) =>
+const personLine = (me, w) =>
   me.helperOf
     ? `${titleCaseName(me.name)} · ayudante de ${titleCaseName(me.helperOf.name)}`
     : me.leaderSelf
-      ? `${titleCaseName(me.name)} · líder`
+      ? `${titleCaseName(me.name)} · ${w.leader.one}`
       : titleCaseName(me.name)
 
 // shell: lo de la página de campo (encabezado, pestañas y «Ver como», ver CoordinatorHome). leaders y
 // loadLeaders: sus líderes con lo de cada uno (los trae CoordinatorHome, para los números de las pestañas).
 function DigitPage({ user, me, view, target, shell, leaders, loadLeaders, onReloadMe }) {
+  const w = useWords()
+  const SLUGS = slugs(w)
   const [reviewing, setReviewing] = useState(false)
   // «Corregir ahora»: { leader } (null: de todos sus líderes); version: para recargar lo de un líder después
   const [fixing, setFixing] = useState(null)
@@ -416,7 +440,7 @@ function DigitPage({ user, me, view, target, shell, leaders, loadLeaders, onRelo
           {me.helperOf
             ? `Lo que enviaste sigue su camino: lo revisa el verificador. Cuando el admin le dé más tiempo a ${titleCaseName(me.helperOf.name)}, puedes seguir.`
             : self
-              ? 'Lo que enviaste sigue su camino: lo revisa el verificador de tu coordinador. Si necesitas más tiempo, díselo a tu coordinador.'
+              ? `Lo que enviaste sigue su camino: lo revisa el verificador de tu ${w.coordinator.one}. Si necesitas más tiempo, díselo a tu ${w.coordinator.one}.`
               : 'Lo que enviaste sigue su camino: lo revisa el verificador. Si necesitas más tiempo, comunícate con el admin.'}
         </NoticeBox>
       )}
@@ -471,7 +495,7 @@ function DigitPage({ user, me, view, target, shell, leaders, loadLeaders, onRelo
       )}
       {view === 'digit' && !blocked && self && !closed && (
         <NoticeBox role="note" icon="📋">
-          Digita a tu gente. Lo que guardas lo revisa el verificador de tu coordinador antes de entrar a la base.
+          Digita a tu gente. Lo que guardas lo revisa el verificador de tu {w.coordinator.one} antes de entrar a la base.
         </NoticeBox>
       )}
       {view === 'digit' &&
@@ -500,12 +524,12 @@ function DigitPage({ user, me, view, target, shell, leaders, loadLeaders, onRelo
             {!closed &&
               (me.helperOf ? (
                 <NoticeBox role="note" icon="📋">
-                  <span className="font-semibold">Digitas para {titleCaseName(me.helperOf.name)}.</span> Escoge uno de sus líderes y digita
-                  sus afiliados. Lo que guardas lo revisa un verificador antes de entrar a la base.
+                  <span className="font-semibold">Digitas para {titleCaseName(me.helperOf.name)}.</span> Escoge uno de sus {w.leader.many} y
+                  digita sus {w.affiliate.many}. Lo que guardas lo revisa un verificador antes de entrar a la base.
                 </NoticeBox>
               ) : (
                 <NoticeBox role="note" icon="📋">
-                  Escoge un líder y digita sus afiliados. Lo que guardas lo revisa un verificador antes de entrar a la base.
+                  Escoge un {w.leader.one} y digita sus {w.affiliate.many}. Lo que guardas lo revisa un verificador antes de entrar a la base.
                   {team && ' Aquí ves lo tuyo y lo de tus ayudantes.'}
                 </NoticeBox>
               ))}
@@ -517,7 +541,7 @@ function DigitPage({ user, me, view, target, shell, leaders, loadLeaders, onRelo
               }}
             />
             <LeaderList
-              title={me.helperOf ? `Líderes de ${titleCaseName(me.helperOf.name)}` : 'Tus líderes'}
+              title={me.helperOf ? `${w.leader.Many} de ${titleCaseName(me.helperOf.name)}` : `Tus ${w.leader.many}`}
               leaders={leaders}
               showNotIn={me.showRejected}
               photoRequired={me.photoRequired && !closed}
@@ -538,14 +562,16 @@ function DigitPage({ user, me, view, target, shell, leaders, loadLeaders, onRelo
 
 // takenBy: el Ayudante (las fotos las toma el coordinador: «Carlos»). team: el coordinador
 // con ayudantes: las cifras son de todos y «Quién digitó» (who) deja ver las de uno solo.
-function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title = 'Tus líderes', takenBy = null, team = false, who = 'all', onWho }) {
+function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title: givenTitle = null, takenBy = null, team = false, who = 'all', onWho }) {
   const [query, setQuery] = useState('')
   const [onlyNoPhoto, setOnlyNoPhoto] = useState(false)
   const [chip, setChip] = useState('all')
   const [shownCount, setShownCount] = useState(STEP)
-  if (!leaders) return <p className="text-[14px] text-ink-2">Cargando tus líderes…</p>
+  const w = useWords()
+  const title = givenTitle ?? `Tus ${w.leader.many}`
+  if (!leaders) return <p className="text-[14px] text-ink-2">Cargando tus {w.leader.many}…</p>
   if (leaders.length === 0)
-    return <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-ink-2">Todavía no tienes líderes a tu cargo.</p>
+    return <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-ink-2">Todavía no tienes {w.leader.many} a tu cargo.</p>
   const lacking = new Set(leaders.filter((l) => !l.hasPhoto && !pending[l.cedula]).map((l) => l.cedula))
   const filterNoPhoto = photoRequired && onlyNoPhoto && lacking.size > 0
   const whoOptions = team ? teamChips(leaders) : []
@@ -569,8 +595,8 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title 
             {takenBy
               ? helperLacksPhotosText(lacking.size, takenBy)
               : lacking.size === 1
-                ? 'A 1 de tus líderes le falta la foto. Sin foto no puedes digitarle.'
-                : `A ${n(lacking.size)} de tus líderes les falta la foto. Sin foto no puedes digitarles.`}{' '}
+                ? `A 1 de tus ${w.leader.many} le falta la foto. Sin foto no puedes digitarle.`
+                : `A ${n(lacking.size)} de tus ${w.leader.many} les falta la foto. Sin foto no puedes digitarles.`}{' '}
             <button type="button" onClick={() => setOnlyNoPhoto((v) => !v)} className="font-semibold text-accent">
               {filterNoPhoto ? 'Ver todos' : 'Ver cuáles'}
             </button>
@@ -585,7 +611,7 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title 
               setQuery(v)
               setShownCount(STEP)
             }}
-            placeholder="Buscar líder por nombre o cédula…"
+            placeholder={`Buscar ${w.leader.one} por nombre o cédula…`}
           />
         </div>
       )}
@@ -613,7 +639,7 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title 
           {activeWho !== 'all' && (
             <p className="mt-1 text-[12px] text-ink-2">
               {activeWho === 'me' ? 'Lo que digitaste tú' : `Lo que digitó ${whoLabel}`}: {n(view.length)}{' '}
-              {view.length === 1 ? 'líder' : 'líderes'}.{' '}
+              {view.length === 1 ? w.leader.one : w.leader.many}.{' '}
               <button type="button" onClick={() => onWho?.('all')} className="min-h-9 font-medium text-accent">
                 Ver lo de todos
               </button>
@@ -673,7 +699,7 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title 
         ))}
       </ul>
       <ShowMoreButton remaining={shown.length - Math.min(shown.length, shownCount)} onClick={() => setShownCount((k) => k + STEP)} />
-      {shown.length === 0 && <p className="text-[13px] text-ink-2 mt-2">Ningún líder con ese filtro.</p>}
+      {shown.length === 0 && <p className="text-[13px] text-ink-2 mt-2">Ningún {w.leader.one} con ese filtro.</p>}
     </section>
   )
 }
@@ -681,6 +707,7 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title 
 // El Ayudante, con la foto obligatoria: las fotos las toma el coordinador. Mientras le
 // falte la suya, no digita; a un líder sin foto, tampoco (ver backend helperPhotoProblem).
 function WaitingCoordinatorPhoto({ first, onRecheck }) {
+  const w = useWords()
   return (
     <section className="rounded-card bg-surface shadow-card-sm p-5 flex flex-col items-center text-center gap-3" aria-label="Todavía no puedes digitar">
       <span
@@ -691,7 +718,7 @@ function WaitingCoordinatorPhoto({ first, onRecheck }) {
       </span>
       <p className="text-[17px] font-semibold text-ink">{first} todavía no ha puesto su foto</p>
       <p className="text-[15px] text-ink max-w-sm">Para digitar, primero {first} tiene que poner su propia foto desde su celular.</p>
-      <p className="text-[14px] text-ink-2 max-w-sm">Cuando la ponga, aquí te salen sus líderes para digitar.</p>
+      <p className="text-[14px] text-ink-2 max-w-sm">Cuando la ponga, aquí te salen sus {w.leader.many} para digitar.</p>
       <button type="button" onClick={onRecheck} className="min-h-11 px-5 rounded-full border border-hairline text-[15px] font-medium text-ink hover:bg-field">
         Ya la puso: revisar otra vez
       </button>
@@ -700,6 +727,7 @@ function WaitingCoordinatorPhoto({ first, onRecheck }) {
 }
 
 function LeaderPhotoMissing({ name, first, onBack, onRecheck }) {
+  const w = useWords()
   return (
     <section className="rounded-card bg-surface shadow-card-sm p-5 flex flex-col items-center text-center gap-3" aria-label="Le falta la foto">
       <span
@@ -709,12 +737,12 @@ function LeaderPhotoMissing({ name, first, onBack, onRecheck }) {
         📷
       </span>
       <p className="text-[17px] font-semibold text-ink">{name.split(' ')[0]} todavía no tiene foto</p>
-      <p className="text-[15px] text-ink max-w-sm">Sin la foto del líder no se le puede digitar.</p>
+      <p className="text-[15px] text-ink max-w-sm">Sin la foto {w.leader.ofThe} no se le puede digitar.</p>
       <p className="text-[14px] text-ink-2 max-w-sm">
-        La foto la toma {first} desde su celular. Apenas la tome, aquí mismo puedes digitar sus afiliados.
+        La foto la toma {first} desde su celular. Apenas la tome, aquí mismo puedes digitar sus {w.affiliate.many}.
       </p>
       <button type="button" onClick={onBack} className="w-full max-w-sm min-h-12 rounded-full bg-accent text-white text-[16px] font-semibold hover:bg-accent-hover">
-        Escoger otro líder
+        Escoger otro {w.leader.one}
       </button>
       <button type="button" onClick={onRecheck} className="text-[14px] font-medium text-accent">
         Ya se la tomó: revisar otra vez
@@ -727,6 +755,7 @@ function LeaderPhotoMissing({ name, first, onBack, onRecheck }) {
 // foto obligatoria no sigue hasta guardarla. Sin señal se guarda en el equipo
 // y se sube sola (ver usePersonPhotoQueue). Después solo el admin la cambia.
 function PersonPhotoStep({ cedula, name, own = false, optional = false, photos, onSaved, onCancel }) {
+  const w = useWords()
   const [file, setFile] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -761,13 +790,13 @@ function PersonPhotoStep({ cedula, name, own = false, optional = false, photos, 
         {own
           ? 'Así tu admin te reconoce. Que se te vea la cara.'
           : optional
-            ? 'Una foto de tu líder, que se le vea la cara.'
-            : 'Para digitar sus afiliados, sube una foto de tu líder. Que se le vea la cara.'}
+            ? `Una foto de tu ${w.leader.one}, que se le vea la cara.`
+            : `Para digitar sus ${w.affiliate.many}, sube una foto de tu ${w.leader.one}. Que se le vea la cara.`}
       </p>
       <div className="w-full max-w-sm">
         <PhotoSources who={own ? 'ti' : name} selfie={own} disabled={busy} onPick={setFile} />
       </div>
-      {!own && !optional && <p className="text-[13px] text-ink-2">¿No la tienes ahora? Puedes digitar los de otro líder.</p>}
+      {!own && !optional && <p className="text-[13px] text-ink-2">¿No la tienes ahora? Puedes digitar los de otro {w.leader.one}.</p>}
       {optional && (
         <button type="button" onClick={onCancel} className="text-[14px] font-medium text-accent">
           Ahora no
@@ -792,6 +821,7 @@ function PersonPhotoStep({ cedula, name, own = false, optional = false, photos, 
 
 // La planilla de un líder: el formulario (con la foto) y lo suyo con ese líder
 function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focusCedula, team = false, onFix, onBack, onSaved, onPhotoSaved }) {
+  const w = useWords()
   const leader = leaders?.find((l) => l.cedula === cedula)
   const [addingPhoto, setAddingPhoto] = useState(false)
   const pendingPhoto = photos.pending[cedula]
@@ -856,9 +886,9 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focu
   if (leaders && !leader) {
     return (
       <div className="rounded-card bg-surface shadow-card-sm p-4">
-        <p className="text-[14px] text-ink">Ese líder no está entre los tuyos.</p>
+        <p className="text-[14px] text-ink">Ese {w.leader.one} no está entre los tuyos.</p>
         <button type="button" onClick={onBack} className="mt-2 text-accent font-medium text-[14px]">
-          ‹ Volver a tus líderes
+          ‹ Volver a tus {w.leader.many}
         </button>
       </div>
     )
@@ -874,14 +904,14 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focu
       {onBack && (
         <div className="flex items-center gap-2">
           <button type="button" onClick={onBack} className="h-10 px-3 -ml-2 rounded-full text-accent text-[14px] font-medium hover:bg-field">
-            ‹ Tus líderes
+            ‹ Tus {w.leader.many}
           </button>
         </div>
       )}
       <div className="flex items-center gap-3">
         {leader && <PersonAvatar src={pendingPhoto ?? leader.photo} name={leader.name} size="w-16 h-16 text-[20px]" />}
         <div className="min-w-0">
-          <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">{me.leaderSelf ? 'Tu gente' : 'Afiliados de'}</p>
+          <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">{me.leaderSelf ? 'Tu gente' : `${w.affiliate.Many} de`}</p>
           <p className="text-[19px] font-semibold text-ink">{leader ? leaderName : 'Cargando…'}</p>
           {leader && hasPhoto && !pendingPhoto && <p className="text-[12px] text-ink-2">🔒 Para cambiar la foto, comunícate con el admin.</p>}
           {leader && !hasPhoto && !needsPhoto && !closed && !addingPhoto && !me.helperOf && (
@@ -1046,7 +1076,7 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
       name,
       cedula: data.cedula.trim(),
     })
-    if (kept.duplicate) return setError('Esa cédula ya está guardada en este equipo para este líder: se sube cuando vuelva la señal.')
+    if (kept.duplicate) return setError(`Esa cédula ya está guardada en este equipo para este ${words().leader.one}: se sube cuando vuelva la señal.`)
     if (kept.full) return setError('Este equipo ya no tiene espacio para guardar más sin señal. Espera a que vuelva y se suba lo guardado.')
     setDone({ name, queued: true, photoLost: !!photo })
     ready()
@@ -1184,6 +1214,7 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
 // · 20 los digitaste tú · 10 los agregó el admin»), y aparte lo suyo que
 // falta. Los nombres de los que agregó el admin, en «Mis Líderes» (si se la prendieron).
 function LeaderTotals({ leader, me, team = false }) {
+  const w = useWords()
   const pending = leaderPendingText(leader, { showNotIn: me.showRejected })
   return (
     <div className="rounded-card-sm bg-surface shadow-card-sm px-3.5 py-3 text-[14px] text-ink">
@@ -1196,10 +1227,10 @@ function LeaderTotals({ leader, me, team = false }) {
       {me.showLeaders && leaderTotals(leader).byAdmin > 0 && (
         <button
           type="button"
-          onClick={() => navigate({ path: [SLUGS.leaders] }, { replace: true })}
+          onClick={() => navigate({ path: [slugs(w).leaders] }, { replace: true })}
           className="mt-1 min-h-9 text-[13px] font-medium text-accent"
         >
-          Ver todos sus afiliados en Mis Líderes ›
+          Ver todos sus {w.affiliate.many} en Mis {w.leader.Many} ›
         </button>
       )}
     </div>
@@ -1210,12 +1241,13 @@ function LeaderTotals({ leader, me, team = false }) {
 // no puede corregir; si se lo amplían, el admin le avisa.
 // split: con ayudantes, de quién es cada uno («2 tuyos, 3 de María»): los corrige cualquiera
 function ReturnedBanner({ count, split = '', inLeader = false, closed, onFix }) {
+  const w = useWords()
   return (
     <div role="note" className="rounded-card-sm border border-amber-300 bg-amber-50 px-3.5 py-3 text-amber-900 flex flex-wrap items-center gap-3">
       <span className="flex-1 min-w-0 text-[14px]">
         <b>
           {split
-            ? `↩ ${count.toLocaleString('es-CO')} para corregir${inLeader ? ' en este líder' : ''}: ${split}`
+            ? `↩ ${count.toLocaleString('es-CO')} para corregir${inLeader ? ` en este ${w.leader.one}` : ''}: ${split}`
             : `↩ Te devolvieron ${count.toLocaleString('es-CO')} para corregir`}
         </b>
         <span className="block text-[13px] mt-0.5">
@@ -1528,6 +1560,7 @@ function PhotoSheet({ draft, onClose, onDone }) {
 // «Lo que no entró»: cada registro con su motivo y su fecha. El coordinador con ayudantes:
 // también lo de ellos, con quién lo digitó y «Quién».
 function NotInList({ canDigit, onOpenLeader }) {
+  const w = useWords()
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
   const [onlyMissing, setOnlyMissing] = useState(true)
@@ -1563,7 +1596,7 @@ function NotInList({ canDigit, onOpenLeader }) {
         {missing < rows.length && ` · ${n(rows.length - missing)} ya ${team ? 'se volvieron' : 'los volviste'} a digitar`}.
       </p>
       <p className="text-[13px] text-ink-2 mt-0.5">
-        Para corregir uno, vuelve a digitarlo completo con su líder: pasa otra vez por el verificador.
+        Para corregir uno, vuelve a digitarlo completo con su {w.leader.one}: pasa otra vez por el verificador.
       </p>
       <div className="flex flex-wrap gap-2 mt-3" role="group" aria-label="Cuáles ver">
         {[
@@ -1604,7 +1637,7 @@ function NotInList({ canDigit, onOpenLeader }) {
               <div className="flex-1 min-w-0">
                 <p className="text-[14px] font-medium text-ink">{titleCaseName(r.name)}</p>
                 <p className="text-[12px] text-ink-2">
-                  CC {r.cedula} · líder {titleCaseName(r.leaderName)} · {longDay(r.decidedAt ?? r.registeredAt)}
+                  CC {r.cedula} · {w.leader.one} {titleCaseName(r.leaderName)} · {longDay(r.decidedAt ?? r.registeredAt)}
                 </p>
                 <p className="text-[13px] text-bad mt-0.5">✗ {r.reason}</p>
                 {team && <p className={`text-[12px] mt-0.5 ${r.typedBy ? 'text-accent font-medium' : 'text-ink-2'}`}>{typedByText(r.typedBy)}</p>}

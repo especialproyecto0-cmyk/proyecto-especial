@@ -5009,8 +5009,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       mira 320 bien, 0 fallaron (22 saltadas); la que escribe 226 bien, 0 fallaron. Mirado en el navegador en
       computador y celular. Revisión rápida de seguridad: sin hallazgos (`docs/seguridad/hallazgos.md`).
 
-94. **Modo discreto con palabras neutras para la gente de calle** — **Fase 1 aprobada y en curso (14 dic 2026)**, con
-    «dale, hazlo así» a la propuesta técnica (abajo, «Fase 1: cómo se programa»).
+94. **Modo discreto con palabras neutras para la gente de calle** — **Fase 1 programada en la rama (14 dic 2026)**,
+    con «dale, hazlo así» a la propuesta técnica (abajo, «Fase 1: cómo se programa» y «Fase 1: entregado»). ADR 0023.
+    Falta la fase 2.
     El usuario: que a coordinadores y líderes («gente que tenga la app afuera», no Admin, Super Admin, Supervisor ni
     Visor), con el modo discreto prendido, se les tapen o reemplacen las frases que digan líder, coordinador,
     campaña…, y cambiar más la entrada: «la idea es que confunda realmente». Hoy el modo discreto (ADR 0011 y 0015)
@@ -5080,6 +5081,28 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         Admin siga viendo las de siempre.
       - **Queda para la fase 2:** los demás roles, descargas, mensajes que arma el servidor (por ejemplo, un error
         puede decir «líder»), avisos al celular y WhatsApp.
+    - **Fase 1: entregado** (14 dic 2026, en la rama; ADR 0023):
+      - **Super Admin › Campañas:** la línea «Modo discreto» con la frase (hasta 40 letras, sin EVE ni palabras de la
+        campaña), 6 colores y 6 fondos, con su vista previa; y la línea «Palabras neutras» con su interruptor (pide
+        confirmar), las 9 palabras (una lista donde hay opciones; fijas las demás), «¿A quiénes?» con los 9 roles (el
+        Revisor sin marcar; sin ninguno no deja guardar), «Así lo ve un promotor» y «Guardar los cambios», que solo se
+        prende si cambió algo. Un aviso dice que por ahora cambian solo coordinador, ayudante y líder.
+      - **La entrada** dice la frase debajo del nombre, con el color y el fondo; el equipo los recuerda y los pinta
+        antes de que cargue la app. El Super Admin sigue con el azul y el gris de siempre.
+      - **Coordinador, ayudante y líder** (también el que digita): ~165 textos de 22 archivos toman sus palabras de
+        `frontend-eve/src/utils/words.js`, también el encabezado («Gestor», «Promotor»), las alertas, la barra sin
+        señal, Transporte y Actividades. `#/mis-promotores` y `#/mis-contactos`; `#/mis-lideres` y `#/mis-afiliados`
+        siguen sirviendo.
+      - **El Admin** ve en Configuración «Palabras neutras prendidas · la gente de calle ve «promotores» y
+        «contactos»», y en «Ver más» a quiénes y cada palabra (también pedagogo → visitador y votos → contactos).
+      - **QA** `94-palabras-neutras` (7 pruebas, 7 puntos nuevos de la lista de chequeo): el Super Admin, la entrada
+        con frase, color y fondo, el gestor (Digitar, la planilla de un promotor, Lo que no entró, Mis promotores con
+        uno abierto, la dirección vieja y Actividades), el ayudante, el promotor y el promotor que digita en el
+        celular, y el Admin. Busca las palabras en el texto, las ayudas de los campos, los nombres para el lector de
+        pantalla, las opciones de las listas y el título de la pestaña. Comprobado que falla si a un rol no le llegan
+        las palabras.
+      - **Visto para la fase 2:** los motivos que arma el servidor en «Lo que no entró» (por ejemplo «Cédula
+        cancelada o suspendida: no puede votar» o «ya se había eliminado como afiliado») salen tal cual.
 
 ## 10. Historial de entregas
 

@@ -4998,7 +4998,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **14 dic 2026** — Punto 89 prendido en producción: CloudFront delante de las fotos (llaves y distribución en Amazon
+- **14 dic 2026** — **Subido a main** con «dale, súbelo a main» (solo documentos; la QA no se repite). Punto 89
+  prendido en producción: CloudFront delante de las fotos (llaves y distribución en Amazon
   por el Claude de Chrome; la llave privada, el usuario a mano en Railway). «Revisar conexión» con las 6 en ✅; las
   fotos de Revisión de fotos llegan todas juntas (la más lenta 3,8 s → 1,9 s).
 

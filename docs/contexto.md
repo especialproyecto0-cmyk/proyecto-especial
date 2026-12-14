@@ -5021,10 +5021,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Decidido con el usuario (14 dic 2026):** las palabras neutras van con **su propio interruptor**, aparte del
       modo discreto (se puede prender uno, el otro o los dos); en Super Admin › Campañas, dos líneas: «Modo discreto»
       y «Palabras neutras», cada una con «Cambiar ▾». **Color y frase en la entrada: sí** («dale, con color y frase»),
-      con el modo discreto (todos menos el Super Admin ven el color escogido en vez del azul de EVE). Falta que
+      con el modo discreto (todos menos el Super Admin ven el color escogido en vez del azul de EVE). **Y el fondo**
+      («el fondo podemos hacerlo también, con unos colores predeterminados»): 6 tonos claros (gris de siempre, crema,
+      verde claro, azul claro, lila, durazno), para que todo se siga leyendo; las tarjetas siguen blancas. Falta que
       confirme las palabras recomendadas y si el Revisor va (se propuso que no).
     - **Maqueta** (8 pantallas, privada): https://claude.ai/artifact/EMUFBriNvkv88AwZ1xWWfT — Super Admin con las
-      palabras (palabras, a quiénes, cómo lo ve un promotor), el modo discreto con la frase y el color, y en el celular la
+      palabras (palabras, a quiénes, cómo lo ve un promotor), el modo discreto con la frase, el color y el fondo, y en el celular la
       entrada, el inicio del líder y el del coordinador, hoy y después.
     - **Cómo se garantiza:** un diccionario único del que toman sus palabras las pantallas de esos roles, y una prueba
       de la QA que entra como cada uno con el modo prendido, abre sus pantallas y descargas, y falla si aparece una

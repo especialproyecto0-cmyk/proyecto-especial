@@ -5009,23 +5009,38 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       coordinador → jefe de zona, líder → promotor, afiliado → contacto, pedagogo → visitador, puesto de votación →
       sede, mesa → grupo, votos → contactos, día de elecciones → día de la jornada. Admin, Supervisor, Visor y Super
       Admin siguen viendo las de siempre. En la entrada: un color propio del modo discreto (el azul de EVE se
-      reconoce) y una frase opcional debajo del nombre. No se recomienda una «fachada» (otra app que esconde la
-      entrada): confunde a miles de líderes y no protege más.
+      reconoce) y una frase opcional debajo del nombre.
+    - **La fachada (el usuario sí la quiere: «esa es la idea, confundir»):** con el modo discreto prendido, el enlace
+      y la app instalada abren una **calculadora que funciona de verdad** (nombre e ícono de calculadora). Marcando el
+      código de la puerta y «=» sale la entrada de siempre (usuario y contraseña, que es lo que de verdad protege).
+      - Un código para todos (4 a 6 números), que pone el Super Admin y ven él y el Admin; se enseña en persona, no va
+        en los mensajes de WhatsApp. Funciona sin señal (el celular guarda una huella del código, no el código).
+      - **Vuelve sola a la calculadora** cuando la app queda en segundo plano (al momento, 1 o 5 minutos; la sesión
+        dura 8 h y sin esto un celular con la app abierta lo muestra todo). Para volver a entrar basta el código, sin
+        la contraseña, mientras la sesión siga viva. Y «Salida rápida» en el menú, que va directo a la calculadora.
+      - No borra nada: lo digitado sin señal sigue guardado y se manda al volver a entrar.
+      - Otras fachadas posibles: un bloc de notas que funciona (la puerta, escribir una palabra clave) o la página de
+        una empresa con «Acceso empleados» (lo más fácil para los líderes, pero se ve que hay una entrada).
+      - Opcional, aparte: un código de pánico que cierra la sesión en ese celular y borra lo guardado (lo que no se
+        haya mandado se pierde).
+      - Lo que no tapa: quien sepa de programación puede ver que la página trae una app adentro; la dirección web en el
+        navegador (por eso, instalar la app: así no se ve).
+      - La pide el usuario; antes se había desaconsejado por la confusión de los líderes. Con un código corto,
+        igual para todos, y la calculadora en el inicio del celular, el cambio para ellos es «marcar el número».
     - **Cómo se garantiza:** un diccionario único del que toman sus palabras las pantallas de esos roles, y una prueba
       de la QA que entra como cada uno con el modo prendido, abre sus pantallas y descargas, y falla si aparece una
       palabra prohibida. Con el modo apagado, todo igual que hoy.
     - **Lo que no tapa:** lo que escribe la campaña (actividades, guiones, notas, mensajes) y lo que sale en fotos de
       papeles; que los datos (cédula, sede, grupo) hagan sospechar a quien sepa; el código por dentro; la dirección
       web sin dominio neutro; la app ya instalada (hay que instalarla de nuevo).
-    - **Por fases:** (1) diccionario, palabras y roles en la tarjeta del modo discreto, color y frase de la entrada, y
-      las pantallas de coordinador, ayudante y líder con su prueba; (2) digitador, llamador, pedagogos y encargado de
+    - **Por fases:** (1) la fachada; diccionario, palabras y roles en la tarjeta del modo discreto, color y frase de la
+      entrada, y las pantallas de coordinador, ayudante y líder con su prueba; (2) digitador, llamador, pedagogos y encargado de
       punto, sus descargas, los mensajes del servidor y avisos al celular, y lo que se comparte por WhatsApp.
 
 ## 10. Historial de entregas
 
 - **14 dic 2026** — Punto 94, en la rama (solo documentos): propuesta del modo discreto con palabras neutras para
   la gente de calle.
-
 - **14 dic 2026** — **Subido a main** con «dale, súbelo a main» (solo documentos; la QA no se repite). Punto 89
   prendido en producción: CloudFront delante de las fotos (llaves y distribución en Amazon
   por el Claude de Chrome; la llave privada, el usuario a mano en Railway). «Revisar conexión» con las 6 en ✅; las

@@ -5023,8 +5023,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Lo que no tapa:** lo que escribe la campaña (actividades, guiones, notas, mensajes) y lo que sale en fotos de
       papeles; que los datos (cédula, sede, grupo) hagan sospechar a quien sepa; el código por dentro; la dirección
       web sin dominio neutro; la app ya instalada (hay que instalarla de nuevo).
-    - **Por fases:** (1) diccionario, palabras y roles en la tarjeta del modo discreto, color y frase de la entrada, y las pantallas de coordinador, ayudante y líder con su prueba; (2) digitador, llamador, pedagogos y encargado de
-      punto, sus descargas, los mensajes del servidor y avisos al celular, y lo que se comparte por WhatsApp.
+    - **Por fases:** (1) diccionario, palabras y roles en la tarjeta del modo discreto, color y frase de la entrada,
+      y las pantallas de coordinador, ayudante y líder con su prueba; (2) digitador, llamador, pedagogos y encargado
+      de punto, sus descargas, los mensajes del servidor y avisos al celular, y lo que se comparte por WhatsApp.
 
 ## 10. Historial de entregas
 

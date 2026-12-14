@@ -1,4 +1,4 @@
-import { useEffect, useState, lazy, Suspense } from 'react'
+import { useEffect, useLayoutEffect, useState, lazy, Suspense } from 'react'
 import Login from './pages/Login.jsx'
 import api, { LOGOUT_REASON_KEY, invalidateApiCache } from './api/axios.js'
 import BackToTop from './pages/BackToTop.jsx'
@@ -14,6 +14,7 @@ import { LogoutConfirmHost } from './pages/AccountControls.jsx'
 import { clearPlatformSession, platformSession } from './utils/platformSession.js'
 import { DIGITS_OFFLINE, forgetDrafts, forgetKept } from './utils/offlineData.js'
 import { clearDone, ownerOf, readQueue, writeQueue } from './utils/offlineQueue.js'
+import { setWords } from './utils/words.js'
 import { CAMPAIGN_EVENT, applyLook, checkLook, lookBeforeLogin, lookForUser, rememberLook, sameCampaignLook, trustKnownLook } from './utils/look.js'
 import { forgetPushOnLogout } from './utils/webPush.js'
 import { LOGGED_OUT_ELSEWHERE, OTHER_TAB_KEY, OTHER_TAB_TEXT, OTHER_TAB_TITLE, watchAccount } from './utils/accountWatch.js'
@@ -99,6 +100,12 @@ function App() {
     rememberLook(loggedInUser?.campaign)
     setUser(loggedInUser)
   }
+
+  // Las palabras neutras (punto 94, utils/words.js): las trae la campaña de quien entra, solo a los roles
+  // que marcó el Super Admin. Antes de pintar, para que no se vean las de siempre ni un instante.
+  useLayoutEffect(() => {
+    setWords(user?.campaign?.neutralWords ?? null)
+  }, [user])
 
   // Cómo se ve la app: EVE o, con el modo discreto de toda la app, el nombre neutro (ver
   // utils/look.js y docs/adr/0015). Cada vez que abre, y al entrar o salir, pregunta cómo

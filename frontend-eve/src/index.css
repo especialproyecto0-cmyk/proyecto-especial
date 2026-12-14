@@ -139,9 +139,9 @@ body {
   background: #6b7280;
 }
 .eve-pin--selected {
-  border: 3px solid #0066cc;
+  border: 3px solid var(--brand-600);
   box-shadow:
-    0 0 0 5px rgb(0 102 204 / 0.25),
+    0 0 0 5px color-mix(in srgb, var(--brand-600) 25%, transparent),
     0 1px 4px rgb(0 0 0 / 0.35);
   font-size: 13px;
 }
@@ -166,7 +166,7 @@ body {
 }
 .eve-pin-name--selected {
   font-weight: 700;
-  outline: 2px solid #0066cc;
+  outline: 2px solid var(--brand-600);
 }
 .eve-names-off .eve-pin-name {
   display: none;

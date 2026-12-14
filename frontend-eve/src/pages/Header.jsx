@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Avatar, LogoutButton } from './AccountControls.jsx'
 import { personName } from '../utils/accountName.js'
 import { canSwitchRole } from '../utils/roleSwitch.js'
+import { useWords } from '../utils/words.js'
 
-const ROLE_LABELS = { coordinator: 'Coordinador', leader: 'Líder' }
+// Con las palabras neutras (punto 94), «Gestor» y «Promotor»
+const roleLabels = (w) => ({ coordinator: w.coordinator.One, leader: w.leader.One })
 const ROLE_ICONS = { coordinator: '👥', leader: '🙋' }
 
 // Encabezado de Líder y Coordinador (no tienen menú lateral): arriba quién
@@ -13,6 +15,7 @@ const ROLE_ICONS = { coordinator: '👥', leader: '🙋' }
 // con los dos a la vista — sin eso, simplemente no se muestra.
 function Header({ title, user, onLogout, onSwitchRole }) {
   const canSwitch = canSwitchRole(user, onSwitchRole)
+  const labels = roleLabels(useWords())
 
   return (
     <div className="mb-5">
@@ -20,7 +23,7 @@ function Header({ title, user, onLogout, onSwitchRole }) {
         <Avatar user={user} />
         <div className="flex-1 min-w-0 leading-tight">
           <p className="text-[15px] font-semibold text-ink break-words">{personName(user)}</p>
-          <p className="text-[13px] text-ink-2 mt-0.5">{ROLE_LABELS[user.role]}</p>
+          <p className="text-[13px] text-ink-2 mt-0.5">{labels[user.role]}</p>
         </div>
         <LogoutButton onLogout={onLogout} />
       </div>
@@ -36,6 +39,7 @@ function Header({ title, user, onLogout, onSwitchRole }) {
 export function RoleSwitch({ current, onSwitchRole }) {
   const [switching, setSwitching] = useState(null)
   const [error, setError] = useState('')
+  const labels = roleLabels(useWords())
 
   async function choose(role) {
     if (role === current || switching) return
@@ -70,7 +74,7 @@ export function RoleSwitch({ current, onSwitchRole }) {
               } ${switching && !active ? 'opacity-60' : ''}`}
             >
               <span aria-hidden="true">{ROLE_ICONS[role]}</span>
-              {switching === role ? 'Cambiando…' : ROLE_LABELS[role]}
+              {switching === role ? 'Cambiando…' : labels[role]}
             </button>
           )
         })}

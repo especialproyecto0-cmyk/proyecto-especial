@@ -5,6 +5,7 @@ import { isOnline } from './accountStatus.js'
 import { SOON_MS, deadlineSentence, remainingText, timeText, untilPhrase } from './accessDeadline.js'
 import { whenText } from './digitizers.js'
 import { searchMatcher } from './search.js'
+import { words } from './words.js'
 
 const plural = (n, one, many) => `${n.toLocaleString('es-CO')} ${n === 1 ? one : many}`
 
@@ -190,17 +191,19 @@ export function digitBanner(me, now = new Date()) {
 }
 
 // Al escribir la cédula (el servidor no dice de quién es ni con qué líder está)
+// Con las palabras neutras, «este promotor» (punto 94, utils/words.js)
 export function coordinatorNotice(result) {
   if (!result) return null
+  const leader = words().leader.one
   if (result.status === 'invalid') return { tone: 'bad', title: result.message }
   if (result.status === 'same')
-    return { tone: 'warn', title: 'Ya está en la base con este líder', text: 'No hace falta digitarla otra vez.' }
+    return { tone: 'warn', title: `Ya está en la base con este ${leader}`, text: 'No hace falta digitarla otra vez.' }
   if (result.status === 'other')
-    return { tone: 'bad', title: 'Ya está con otro líder', text: 'No se puede digitar aquí: se queda con quien la tenía primero.' }
+    return { tone: 'bad', title: `Ya está con otro ${leader}`, text: 'No se puede digitar aquí: se queda con quien la tenía primero.' }
   if (result.status === 'pending-same')
     return result.mine
-      ? { tone: 'warn', title: 'Ya la digitaste para este líder', text: 'Si hay que cambiar algo, búscala abajo y dale «Corregir».' }
-      : { tone: 'bad', title: 'Ya la digitaron para este líder', text: 'Ya está esperando su revisión: no se repite.' }
+      ? { tone: 'warn', title: `Ya la digitaste para este ${leader}`, text: 'Si hay que cambiar algo, búscala abajo y dale «Corregir».' }
+      : { tone: 'bad', title: `Ya la digitaron para este ${leader}`, text: 'Ya está esperando su revisión: no se repite.' }
   if (result.status === 'new') {
     if (result.before)
       return {

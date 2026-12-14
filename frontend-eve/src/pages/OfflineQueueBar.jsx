@@ -3,6 +3,7 @@ import Sheet from './Sheet.jsx'
 import { pendingText, resultsSummary } from '../utils/offlineQueue.js'
 import { sessionExpired } from '../utils/offlineData.js'
 import { titleCaseName } from '../utils/homeSummary.js'
+import { words } from '../utils/words.js'
 
 // Lo digitado sin señal en la pantalla del Digitador (ver useOfflineQueue):
 // el aviso de arriba, la cajita en la barra (siempre a la vista, también en
@@ -17,7 +18,8 @@ const STATUS = {
   cross: ['Cruce anotado', 'bg-amber-50 text-amber-800 border-amber-300'],
   error: ['No entró', 'bg-bad/10 text-bad border-bad/40'],
 }
-const KIND = { affiliate: 'Planilla de', leader: 'Líderes de', coordinator: 'Grupo' }
+// Con las palabras neutras, «Promotores de» (punto 94, utils/words.js)
+const kindLabel = (kind) => ({ affiliate: 'Planilla de', leader: `${words().leader.Many} de`, coordinator: 'Grupo' })[kind] ?? ''
 
 const expired = () => {
   try {
@@ -196,7 +198,7 @@ export function OfflineReview({ queue, onClose }) {
       {errors.length > 0 && (
         <Group
           title={`No entraron · ${n(errors.length)}`}
-          note="Revisa por qué. Si ya se arregló (ej. te volvieron a asignar el líder), dale «Reintentar»."
+          note={`Revisa por qué. Si ya se arregló (ej. te volvieron a asignar ${words().leader.the}), dale «Reintentar».`}
         >
           {errors.map((r) => (
             <Item key={r.id} item={r} tag={STATUS.error} message={r.message}>
@@ -263,7 +265,7 @@ function Item({ item, tag, message, children }) {
           <p className="text-[14px] font-medium text-ink break-words">{titleCaseName(item.name) || '—'}</p>
           <p className="text-[12px] text-ink-2">
             CC {item.cedula}
-            {item.parentName ? ` · ${KIND[item.kind] ?? ''} ${titleCaseName(item.parentName)}` : ''}
+            {item.parentName ? ` · ${kindLabel(item.kind)} ${titleCaseName(item.parentName)}` : ''}
           </p>
           {message && <p className="text-[12px] text-ink mt-0.5">{message}</p>}
         </div>

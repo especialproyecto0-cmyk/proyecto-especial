@@ -1,3 +1,5 @@
+import { count, words } from './words.js'
+
 // Alertas de datos raros (ver backend digitizers/coordinator-alerts.ts): lo que
 // le dice la app al coordinador mientras digita, antes de guardar, para que
 // ponga el dato bueno. Solo avisa, no frena. Funciona sin señal: compara con lo
@@ -53,7 +55,9 @@ function namesText(list) {
   if (names.length === 0) return ''
   return ` (${names.join(', ')}${more > 0 ? ` y ${more} más` : ''})`
 }
-const affiliates = (n) => (n === 1 ? '1 afiliado' : `${n} afiliados`)
+// Con las palabras neutras, «2 contactos de este promotor» (punto 94, utils/words.js)
+const affiliates = (n) => count(n, words().affiliate)
+const thisLeader = () => `este ${words().leader.one}`
 
 // Lo que se le avisa con el celular y la dirección que escribió.
 // others: lo que ya envió a este líder ({ id, firstName, phone, address });
@@ -67,7 +71,7 @@ export function typingWarnings(
   const p = phoneKey(phone)
   if (p) {
     if (p === phoneKey(leader?.phone))
-      warnings.push({ field: 'phone', tone: 'bad', text: 'Ese es el celular del líder. Escribe el de la persona.' })
+      warnings.push({ field: 'phone', tone: 'bad', text: `Ese es el celular ${words().leader.ofThe}. Escribe el de la persona.` })
     else if (p === phoneKey(me?.phone)) warnings.push({ field: 'phone', tone: 'bad', text: 'Ese es tu celular. Escribe el de la persona.' })
     else if (fakePhone(p)) warnings.push({ field: 'phone', tone: 'bad', text: 'Ese celular parece inventado. Escribe el de la persona.' })
     else {
@@ -76,14 +80,14 @@ export function typingWarnings(
         warnings.push({
           field: 'phone',
           tone: 'warn',
-          text: `Este celular ya lo pusiste en ${affiliates(same.length)} de este líder${namesText(same)}. ¿Seguro es el de esta persona?`,
+          text: `Este celular ya lo pusiste en ${affiliates(same.length)} de ${thisLeader()}${namesText(same)}. ¿Seguro es el de esta persona?`,
         })
     }
   }
   const a = addressKey(address)
   if (a) {
     if (a.full === addressKey(leader?.address)?.full)
-      warnings.push({ field: 'address', tone: 'bad', text: 'Esa es la dirección del líder. Escribe la de la persona.' })
+      warnings.push({ field: 'address', tone: 'bad', text: `Esa es la dirección ${words().leader.ofThe}. Escribe la de la persona.` })
     else if (a.full === addressKey(me?.address)?.full)
       warnings.push({ field: 'address', tone: 'bad', text: 'Esa es tu dirección. Escribe la de la persona.' })
     else if (a.hasComplement) {
@@ -92,7 +96,7 @@ export function typingWarnings(
         warnings.push({
           field: 'address',
           tone: 'warn',
-          text: `Esta dirección, con el mismo apartamento, ya la pusiste en ${affiliates(same.length)} de este líder${namesText(same)}.`,
+          text: `Esta dirección, con el mismo apartamento, ya la pusiste en ${affiliates(same.length)} de ${thisLeader()}${namesText(same)}.`,
         })
     } else {
       // Sin apartamento: desde el tercero se le recuerda (si es un edificio, que lo ponga)
@@ -104,7 +108,7 @@ export function typingWarnings(
         warnings.push({
           field: 'address',
           tone: 'warn',
-          text: `Ya pusiste esta dirección en ${affiliates(same.length)} de este líder${namesText(same)}. Si es un edificio o un conjunto, agrega el apto o la casa.`,
+          text: `Ya pusiste esta dirección en ${affiliates(same.length)} de ${thisLeader()}${namesText(same)}. Si es un edificio o un conjunto, agrega el apto o la casa.`,
         })
     }
   }

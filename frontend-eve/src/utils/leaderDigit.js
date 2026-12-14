@@ -1,3 +1,4 @@
+import { words } from './words.js'
 // El líder que digita su propia gente (punto 91 de docs/contexto.md). El Admin se lo prende en
 // Digitadores › Líderes que digitan; el servidor dice en cada líder leaderDigit: { state, until,
 // source } (state: 'off', 'open' o 'closed'; source: 'own', 'trusted' o 'manualOff').
@@ -37,7 +38,8 @@ export const leadersWhoDigit = (leaders) => (leaders ?? []).filter((l) => l?.lea
 export function leadersDigitNotice(leaders) {
   const count = leadersWhoDigit(leaders)
   if (count === 0) return ''
-  const who = count === 1 ? '1 de tus líderes puede' : `${count.toLocaleString('es-CO')} de tus líderes pueden`
+  const many = words().leader.many
+  const who = count === 1 ? `1 de tus ${many} puede` : `${count.toLocaleString('es-CO')} de tus ${many} pueden`
   return `${who} digitar su propia gente. Tú también puedes seguir digitando para ${count === 1 ? 'él' : 'ellos'}.`
 }
 

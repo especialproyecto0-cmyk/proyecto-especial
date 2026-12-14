@@ -1,5 +1,6 @@
 import { titleCaseName } from './homeSummary.js'
 import { searchMatcher } from './search.js'
+import { words } from './words.js'
 
 // «Actividades» con los líderes (docs/contexto.md, punto 64): los textos y las cuentas de las
 // pantallas del Admin y del celular. Funciones puras (las pantallas están en
@@ -15,7 +16,9 @@ export const WHO_HINT = {
   pedagogos: 'Cada uno a los líderes que tiene asignados.',
   both: 'Si un líder lo tienen los dos, cuenta el primero que la entregue.',
 }
-export const ROLE_TEXT = { coordinator: 'coordinador', pedagogo: 'pedagogo de líderes', admin: 'desde la oficina' }
+// Con las palabras neutras, «gestor» y «visitador de promotores» (punto 94, utils/words.js)
+const roleText = (role, w = words()) =>
+  ({ coordinator: w.coordinator.one, pedagogo: `${w.pedagogo.one} de ${w.leader.many}`, admin: 'desde la oficina' })[role]
 export const VIEW_TEXT = {
   both: 'Visitas y Actividades',
   visits: 'Solo Visitas',
@@ -26,55 +29,56 @@ export const VIEWS = ['visits', 'both', 'activities']
 
 // Los textos del celular según a quién va la actividad: a los líderes (se «entrega») o a los
 // coordinadores (punto 87: se «registra»; el «líder» de la lista es el coordinador)
-export const FIELD_TEXT = {
+// Con las palabras neutras, «tus promotores» (punto 94): se arman con las palabras de quien mira
+const fieldTexts = (w) => ({
   leaders: {
-    progress: 'de tus líderes ya la tienen',
-    progressLabel: 'Cuántos de tus líderes ya la tienen',
-    search: 'Buscar líder por nombre, barrio o cédula',
+    progress: `de tus ${w.leader.many} ya la tienen`,
+    progressLabel: `Cuántos de tus ${w.leader.many} ya la tienen`,
+    search: `Buscar ${w.leader.one} por nombre, barrio o cédula`,
     give: 'Entregar',
     given: '✓ Entregada',
     chipDone: 'Entregadas',
     mine: 'La entregaste tú',
     by: 'La entregó',
-    none: 'No tienes líderes para esta actividad.',
-    allDone: '¡Listo! Ya la tienen todos tus líderes.',
+    none: `No tienes ${w.leader.many} para esta actividad.`,
+    allDone: `¡Listo! Ya la tienen todos tus ${w.leader.many}.`,
     noneYet: 'Todavía no hay entregadas.',
     more: 'busca por nombre para encontrar a los demás',
     sheet: 'Entregar',
     photo: 'Foto de la entrega *',
-    photoHint: 'Que se vea el líder recibiéndola.',
+    photoHint: `Que se vea ${w.leader.the} recibiéndola.`,
     save: 'Guardar entrega',
     alreadyMine: 'Entregada por ti',
     alreadyOther: 'Ya la entregó',
-    noAction: 'No tienes que hacer nada con este líder.',
-    oneEach: 'Cada líder recibe una sola por actividad. Si crees que hay un error, avísale al admin: él la puede borrar.',
-    whom: 'el líder',
+    noAction: `No tienes que hacer nada con este ${w.leader.one}.`,
+    oneEach: `Cada ${w.leader.one} recibe una sola por actividad. Si crees que hay un error, avísale al admin: él la puede borrar.`,
+    whom: w.leader.the,
   },
   coordinators: {
-    progress: 'coordinadores que te tocan ya la tienen',
-    progressLabel: 'Cuántos de tus coordinadores ya la tienen',
-    search: 'Buscar coordinador o cédula',
+    progress: `${w.coordinator.many} que te tocan ya la tienen`,
+    progressLabel: `Cuántos de tus ${w.coordinator.many} ya la tienen`,
+    search: `Buscar ${w.coordinator.one} o cédula`,
     give: 'Registrar',
     given: '✓ Registrada',
     chipDone: 'Registradas',
     mine: 'La registraste tú',
     by: 'La registró',
-    none: 'No tienes coordinadores repartidos para esta actividad.',
-    allDone: '¡Listo! Ya la tienen todos tus coordinadores.',
+    none: `No tienes ${w.coordinator.many} repartidos para esta actividad.`,
+    allDone: `¡Listo! Ya la tienen todos tus ${w.coordinator.many}.`,
     noneYet: 'Todavía no hay registradas.',
     more: 'busca por nombre para encontrar a los demás',
     sheet: 'Registrar',
     photo: 'Foto *',
-    photoHint: 'Que se vea el coordinador con lo que recibió.',
+    photoHint: `Que se vea ${w.coordinator.the} con lo que recibió.`,
     save: 'Guardar',
     alreadyMine: 'Registrada por ti',
     alreadyOther: 'Ya la registró',
-    noAction: 'No tienes que hacer nada con este coordinador.',
-    oneEach: 'Cada coordinador la tiene una sola vez. Si crees que hay un error, avísale al admin: él la puede borrar.',
-    whom: 'el coordinador',
+    noAction: `No tienes que hacer nada con este ${w.coordinator.one}.`,
+    oneEach: `Cada ${w.coordinator.one} la tiene una sola vez. Si crees que hay un error, avísale al admin: él la puede borrar.`,
+    whom: w.coordinator.the,
   },
-}
-export const fieldText = (target) => FIELD_TEXT[target === 'coordinators' ? 'coordinators' : 'leaders']
+})
+export const fieldText = (target) => fieldTexts(words())[target === 'coordinators' ? 'coordinators' : 'leaders']
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 const BOGOTA_MS = 5 * 3600 * 1000
@@ -118,13 +122,14 @@ export function whenText(at, now = new Date()) {
 // «Ana Ruiz (pedagogo de líderes)»
 export function byText(name, role) {
   const who = name ? titleCaseName(name) : 'Otra persona'
-  return ROLE_TEXT[role] ? `${who} (${ROLE_TEXT[role]})` : who
+  const text = roleText(role)
+  return text ? `${who} (${text})` : who
 }
 
 // En una actividad para coordinadores: quién se la registró a un coordinador
 // («el coordinador mismo», «Sandra Molina (pedagogo de líderes)», «la oficina (Ana Ruiz)»)
 export function registeredByText(name, role) {
-  if (role === 'coordinator') return 'el coordinador mismo'
+  if (role === 'coordinator') return `${words().coordinator.the} mismo`
   if (role === 'admin') return name ? `la oficina (${titleCaseName(name)})` : 'la oficina'
   return byText(name, role)
 }

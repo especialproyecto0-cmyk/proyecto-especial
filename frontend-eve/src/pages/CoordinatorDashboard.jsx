@@ -10,6 +10,7 @@ import { Card, NoticeBox, PersonRow, ProgressBar, StatusTag } from './FieldUi.js
 import { leaderDigitTag, leadersDigitNotice } from '../utils/leaderDigit.js'
 import { matchesWords } from '../utils/search.js'
 import { percentOf, titleCaseName } from '../utils/homeSummary.js'
+import { useWords, words } from '../utils/words.js'
 
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
 const fullName = (person) => titleCaseName(`${person?.firstName ?? ''} ${person?.lastName ?? ''}`)
@@ -20,6 +21,8 @@ const fullName = (person) => titleCaseName(`${person?.firstName ?? ''} ${person?
 // el celular (con «Llamar») y sus afiliados se ven al abrir al líder (punto 79).
 function CoordinatorDashboard({ user }) {
   useCopyProtection()
+  // Con las palabras neutras, «promotores» y «contactos» (punto 94, utils/words.js)
+  const w = useWords()
   const [leaders, setLeaders] = useState([])
   // Avance de cada líder ({ total, uploaded }), contado en el servidor en una
   // sola petición. Antes se pedían los afiliados de CADA líder por separado
@@ -96,9 +99,9 @@ function CoordinatorDashboard({ user }) {
 
   if (loading) {
     return (
-      <Card label="Tus líderes">
+      <Card label={`Tus ${w.leader.many}`}>
         <p role="status" className="text-[14px] text-ink-2">
-          Cargando tus líderes…
+          Cargando tus {w.leader.many}…
         </p>
       </Card>
     )
@@ -111,25 +114,25 @@ function CoordinatorDashboard({ user }) {
         <NoticeBox tone={loaded ? 'warn' : 'bad'} icon="📶">
           {loaded
             ? 'No se pudo poner al día la lista: lo que ves es de hace un momento. Se vuelve a intentar sola.'
-            : 'No se pudieron traer tus líderes. Revisa la señal: se vuelve a intentar sola en unos segundos.'}
+            : `No se pudieron traer tus ${w.leader.many}. Revisa la señal: se vuelve a intentar sola en unos segundos.`}
         </NoticeBox>
       )}
 
       {loaded && (
         <Card label="Tu equipo">
           <div className="grid grid-cols-2 gap-2">
-            <Stat value={leaders.length} label="Líderes a tu cargo" />
-            <Stat value={globalTotal} label="Afiliados en total" />
+            <Stat value={leaders.length} label={`${w.leader.Many} a tu cargo`} />
+            <Stat value={globalTotal} label={`${w.affiliate.Many} en total`} />
           </div>
           {globalTotal > 0 && (
             <div className="mt-4">
               <div className="flex items-baseline justify-between gap-3 mb-1.5">
-                <p className="text-[14px] text-ink-2">Avance de todos tus líderes</p>
+                <p className="text-[14px] text-ink-2">Avance de todos tus {w.leader.many}</p>
                 <p className="font-display text-[22px] font-semibold tracking-title text-ink leading-none">{globalPercentage}%</p>
               </div>
-              <ProgressBar percent={globalPercentage} label="Avance de todos tus líderes" />
+              <ProgressBar percent={globalPercentage} label={`Avance de todos tus ${w.leader.many}`} />
               <p className="text-[13px] text-ink-2 mt-1.5">
-                {n(globalUploaded)} de {n(globalTotal)} afiliados subidos
+                {n(globalUploaded)} de {n(globalTotal)} {w.affiliate.many} subidos
               </p>
             </div>
           )}
@@ -137,9 +140,9 @@ function CoordinatorDashboard({ user }) {
       )}
 
       {loaded && (
-        <Card label="Tus líderes">
+        <Card label={`Tus ${w.leader.many}`}>
           {leaders.length === 0 ? (
-            <p className="text-[14px] text-ink-2">No tienes líderes asignados todavía. Cuando el admin te asigne, te aparecen aquí.</p>
+            <p className="text-[14px] text-ink-2">No tienes {w.leader.many} asignados todavía. Cuando el admin te asigne, te aparecen aquí.</p>
           ) : (
             <div className="space-y-3">
               {/* Los que digitan su propia gente (punto 91): lo prende el admin */}
@@ -148,12 +151,12 @@ function CoordinatorDashboard({ user }) {
                   {leadersDigitNotice(leaders)}
                 </NoticeBox>
               )}
-              <SearchBox value={search} onChange={setSearch} placeholder="Buscar líder por nombre o cédula" />
+              <SearchBox value={search} onChange={setSearch} placeholder={`Buscar ${w.leader.one} por nombre o cédula`} />
               <FilterChips options={chips} active={chip} onSelect={setChip} />
               {filteredLeaders.length === 0 ? (
                 <p className="text-[14px] text-ink-2 py-2">Nadie coincide con esa búsqueda o filtro.</p>
               ) : (
-                <ul aria-label="Tus líderes" className="-mx-4 divide-y divide-hairline border-t border-hairline">
+                <ul aria-label={`Tus ${w.leader.many}`} className="-mx-4 divide-y divide-hairline border-t border-hairline">
                   {visibleLeaders.map((leader) => (
                     <LeaderItem
                       key={leader.personCedula}
@@ -180,7 +183,7 @@ function leaderProgressChips(progressByLeader) {
     { id: 'notStarted', label: 'Sin empezar', match: (l) => progressOf(l).total > 0 && progressOf(l).uploaded === 0 },
     { id: 'halfway', label: 'A medias', match: (l) => progressOf(l).uploaded > 0 && progressOf(l).uploaded < progressOf(l).total },
     { id: 'done', label: 'Completos', match: (l) => progressOf(l).total > 0 && progressOf(l).uploaded >= progressOf(l).total },
-    { id: 'empty', label: 'Sin afiliados', match: (l) => progressOf(l).total === 0 },
+    { id: 'empty', label: `Sin ${words().affiliate.many}`, match: (l) => progressOf(l).total === 0 },
     // Los que digitan su propia gente (punto 91)
     { id: 'digit', label: 'Digitan ellos', match: (l) => l.leaderDigit?.state === 'open' },
   ]
@@ -189,6 +192,7 @@ function leaderProgressChips(progressByLeader) {
 // Un líder de la lista. Sus afiliados se piden al abrirlo (y se ponen al día con cada refresco
 // mientras siga abierto), no los de todos al entrar; se muestran de a 20 con «Ver más».
 function LeaderItem({ leader, progress, refreshTick, isLowest }) {
+  const w = useWords()
   const [expanded, setExpanded] = useState(false)
   const [affiliates, setAffiliates] = useState(null)
 
@@ -220,7 +224,7 @@ function LeaderItem({ leader, progress, refreshTick, isLowest }) {
       >
         <PersonRow
           name={name}
-          sub={total > 0 ? `${n(uploaded)} de ${n(total)} subidos` : 'Sin afiliados todavía'}
+          sub={total > 0 ? `${n(uploaded)} de ${n(total)} subidos` : `Sin ${w.affiliate.many} todavía`}
           right={<Chevron open={expanded} />}
         >
           <div className="flex flex-wrap gap-1.5 mt-1.5">
@@ -240,6 +244,7 @@ function LeaderItem({ leader, progress, refreshTick, isLowest }) {
 }
 
 function LeaderDetail({ id, leader, affiliates }) {
+  const w = useWords()
   const phone = leader.person.phone
   const { visible, remaining, showMore } = useShowMore(affiliates ?? [], leader.personCedula)
   return (
@@ -264,11 +269,11 @@ function LeaderDetail({ id, leader, affiliates }) {
       </div>
 
       <div>
-        <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2 mb-1.5">Sus afiliados</p>
-        {affiliates === null && <p className="text-[14px] text-ink-2">Cargando sus afiliados…</p>}
-        {affiliates?.length === 0 && <p className="text-[14px] text-ink-2">Este líder no tiene afiliados todavía.</p>}
+        <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2 mb-1.5">Sus {w.affiliate.many}</p>
+        {affiliates === null && <p className="text-[14px] text-ink-2">Cargando sus {w.affiliate.many}…</p>}
+        {affiliates?.length === 0 && <p className="text-[14px] text-ink-2">Este {w.leader.one} no tiene {w.affiliate.many} todavía.</p>}
         {affiliates?.length > 0 && (
-          <ul aria-label={`Afiliados de ${fullName(leader.person)}`} className="divide-y divide-hairline">
+          <ul aria-label={`${w.affiliate.Many} de ${fullName(leader.person)}`} className="divide-y divide-hairline">
             {visible.map((affiliate) => (
               <li key={affiliate.personCedula} className="flex items-center gap-3 py-2 text-[14px]">
                 <div className="flex-1 min-w-0">

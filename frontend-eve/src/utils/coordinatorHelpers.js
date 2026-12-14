@@ -3,6 +3,7 @@
 import { isOnline } from './accountStatus.js'
 import { agoText } from './coordinatorDigit.js'
 import { titleCaseName } from './homeSummary.js'
+import { words } from './words.js'
 
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
 
@@ -43,12 +44,12 @@ export function helperShortName(label) {
 
 // El Ayudante con «Foto obligatoria para digitar» (ver backend helperPhotoProblem): las
 // fotos las toma el coordinador. first: su primer nombre («Carlos»).
-export const coordinatorFirstName = (name) => titleCaseName(String(name ?? '').trim().split(/\s+/)[0] ?? '') || 'El coordinador'
+export const coordinatorFirstName = (name) => titleCaseName(String(name ?? '').trim().split(/\s+/)[0] ?? '') || words().coordinator.The
 
 // El aviso de la lista: «A 3 de los líderes de Carlos les falta la foto…»
 export function helperLacksPhotosText(count, first) {
   const one = count === 1
-  return `A ${n(count)} de los líderes de ${first} ${one ? 'le' : 'les'} falta la foto. Sin foto no se ${one ? 'le' : 'les'} puede digitar: ${first} se la toma desde su celular.`
+  return `A ${n(count)} de los ${words().leader.many} de ${first} ${one ? 'le' : 'les'} falta la foto. Sin foto no se ${one ? 'le' : 'les'} puede digitar: ${first} se la toma desde su celular.`
 }
 
 // La línea de «Tus ayudantes para digitar» cerrada: «● 3 en línea · hoy digitaron 64»

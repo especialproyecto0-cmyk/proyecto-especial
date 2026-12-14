@@ -4996,7 +4996,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       mira 320 bien, 0 fallaron (22 saltadas); la que escribe 226 bien, 0 fallaron. Mirado en el navegador en
       computador y celular. Revisión rápida de seguridad: sin hallazgos (`docs/seguridad/hallazgos.md`).
 
-94. **Modo discreto con palabras neutras para la gente de calle** — **Fase 1 programada en la rama (14 dic 2026)**,
+94. **Modo discreto con palabras neutras para la gente de calle** — **Fase 1 en main (14 dic 2026)**,
     con «dale, hazlo así» a la propuesta técnica (abajo, «Fase 1: cómo se programa» y «Fase 1: entregado»). ADR 0023.
     Falta la fase 2.
     El usuario: que a coordinadores y líderes («gente que tenga la app afuera», no Admin, Super Admin, Supervisor ni
@@ -5093,6 +5093,19 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **14 dic 2026** — **Subido a main** con «cuando pase todo súbelo a main» (main no había avanzado; solo el punto 94,
+  lo de seguridad sigue en la rama): el punto 94, fase 1, las palabras neutras para la gente de calle y la frase, el
+  color y el fondo del modo discreto (ADR 0023). Pantallas 971 pruebas, lint (0 errores) y compilación bien; servidor
+  lint (0 errores, los avisos de siempre) y compilación bien. QA completa: la que mira 5.957 bien y 0 fallaron; la que
+  escribe 232 bien y 1 ajustada (el modo discreto esperaba `/look` sin la frase, el color y el fondo; su archivo otra
+  vez, 8 de 8 bien). Chequeo de escala con la base grande, con el modo discreto y las palabras prendidos: la primera
+  vuelta dio 97 revisadas, 1 en falla (Cumpleaños y edades en el celular, 11,9 s) y 7 avisos; esa pantalla sola dio lo
+  mismo con el 94 apagado (13,3 s) y con main sin el 94 (10,6, 12,3 y 9,7 s; con el 94, 9,9, 10,3 y 9,4 s): no la
+  causa el 94, está al borde de los 10 s en esta máquina. La vuelta completa repetida: 97 revisadas, 0 en falla y 6
+  avisos, los de siempre (Consolidado y Cumpleaños y edades en los dos, Gráficas en el celular y Configuración). Las
+  pantallas del gestor, el promotor y los demás de calle abren en 1 a 2 s en el celular lento, y mientras bajan las
+  descargas grandes los demás esperan como mucho 48 ms. Revisado en el navegador en computador y celular (entrada,
+  Super Admin, gestor, promotor y la línea del Admin). Revisión rápida de seguridad sin hallazgos.
 - **14 dic 2026** — Punto 94 **subido a main** (solo documentos, con «dale, sube los documentos a main»): la
   propuesta de las palabras neutras para la gente de calle, con su maqueta y lo decidido (gestor, color, fondo y frase;
   la fachada descartada). Falta el «dale» para programar la fase 1; la puede hacer otra sesión.

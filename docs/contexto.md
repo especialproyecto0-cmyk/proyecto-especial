@@ -4779,8 +4779,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Cómo arrancar B:** abrir una sesión con acceso al repositorio y pegarle el texto de «Para arrancar la sesión B»
       en `docs/seguridad/pasada-2.md`.
     - **Archivos tomados** (para arreglar; se quitan al subir a main): ninguno.
-    - **Sesión A:** según el repositorio, 11 temas de la oleada 1 por verificar y 22 pendientes (su rama no ha subido
-      nada desde el 7 dic); falta que diga si avanzó algo sin subirlo.
+    - **Sesión A (su estado, 14 dic 2026; pausada el 13 dic):** 47 de 51 temas terminados (sus 33 revisados y 14 de
+      los 18 que agregó su crítico de cobertura; c6, pruebas de carga y vigía, queda para aparte). **47 hallazgos
+      confirmados (2 altos, 15 medios, 27 bajos, 3 informativos) y 3 por validar**, n.º 69 a 99 y 150 a 166 en
+      `docs/seguridad/hallazgos.md` de su rama, ninguno arreglado. A medias: c15, c16 y c18 (6 candidatos sin validar
+      o sin juntar) y c17 (el revisor se cortó sin escribir). Falta: validar esos 6, sus verificadores, otro crítico,
+      el crítico de los 52 temas con la tabla B, el informe y explicarle al usuario.
     - **Sesión B (14 dic):** las 13 tandas de revisores terminadas (19 temas); la verificación también: 24 candidatos →
       17 confirmados (11 medios, 5 bajos, 1 informativo), 5 por validar y 2 rechazados, todos probados en una copia
       local. De la revisión final van 10 de 24. En pausa por el usuario desde el 9 dic.
@@ -4788,13 +4792,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       avisos de Transporte de una sesión vencida dejan de llegar cuando entra otra cuenta en ese navegador (sí): esos dos
       «por validar» de B pasan a confirmados. La otra sesión termina primero el punto 94; después las dos siguen con
       seguridad y se arma el plan con el estado que cuente la sesión A.
-    - **Plan para terminar (propuesto el 14 dic 2026, se ajusta cuando A cuente su estado):** ver la propuesta en el chat de ese día.
-      B: terminar la revisión final por grupos de 3 (unas 5 tandas en vez de 14), volver a correr las 24 pruebas
-      locales contra main de hoy (el código auditado es del 7 dic; el punto 92 ya cortó al ayudante con su
-      coordinador suspendido), escribir su tabla, su sección de hallazgos (n.º 100 en adelante) y explicarle al
-      usuario los hallazgos con propuestas. A: decir su estado, revisar sobre main de hoy, los temas pendientes por
-      grupos de 3, un solo verificador por candidato (validar y revisión final juntos), y al final el crítico de
-      cobertura de los 52 temas, el informe y marcar la fase 4. Arreglos después, con el «dale» del usuario.
+    - **Plan para terminar (14 dic 2026, con el estado de las dos; esperando el «dale»):**
+      - B: lunes en la tarde, la revisión final de sus 14 que faltan, de a 3 por revisor; martes en la mañana, ver
+        cuáles siguen vivos en main de hoy (solo se vuelven a probar los que tocan archivos que cambiaron desde el 7
+        dic) y subir a su rama la tabla B y su sección de hallazgos (n.º 100 a 149), para que A la lea; martes en la
+        tarde, explicarle al usuario sus hallazgos.
+      - A: cuando termine el punto 94, martes: juntar c15 y c18, retomar c17 y validar sus candidatos con un solo
+        verificador cada uno; miércoles: otro crítico de cobertura y el de los 52 temas con la tabla B de B; el
+        informe y ver cuáles siguen vivos en main de hoy (igual que B); jueves: explicarle al usuario.
+      - Viernes 18: subir a main los documentos de las dos (con «súbelo a main»), borrar las tareas de cada hora y
+        las copias de trabajo. Los arreglos, después, empezando por los 2 altos, con el «dale» del usuario.
 
 91. **El líder digita su propia gente (si el Admin se lo prende)** — **Hecho, en main (13 dic 2026; ADR 0021)**, con
     «dale programa» a la maqueta. El usuario: «si mis jefes están en las calles conociendo amigos, y hay uno que dice

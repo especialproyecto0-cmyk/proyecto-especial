@@ -4996,7 +4996,35 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       mira 320 bien, 0 fallaron (22 saltadas); la que escribe 226 bien, 0 fallaron. Mirado en el navegador en
       computador y celular. Revisión rápida de seguridad: sin hallazgos (`docs/seguridad/hallazgos.md`).
 
+94. **Modo discreto con palabras neutras para la gente de calle** — **Propuesta, esperando el «dale» (14 dic 2026)**.
+    El usuario: que a coordinadores y líderes («gente que tenga la app afuera», no Admin, Super Admin, Supervisor ni
+    Visor), con el modo discreto prendido, se les tapen o reemplacen las frases que digan líder, coordinador,
+    campaña…, y cambiar más la entrada: «la idea es que confunda realmente». Hoy el modo discreto (ADR 0011 y 0015)
+    cambia el nombre, el ícono y quita EVE, pero las pantallas siguen diciendo líder, afiliado, puesto de votación…:
+    en las de los roles de calle hay ~330 textos así en ~50 archivos, más los mensajes del servidor, las descargas y
+    lo que se comparte por WhatsApp. La entrada ya no dice nada delicado; el nombre de la campaña no lo ven esos roles.
+    - **Propuesta:** con el modo discreto prendido, los roles de calle (por defecto coordinador, ayudante, líder,
+      digitador, llamador, los dos pedagogos y el encargado de punto) ven las palabras de un «programa» cualquiera,
+      escogidas por el Super Admin de una lista para que las frases sigan bien escritas: campaña → programa,
+      coordinador → jefe de zona, líder → promotor, afiliado → contacto, pedagogo → visitador, puesto de votación →
+      sede, mesa → grupo, votos → contactos, día de elecciones → día de la jornada. Admin, Supervisor, Visor y Super
+      Admin siguen viendo las de siempre. En la entrada: un color propio del modo discreto (el azul de EVE se
+      reconoce) y una frase opcional debajo del nombre. No se recomienda una «fachada» (otra app que esconde la
+      entrada): confunde a miles de líderes y no protege más.
+    - **Cómo se garantiza:** un diccionario único del que toman sus palabras las pantallas de esos roles, y una prueba
+      de la QA que entra como cada uno con el modo prendido, abre sus pantallas y descargas, y falla si aparece una
+      palabra prohibida. Con el modo apagado, todo igual que hoy.
+    - **Lo que no tapa:** lo que escribe la campaña (actividades, guiones, notas, mensajes) y lo que sale en fotos de
+      papeles; que los datos (cédula, sede, grupo) hagan sospechar a quien sepa; el código por dentro; la dirección
+      web sin dominio neutro; la app ya instalada (hay que instalarla de nuevo).
+    - **Por fases:** (1) diccionario, palabras y roles en la tarjeta del modo discreto, color y frase de la entrada, y
+      las pantallas de coordinador, ayudante y líder con su prueba; (2) digitador, llamador, pedagogos y encargado de
+      punto, sus descargas, los mensajes del servidor y avisos al celular, y lo que se comparte por WhatsApp.
+
 ## 10. Historial de entregas
+
+- **14 dic 2026** — Punto 94, en la rama (solo documentos): propuesta del modo discreto con palabras neutras para
+  la gente de calle.
 
 - **14 dic 2026** — **Subido a main** con «dale, súbelo a main» (solo documentos; la QA no se repite). Punto 89
   prendido en producción: CloudFront delante de las fotos (llaves y distribución en Amazon

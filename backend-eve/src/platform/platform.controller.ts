@@ -45,11 +45,26 @@ export class PlatformController {
     return this.platformService.discreetMode();
   }
 
-  // PATCH /platform/discreet-mode   body: { discreet?, discreetName? } — vacío = «Registro»
+  // PATCH /platform/discreet-mode   body: { discreet?, discreetName?, bare?, phrase?, color?, background? } —
+  // nombre vacío = «Registro»; la frase, el color y el fondo son del punto 94
   @Patch('discreet-mode')
   @Roles('superadmin')
-  setDiscreetMode(@Body() body: { discreet?: unknown; discreetName?: unknown }) {
+  setDiscreetMode(@Body() body: { discreet?: unknown; discreetName?: unknown; bare?: unknown; phrase?: unknown; color?: unknown; background?: unknown }) {
     return this.platformService.setDiscreetMode(body ?? {});
+  }
+
+  // Palabras neutras para la gente de calle (punto 94, docs/adr/0023): aparte del modo discreto
+  @Get('neutral-words')
+  @Roles('superadmin')
+  neutralWords() {
+    return this.platformService.neutralWords();
+  }
+
+  // PATCH /platform/neutral-words   body: { on?, words?: { leader: 'promotor', … }, roles?: ['coordinator', …] }
+  @Patch('neutral-words')
+  @Roles('superadmin')
+  setNeutralWords(@Body() body: { on?: unknown; words?: unknown; roles?: unknown }) {
+    return this.platformService.setNeutralWords(body ?? {});
   }
 
   // PUT /platform/discreet-mode/icon   body: { id, color, images: { 64, 180, 192, 512, maskable } } (PNG en

@@ -12,7 +12,8 @@ import { CAMPAIGN_TYPES, CampaignType, SECURITY_CODE_PATTERN } from '../tenancy/
 import { schemaFor } from '../tenancy/entities.js';
 import { PlatformAdmin } from '../tenancy/platform-admin.entity.js';
 import { campaignForUser, campaignInfo } from '../auth/auth.service.js';
-import { cleanDiscreetName, cleanNeutralHost, cleanIconUpload } from '../tenancy/look.js';
+import { cleanAppBackground, cleanAppColor, cleanDiscreetName, cleanDiscreetPhrase, cleanNeutralHost, cleanIconUpload } from '../tenancy/look.js';
+import { NEUTRAL_ROLES, WORD_OPTIONS, cleanChoice, cleanRoles } from '../tenancy/neutral-words.js';
 import { CensusService } from '../census/census.service.js';
 import { campaignResponsibles } from './campaign-responsibles.js';
 import { BackupsService } from '../backups/backups.service.js';
@@ -163,11 +164,21 @@ export class PlatformService {
       neutralHost: look.neutralHost,
       bare: look.bare,
       icon: look.icon,
+      phrase: look.phrase,
+      color: look.color ?? 'azul',
+      background: look.background ?? 'gris',
     };
   }
 
-  async setDiscreetMode(body: { discreet?: unknown; discreetName?: unknown; bare?: unknown }) {
-    const patch: { discreet?: boolean; discreetName?: string | null; bare?: boolean } = {};
+  async setDiscreetMode(body: { discreet?: unknown; discreetName?: unknown; bare?: unknown; phrase?: unknown; color?: unknown; background?: unknown }) {
+    const patch: {
+      discreet?: boolean;
+      discreetName?: string | null;
+      bare?: boolean;
+      phrase?: string | null;
+      color?: string | null;
+      background?: string | null;
+    } = {};
     if (body?.discreet !== undefined) {
       if (typeof body.discreet !== 'boolean') throw new BadRequestException('Falta decir si se prende o se apaga');
       patch.discreet = body.discreet;
@@ -177,8 +188,32 @@ export class PlatformService {
       if (typeof body.bare !== 'boolean') throw new BadRequestException('Falta decir qué ve la gente en la entrada');
       patch.bare = body.bare;
     }
+    // Punto 94: la frase de la entrada, el color y el fondo de la app
+    if (body?.phrase !== undefined) patch.phrase = cleanDiscreetPhrase(body.phrase);
+    if (body?.color !== undefined) patch.color = cleanAppColor(body.color);
+    if (body?.background !== undefined) patch.background = cleanAppBackground(body.background);
     if (Object.keys(patch).length > 0) await this.tenancy.setDiscreet(patch);
     return this.discreetMode();
+  }
+
+  // Palabras neutras para la gente de calle (punto 94, docs/adr/0023): su propio interruptor, las palabras
+  // (de listas cerradas) y a qué roles les aplica. Las listas van en la respuesta para la pantalla.
+  neutralWords() {
+    const { words } = this.tenancy.look();
+    return { on: words.on, words: words.choice, roles: words.roles, options: WORD_OPTIONS, allRoles: NEUTRAL_ROLES };
+  }
+
+  async setNeutralWords(body: { on?: unknown; words?: unknown; roles?: unknown }) {
+    const current = this.tenancy.look().words;
+    const next = { ...current, choice: { ...current.choice }, roles: [...current.roles] };
+    if (body?.on !== undefined) {
+      if (typeof body.on !== 'boolean') throw new BadRequestException('Falta decir si se prenden o se apagan');
+      next.on = body.on;
+    }
+    if (body?.words !== undefined) next.choice = cleanChoice(body.words, current.choice);
+    if (body?.roles !== undefined) next.roles = cleanRoles(body.roles);
+    await this.tenancy.setNeutralWords(next);
+    return this.neutralWords();
   }
 
   // El ícono que ve la gente (punto 63): de la galería o el propio, con sus imágenes ya armadas por el
@@ -396,7 +431,7 @@ export class PlatformService {
           lastName: admin.person?.lastName,
           otherRole: null,
           // Con el modo discreto de toda la app (ver tenancy/look.ts)
-          campaign: campaignForUser(campaign, this.tenancy.look?.()),
+          campaign: campaignForUser(campaign, this.tenancy.look?.(), 'admin'),
           impersonatedBy: superadminUsername,
         },
       };

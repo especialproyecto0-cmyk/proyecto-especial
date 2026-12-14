@@ -5,7 +5,8 @@ import { randomInt } from 'node:crypto';
 import { Campaign, CampaignType, LEGACY_SECURITY_CODE } from './campaign.entity.js';
 import { PlatformAdmin } from './platform-admin.entity.js';
 import { PlatformSetting } from './platform-setting.entity.js';
-import { LOOK_OFF, lookFromCampaigns, type PlatformLook } from './look.js';
+import { LOOK_OFF, lookFromCampaigns, storedBackground, storedColor, type PlatformLook } from './look.js';
+import { storedChoice, storedRoles, type NeutralWords } from './neutral-words.js';
 import { PlatformIcon } from './platform-icon.entity.js';
 import { ALL_ENTITIES, schemaFor } from './entities.js';
 import { tenantStorage, type TenantStore } from './tenant-context.js';
@@ -129,13 +130,35 @@ export class TenancyService implements OnApplicationShutdown {
 
   // Prender o apagar el modo discreto de toda la app, cambiarle el nombre (ya limpio) o «Nada: solo el
   // formulario para entrar»
-  async setDiscreet(patch: { discreet?: boolean; discreetName?: string | null; bare?: boolean }): Promise<PlatformLook> {
+  async setDiscreet(patch: {
+    discreet?: boolean;
+    discreetName?: string | null;
+    bare?: boolean;
+    phrase?: string | null;
+    color?: string | null;
+    background?: string | null;
+  }): Promise<PlatformLook> {
     const next = { ...this.state, ...patch };
-    await this.main
-      .getRepository(PlatformSetting)
-      .save({ id: 1, discreet: next.discreet, discreetName: next.discreetName, discreetBare: next.bare });
+    await this.main.getRepository(PlatformSetting).save({
+      id: 1,
+      discreet: next.discreet,
+      discreetName: next.discreetName,
+      discreetBare: next.bare,
+      discreetPhrase: next.phrase,
+      discreetColor: next.color,
+      discreetBackground: next.background,
+    });
     this.state = next;
     return next;
+  }
+
+  // Las palabras neutras para la gente de calle (punto 94): interruptor, palabras y roles, ya limpios
+  async setNeutralWords(words: NeutralWords): Promise<PlatformLook> {
+    await this.main
+      .getRepository(PlatformSetting)
+      .save({ id: 1, neutralWords: words.on, neutralWordsChoice: words.choice, neutralWordsRoles: words.roles });
+    this.state = { ...this.state, words };
+    return this.state;
   }
 
   // El ícono nuevo (punto 63): sus imágenes reemplazan las de antes y sube la versión, todo junto
@@ -434,5 +457,9 @@ function lookOfRow(row: PlatformSetting): PlatformLook {
     bare: row.discreetBare === true,
     icon: v !== null && row.discreetIconId ? { id: row.discreetIconId, color: row.discreetIconColor ?? null, v } : null,
     iconBase: row.discreetIconBase ?? null,
+    phrase: row.discreetPhrase ?? null,
+    color: storedColor(row.discreetColor),
+    background: storedBackground(row.discreetBackground),
+    words: { on: row.neutralWords === true, choice: storedChoice(row.neutralWordsChoice), roles: storedRoles(row.neutralWordsRoles) },
   };
 }

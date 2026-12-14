@@ -24,7 +24,20 @@ import type { Campaign } from './campaign.entity.js';
 const BASE = { bare: false, icon: null, iconBase: null };
 const ON: PlatformLook = { ...BASE, discreet: true, discreetName: null, neutralHost: 'registro.com' };
 const OFF: PlatformLook = { ...BASE, discreet: false, discreetName: 'Agenda Sur', neutralHost: 'registro.com' };
-const NO_LOOK = { discreet: false, discreetName: null, neutralHost: null, discreetBare: false, discreetIcon: null };
+const NO_LOOK = {
+  discreet: false,
+  discreetName: null,
+  neutralHost: null,
+  discreetBare: false,
+  discreetIcon: null,
+  discreetPhrase: null,
+  discreetColor: null,
+  discreetBackground: null,
+  neutralWords: null,
+  neutralWordsOn: false,
+};
+// Lo de la entrada con el modo apagado o sin frase, color ni fondo (punto 94)
+const NO_DRESS = { phrase: null, color: null, background: null };
 // Un PNG de px × px «de mentira»: la firma y el encabezado bastan para la revisión
 const png = (px: number, extra = 0) => {
   const buf = Buffer.alloc(33 + extra);
@@ -148,7 +161,7 @@ describe('LookController (sin sesión)', () => {
 
   it('apagado: neutra solo desde la dirección neutra, sin nombre y sin contar cuál es', () => {
     look = OFF;
-    const off = { discreet: false, name: null, bare: false, icon: null };
+    const off = { discreet: false, name: null, bare: false, icon: null, ...NO_DRESS };
     expect(controller.look('registro.com')).toEqual({ ...off, neutral: true });
     expect(controller.look('eve-sigma-five.vercel.app')).toEqual({ ...off, neutral: false });
     expect(lookAnswer('registro.com', undefined)).toEqual({ ...off, neutral: false });
@@ -156,11 +169,11 @@ describe('LookController (sin sesión)', () => {
 
   it('prendido: neutra desde cualquier dirección, con el nombre', () => {
     look = { ...ON, discreetName: 'Agenda Sur' };
-    const on = { neutral: true, discreet: true, name: 'Agenda Sur', bare: false, icon: null };
+    const on = { neutral: true, discreet: true, name: 'Agenda Sur', bare: false, icon: null, ...NO_DRESS };
     expect(controller.look('eve-sigma-five.vercel.app')).toEqual(on);
     expect(controller.look(undefined)).toEqual(on);
     look = { ...ON, bare: true, icon: { id: 'propio', color: null, v: 7 } };
-    expect(controller.look('localhost')).toEqual({ neutral: true, discreet: true, name: 'Registro', bare: true, icon: 7 });
+    expect(controller.look('localhost')).toEqual({ neutral: true, discreet: true, name: 'Registro', bare: true, icon: 7, ...NO_DRESS });
   });
 
   it('el manifiesto sale para la dirección que lo pide, si puede llamar', () => {
@@ -247,8 +260,9 @@ describe('PlatformService: el modo discreto de toda la app lo maneja el Super Ad
 
   it('prenderlo para toda la app y cambiarle el nombre', async () => {
     const { service, tenancy } = build();
-    expect(service.discreetMode()).toEqual({ discreet: false, discreetName: null, neutralHost: 'registro.com' });
-    expect(await service.setDiscreetMode({ discreet: true })).toEqual({ discreet: true, discreetName: null, neutralHost: 'registro.com' });
+    const dress = { color: 'azul', background: 'gris' };
+    expect(service.discreetMode()).toEqual({ discreet: false, discreetName: null, neutralHost: 'registro.com', ...dress });
+    expect(await service.setDiscreetMode({ discreet: true })).toEqual({ discreet: true, discreetName: null, neutralHost: 'registro.com', ...dress });
     expect(tenancy.setDiscreet).toHaveBeenLastCalledWith({ discreet: true });
     expect(await service.setDiscreetMode({ discreetName: ' Agenda   Sur ' })).toMatchObject({ discreet: true, discreetName: 'Agenda Sur' });
     expect(await service.setDiscreetMode({ discreetName: '' })).toMatchObject({ discreetName: null });

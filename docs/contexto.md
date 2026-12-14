@@ -5041,8 +5041,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **14 dic 2026** — Punto 94, en la rama (solo documentos): propuesta del modo discreto con palabras neutras para
-  la gente de calle.
+- **14 dic 2026** — Punto 94 **subido a main** (solo documentos, con «dale, sube los documentos a main»): la
+  propuesta de las palabras neutras para la gente de calle, con su maqueta y lo decidido (gestor, color, fondo y frase;
+  la fachada descartada). Falta el «dale» para programar la fase 1; la puede hacer otra sesión.
 - **14 dic 2026** — **Subido a main** con «dale, súbelo a main» (solo documentos; la QA no se repite). Punto 89
   prendido en producción: CloudFront delante de las fotos (llaves y distribución en Amazon
   por el Claude de Chrome; la llave privada, el usuario a mano en Railway). «Revisar conexión» con las 6 en ✅; las

@@ -4784,7 +4784,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Sesión B (14 dic):** las 13 tandas de revisores terminadas (19 temas); la verificación también: 24 candidatos →
       17 confirmados (11 medios, 5 bajos, 1 informativo), 5 por validar y 2 rechazados, todos probados en una copia
       local. De la revisión final van 10 de 24. En pausa por el usuario desde el 9 dic.
-    - **Plan para terminar (propuesto el 14 dic 2026, esperando el «dale»):** ver la propuesta en el chat de ese día.
+    - **Decisiones del usuario (14 dic 2026):** el plazo vencido del Visor corta también a su auxiliar (sí), y los
+      avisos de Transporte de una sesión vencida dejan de llegar cuando entra otra cuenta en ese navegador (sí): esos dos
+      «por validar» de B pasan a confirmados. La otra sesión termina primero el punto 94; después las dos siguen con
+      seguridad y se arma el plan con el estado que cuente la sesión A.
+    - **Plan para terminar (propuesto el 14 dic 2026, se ajusta cuando A cuente su estado):** ver la propuesta en el chat de ese día.
       B: terminar la revisión final por grupos de 3 (unas 5 tandas en vez de 14), volver a correr las 24 pruebas
       locales contra main de hoy (el código auditado es del 7 dic; el punto 92 ya cortó al ayudante con su
       coordinador suspendido), escribir su tabla, su sección de hallazgos (n.º 100 en adelante) y explicarle al

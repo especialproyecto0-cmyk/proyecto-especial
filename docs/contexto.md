@@ -4939,8 +4939,23 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         coordinadores y líderes (está en la lista blanca con todo `/digitizers*`); no hace daño, porque allí no
         digitan.
 
+93. **Nombres en el mapa de los pedagogos** (Pedagogía de Líderes y de Afiliados › Mapa; también el Visor) — **Propuesta
+    con maqueta, esperando el «dale» (14 dic 2026)**. El usuario: «en el tema de mapa, de líderes y afiliados, que salga
+    el nombre si uno quiere en la bolita, porque si son muchos no se logra identificar quién es». Hoy cada bolita (verde
+    en línea, gris desconectado) dice quién es solo al tocarla, y la lista de la derecha sale solo al buscar.
+    - **Propuesta:** (1) las iniciales dentro de la bolita, siempre; (2) un botón «Ver nombres» que pone al lado de cada
+      bolita su nombre corto (nombre y primer apellido, con mayúscula inicial, en un recuadro blanco), prendido de
+      entrada y recordado en cada equipo; (3) en el computador, al pasar el mouse sale el nombre aunque esté apagado;
+      tocar sigue abriendo la ventanita de hoy; (4) la lista de la derecha con todos, primero los que están en línea; al
+      tocar uno, el mapa va a él y lo resalta. Si dos están en la misma cuadra los nombres pueden montarse: al acercar se
+      separan. Es un solo componente (`PedagogoLocationsMap.jsx`); el servidor no cambia.
+    - **Maqueta** (3 pantallas, privada): https://claude.ai/artifact/FwtRjLtJeTYHAeGDxhQq1D — computador con «Ver nombres»
+      prendido, computador apagado (iniciales, el nombre al pasar el mouse y la ventanita al tocar) y el celular.
+
 ## 10. Historial de entregas
 
+- **14 dic 2026** — Punto 93, en la rama (solo documentos): propuesta y maqueta de los nombres en el mapa de los
+  pedagogos.
 - **13 dic 2026** — **Subido a main** con «dale, súbelo a main» (main no había avanzado): el punto 92, campos
   obligatorios a la medida de cada persona, suspender coordinadores con sus líderes que digitan y los nombres con
   mayúscula inicial. QA completa sobre este código: la que mira 320 bien y 0 fallaron; la que escribe 222 bien y 1

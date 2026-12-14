@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import api from '../api/axios.js'
 import useConfirm from '../hooks/useConfirm.jsx'
-import { DEFAULT_NEUTRAL_NAME, iconUrl } from '../utils/look.js'
+import { APP_BACKGROUNDS, APP_COLORS, DEFAULT_NEUTRAL_NAME, iconUrl } from '../utils/look.js'
 import { COLORS, DEFAULT_CHOICE, ICONS, OWN_ICON, galleryPngs, iconById, ownPngs } from '../utils/neutralIcons.js'
 import IconUploadDialog from './IconUploadDialog.jsx'
 
 // Modo discreto en el panel del Super Admin (ver docs/adr/0015, puntos 61 a 63 del contexto y
 // utils/look.js): uno solo para toda la app. Plegado en una línea arriba de las campañas, para que no
 // estorbe; «Cambiar» abre el interruptor, qué ve la gente en la entrada (el nombre y el ícono, o
-// nada), el nombre, el ícono (de la galería o el propio) y la dirección neutra.
+// nada), el nombre, el ícono (de la galería o el propio), la frase, el color y el fondo de la app (punto 94)
+// y la dirección neutra.
 
 const NAME_MAX = 30
+const PHRASE_MAX = 40
+const DEFAULT_COLOR = 'azul'
+const DEFAULT_BACKGROUND = 'gris'
+const swatchOf = (list, id) => list.find((item) => item.id === id)?.swatch
 // El «Listo» al prender, apagar o guardar sale unos segundos y se va: el estado queda en la línea
 const DONE_MS = 6000
 const inputClass = 'w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400'
@@ -53,7 +58,7 @@ function ChosenIcon({ choice, savedV, size, className = '' }) {
 }
 
 // Cómo se ve: la pestaña del navegador, la app instalada y la entrada
-function Preview({ name, bare, choice, savedV }) {
+function Preview({ name, bare, choice, savedV, phrase = '', color = DEFAULT_COLOR, background = DEFAULT_BACKGROUND }) {
   const shown = name.trim() || DEFAULT_NEUTRAL_NAME
   return (
     <div className="space-y-2">
@@ -74,17 +79,43 @@ function Preview({ name, bare, choice, savedV }) {
           <p className="text-xs text-gray-500">La app instalada</p>
         </div>
         <div className="min-w-0 flex-1 basis-40 space-y-1.5 rounded-lg bg-gray-50 p-3">
-          <div className="flex flex-col items-center gap-1.5 rounded-lg border border-gray-200 bg-white p-3">
+          <div
+            className="flex flex-col items-center gap-1.5 rounded-lg border border-gray-200 p-3"
+            style={{ background: swatchOf(APP_BACKGROUNDS, background) }}
+          >
             {!bare && <ChosenIcon choice={choice} savedV={savedV} size={28} />}
             {!bare && <span className="max-w-full truncate text-sm font-semibold text-gray-800">{shown}</span>}
-            <span className="block h-2 w-full rounded bg-gray-200" />
-            <span className="block h-2 w-full rounded bg-gray-200" />
-            <span className="block h-2.5 w-full rounded bg-purple-300" />
+            {!bare && phrase.trim() && <span className="-mt-1 max-w-full truncate text-xs text-gray-600">{phrase.trim()}</span>}
+            <span className="block h-2 w-full rounded bg-white" />
+            <span className="block h-2 w-full rounded bg-white" />
+            <span className="block h-2.5 w-full rounded" style={{ background: swatchOf(APP_COLORS, color) }} />
           </div>
           <p className="text-xs text-gray-500">La entrada</p>
         </div>
       </div>
     </div>
+  )
+}
+
+// El color o el fondo de la app: uno de la lista, con su muestra (punto 94)
+function SwatchChoice({ legend, name, options, value, onChange, help }) {
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-medium text-gray-800">{legend}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => (
+          <label
+            key={option.id}
+            className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border px-3 text-sm text-gray-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-purple-600 ${value === option.id ? 'border-purple-600 ring-2 ring-purple-100' : 'border-gray-300'}`}
+          >
+            <input type="radio" name={name} className="sr-only" checked={value === option.id} onChange={() => onChange(option.id)} />
+            <span aria-hidden="true" className="h-5 w-5 rounded-full ring-1 ring-black/10" style={{ background: option.swatch }} />
+            {option.label}
+          </label>
+        ))}
+      </div>
+      <p className="mt-1 text-xs text-gray-500">{help}</p>
+    </fieldset>
   )
 }
 
@@ -98,6 +129,9 @@ export function DiscreetModeCard() {
   const [name, setName] = useState('')
   const [bare, setBare] = useState(false)
   const [choice, setChoice] = useState({ ...DEFAULT_CHOICE })
+  const [phrase, setPhrase] = useState('')
+  const [color, setColor] = useState(DEFAULT_COLOR)
+  const [background, setBackground] = useState(DEFAULT_BACKGROUND)
   const [uploading, setUploading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -110,6 +144,9 @@ export function DiscreetModeCard() {
     setName(data.discreetName ?? '')
     setBare(data.bare === true)
     setChoice(choiceOf(data.icon))
+    setPhrase(data.phrase ?? '')
+    setColor(data.color ?? DEFAULT_COLOR)
+    setBackground(data.background ?? DEFAULT_BACKGROUND)
   }
 
   useEffect(() => {
@@ -178,7 +215,15 @@ export function DiscreetModeCard() {
 
   const savedChoice = choiceOf(saved?.icon)
   const iconChanged = !sameChoice(choice, savedChoice) || !!choice.own
-  const dirty = saved !== null && (name.trim() !== (saved.discreetName ?? '') || bare !== (saved.bare === true) || iconChanged)
+  // El nombre, lo de la entrada, la frase, el color y el fondo van juntos al servidor
+  const textChanged =
+    saved !== null &&
+    (name.trim() !== (saved.discreetName ?? '') ||
+      bare !== (saved.bare === true) ||
+      phrase.trim() !== (saved.phrase ?? '') ||
+      color !== (saved.color ?? DEFAULT_COLOR) ||
+      background !== (saved.background ?? DEFAULT_BACKGROUND))
+  const dirty = saved !== null && (textChanged || iconChanged)
 
   async function saveChanges() {
     await run(async () => {
@@ -192,8 +237,8 @@ export function DiscreetModeCard() {
             .data
         }
       }
-      if (name.trim() !== (saved.discreetName ?? '') || bare !== (saved.bare === true)) {
-        data = (await api.patch('/platform/discreet-mode', { discreetName: name, bare })).data
+      if (textChanged) {
+        data = (await api.patch('/platform/discreet-mode', { discreetName: name, bare, phrase, color, background })).data
       }
       return data
     }, 'Listo: quedaron guardados los cambios.')
@@ -343,7 +388,44 @@ export function DiscreetModeCard() {
             )}
           </fieldset>
 
-          <Preview name={name} bare={bare} choice={choice} savedV={savedV} />
+          <div>
+            <label htmlFor="discreto-frase" className="mb-1 block text-sm font-medium text-gray-800">
+              Frase debajo del nombre (opcional)
+            </label>
+            <input
+              id="discreto-frase"
+              type="text"
+              value={phrase}
+              onChange={(e) => setPhrase(e.target.value)}
+              maxLength={PHRASE_MAX}
+              placeholder="Ej.: Registro de visitas"
+              className={inputClass}
+            />
+            <p className="mt-1 text-xs text-gray-500">
+              {bare
+                ? 'Con «Nada» en la entrada no sale: la entrada queda solo con el formulario.'
+                : 'Sale en la entrada, debajo del nombre. Vacía, no sale nada. Que no diga EVE ni nada de la campaña.'}
+            </p>
+          </div>
+
+          <SwatchChoice
+            legend="Color de la app"
+            name="discreto-color"
+            options={APP_COLORS}
+            value={color}
+            onChange={setColor}
+            help="Con el modo prendido, la entrada, los botones y el menú usan este color en lugar del azul de EVE, que se reconoce. Tú sigues viendo el azul."
+          />
+          <SwatchChoice
+            legend="Fondo de la app"
+            name="discreto-fondo"
+            options={APP_BACKGROUNDS}
+            value={background}
+            onChange={setBackground}
+            help="El color de atrás de todas las pantallas, también de la entrada. Son tonos claros para que todo se siga leyendo bien; las tarjetas siguen blancas."
+          />
+
+          <Preview name={name} bare={bare} choice={choice} savedV={savedV} phrase={phrase} color={color} background={background} />
 
           <div className="space-y-1">
             <button

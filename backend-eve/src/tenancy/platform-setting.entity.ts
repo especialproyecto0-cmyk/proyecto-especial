@@ -41,6 +41,29 @@ export class PlatformSetting {
   @Column({ type: 'varchar', nullable: true })
   discreetIconBase: string | null;
 
+  // Con el modo discreto (punto 94, docs/adr/0023): la frase debajo del nombre en la entrada, y el color y el
+  // fondo de la app (de una lista, ver look.ts). null = ninguna frase, el azul y el gris de siempre.
+  @Column({ type: 'varchar', nullable: true })
+  discreetPhrase: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  discreetColor: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  discreetBackground: string | null;
+
+  // Palabras neutras para la gente de calle (punto 94): su propio interruptor, aparte del modo discreto, las
+  // palabras escogidas ({ leader: 'promotor', … }) y a qué roles les aplica (null = los de entrada). Ver
+  // neutral-words.ts.
+  @Column({ type: 'boolean', default: false })
+  neutralWords: boolean;
+
+  @Column({ type: 'jsonb', nullable: true })
+  neutralWordsChoice: Record<string, string> | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  neutralWordsRoles: string[] | null;
+
   @UpdateDateColumn()
   updatedAt: Date;
 }

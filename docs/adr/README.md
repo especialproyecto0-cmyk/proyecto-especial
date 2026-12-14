@@ -44,3 +44,4 @@ Se sube junto con el cambio que lo usa.
 | [0020](0020-eliminados-al-integrar-y-modo-planilla.md) | Los eliminados al integrar, Validación › Afiliados eliminados y el modo planilla por defecto | Aceptado (27 nov 2026) |
 | [0021](0021-el-lider-digita-su-propia-gente.md) | El líder digita su propia gente, si el Admin se lo prende | Aceptado (12 dic 2026) |
 | [0022](0022-campos-a-la-medida-y-nombres.md) | Campos obligatorios a la medida de cada persona, suspender coordinadores y nombres con mayúscula inicial | Aceptado (13 dic 2026) |
+| [0023](0023-palabras-neutras-para-la-gente-de-calle.md) | Palabras neutras para la gente de calle, y la frase, el color y el fondo del modo discreto | Aceptado (14 dic 2026), fase 1 |

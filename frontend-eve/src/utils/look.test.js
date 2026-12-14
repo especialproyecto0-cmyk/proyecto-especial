@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  APP_BACKGROUNDS,
+  APP_COLORS,
   EVE_LOOK,
   UNNAMED_LOOK,
   applyLook,
   checkLook,
+  colorsFor,
   currentLook,
   isDiscreetFor,
   knownLook,
@@ -41,7 +44,9 @@ const coordinator = { role: 'coordinator', campaign }
 const admin = { role: 'admin', campaign }
 
 const on = (name = null, extra = {}) => JSON.stringify({ discreet: true, name, ...extra })
-const n = (name, bare = false, icon = null) => ({ eve: false, name, bare, icon })
+const n = (name, bare = false, icon = null, extra = {}) => ({ eve: false, name, bare, icon, phrase: null, color: null, background: null, ...extra })
+// Lo que queda guardado del modo discreto (look.global)
+const kept = (discreet, name, bare = false, icon = null, extra = {}) => ({ discreet, name, bare, icon, phrase: null, color: null, background: null, ...extra })
 const off = JSON.stringify({ discreet: false, name: null })
 const SURE = true
 const NOT_YET = false
@@ -103,7 +108,7 @@ describe('la entrada, antes de saber quién entra', () => {
     const get = vi.fn().mockResolvedValue({ data: { neutral: false, discreet: false, name: null } })
     await checkLook({ get, storage, host: 'eve.app' })
     expect(get).toHaveBeenCalledWith('/look', { params: { host: 'eve.app' } })
-    expect(knownLook(storage)).toEqual({ discreet: false, name: null, bare: false, icon: null })
+    expect(knownLook(storage)).toEqual(kept(false, null))
     expect(lookBeforeLogin(storage, 'eve.app')).toBe(EVE_LOOK)
     // Lo prendieron: con su nombre, y no cambia lo que se sabía de la dirección
     get.mockResolvedValue({ data: { neutral: true, discreet: true, name: 'Agenda Sur' } })
@@ -115,12 +120,12 @@ describe('la entrada, antes de saber quién entra', () => {
   it('al entrar y con el «sigo aquí», la campaña trae cómo está; sin campaña (Super Admin) no cuenta', () => {
     const storage = memoryStorage({ 'look.global': off })
     rememberLook({ ...campaign, discreetName: 'Agenda Sur' }, storage)
-    expect(knownLook(storage)).toEqual({ discreet: true, name: 'Agenda Sur', bare: false, icon: null })
+    expect(knownLook(storage)).toEqual(kept(true, 'Agenda Sur'))
     rememberLook(null, storage)
     rememberLook({ id: 1 }, storage)
-    expect(knownLook(storage)).toEqual({ discreet: true, name: 'Agenda Sur', bare: false, icon: null })
+    expect(knownLook(storage)).toEqual(kept(true, 'Agenda Sur'))
     rememberLook({ ...campaign, discreet: false }, storage)
-    expect(knownLook(storage)).toEqual({ discreet: false, name: null, bare: false, icon: null })
+    expect(knownLook(storage)).toEqual(kept(false, null))
   })
 
   it('sin internet se queda con lo último que supo; al abrir borra lo de antes por campaña', () => {
@@ -142,6 +147,9 @@ describe('lo que se pinta', () => {
       touch: '/neutral/apple-touch-icon.png',
       manifest: '/neutral.webmanifest',
       appTitle: 'Registro',
+      brand: null,
+      canvas: null,
+      theme: '#0066cc',
     })
     // Con la dirección de las pantallas: el servidor solo arma el manifiesto para una dirección de la app (n.º 39)
     expect(paintFor({ eve: false, name: 'Agenda Sur' }, 'https://api.x', 'https://registro.example').manifest).toBe(
@@ -229,12 +237,79 @@ describe('el ícono y «sin nada» (puntos 62 y 63)', () => {
     expect(lookForUser(coordinator, storage)).toEqual(n('Agenda', false, 5))
     // Apagado: ni «sin nada» ni ícono
     rememberLook({ ...campaign, discreet: false, discreetBare: true, discreetIcon: 5 }, storage)
-    expect(knownLook(storage)).toEqual({ discreet: false, name: null, bare: false, icon: null })
+    expect(knownLook(storage)).toEqual(kept(false, null))
   })
 
   it('el «sigo aquí» también cambia si cambió el ícono o «sin nada»', () => {
     expect(sameCampaignLook(campaign, { ...campaign, discreetIcon: 2 })).toBe(false)
     expect(sameCampaignLook(campaign, { ...campaign, discreetBare: true })).toBe(false)
     expect(sameCampaignLook({ ...campaign, discreetIcon: 2 }, { ...campaign, discreetIcon: 2 })).toBe(true)
+  })
+})
+
+describe('la frase, el color y el fondo (punto 94)', () => {
+  const dressed = { ...campaign, discreetPhrase: 'Registro de visitas', discreetColor: 'verde', discreetBackground: 'crema' }
+
+  it('los trae la campaña de quien entra y lo que dice el servidor; apagado, ninguno', async () => {
+    const storage = memoryStorage()
+    rememberLook(dressed, storage)
+    const extra = { phrase: 'Registro de visitas', color: 'verde', background: 'crema' }
+    expect(knownLook(storage)).toEqual(kept(true, 'Registro', false, null, extra))
+    expect(lookForUser(coordinator, storage)).toEqual(n('Registro', false, null, extra))
+    const get = vi.fn().mockResolvedValue({ data: { discreet: true, name: 'Agenda Sur', phrase: 'Turnos', color: 'vino', background: 'lila' } })
+    await checkLook({ get, storage, host: 'eve.app' })
+    expect(lookBeforeLogin(storage, 'eve.app')).toEqual(n('Agenda Sur', false, null, { phrase: 'Turnos', color: 'vino', background: 'lila' }))
+    rememberLook({ ...dressed, discreet: false }, storage)
+    expect(knownLook(storage)).toEqual(kept(false, null))
+  })
+
+  it('solo de la lista; con «sin nada» no va frase', () => {
+    const storage = memoryStorage()
+    rememberLook({ ...dressed, discreetColor: 'rojo', discreetBackground: '#000', discreetBare: true }, storage)
+    expect(lookForUser(coordinator, storage)).toEqual(n('Registro', true, null))
+    // Sin nada guardado, lo que trae su campaña
+    expect(lookForUser({ role: 'leader', campaign: dressed }, memoryStorage(), NOT_YET)).toEqual(
+      n('Registro', false, null, { phrase: 'Registro de visitas', color: 'verde', background: 'crema' }),
+    )
+  })
+
+  it('pinta los tonos del color, el fondo y la barra del celular; EVE y los de siempre los quitan', () => {
+    const props = {}
+    const style = { setProperty: (k, v) => (props[k] = v), removeProperty: (k) => delete props[k] }
+    const attrs = {}
+    const theme = { getAttribute: (a) => attrs[a] ?? null, setAttribute: (a, v) => (attrs[a] = v) }
+    const doc = { title: '', documentElement: { style }, getElementById: (id) => (id === 'look-theme' ? theme : null) }
+    const storage = memoryStorage()
+    applyLook(n('Agenda Sur', false, null, { color: 'verde', background: 'crema' }), { doc, storage, apiBase: 'https://api.x' })
+    expect(props['--brand-600']).toBe('#1f7a4d')
+    expect(props['--brand-50']).toBe('#eff6f3')
+    expect(props['--apple-canvas']).toBe('#f6f1e7')
+    expect(attrs.content).toBe('#1f7a4d')
+    // Lo guarda para que index.html lo pinte antes de que cargue la app
+    const painted = JSON.parse(storage.data['look.painted'])
+    expect(painted.brand).toHaveLength(11)
+    expect(painted.canvas).toBe('#f6f1e7')
+    // Azul y gris de siempre: nada encima de index.css
+    applyLook(n('Agenda Sur', false, null, { color: null, background: null }), { doc, storage, apiBase: 'https://api.x' })
+    expect(props).toEqual({})
+    expect(attrs.content).toBe('#0066cc')
+    // El Super Admin (EVE) nunca los ve
+    expect(colorsFor({ ...EVE_LOOK, color: 'verde', background: 'crema' })).toEqual({ brand: null, canvas: null, theme: '#0066cc' })
+  })
+
+  it('cada color de la lista tiene sus 11 tonos y cada fondo es claro', () => {
+    for (const c of APP_COLORS.filter((x) => x.tones)) expect(c.tones).toHaveLength(11)
+    expect(APP_COLORS.map((c) => c.id)).toEqual(['azul', 'verde', 'morado', 'naranja', 'vino', 'gris'])
+    expect(APP_BACKGROUNDS.map((b) => b.id)).toEqual(['gris', 'crema', 'verde', 'azul', 'lila', 'durazno'])
+  })
+
+  it('el «sigo aquí» cambia si cambió la frase, el color, el fondo o las palabras neutras', () => {
+    expect(sameCampaignLook(dressed, { ...dressed })).toBe(true)
+    expect(sameCampaignLook(dressed, { ...dressed, discreetPhrase: 'Otra' })).toBe(false)
+    expect(sameCampaignLook(dressed, { ...dressed, discreetColor: 'gris' })).toBe(false)
+    expect(sameCampaignLook(dressed, { ...dressed, discreetBackground: 'lila' })).toBe(false)
+    expect(sameCampaignLook(dressed, { ...dressed, neutralWordsOn: true })).toBe(false)
+    expect(sameCampaignLook(dressed, { ...dressed, neutralWords: { leader: 'promotor' } })).toBe(false)
+    expect(sameCampaignLook({ ...dressed, neutralWords: { leader: 'promotor' } }, { ...dressed, neutralWords: { leader: 'promotor' } })).toBe(true)
   })
 })

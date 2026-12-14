@@ -27,6 +27,7 @@ import {
   whenText,
 } from '../utils/activities.js'
 import { dismissFailedOps, dropActivityOp, flushActivityOps, keepActivityOp, pendingActivityOps } from '../utils/activityQueue.js'
+import { useWords } from '../utils/words.js'
 
 // «Actividades» en el celular del coordinador y del pedagogo de líderes (docs/contexto.md, punto
 // 64): sus líderes de la actividad abierta, «Entregar» con la foto (cámara o galería) y una nota
@@ -43,6 +44,8 @@ export default function FieldActivities({ user, activities, grouped = false, onC
   const selectable = useMemo(() => (isCoordinator ? activities.filter((a) => a.target !== 'coordinators') : activities), [activities, isCoordinator])
   const [activityId, setActivityId] = useState(selectable[0]?.id ?? null)
   const activity = selectable.find((a) => a.id === activityId) ?? selectable[0] ?? null
+  // Con las palabras neutras, «tus promotores» (punto 94, utils/words.js)
+  const w = useWords()
   const t = fieldText(activity?.target)
   const [list, setList] = useState(null)
   const [error, setError] = useState('')
@@ -242,7 +245,7 @@ export default function FieldActivities({ user, activities, grouped = false, onC
           <Card className="px-5 py-7 text-center">
             <p className="text-[17px] font-semibold text-ink">No hay ninguna actividad abierta</p>
             <p className="text-[14px] text-ink-2 mt-1">
-              Cuando el admin abra una, te sale aquí con tus líderes. Puedes cerrar la app y volver más tarde.
+              Cuando el admin abra una, te sale aquí con tus {w.leader.many}. Puedes cerrar la app y volver más tarde.
             </p>
           </Card>
         )}
@@ -259,7 +262,7 @@ export default function FieldActivities({ user, activities, grouped = false, onC
   return (
     <div className="space-y-3">
       {forMeSection}
-      {forMeSection && <p className="px-1 pt-1 text-[12px] font-semibold uppercase tracking-wide text-ink-2">Para tus líderes</p>}
+      {forMeSection && <p className="px-1 pt-1 text-[12px] font-semibold uppercase tracking-wide text-ink-2">Para tus {w.leader.many}</p>}
       <Card label="Actividad" className="space-y-2">
         {selectable.length > 1 ? (
           <label className="block text-[12px] font-semibold text-ink-2">
@@ -275,7 +278,7 @@ export default function FieldActivities({ user, activities, grouped = false, onC
             >
               {selectable.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.target === 'coordinators' ? `${a.name} (para coordinadores)` : a.name}
+                  {a.target === 'coordinators' ? `${a.name} (para ${w.coordinator.many})` : a.name}
                 </option>
               ))}
             </select>
@@ -283,7 +286,7 @@ export default function FieldActivities({ user, activities, grouped = false, onC
         ) : (
           <p className="text-[17px] font-semibold text-ink">{activity.name}</p>
         )}
-        {forCoordinators && <StatusTag tone="blue">Para coordinadores</StatusTag>}
+        {forCoordinators && <StatusTag tone="blue">Para {w.coordinator.many}</StatusTag>}
         <p className="text-[13px] text-ink-2">{[activity.description, deadlineText(activity.deadline)].filter(Boolean).join(' · ')}</p>
         <div>
           <p className="text-[14px] text-ink">
@@ -329,7 +332,7 @@ export default function FieldActivities({ user, activities, grouped = false, onC
             <div key={group.cedula ?? 'sin'} className="space-y-1.5">
               {grouped && !forCoordinators && (
                 <p className="px-1 text-[12px] font-semibold uppercase tracking-wide text-ink-2">
-                  {group.name ? titleCaseName(group.name) : 'Sin coordinador'}
+                  {group.name ? titleCaseName(group.name) : `Sin ${w.coordinator.one}`}
                 </p>
               )}
               <ul className="rounded-card bg-surface shadow-card-sm divide-y divide-hairline overflow-hidden">

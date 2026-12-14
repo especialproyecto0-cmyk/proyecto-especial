@@ -5,6 +5,7 @@
 // El ayudante y el líder siguen viendo solo lo suyo (typedBy siempre null).
 
 import { titleCaseName } from './homeSummary.js'
+import { words } from './words.js'
 
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
 const DAY_MS = 86_400_000
@@ -13,7 +14,7 @@ const DAY_MS = 86_400_000
 export const whoKey = (typedBy) => typedBy?.username ?? 'me'
 
 // «María Pérez» · «Ayudante 3» · «Pedro Gómez (líder)»
-export const typistName = (typedBy) => `${titleCaseName(typedBy?.name ?? '')}${typedBy?.kind === 'leader' ? ' (líder)' : ''}`
+export const typistName = (typedBy) => `${titleCaseName(typedBy?.name ?? '')}${typedBy?.kind === 'leader' ? ` (${words().leader.one})` : ''}`
 
 // «María» · «Ayudante 3»: el primer nombre, para los textos cortos
 export function typistFirst(typedBy) {
@@ -124,15 +125,17 @@ export const matchesWho = (row, who) => !who || who === 'all' || whoKey(row.type
 export function correctedText(correctedBy, { helper = false } = {}) {
   if (!correctedBy) return ''
   const name = titleCaseName(correctedBy.name ?? '')
-  if (helper) return correctedBy.role === 'coordinator' ? `Lo corrigió ${name}, tu coordinador` : 'Lo corregiste tú'
-  if (correctedBy.role === 'leader') return `Lo corrigió ${name} (líder)`
+  const w = words()
+  if (helper) return correctedBy.role === 'coordinator' ? `Lo corrigió ${name}, tu ${w.coordinator.one}` : 'Lo corregiste tú'
+  if (correctedBy.role === 'leader') return `Lo corrigió ${name} (${w.leader.one})`
   return correctedBy.role === 'coordinator' ? 'Lo corregiste tú' : `Lo corrigió ${name}`
 }
 
 // Para el verificador: «Lo corrigió Carlos Ruiz (coordinador)» · «… (ayudante)» · lo de antes: «Corregido»
 export function correctedByVerifierText(correctedBy) {
   if (!correctedBy) return 'Corregido'
-  const role = correctedBy.role === 'helper' ? 'ayudante' : correctedBy.role === 'leader' ? 'líder' : 'coordinador'
+  const w = words()
+  const role = correctedBy.role === 'helper' ? 'ayudante' : correctedBy.role === 'leader' ? w.leader.one : w.coordinator.one
   return `Lo corrigió ${titleCaseName(correctedBy.name ?? '')} (${role})`
 }
 

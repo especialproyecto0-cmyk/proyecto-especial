@@ -14,12 +14,15 @@ import PhotoViewer from './PhotoViewer.jsx'
 import { matchesWords } from '../utils/search.js'
 import NoSignalBanner from './NoSignalBanner.jsx'
 import { titleCaseName } from '../utils/homeSummary.js'
+import { useWords } from '../utils/words.js'
 
 // embedded: dentro de la pantalla con pestañas del líder que digita su propia gente (punto 91,
 // ver CoordinatorHome): sin su encabezado, y el «sigo aquí» lo manda esa pantalla
 function LeaderDashboard({ user, onLogout, onSwitchRole, embedded = false }) {
   useHeartbeat({ enabled: !embedded })
   useCopyProtection()
+  // Las palabras de la pantalla: con las palabras neutras, «contactos» (punto 94, utils/words.js)
+  const w = useWords()
   const [affiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -89,7 +92,7 @@ function LeaderDashboard({ user, onLogout, onSwitchRole, embedded = false }) {
   const { visible: visibleAffiliates, remaining, showMore } = useShowMore(filteredAffiliates, `${search}|${chip}`)
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-500">Cargando afiliados...</div>
+    return <div className="p-8 text-center text-gray-500">Cargando {w.affiliate.many}…</div>
   }
 
   // Color de la barra según qué tan avanzado va el progreso (la cifra va en negro)
@@ -98,7 +101,7 @@ function LeaderDashboard({ user, onLogout, onSwitchRole, embedded = false }) {
   return (
     <div className={embedded ? '' : 'min-h-screen bg-canvas px-4 py-5 md:p-8'}>
       <div className={embedded ? '' : 'max-w-2xl mx-auto'}>
-        {!embedded && <Header title="Mis Afiliados" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />}
+        {!embedded && <Header title={`Mis ${w.affiliate.Many}`} user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />}
         {/* El aviso de «Sin señal» lo pone esta pantalla (el líder guarda en el equipo, ver DIGITS_OFFLINE) */}
         {!embedded && <NoSignalBanner inline />}
 
@@ -108,7 +111,7 @@ function LeaderDashboard({ user, onLogout, onSwitchRole, embedded = false }) {
             <div className="flex items-baseline gap-2 mt-1">
               <span className="font-display text-5xl font-semibold tracking-title-tight text-ink">{percentage}%</span>
               <span className="text-[15px] text-ink-2">
-                {uploadedCount} de {total} afiliados
+                {uploadedCount} de {total} {w.affiliate.many}
               </span>
             </div>
             <div className="w-full bg-field rounded-full h-2 mt-4" role="progressbar" aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100}>
@@ -147,7 +150,7 @@ function LeaderDashboard({ user, onLogout, onSwitchRole, embedded = false }) {
         </div>
         <ShowMoreButton remaining={remaining} onClick={showMore} />
 
-        {affiliates.length === 0 && <p className="text-center text-ink-2 mt-8">No tienes afiliados asignados todavía</p>}
+        {affiliates.length === 0 && <p className="text-center text-ink-2 mt-8">No tienes {w.affiliate.many} asignados todavía</p>}
 
         {affiliates.length > 0 && filteredAffiliates.length === 0 && (
           <p className="text-center text-ink-2 mt-8">Nadie coincide con esa búsqueda o filtro</p>
@@ -206,6 +209,7 @@ function AffiliateCard({ affiliate, onPhotoUpload, onConfirmRemove, onRemovePhot
   const [removing, setRemoving] = useState(false)
   const [choosing, setChoosing] = useState(false) // tocó "Cambiar foto"
   const [error, setError] = useState('')
+  const w = useWords()
 
   async function handleFileChange(e) {
     const file = e.target.files[0]
@@ -270,12 +274,12 @@ function AffiliateCard({ affiliate, onPhotoUpload, onConfirmRemove, onRemovePhot
           {affiliate.person.neighborhood && <Detail label="Barrio">{affiliate.person.neighborhood}</Detail>}
           {affiliate.person.municipality && <Detail label="Ciudad">{affiliate.person.municipality}</Detail>}
           {affiliate.votingPlace ? (
-            <Detail label="Puesto">
+            <Detail label={w.votingPlace.Short}>
               {affiliate.votingPlace}
-              {affiliate.votingTable && ` · Mesa ${affiliate.votingTable}`}
+              {affiliate.votingTable && ` · ${w.table.One} ${affiliate.votingTable}`}
             </Detail>
           ) : (
-            <Detail label="Puesto" muted>
+            <Detail label={w.votingPlace.Short} muted>
               Pendiente de cruce
             </Detail>
           )}

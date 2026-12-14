@@ -16,6 +16,7 @@ import {
   toggleChosen,
 } from '../utils/transport.js'
 import { Badge, Card, Plate, inputClass, primaryButton, secondaryButton } from './transportUi.jsx'
+import { useWords } from '../utils/words.js'
 
 // Transporte › Carros recomendados (ver docs/adr/0017): gente que la campaña le
 // recomienda a la empresa para que trabaje con ella. Los recomiendan los
@@ -582,6 +583,8 @@ function RecommendersSheet({ onClose, onSaved }) {
 
 // Recomendar o corregir un carro (el admin y el coordinador)
 export function TrustedCarSheet({ car, title, note, onClose, onSave }) {
+  // Lo abre también el coordinador: con las palabras neutras, «El programa» (punto 94, utils/words.js)
+  const w = useWords()
   const [plate, setPlate] = useState(car ? plateTyping(car.plate) : '')
   const [driverName, setDriverName] = useState(car ? titleName(car.driverName) : '')
   const [driverCedula, setDriverCedula] = useState(car?.driverCedula ? cedulaLabel(car.driverCedula) : '')
@@ -606,7 +609,7 @@ export function TrustedCarSheet({ car, title, note, onClose, onSave }) {
       <form onSubmit={submit} className="space-y-3">
         {!car && (
           <p className="text-[13px] leading-relaxed text-ink-2">
-            La campaña le pasa los datos a la empresa para que esta persona trabaje con ella el día de elecciones.
+            {w.campaign.The} le pasa los datos a la empresa para que esta persona trabaje con ella el {w.electionDay.one}.
           </p>
         )}
         <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">

@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
+import { DEFAULT_CHOICE } from '../tenancy/neutral-words.js';
+import { LOOK_OFF } from '../tenancy/look.js';
 import { UsersController } from './users.controller.js';
 import { UsersService } from './users.service.js';
 import { SecurityCodeGuard } from '../tenancy/security-code.guard.js';
@@ -32,8 +34,32 @@ describe('UsersController', () => {
         neutralHost: 'registro.com',
         discreetBare: false,
         discreetIcon: null,
+        discreetPhrase: null,
+        discreetColor: null,
+        discreetBackground: null,
+        neutralWords: null,
+        neutralWordsOn: false,
+        neutralWordsPlan: null,
       },
     });
+  });
+
+  // Punto 94: las palabras neutras llegan con el «sigo aquí», solo a los roles marcados
+  it('el «sigo aquí» trae las palabras neutras solo a los roles marcados', async () => {
+    const users = { touchLastSeen: vi.fn().mockResolvedValue(undefined) };
+    const words = { on: true, choice: DEFAULT_CHOICE, roles: ['leader'] };
+    const tenancy = {
+      findCampaign: () => ({ id: 3, name: 'Edil', type: 'edil' }),
+      look: () => ({ ...LOOK_OFF, words }),
+    };
+    const controller = new UsersController(users as never, {} as never, {} as never, tenancy as never);
+    const leader = await controller.heartbeat({ user: { personCedula: '1', campaignId: 3, role: 'leader' } }, {});
+    expect(leader.campaign).toMatchObject({ neutralWords: { leader: 'promotor', coordinator: 'gestor' }, neutralWordsOn: true });
+    const admin = await controller.heartbeat({ user: { personCedula: '2', campaignId: 3, role: 'admin' } }, {});
+    expect(admin.campaign).toMatchObject({ neutralWords: null, neutralWordsOn: true });
+    // El Admin sabe qué palabras ve la gente de calle y quiénes (la línea de Configuración); los demás no
+    expect(admin.campaign.neutralWordsPlan).toMatchObject({ words: { leader: 'promotor' } });
+    expect(leader.campaign.neutralWordsPlan).toBeNull();
   });
 
   // Dando soporte, el Super Admin entra como el Admin: el Admin no queda «en línea» (punto 50)

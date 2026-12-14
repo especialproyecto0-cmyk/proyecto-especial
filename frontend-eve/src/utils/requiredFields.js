@@ -1,3 +1,4 @@
+import { words } from './words.js'
 // «Campos obligatorios al digitar afiliados» (punto 86 de docs/contexto.md): el Admin escoge en
 // Cargas › Digitadores › Equipo qué campos del afiliado no se pueden dejar vacíos, aparte para
 // los coordinadores (con sus ayudantes) y para los digitadores. Lo revisa el formulario antes de
@@ -11,7 +12,18 @@ export const FIELD_INFO = {
   neighborhood: { label: 'Barrio', word: 'barrio', missing: 'Falta el barrio', without: 'sin barrio', back: 'el barrio' },
   municipality: { label: 'Ciudad', word: 'ciudad', missing: 'Falta la ciudad', without: 'sin ciudad', back: 'la ciudad' },
   phone: { label: 'Celular', word: 'celular', missing: 'Falta el celular', without: 'sin celular', back: 'el celular' },
-  photo: { label: 'Foto del afiliado', word: 'foto', missing: 'Falta la foto', without: 'sin la foto', back: 'la foto del afiliado' },
+  // Con las palabras neutras, «Foto del contacto» (punto 94, utils/words.js)
+  photo: {
+    get label() {
+      return `Foto ${words().affiliate.ofThe}`
+    },
+    word: 'foto',
+    missing: 'Falta la foto',
+    without: 'sin la foto',
+    get back() {
+      return `la foto ${words().affiliate.ofThe}`
+    },
+  },
 }
 
 export const GROUP_INFO = {

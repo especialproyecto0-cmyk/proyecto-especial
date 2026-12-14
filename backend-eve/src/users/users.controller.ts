@@ -119,7 +119,7 @@ export class UsersController {
     if (!req.user.impersonatedBy) await this.usersService.touchLastSeen(req.user.personCedula, body?.lat, body?.lng, req.user);
     // Y cómo debe verse la app (modo discreto de toda la app, ver docs/adr/0015): si el
     // Super Admin lo prende o lo apaga, quien está adentro lo ve sin volver a entrar.
-    const campaign = campaignForUser(this.tenancy.findCampaign(req.user.campaignId), this.tenancy.look());
+    const campaign = campaignForUser(this.tenancy.findCampaign(req.user.campaignId), this.tenancy.look(), req.user.role);
     return { ok: true, accessUntil: req.user.accessUntil ?? null, campaign };
   }
 

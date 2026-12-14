@@ -5023,8 +5023,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       mira 320 bien, 0 fallaron (22 saltadas); la que escribe 226 bien, 0 fallaron. Mirado en el navegador en
       computador y celular. Revisión rápida de seguridad: sin hallazgos (`docs/seguridad/hallazgos.md`).
 
-94. **Modo discreto con palabras neutras para la gente de calle** — **Propuesta con maqueta, esperando el «dale» (14 dic
-    2026)**.
+94. **Modo discreto con palabras neutras para la gente de calle** — **Fase 1 en main (14 dic 2026)**,
+    con «dale, hazlo así» a la propuesta técnica (abajo, «Fase 1: cómo se programa» y «Fase 1: entregado»). ADR 0023.
+    Falta la fase 2.
     El usuario: que a coordinadores y líderes («gente que tenga la app afuera», no Admin, Super Admin, Supervisor ni
     Visor), con el modo discreto prendido, se les tapen o reemplacen las frases que digan líder, coordinador,
     campaña…, y cambiar más la entrada: «la idea es que confunda realmente». Hoy el modo discreto (ADR 0011 y 0015)
@@ -5065,13 +5066,76 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Por fases:** (1) diccionario, palabras y roles en la tarjeta del modo discreto, color y frase de la entrada,
       y las pantallas de coordinador, ayudante y líder con su prueba; (2) digitador, llamador, pedagogos y encargado
       de punto, sus descargas, los mensajes del servidor y avisos al celular, y lo que se comparte por WhatsApp.
+    - **Fase 1: cómo se programa** (propuesta del 14 dic 2026, con su «dale»):
+      - **Servidor:** en `public.platform_settings`, junto al modo discreto (ADR 0015): `neutralWords` (el
+        interruptor), `neutralWordsChoice` y `neutralWordsRoles`; `discreetPhrase`, `discreetColor` y
+        `discreetBackground`. Rutas solo del Super Admin: `GET`/`PATCH /platform/neutral-words` y la de modo discreto
+        con frase, color y fondo. El servidor manda las palabras solo a los roles marcados (nunca al Admin, al
+        Supervisor ni al Visor), con la entrada, el cambio de vista y el «sigo aquí»; `GET /look` trae color, fondo y
+        frase solo con el modo discreto prendido.
+      - **Listas cerradas** (la primera, la recomendada): campaña → programa; coordinador → gestor, jefe de zona o
+        supervisor de zona; líder → promotor, enlace o referente (nunca «gestor»); afiliado → contacto; pedagogo →
+        visitador (pedagogía → visitas); puesto de votación → sede; mesa → grupo; votos → contactos; día de
+        elecciones → día de la jornada. No se deja guardar la misma palabra para dos roles. Las formas femeninas
+        («coordinadora», «afiliada») quedan con la palabra general.
+      - **Roles de entrada:** coordinador, ayudante, líder, digitador, llamador, los dos pedagogos y el encargado de
+        punto; el Revisor sin marcar.
+      - **Color** (6: azul de siempre, verde, morado, naranja, vino, gris; cambia `--brand-*`) y **fondo** (6: gris de
+        siempre, crema, verde claro, azul claro, lila, durazno; cambia `--apple-canvas`), para todos menos el Super
+        Admin, con el modo discreto prendido; el equipo los recuerda para pintarlos antes de que cargue la app.
+        **Frase** debajo del nombre en la entrada: hasta 40 letras, sin EVE ni nada de la campaña.
+      - **Pantallas:** un diccionario único (`frontend-eve/src/utils/words.js`) con singular, plural y género de cada
+        palabra («la campaña» → «el programa», «tu puesto» → «tu sede»); quien no las tiene recibe las de siempre.
+        Unos 165 textos en 22 archivos de coordinador, ayudante y líder (también el líder que digita, Transporte,
+        Actividades, alertas, la barra sin señal y el encabezado), y la dirección `#/mis-lideres` → `#/mis-promotores`
+        (las viejas siguen sirviendo). El Admin ve una línea en Configuración.
+      - **QA nueva** `94-palabras-neutras`: con los dos interruptores prendidos entra como coordinador, ayudante, líder
+        y líder que digita, abre cada pestaña y falla si aparece «líder», «coordinador», «campaña», «afiliado»,
+        «voto», «elecciones», «puesto de votación», «mesa» o «EVE»; revisa color, fondo y frase en la entrada y que el
+        Admin siga viendo las de siempre.
+      - **Queda para la fase 2:** los demás roles, descargas, mensajes que arma el servidor (por ejemplo, un error
+        puede decir «líder»), avisos al celular y WhatsApp.
+    - **Fase 1: entregado** (14 dic 2026, en la rama; ADR 0023):
+      - **Super Admin › Campañas:** la línea «Modo discreto» con la frase (hasta 40 letras, sin EVE ni palabras de la
+        campaña), 6 colores y 6 fondos, con su vista previa; y la línea «Palabras neutras» con su interruptor (pide
+        confirmar), las 9 palabras (una lista donde hay opciones; fijas las demás), «¿A quiénes?» con los 9 roles (el
+        Revisor sin marcar; sin ninguno no deja guardar), «Así lo ve un promotor» y «Guardar los cambios», que solo se
+        prende si cambió algo. Un aviso dice que por ahora cambian solo coordinador, ayudante y líder.
+      - **La entrada** dice la frase debajo del nombre, con el color y el fondo; el equipo los recuerda y los pinta
+        antes de que cargue la app. El Super Admin sigue con el azul y el gris de siempre.
+      - **Coordinador, ayudante y líder** (también el que digita): ~165 textos de 22 archivos toman sus palabras de
+        `frontend-eve/src/utils/words.js`, también el encabezado («Gestor», «Promotor»), las alertas, la barra sin
+        señal, Transporte y Actividades. `#/mis-promotores` y `#/mis-contactos`; `#/mis-lideres` y `#/mis-afiliados`
+        siguen sirviendo.
+      - **El Admin** ve en Configuración «Palabras neutras prendidas · la gente de calle ve «promotores» y
+        «contactos»», y en «Ver más» a quiénes y cada palabra (también pedagogo → visitador y votos → contactos).
+      - **QA** `94-palabras-neutras` (7 pruebas, 7 puntos nuevos de la lista de chequeo): el Super Admin, la entrada
+        con frase, color y fondo, el gestor (Digitar, la planilla de un promotor, Lo que no entró, Mis promotores con
+        uno abierto, la dirección vieja y Actividades), el ayudante, el promotor y el promotor que digita en el
+        celular, y el Admin. Busca las palabras en el texto, las ayudas de los campos, los nombres para el lector de
+        pantalla, las opciones de las listas y el título de la pestaña. Comprobado que falla si a un rol no le llegan
+        las palabras.
+      - **Visto para la fase 2:** los motivos que arma el servidor en «Lo que no entró» (por ejemplo «Cédula
+        cancelada o suspendida: no puede votar» o «ya se había eliminado como afiliado») salen tal cual.
 
 ## 10. Historial de entregas
 
 - **14 dic 2026** — Seguridad, sesión B terminada (en la rama): 19 hallazgos confirmados (n.º 100 a 118), 3 por
   validar y 2 descartados, con la tabla B y la sección B de hallazgos; vueltos a probar contra main de hoy (el n.º 101
   ya lo arregló el punto 92). Ningún arreglo todavía.
-
+- **14 dic 2026** — **Subido a main** con «cuando pase todo súbelo a main» (main no había avanzado; solo el punto 94,
+  lo de seguridad sigue en la rama): el punto 94, fase 1, las palabras neutras para la gente de calle y la frase, el
+  color y el fondo del modo discreto (ADR 0023). Pantallas 971 pruebas, lint (0 errores) y compilación bien; servidor
+  lint (0 errores, los avisos de siempre) y compilación bien. QA completa: la que mira 5.957 bien y 0 fallaron; la que
+  escribe 232 bien y 1 ajustada (el modo discreto esperaba `/look` sin la frase, el color y el fondo; su archivo otra
+  vez, 8 de 8 bien). Chequeo de escala con la base grande, con el modo discreto y las palabras prendidos: la primera
+  vuelta dio 97 revisadas, 1 en falla (Cumpleaños y edades en el celular, 11,9 s) y 7 avisos; esa pantalla sola dio lo
+  mismo con el 94 apagado (13,3 s) y con main sin el 94 (10,6, 12,3 y 9,7 s; con el 94, 9,9, 10,3 y 9,4 s): no la
+  causa el 94, está al borde de los 10 s en esta máquina. La vuelta completa repetida: 97 revisadas, 0 en falla y 6
+  avisos, los de siempre (Consolidado y Cumpleaños y edades en los dos, Gráficas en el celular y Configuración). Las
+  pantallas del gestor, el promotor y los demás de calle abren en 1 a 2 s en el celular lento, y mientras bajan las
+  descargas grandes los demás esperan como mucho 48 ms. Revisado en el navegador en computador y celular (entrada,
+  Super Admin, gestor, promotor y la línea del Admin). Revisión rápida de seguridad sin hallazgos.
 - **14 dic 2026** — Punto 94 **subido a main** (solo documentos, con «dale, sube los documentos a main»): la
   propuesta de las palabras neutras para la gente de calle, con su maqueta y lo decidido (gestor, color, fondo y frase;
   la fachada descartada). Falta el «dale» para programar la fase 1; la puede hacer otra sesión.

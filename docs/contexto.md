@@ -4778,7 +4778,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - arreglos solo de sus temas, con el «dale» del usuario, anotando antes el archivo en «Archivos tomados».
     - **Cómo arrancar B:** abrir una sesión con acceso al repositorio y pegarle el texto de «Para arrancar la sesión B»
       en `docs/seguridad/pasada-2.md`.
-    - **Archivos tomados** (para arreglar; se quitan al subir a main): ninguno.
+    - **Archivos tomados** (para arreglar; se quitan al subir a main): sesión B, tanda 1 (n.º 100, 102, 105, 106,
+      desde el 14 dic): `backend-eve/src/affiliates/affiliates.controller.ts` y `affiliates.service.ts` (cruces y
+      decidir foto), `backend-eve/src/digitizers/digitizers.service.ts`, `backend-eve/src/notebook/notebook-actor*.ts`,
+      `backend-eve/src/qa/__snapshots__/route-permissions.txt` y sus pruebas.
     - **Sesión A (su estado, 14 dic 2026; pausada el 13 dic):** 47 de 51 temas terminados (sus 33 revisados y 14 de
       los 18 que agregó su crítico de cobertura; c6, pruebas de carga y vigía, queda para aparte). **47 hallazgos
       confirmados (2 altos, 15 medios, 27 bajos, 3 informativos) y 3 por validar**, n.º 69 a 99 y 150 a 166 en

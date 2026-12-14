@@ -5007,7 +5007,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Propuesta:** con el modo discreto prendido, los roles de calle (por defecto coordinador, ayudante, líder,
       digitador, llamador, los dos pedagogos y el encargado de punto) ven las palabras de un «programa» cualquiera,
       escogidas por el Super Admin de una lista para que las frases sigan bien escritas: campaña → programa,
-      coordinador → jefe de zona, líder → promotor, afiliado → contacto, pedagogo → visitador, puesto de votación →
+      coordinador → gestor (el usuario cambió «jefe de zona» por «gestor», 14 dic 2026; «gestor» sale de las opciones
+      del líder para que dos roles nunca queden con la misma palabra), líder → promotor, afiliado → contacto, pedagogo → visitador, puesto de votación →
       sede, mesa → grupo, votos → contactos, día de elecciones → día de la jornada. Admin, Supervisor, Visor y Super
       Admin siguen viendo las de siempre. En la entrada: un color propio del modo discreto (el azul de EVE se
       reconoce) y una frase opcional debajo del nombre.

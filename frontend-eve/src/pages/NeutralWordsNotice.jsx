@@ -20,8 +20,10 @@ const ROWS = [
   ['coordinator', 'coordinador'],
   ['leader', 'líder'],
   ['affiliate', 'afiliado'],
+  ['pedagogo', 'pedagogo'],
   ['votingPlace', 'puesto'],
   ['table', 'mesa'],
+  ['votes', 'votos'],
   ['electionDay', 'día de elecciones'],
 ]
 
@@ -64,7 +66,8 @@ export default function NeutralWordsNotice({ campaign }) {
           <ul className="grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
             {ROWS.map(([key, today]) => (
               <li key={key}>
-                {today} → <b>{key === 'votingPlace' ? w.votingPlace.short : w[key].one}</b>
+                {today} → <b>{key === 'votingPlace' ? w.votingPlace.short : key === 'votes' ? w.votes.many : w[key].one}</b>
+                {key === 'pedagogo' && ` (pedagogía → ${w.pedagogo.activity})`}
               </li>
             ))}
           </ul>

@@ -2506,6 +2506,48 @@
     "tag": "datos"
    },
    {
+    "id": "sup-palabras-neutras",
+    "what": "Como Super Admin, en Campañas: la línea «Palabras neutras», debajo de la del modo discreto. Toca «Cambiar ▾», prende el interruptor, escoge las palabras, revisa «¿A quiénes?» y «Así lo ve un promotor», y guarda.",
+    "expect": "Plegada es una línea («prendidas · la gente de calle ve «promotores» y «contactos»»). Prender o apagar pide confirmar. Las palabras salen de listas cerradas (líder: promotor, enlace o referente; coordinador: gestor, jefe de zona o supervisor de zona) y no deja dos roles con la misma. Por defecto están marcados los de calle y el Revisor no. «Guardar los cambios» se prende solo cuando cambias algo.",
+    "tag": null
+   },
+   {
+    "id": "sup-discreto-frase",
+    "what": "Con el modo discreto prendido, en «Modo discreto › Cambiar ▾» escribe una frase, escoge un color y un fondo, guarda y abre la entrada en otro equipo.",
+    "expect": "La entrada dice el nombre y debajo la frase, con el color y el fondo escogidos desde el primer instante. Las tarjetas siguen blancas. Todos lo ven así menos el Super Admin.",
+    "tag": null
+   },
+   {
+    "id": "coo-palabras-neutras",
+    "what": "Con las palabras neutras prendidas, entra como coordinador y abre Digitar, la planilla de un líder, Lo que no entró, Mis líderes (y uno abierto), Actividades y Transporte.",
+    "expect": "En ninguna parte dice líder, coordinador, campaña, afiliado, voto, elecciones, puesto de votación, mesa ni EVE: dice «Mis promotores», «contactos», «sede»… Los links de siempre (#/mis-lideres) siguen sirviendo.",
+    "tag": null
+   },
+   {
+    "id": "ayu-palabras-neutras",
+    "what": "Con las palabras neutras prendidas, entra como ayudante de un coordinador y abre Digitar y la planilla de un líder.",
+    "expect": "Ve las palabras neutras («tu gestor», «el promotor», «contacto»), sin las de siempre.",
+    "tag": null
+   },
+   {
+    "id": "lid-palabras-neutras",
+    "what": "Con las palabras neutras prendidas, entra como líder en el celular, mira su lista y abre a uno.",
+    "expect": "Dice «Mis contactos», «Sede», «grupo»… sin las palabras de siempre, y nada se sale por el costado.",
+    "tag": "cel"
+   },
+   {
+    "id": "lid-digita-palabras-neutras",
+    "what": "Con las palabras neutras prendidas, entra en el celular como un líder que digita su propia gente (punto 91) y abre sus pestañas.",
+    "expect": "«Mis contactos», «Digitar» y «Lo que no entró» sin las palabras de siempre.",
+    "tag": "cel"
+   },
+   {
+    "id": "adm-palabras-neutras",
+    "what": "Con las palabras neutras prendidas, entra como Admin y abre Configuración. Toca «Ver más ▾» en la línea «Palabras neutras».",
+    "expect": "El Admin sigue viendo las palabras de siempre en toda su pantalla. Arriba de Configuración, una línea dice qué ve la gente de calle; «Ver más» dice a quiénes y cada palabra («líder → promotor», «votos → contactos»…).",
+    "tag": null
+   },
+   {
     "id": "adm2-flujo",
     "what": "Super Admin › Campañas: prende la «Verificación en dos pasos del Admin» de una campaña. El Admin entra, la activa y después entra con el código. Luego: «Quitársela (perdió el celular)» y apagarla.",
     "expect": "Prenderla no pide código. El Admin la activa con el QR y guarda 10 códigos de respaldo; después escribe el código cada vez que entra (no hay «recordar este equipo»). Cerrar sus otras sesiones le pide el código. Quitársela y apagarla le piden al Super Admin su propio código; quitársela le cierra las sesiones y al entrar la activa otra vez. Todo queda en el Historial de lo delicado.",

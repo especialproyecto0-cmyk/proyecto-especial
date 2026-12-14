@@ -4694,8 +4694,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       ciclo de vida de los baldes. El código (arreglo del disco del vigía y `qa/carga`) sigue en la rama
       `claude/dreamy-mendel-nnvhaw`.
 
-89. **CloudFront para las fotos** — **Subido a main el 7 dic 2026** (con el punto 90; apagado hasta poner sus tres
-    variables en Railway). Se hizo en la rama `claude/cloudfront-fotos` (sale de la del punto 88). El usuario: «puedes ir trabajando en la implementación en una rama» (todavía sin el Claude de Chrome para
+89. **CloudFront para las fotos** — **Subido a main el 7 dic 2026** (con el punto 90) y **prendido en producción el
+    14 dic 2026** (lo configuró el Claude de Chrome; la llave privada la puso el usuario a mano). Se hizo en la rama `claude/cloudfront-fotos` (sale de la del punto 88). El usuario: «puedes ir trabajando en la implementación en una rama» (todavía sin el Claude de Chrome para
     Amazon). Viene de la propuesta del punto 35 (CloudFront por uso, no el plan fijo).
     - **Para qué:** las fotos se ven por CloudFront en vez de directo desde el bucket (us-east-2): más cerca de
       Colombia; con HTTP/2 y HTTP/3 (desde S3 el navegador baja de a 6 fotos a la vez, y una lista con muchas
@@ -4738,6 +4738,25 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       las fotos»); subir la rama a main (con la QA completa y el chequeo de escala) y después, con la revisión en ✅,
       medir Revisión de fotos con las 271 mil fotos de la campaña de carga, en computador y en celular, antes y después.
       Para volver atrás: quitar las tres variables y desplegar (las fotos no se mueven: siguen en el mismo bucket).
+    - **Cómo quedó en Amazon (14 dic 2026):** llave pública `eve-fotos` (ID `K3JY8KWRMB61U1`, va en
+      `CLOUDFRONT_KEY_PAIR_ID`) y grupo de llaves `eve-fotos`; distribución `E3I8MEVS8SIK8L`
+      (`d3ubh081nflsc1.cloudfront.net`, nombre `eve-fotos`), pago por uso, delante del bucket de fotos (origen REST, no
+      «website»), con un «Origin access control» nuevo que firma siempre; HTTPS obligatorio, solo GET y HEAD; «Restrict
+      viewer access» con el grupo `eve-fotos` (el asistente nuevo de Amazon no lo muestra: se puso en Behaviors › Default
+      apenas se creó); CachingDisabled; sin WAF ni registros; todas las ubicaciones; HTTP/2 y HTTP/3. El bucket: cifrado
+      SSE-S3, «Block all public access» prendido; su política estaba vacía y quedó con un solo bloque (CloudFront puede
+      leer, `s3:GetObject`, solo desde esta distribución). En Railway, las tres variables y un despliegue (el servidor
+      igual al del punto 92; el del 93 no lo cambió).
+      - **Revisar conexión:** las 6 revisiones en ✅; la de CloudFront: «con firma entregó el archivo de prueba y sin
+        firma no».
+      - **Medido** (Revisión de fotos de CARGA PRUEBA, 111 fotos, recargando sin caché, desde el computador del
+        usuario): la mitad de las fotos en 2,3 s → 1,9 s y la más lenta en 3,8 s → 1,9 s (antes llegaban por tandas;
+        ahora todas juntas). El protocolo no se ve desde la página (el navegador lo esconde para fotos de otro dominio).
+      - **La línea «Las fotos se ven por CloudFront» no salió en Deploy Logs:** el servidor la escribe la primera vez
+        que usa las fotos después de arrancar, no al arrancar, y se buscó antes de eso. La revisión en ✅ es la prueba.
+      - **De paso (sin tocar):** en CloudFront, la columna «Billing / Pricing plan» dice «Missing permissions» (es de
+        los planes fijos, que no se usan; «Fix this» cambiaría permisos: no hace falta). El bucket de fotos tiene una
+        etiqueta `BucketName` con otro nombre (solo un rótulo; no cambia nada).
     - **La llave privada** es una clave nueva del servidor: la pone el usuario a mano en Railway, nunca en el chat ni en
       el repositorio, y entra en la lista de cambio de claves. Cambiarla sin cortar: crear otra llave, agregar su parte
       pública al mismo grupo de llaves (caben 5), cambiar las dos variables, desplegar y después quitar la vieja del
@@ -4978,6 +4997,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       computador y celular. Revisión rápida de seguridad: sin hallazgos (`docs/seguridad/hallazgos.md`).
 
 ## 10. Historial de entregas
+
+- **14 dic 2026** — Punto 89 prendido en producción: CloudFront delante de las fotos (llaves y distribución en Amazon
+  por el Claude de Chrome; la llave privada, el usuario a mano en Railway). «Revisar conexión» con las 6 en ✅; las
+  fotos de Revisión de fotos llegan todas juntas (la más lenta 3,8 s → 1,9 s).
 
 - **14 dic 2026** — **Subido a main** con «dale, cuando pase la QA súbelo a main» (main no había avanzado): el punto
   93, los nombres en el mapa de los pedagogos (iniciales en cada bolita, «Ver nombres», el nombre al pasar el mouse y

@@ -14,8 +14,9 @@ reales. Se van tachando a medida que se hacen.
       Propiedades → Control de versiones. Conviene ponerle también una regla
       de ciclo de vida que borre las versiones viejas pasado un tiempo (ej.
       90 días), para que no crezca sin fin.
-- [ ] **CloudFront para las fotos** (el código, en la rama `claude/cloudfront-fotos`, punto 89 de
-      `docs/contexto.md`). Las fotos siguen en el mismo bucket; CloudFront va delante, con el bucket cerrado al
+- [x] **CloudFront para las fotos** — **hecho el 14 dic 2026** (lo que quedó, en el punto 89 de `docs/contexto.md`;
+      «Revisar conexión» en ✅). Queda aquí para volver atrás o cambiar la llave. (El código, punto 89 de
+      `docs/contexto.md`.) Las fotos siguen en el mismo bucket; CloudFront va delante, con el bucket cerrado al
       público, y solo entrega una foto con el enlace firmado que da el servidor. Lo hace el Claude de Chrome; lo que
       dice «el usuario» no se le pasa a nadie (ni en el chat):
       1. **Las llaves, en el computador del usuario** (una terminal; la privada no sale de ahí hasta Railway):

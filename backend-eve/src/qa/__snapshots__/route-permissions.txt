@@ -497,6 +497,8 @@ POST   /platform/neighborhoods/replace/preview                          superadm
 GET    /platform/neighborhoods/summary                                  superadmin
 GET    /platform/neutral-address                                        superadmin
 PATCH  /platform/neutral-address                                        superadmin
+GET    /platform/neutral-words                                          superadmin
+PATCH  /platform/neutral-words                                          superadmin
 GET    /platform/security                                               superadmin
 POST   /platform/security/close-other-sessions                          superadmin
 POST   /platform/security/phone                                         superadmin

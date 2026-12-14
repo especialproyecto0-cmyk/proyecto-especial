@@ -5009,8 +5009,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       mira 320 bien, 0 fallaron (22 saltadas); la que escribe 226 bien, 0 fallaron. Mirado en el navegador en
       computador y celular. Revisión rápida de seguridad: sin hallazgos (`docs/seguridad/hallazgos.md`).
 
-94. **Modo discreto con palabras neutras para la gente de calle** — **Propuesta con maqueta, esperando el «dale» (14 dic
-    2026)**.
+94. **Modo discreto con palabras neutras para la gente de calle** — **Fase 1 aprobada y en curso (14 dic 2026)**, con
+    «dale, hazlo así» a la propuesta técnica (abajo, «Fase 1: cómo se programa»).
     El usuario: que a coordinadores y líderes («gente que tenga la app afuera», no Admin, Super Admin, Supervisor ni
     Visor), con el modo discreto prendido, se les tapen o reemplacen las frases que digan líder, coordinador,
     campaña…, y cambiar más la entrada: «la idea es que confunda realmente». Hoy el modo discreto (ADR 0011 y 0015)
@@ -5051,6 +5051,35 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Por fases:** (1) diccionario, palabras y roles en la tarjeta del modo discreto, color y frase de la entrada,
       y las pantallas de coordinador, ayudante y líder con su prueba; (2) digitador, llamador, pedagogos y encargado
       de punto, sus descargas, los mensajes del servidor y avisos al celular, y lo que se comparte por WhatsApp.
+    - **Fase 1: cómo se programa** (propuesta del 14 dic 2026, con su «dale»):
+      - **Servidor:** en `public.platform_settings`, junto al modo discreto (ADR 0015): `neutralWords` (el
+        interruptor), `neutralWordsChoice` y `neutralWordsRoles`; `discreetPhrase`, `discreetColor` y
+        `discreetBackground`. Rutas solo del Super Admin: `GET`/`PATCH /platform/neutral-words` y la de modo discreto
+        con frase, color y fondo. El servidor manda las palabras solo a los roles marcados (nunca al Admin, al
+        Supervisor ni al Visor), con la entrada, el cambio de vista y el «sigo aquí»; `GET /look` trae color, fondo y
+        frase solo con el modo discreto prendido.
+      - **Listas cerradas** (la primera, la recomendada): campaña → programa; coordinador → gestor, jefe de zona o
+        supervisor de zona; líder → promotor, enlace o referente (nunca «gestor»); afiliado → contacto; pedagogo →
+        visitador (pedagogía → visitas); puesto de votación → sede; mesa → grupo; votos → contactos; día de
+        elecciones → día de la jornada. No se deja guardar la misma palabra para dos roles. Las formas femeninas
+        («coordinadora», «afiliada») quedan con la palabra general.
+      - **Roles de entrada:** coordinador, ayudante, líder, digitador, llamador, los dos pedagogos y el encargado de
+        punto; el Revisor sin marcar.
+      - **Color** (6: azul de siempre, verde, morado, naranja, vino, gris; cambia `--brand-*`) y **fondo** (6: gris de
+        siempre, crema, verde claro, azul claro, lila, durazno; cambia `--apple-canvas`), para todos menos el Super
+        Admin, con el modo discreto prendido; el equipo los recuerda para pintarlos antes de que cargue la app.
+        **Frase** debajo del nombre en la entrada: hasta 40 letras, sin EVE ni nada de la campaña.
+      - **Pantallas:** un diccionario único (`frontend-eve/src/utils/words.js`) con singular, plural y género de cada
+        palabra («la campaña» → «el programa», «tu puesto» → «tu sede»); quien no las tiene recibe las de siempre.
+        Unos 165 textos en 22 archivos de coordinador, ayudante y líder (también el líder que digita, Transporte,
+        Actividades, alertas, la barra sin señal y el encabezado), y la dirección `#/mis-lideres` → `#/mis-promotores`
+        (las viejas siguen sirviendo). El Admin ve una línea en Configuración.
+      - **QA nueva** `94-palabras-neutras`: con los dos interruptores prendidos entra como coordinador, ayudante, líder
+        y líder que digita, abre cada pestaña y falla si aparece «líder», «coordinador», «campaña», «afiliado»,
+        «voto», «elecciones», «puesto de votación», «mesa» o «EVE»; revisa color, fondo y frase en la entrada y que el
+        Admin siga viendo las de siempre.
+      - **Queda para la fase 2:** los demás roles, descargas, mensajes que arma el servidor (por ejemplo, un error
+        puede decir «líder»), avisos al celular y WhatsApp.
 
 ## 10. Historial de entregas
 

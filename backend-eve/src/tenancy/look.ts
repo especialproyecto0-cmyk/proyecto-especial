@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { Campaign } from './campaign.entity.js';
+import { WORDS_OFF, wordsForRole, type NeutralWords } from './neutral-words.js';
 
 // Modo discreto (ver docs/adr/0011 y 0015): uno solo para toda la app, lo prende el
 // Super Admin. Prendido, nadie (menos el Super Admin dentro de su panel) ve el nombre
@@ -58,6 +59,47 @@ export interface LookIcon {
   v: number;
 }
 
+// ---- Frase, color y fondo de la app con el modo discreto (punto 94, docs/adr/0023) ----
+
+export const DISCREET_PHRASE_MAX = 40;
+// Los colores y fondos que se pueden escoger (los tonos de cada uno están en frontend-eve/src/utils/look.js).
+// null = el de siempre (el azul de EVE y el gris claro).
+export const APP_COLORS = ['azul', 'verde', 'morado', 'naranja', 'vino', 'gris'] as const;
+export const APP_BACKGROUNDS = ['gris', 'crema', 'verde', 'azul', 'lila', 'durazno'] as const;
+// La frase de la entrada no puede decir nada de la campaña
+const SAYS_CAMPAIGN = /l[ií]der|coordinador|campa[ñn]a|afiliad|\bvot(o|os|ar|aci[oó]n)\b|elecci[oó]n|elecciones|\bmesas?\b|candidat|pol[ií]tic/iu;
+
+// La frase debajo del nombre en la entrada (opcional). Vacía = ninguna (null).
+export function cleanDiscreetPhrase(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'string') throw new BadRequestException('Escribe la frase');
+  const phrase = value.replace(/\s+/g, ' ').trim();
+  if (!phrase) return null;
+  if (phrase.length > DISCREET_PHRASE_MAX) throw new BadRequestException(`La frase puede tener hasta ${DISCREET_PHRASE_MAX} letras`);
+  if (!NAME_PATTERN.test(phrase)) throw new BadRequestException('La frase solo puede tener letras, números, espacios y . , \' & ( ) -');
+  if (SAYS_EVE.test(phrase)) throw new BadRequestException('La frase que ve la gente no puede decir EVE');
+  if (SAYS_CAMPAIGN.test(phrase)) throw new BadRequestException('La frase no puede decir nada de la campaña (líder, coordinador, votos…)');
+  return phrase;
+}
+
+// El color o el fondo escogido: uno de la lista. El de siempre = null.
+export function cleanAppColor(value: unknown): string | null {
+  if (value === null || value === undefined || value === 'azul') return null;
+  if (typeof value !== 'string' || !(APP_COLORS as readonly string[]).includes(value)) throw new BadRequestException('Escoge el color de la lista');
+  return value;
+}
+
+export function cleanAppBackground(value: unknown): string | null {
+  if (value === null || value === undefined || value === 'gris') return null;
+  if (typeof value !== 'string' || !(APP_BACKGROUNDS as readonly string[]).includes(value)) throw new BadRequestException('Escoge el fondo de la lista');
+  return value;
+}
+
+// Lo guardado → uno de la lista o null (lo que no sirva, el de siempre)
+const storedFrom = (list: readonly string[], value: unknown) => (typeof value === 'string' && list.includes(value) ? value : null);
+export const storedColor = (value: unknown) => storedFrom(APP_COLORS.slice(1), value);
+export const storedBackground = (value: unknown) => storedFrom(APP_BACKGROUNDS.slice(1), value);
+
 // El modo discreto de toda la app (ver docs/adr/0015), como lo tiene cada servidor en memoria
 export interface PlatformLook {
   discreet: boolean;
@@ -69,13 +111,31 @@ export interface PlatformLook {
   icon: LookIcon | null;
   // La dirección pública del servidor cuando se guardó el ícono (para el aviso al celular)
   iconBase: string | null;
+  // Con el modo prendido (punto 94): la frase de la entrada, el color y el fondo de la app (null = los de siempre)
+  phrase: string | null;
+  color: string | null;
+  background: string | null;
+  // Las palabras neutras para la gente de calle: van aparte del modo discreto (su propio interruptor)
+  words: NeutralWords;
 }
 
-export const LOOK_OFF: PlatformLook = Object.freeze({ discreet: false, discreetName: null, neutralHost: null, bare: false, icon: null, iconBase: null });
+export const LOOK_OFF: PlatformLook = Object.freeze({
+  discreet: false,
+  discreetName: null,
+  neutralHost: null,
+  bare: false,
+  icon: null,
+  iconBase: null,
+  phrase: null,
+  color: null,
+  background: null,
+  words: WORDS_OFF,
+});
 
 // Lo que necesita la app de quien entra para verse discreta (va con su campaña). La
 // dirección neutra solo va con el modo prendido: los mensajes que se reparten la llevan.
-export function userLook(look: Partial<PlatformLook> | undefined) {
+// role: el de quien entra, para las palabras neutras (solo los roles marcados las reciben).
+export function userLook(look: Partial<PlatformLook> | undefined, role?: string) {
   const discreet = look?.discreet === true;
   return {
     discreet,
@@ -84,6 +144,12 @@ export function userLook(look: Partial<PlatformLook> | undefined) {
     discreetBare: discreet && look?.bare === true,
     // La versión de las imágenes del ícono (null: el de siempre)
     discreetIcon: discreet && look?.icon ? look.icon.v : null,
+    discreetPhrase: discreet && look?.bare !== true ? (look?.phrase ?? null) : null,
+    discreetColor: discreet ? (look?.color ?? null) : null,
+    discreetBackground: discreet ? (look?.background ?? null) : null,
+    // Las palabras que ve esta persona (null = las de siempre) y si están prendidas (para el aviso del Admin)
+    neutralWords: wordsForRole(look?.words, role),
+    neutralWordsOn: look?.words?.on === true,
   };
 }
 
@@ -97,6 +163,9 @@ export function lookAnswer(host: unknown, look: Partial<PlatformLook> | undefine
     name: discreet ? look?.discreetName || DEFAULT_DISCREET_NAME : null,
     bare: discreet && look?.bare === true,
     icon: discreet && look?.icon ? look.icon.v : null,
+    phrase: discreet && look?.bare !== true ? (look?.phrase ?? null) : null,
+    color: discreet ? (look?.color ?? null) : null,
+    background: discreet ? (look?.background ?? null) : null,
   };
 }
 

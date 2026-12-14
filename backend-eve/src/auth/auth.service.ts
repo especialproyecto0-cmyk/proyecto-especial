@@ -145,7 +145,7 @@ export class AuthService {
         firstName: user.person?.firstName,
         lastName: user.person?.lastName,
         otherRole,
-        campaign: campaignForUser(campaign, this.tenancy.look?.()),
+        campaign: campaignForUser(campaign, this.tenancy.look?.(), user.role),
       },
     };
   }
@@ -225,7 +225,7 @@ export class AuthService {
         firstName: user.person?.firstName,
         lastName: user.person?.lastName,
         otherRole,
-        campaign: campaignForUser(this.tenancy.findCampaign(currentUser.campaignId), this.tenancy.look?.()),
+        campaign: campaignForUser(this.tenancy.findCampaign(currentUser.campaignId), this.tenancy.look?.(), targetRole),
       },
     };
   }
@@ -260,8 +260,9 @@ export function campaignInfo(campaign: Campaign | undefined) {
 
 // Lo mismo, más cómo debe verse la app: el modo discreto es de toda la app (ver docs/adr/0015
 // y tenancy/look.ts), con la dirección neutra si está prendido (los mensajes que se reparten la
-// llevan). Para la entrada, el cambio de vista, «Entrar como soporte» y el «sigo aquí».
-export function campaignForUser(campaign: Campaign | undefined, look: PlatformLook | undefined) {
+// llevan). Para la entrada, el cambio de vista, «Entrar como soporte» y el «sigo aquí». role: el de quien
+// entra, para las palabras neutras (punto 94): solo los roles marcados las reciben.
+export function campaignForUser(campaign: Campaign | undefined, look: PlatformLook | undefined, role?: string) {
   const info = campaignInfo(campaign);
-  return info ? { ...info, ...userLook(look) } : null;
+  return info ? { ...info, ...userLook(look, role) } : null;
 }

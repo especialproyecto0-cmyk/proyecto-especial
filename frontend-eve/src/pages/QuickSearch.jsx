@@ -4,6 +4,7 @@ import { usePersonDetail } from '../hooks/personDetailContext.js'
 import { navigate } from '../hooks/useHashRoute.js'
 import { pathForScreen } from '../utils/hashRoute.js'
 import { fullName } from '../utils/pedagogyUtils.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const ROLE_LABEL = { coordinator: 'Coordinador', leader: 'Líder', affiliate: 'Afiliado', person: 'Sin rol' }
 const MAX_SHOWN = 8
@@ -12,8 +13,8 @@ const MAX_SHOWN = 8
 // personas con el mismo nombre sin tener que abrir la ficha.
 function chainOf(result) {
   if (result.type === 'coordinator') return result.groupName ?? 'Sin grupo'
-  if (result.type === 'leader') return `Coord. ${result.coordinatorName}`
-  if (result.type === 'affiliate') return `Líder ${result.leaderName}`
+  if (result.type === 'leader') return `Coord. ${titleCaseName(result.coordinatorName)}`
+  if (result.type === 'affiliate') return `Líder ${titleCaseName(result.leaderName)}`
   return ''
 }
 
@@ -125,7 +126,7 @@ function QuickSearch() {
                     className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 ${i === highlight ? 'bg-purple-50' : ''}`}
                   >
                     <span className="min-w-0">
-                      <span className="block text-sm text-gray-800 truncate">{fullName(r.person)}</span>
+                      <span className="block text-sm text-gray-800 truncate">{titleCaseName(fullName(r.person))}</span>
                       <span className="block text-xs text-gray-400 truncate">
                         CC {r.person.cedula}
                         {chainOf(r) && ` · ${chainOf(r)}`}

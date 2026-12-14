@@ -16,6 +16,7 @@ import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 import { findInParts } from '../shared/in-parts.js';
 import { reconnectAffiliatePhotos } from '../affiliates/affiliate-photo-reconnect.js';
 import { safeError } from '../shared/safe-error.js';
+import { leaderDigitState } from '../digitizers/leader-digit.rules.js';
 
 interface CreateLeaderInput {
   cedula: string;
@@ -69,11 +70,17 @@ export class LeadersService {
     return this.leadersRepository.find({ relations: ['person', 'coordinator', 'coordinator.person'] });
   }
 
-  findByCoordinator(coordinatorCedula: string): Promise<Leader[]> {
-    return this.leadersRepository.find({
-      where: { coordinatorCedula },
-      relations: ['person'],
-    });
+  async findByCoordinator(coordinatorCedula: string) {
+    const [leaders, coordinator] = await Promise.all([
+      this.leadersRepository.find({
+        where: { coordinatorCedula },
+        relations: ['person'],
+      }),
+      this.coordinatorsRepository.findOne({ where: { personCedula: coordinatorCedula }, select: ['personCedula', 'leadersDigit', 'leadersDigitUntil'] }),
+    ]);
+    // Si digita su propia gente (punto 91): «Puede digitar · hasta el 30 nov» en «Mis líderes»
+    const now = new Date();
+    return leaders.map((leader) => Object.assign(leader, { leaderDigit: leaderDigitState(leader, coordinator, now) }));
   }
 
   // Alta manual de UNO solo — sin cambios

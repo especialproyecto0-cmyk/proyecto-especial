@@ -12,9 +12,13 @@ import { uploadAffiliatePhoto } from '../utils/photoUpload.js'
 import AuthenticatedPhoto from './AuthenticatedPhoto.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
 import { matchesWords } from '../utils/search.js'
+import NoSignalBanner from './NoSignalBanner.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
-function LeaderDashboard({ user, onLogout, onSwitchRole }) {
-  useHeartbeat()
+// embedded: dentro de la pantalla con pestañas del líder que digita su propia gente (punto 91,
+// ver CoordinatorHome): sin su encabezado, y el «sigo aquí» lo manda esa pantalla
+function LeaderDashboard({ user, onLogout, onSwitchRole, embedded = false }) {
+  useHeartbeat({ enabled: !embedded })
   useCopyProtection()
   const [affiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
@@ -92,9 +96,11 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
   const barColor = percentage >= 100 ? 'bg-ok' : percentage >= 50 ? 'bg-warn' : 'bg-bad'
 
   return (
-    <div className="min-h-screen bg-canvas px-4 py-5 md:p-8">
-      <div className="max-w-2xl mx-auto">
-        <Header title="Mis Afiliados" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
+    <div className={embedded ? '' : 'min-h-screen bg-canvas px-4 py-5 md:p-8'}>
+      <div className={embedded ? '' : 'max-w-2xl mx-auto'}>
+        {!embedded && <Header title="Mis Afiliados" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />}
+        {/* El aviso de «Sin señal» lo pone esta pantalla (el líder guarda en el equipo, ver DIGITS_OFFLINE) */}
+        {!embedded && <NoSignalBanner inline />}
 
         {total > 0 && (
           <div className="bg-surface rounded-card shadow-card-sm p-5 mb-5">
@@ -248,7 +254,7 @@ function AffiliateCard({ affiliate, onPhotoUpload, onConfirmRemove, onRemovePhot
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[17px] font-semibold leading-snug text-ink">
-            {affiliate.person.firstName} {affiliate.person.lastName}
+            {titleCaseName(`${affiliate.person?.firstName ?? ''} ${affiliate.person?.lastName ?? ''}`)}
           </p>
           <p className="text-[15px] text-ink-2">CC {affiliate.personCedula}</p>
         </div>

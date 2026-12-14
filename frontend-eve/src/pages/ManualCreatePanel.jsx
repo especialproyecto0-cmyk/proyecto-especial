@@ -5,6 +5,7 @@ import { cleanPayload, personProblem } from '../utils/personForm.js'
 import { addPersonPhotoIfEmpty } from '../utils/photoUpload.js'
 import DigitizerTeamCard from './DigitizerTeamCard.jsx'
 import OptionalPhotoField, { PhotoResult } from './OptionalPhotoField.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // onOpenDigitizers: lleva a Cargas › Digitadores (desde la tarjeta de arriba)
 function ManualCreatePanel({ onOpenDigitizers }) {
@@ -387,7 +388,7 @@ function LeaderForm() {
           <option value="">Selecciona...</option>
           {coordinators.map((c) => (
             <option key={c.personCedula} value={c.personCedula}>
-              {c.person.firstName} {c.person.lastName}
+              {titleCaseName(`${c.person?.firstName ?? ''} ${c.person?.lastName ?? ''}`)}
             </option>
           ))}
         </select>
@@ -506,7 +507,7 @@ function AffiliateForm() {
           <option value="">Todos los coordinadores</option>
           {coordinators.map((c) => (
             <option key={c.personCedula} value={c.personCedula}>
-              {c.person.firstName} {c.person.lastName}
+              {titleCaseName(`${c.person?.firstName ?? ''} ${c.person?.lastName ?? ''}`)}
             </option>
           ))}
         </select>
@@ -522,7 +523,7 @@ function AffiliateForm() {
           <option value="">Selecciona...</option>
           {filteredLeaders.map((l) => (
             <option key={l.personCedula} value={l.personCedula}>
-              {l.person.firstName} {l.person.lastName}
+              {titleCaseName(`${l.person?.firstName ?? ''} ${l.person?.lastName ?? ''}`)}
             </option>
           ))}
         </select>

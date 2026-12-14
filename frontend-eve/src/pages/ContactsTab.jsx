@@ -145,7 +145,7 @@ export default function ContactsTab({ owner, version, onOpen, onChanged }) {
             <li key={c.clientId} className="bg-surface rounded-card shadow-card-sm p-3 flex items-center gap-3">
               <ContactFace initials={initials(c)} label={contactName(c)} />
               <span className="flex-1 min-w-0">
-                <span className="block text-[15px] font-semibold text-ink">{contactName(c)}</span>
+                <span className="block text-[15px] font-semibold text-ink">{titleCaseName(contactName(c))}</span>
                 <span className="block text-[13px] text-ink-2">{contactLine({ pending: true })}</span>
               </span>
               <ContactBadge badge={contactBadge({ pending: true })} />
@@ -175,7 +175,7 @@ export default function ContactsTab({ owner, version, onOpen, onChanged }) {
               >
                 {selecting && (
                   <label className="pl-3 py-3 shrink-0">
-                    <span className="sr-only">Marcar a {contactName(c)}</span>
+                    <span className="sr-only">Marcar a {titleCaseName(contactName(c))}</span>
                     <input type="checkbox" checked={on} disabled={!can} onChange={() => toggle(c)} className="w-5 h-5 accent-purple-600" />
                   </label>
                 )}
@@ -186,7 +186,7 @@ export default function ContactsTab({ owner, version, onOpen, onChanged }) {
                 >
                   <ContactFace url={c.thumbUrl} initials={initials(c)} label={`Foto con ${contactName(c)}`} />
                   <span className="flex-1 min-w-0">
-                    <span className="block text-[15px] font-semibold text-ink">{contactName(c)}</span>
+                    <span className="block text-[15px] font-semibold text-ink">{titleCaseName(contactName(c))}</span>
                     <span className="block text-[13px] text-ink-2">{contactLine(c)}</span>
                     {c.by && <span className="block text-[12px] text-ink-2">{c.by === 'tú' ? 'Lo agregaste tú' : `Lo agregó ${titleCaseName(c.by)}`}</span>}
                     {selecting && !can && <span className="block text-[12px] text-ink-2">No se puede mandar: {c.sendProblem}</span>}

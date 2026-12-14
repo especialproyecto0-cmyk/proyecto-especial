@@ -1,7 +1,8 @@
 // El coordinador ve y maneja lo de sus ayudantes (docs/contexto.md, punto 39; backend
 // coordinator-team.rules.ts): su lista es lo suyo y lo de sus ayudantes, también de los
-// que ya no están. Cada registro trae typedBy: null si es suyo, o { username, name, gone }.
-// El ayudante sigue viendo solo lo suyo (typedBy siempre null).
+// que ya no están. Cada registro trae typedBy: null si es suyo, o { username, name, gone, kind }.
+// kind 'leader': lo digitó el líder mismo (punto 91, el líder que digita su propia gente).
+// El ayudante y el líder siguen viendo solo lo suyo (typedBy siempre null).
 
 import { titleCaseName } from './homeSummary.js'
 
@@ -11,12 +12,12 @@ const DAY_MS = 86_400_000
 // La llave de quién lo digitó: 'me' (el coordinador) o el usuario del ayudante
 export const whoKey = (typedBy) => typedBy?.username ?? 'me'
 
-// «María Pérez» · «Ayudante 3»
-export const typistName = (typedBy) => titleCaseName(typedBy?.name ?? '')
+// «María Pérez» · «Ayudante 3» · «Pedro Gómez (líder)»
+export const typistName = (typedBy) => `${titleCaseName(typedBy?.name ?? '')}${typedBy?.kind === 'leader' ? ' (líder)' : ''}`
 
 // «María» · «Ayudante 3»: el primer nombre, para los textos cortos
 export function typistFirst(typedBy) {
-  const name = typistName(typedBy)
+  const name = titleCaseName(typedBy?.name ?? '')
   return /^Ayudante \d+$/i.test(name) ? name : name.split(' ')[0]
 }
 
@@ -124,13 +125,15 @@ export function correctedText(correctedBy, { helper = false } = {}) {
   if (!correctedBy) return ''
   const name = titleCaseName(correctedBy.name ?? '')
   if (helper) return correctedBy.role === 'coordinator' ? `Lo corrigió ${name}, tu coordinador` : 'Lo corregiste tú'
+  if (correctedBy.role === 'leader') return `Lo corrigió ${name} (líder)`
   return correctedBy.role === 'coordinator' ? 'Lo corregiste tú' : `Lo corrigió ${name}`
 }
 
 // Para el verificador: «Lo corrigió Carlos Ruiz (coordinador)» · «… (ayudante)» · lo de antes: «Corregido»
 export function correctedByVerifierText(correctedBy) {
   if (!correctedBy) return 'Corregido'
-  return `Lo corrigió ${titleCaseName(correctedBy.name ?? '')} (${correctedBy.role === 'helper' ? 'ayudante' : 'coordinador'})`
+  const role = correctedBy.role === 'helper' ? 'ayudante' : correctedBy.role === 'leader' ? 'líder' : 'coordinador'
+  return `Lo corrigió ${titleCaseName(correctedBy.name ?? '')} (${role})`
 }
 
 // Devueltos sin corregir hace más de un día: «3 devueltos hace 2 días» (vacío si no)

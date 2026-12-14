@@ -2,13 +2,15 @@ import { test, expect } from '@playwright/test'
 import { CONFIGURED_ROLES } from '../lib/env.mjs'
 import { getOk } from '../lib/api.mjs'
 import { enterAs, settle, expectHealthy, resetWatch, ficha, firstRealOption, shownCount, previewReady, preview, swipe } from './lib.mjs'
+import { titleCaseName } from '../../frontend-eve/src/utils/homeSummary.js'
 
 // Organización y la ficha de la persona, usadas como lo haría el Admin: filtros, pestañas, abrir
 // fichas, pasar de una a otra, sus filtros, sus fotos y sus cruces. Solo se mira: nada se guarda.
 // Lo que dependa de datos que la campaña de prueba no tenga se salta diciendo por qué.
 
 const desktop = (info) => info.project.name === 'computador'
-const nameOf = (p) => `${p.person.firstName} ${p.person.lastName}`.trim()
+// Como sale en pantalla: con mayúscula inicial (punto 92)
+const nameOf = (p) => titleCaseName(`${p.person.firstName} ${p.person.lastName}`.trim())
 
 // Abrir la ficha de un líder de la lista: la lista muestra de a 30 (sobre todo
 // en el celular), así que primero se busca por su nombre, como lo haría alguien
@@ -167,7 +169,7 @@ test.describe('Organización y fichas', () => {
     const c = claims[0]
     await page.goto('/#/organizacion/lideres')
     await settle(page)
-    await openLeader(page, c.loser.name)
+    await openLeader(page, titleCaseName(c.loser.name))
     const f = ficha(page)
     await f.getByRole('button', { name: /Cruces con otros líderes/ }).click()
     await expect(f.getByText(/^Cruzado no ingresado/)).toBeVisible()
@@ -245,8 +247,8 @@ test.describe('Organización y fichas', () => {
       await expect(fold, 'dice cuántos no tienen foto').toContainText(`${withoutPhoto} sin foto`)
       await expect(f.getByText('Sin foto', { exact: true })).toHaveCount(withoutPhoto)
     }
-    // Las fotos de la grilla (la de arriba de la ficha, la del coordinador, va en mayúsculas)
-    const photos = f.getByRole('button', { name: /^Ver la foto de [A-ZÁÉÍÓÚÑ][a-záéíóúñ]/ })
+    // Las fotos de la grilla (no la de arriba de la ficha, que es la del coordinador)
+    const photos = f.getByRole('button', { name: new RegExp(`^Ver la foto de (?!${nameOf(coord)})`) })
     const withPhoto = mine.length - withoutPhoto
     if (withPhoto >= 1) {
       await photos.first().click()

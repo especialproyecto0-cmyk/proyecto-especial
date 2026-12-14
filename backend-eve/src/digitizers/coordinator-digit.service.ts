@@ -48,7 +48,8 @@ import {
 } from './coordinator-digit.rules.js';
 import { findInParts, sumInParts } from '../shared/in-parts.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
-import { readRequiredFields } from './required-fields.rules.js';
+import { effectiveFields, ownFieldsText, readOwnFields, readRequiredFields } from './required-fields.rules.js';
+import { RequiredFieldsService } from './required-fields.service.js';
 import {
   AlertRow,
   AlertSettings,
@@ -61,7 +62,7 @@ import {
   publicAlert,
   type AlertKind,
 } from './coordinator-alerts.js';
-import { PersonPhotoService } from '../people/person-photo.service.js';
+import { PersonPhotoService, type PhotoBy } from '../people/person-photo.service.js';
 import { AffiliateRemovalsService, removalText } from '../affiliates/affiliate-removals.service.js';
 import { assembleDays, fillActivityHistory, plazoList, recordActivity, SYNC_PERIODS_SQL, verifierHistory } from './coordinator-activity.js';
 import { syncDigitizerPeriods } from './digitizer-activity.js';
@@ -84,7 +85,8 @@ import {
 } from './activity-history.js';
 import { normText, numberedParams, wordsCondition } from '../people/person-search.js';
 import { helperLabel, helperShortName } from './coordinator-helpers.rules.js';
-import { correctedByOf, teamScope, typedByOf, typistRows } from './coordinator-team.rules.js';
+import { correctedByOf, ownOnly, teamScope, typedByOf, typistRows } from './coordinator-team.rules.js';
+import { isLeaderSheet, leaderDigitAccess, leaderDigitState, leaderSheetName, leaderStateSql, type LeaderDigitRow } from './leader-digit.rules.js';
 
 // Coordinadores que digitan los afiliados de sus propios líderes, con su
 // cuenta de coordinador. El Admin decide, coordinador por coordinador (o a
@@ -113,16 +115,27 @@ export interface CurrentUser {
   helperOf?: string | null;
 }
 
-// Quien digita: el coordinador o uno de sus ayudantes (así queda en la planilla y en el calendario)
+// Quien digita: el coordinador, uno de sus ayudantes o el líder que digita su propia gente
+// (punto 91). Así queda en la planilla y en el calendario.
 interface Typist {
   username: string;
   name: string;
-  role: 'coordinator' | 'helper';
+  role: 'coordinator' | 'helper' | 'leader';
+}
+
+// El líder que entra a digitar su propia gente: él es el único líder al que digita
+interface LeaderSelf {
+  cedula: string;
+  name: string;
+  hasPhoto: boolean;
+  person: Pick<Person, 'photoPath' | 'photoAt' | 'photoByName' | 'photoByRole'> & { phone: string | null; address: string | null };
 }
 
 // Lo digitado por un ayudante se reconoce por el nombre de su planilla (ver typist):
 // «MARÍA PÉREZ, AYUDANTE DE CARLOS RUIZ» o «AYUDANTE 2 DE CARLOS RUIZ»
-const typedByHelper = (sheetName: string | null | undefined) => (sheetName && /\bAYUDANTE\b/i.test(sheetName) ? sheetName : null);
+// (o el líder que digitó su propia gente: «PEDRO GÓMEZ, LÍDER», punto 91)
+const typedByHelper = (sheetName: string | null | undefined) =>
+  sheetName && (/\bAYUDANTE\b/i.test(sheetName) || isLeaderSheet(sheetName)) ? sheetName : null;
 
 type PersonInput = Partial<Record<keyof DraftData, unknown>> & { leaderCedula?: unknown };
 
@@ -232,6 +245,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     private readonly tenancy: TenancyService,
     // El rastro de los eliminados: la alerta «Ya se eliminó como afiliado…» al verificar
     @Optional() private readonly removals?: AffiliateRemovalsService,
+    // Los campos obligatorios «a su medida» de cada persona (punto 92)
+    @Optional() private readonly requiredFieldsService?: RequiredFieldsService,
   ) {}
 
   // Al arrancar, en cada campaña: la foto de registro de lo que ya entró (una sola vez)
@@ -269,17 +284,71 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
 
   // ======================= El coordinador =======================
 
-  // El coordinador de quien entra (el Ayudante digita para el suyo)
+  // El coordinador de quien entra (el Ayudante digita para el suyo; el líder, con el suyo)
   private async meCoordinator(me: CurrentUser) {
+    if (me.role === 'leader') return this.meAsLeader(me);
     const helper = me.role === 'ayudante';
     const cedula = helper ? me.helperOf : me.personCedula;
     const coordinator = cedula ? await this.coordinatorsRepository.findOne({ where: { personCedula: cedula }, relations: ['person'] }) : null;
     if (!coordinator) throw new ForbiddenException(helper ? 'El coordinador para quien digitabas ya no está' : 'Tu cuenta ya no es de coordinador');
-    return Object.assign(coordinator, { name: fullName(coordinator.person?.firstName, coordinator.person?.lastName) || me.username });
+    // El Ayudante digita PARA su coordinador: con él suspendido, no (punto 92; vuelve al reactivarlo)
+    if (helper && (await this.coordinatorSuspended(coordinator.personCedula))) {
+      throw new ForbiddenException('Tu coordinador está suspendido: no puedes digitar hasta que el admin lo reactive.');
+    }
+    return Object.assign(coordinator, {
+      name: fullName(coordinator.person?.firstName, coordinator.person?.lastName) || me.username,
+      self: null as LeaderSelf | null,
+    });
   }
 
-  // Quién digita: el coordinador, con su nombre, o su ayudante («MARÍA PÉREZ, AYUDANTE DE CARLOS RUIZ»)
-  private async typist(me: CurrentUser, c: { name: string }): Promise<Typist> {
+  private async coordinatorSuspended(cedula: string): Promise<boolean> {
+    const [row]: Array<{ suspended: boolean | null }> = await this.usersRepository.query(
+      `SELECT bool_or(u."suspendedAt" IS NOT NULL) AS suspended FROM users u WHERE u."personCedula" = $1 AND u.role = 'coordinator'`,
+      [cedula],
+    );
+    return row?.suspended === true;
+  }
+
+  // El líder que digita su propia gente (punto 91): su coordinador, pero con el permiso del líder
+  // (prendido, de confianza o apagado a mano, y su plazo) y sin «Mis Líderes». Nunca se guarda:
+  // solo sirve para las revisiones de digitar.
+  private async meAsLeader(me: CurrentUser) {
+    const [leader]: Array<Record<string, any>> = await this.coordinatorsRepository.query(
+      `SELECT l."personCedula", l."coordinatorCedula", l."digitSetting", l."digitUntil", l."digitFor",
+              p."firstName", p."lastName", p.phone, p.address, p."photoPath", p."photoAt", p."photoByName", p."photoByRole"
+         FROM leaders l LEFT JOIN persons p ON p.cedula = l."personCedula"
+        WHERE l."personCedula" = $1`,
+      [me.personCedula],
+    );
+    if (!leader) throw new ForbiddenException('Tu cuenta ya no es de líder');
+    const coordinator = await this.coordinatorsRepository.findOne({ where: { personCedula: leader.coordinatorCedula }, relations: ['person'] });
+    if (!coordinator) throw new ForbiddenException('Tu coordinador ya no está: pregúntale al admin');
+    const access = leaderDigitAccess(leader as LeaderDigitRow, coordinator);
+    return Object.assign(coordinator, {
+      name: fullName(coordinator.person?.firstName, coordinator.person?.lastName) || coordinator.personCedula,
+      digitEnabled: access.digitEnabled,
+      digitUntil: access.digitUntil,
+      showLeaders: false,
+      self: {
+        cedula: leader.personCedula as string,
+        name: fullName(leader.firstName, leader.lastName) || me.username,
+        hasPhoto: !!leader.photoPath,
+        person: {
+          photoPath: leader.photoPath ?? null,
+          photoAt: leader.photoAt ?? null,
+          photoByName: leader.photoByName ?? null,
+          photoByRole: leader.photoByRole ?? null,
+          phone: leader.phone ?? null,
+          address: leader.address ?? null,
+        },
+      } as LeaderSelf | null,
+    });
+  }
+
+  // Quién digita: el coordinador, con su nombre, su ayudante («MARÍA PÉREZ, AYUDANTE DE CARLOS RUIZ»)
+  // o el líder («PEDRO GÓMEZ, LÍDER»)
+  private async typist(me: CurrentUser, c: { name: string; self?: LeaderSelf | null }): Promise<Typist> {
+    if (me.role === 'leader') return { username: me.username, name: leaderSheetName(c.self?.name ?? me.username), role: 'leader' };
     if (me.role !== 'ayudante') return { username: me.username, name: c.name, role: 'coordinator' };
     const user = await this.usersRepository.findOne({ where: { username: me.username }, relations: ['person'] });
     return { username: me.username, name: helperLabel(fullName(user?.person?.firstName, user?.person?.lastName), c.name), role: 'helper' };
@@ -290,6 +359,15 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     const state = digitState(c, now);
     if (state === 'off') throw new ForbiddenException('Todavía no tienes habilitado digitar. El admin te avisará.');
     if (state === 'closed') throw new ForbiddenException(`El plazo para digitar se cerró el ${shortDateTime(c.digitUntil!)}.`);
+  }
+
+  // El líder solo digita para sí mismo; el coordinador y su ayudante, para sus líderes
+  private async assertLeaderFor(me: CurrentUser, c: Coordinator, leaderCedula: string) {
+    if (me.role === 'leader') {
+      if (leaderCedula !== me.personCedula) throw new ForbiddenException('Solo puedes digitar a tu propia gente');
+      return;
+    }
+    await this.assertMyLeader(c, leaderCedula);
   }
 
   private async assertMyLeader(c: Coordinator, leaderCedula: string) {
@@ -402,13 +480,16 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     return setting?.coordinatorPhotoRequired ?? true;
   }
 
-  // Lo que pide el formulario, de una sola lectura: la foto obligatoria y los campos del
-  // afiliado que no se pueden dejar vacíos (punto 86, los de los coordinadores y sus ayudantes)
-  private async formRules() {
+  // Lo que pide el formulario: la foto obligatoria y los campos del afiliado que no se pueden
+  // dejar vacíos (punto 86): los de los coordinadores (el ayudante, los de su coordinador) o los
+  // de los líderes que digitan, con lo de esa persona si el Admin se los puso a su medida (punto 92)
+  private async formRules(group: 'coordinator' | 'leader', cedula: string) {
     const setting = await this.settingsRepository.findOneBy({ id: 1 });
+    const groups = readRequiredFields(setting?.requiredAffiliateFields ?? null);
+    const own = this.requiredFieldsService ? await this.requiredFieldsService.ownOf(group, cedula) : {};
     return {
       photoRequired: setting?.coordinatorPhotoRequired ?? true,
-      requiredFields: readRequiredFields(setting?.requiredAffiliateFields ?? null).coordinator,
+      requiredFields: effectiveFields(groups[group], own),
     };
   }
 
@@ -418,39 +499,54 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   async me(me: CurrentUser, now = new Date()) {
     const c = await this.meCoordinator(me);
     const helper = me.role === 'ayudante';
+    const leader = c.self;
     const [user, { photoRequired, requiredFields }, alerts] = await Promise.all([
       this.usersRepository.findOne({ where: { username: me.username }, select: ['id', 'username', 'accessUntil'], relations: ['person'] }),
-      this.formRules(),
+      leader ? this.formRules('leader', leader.cedula) : this.formRules('coordinator', c.personCedula),
       this.alertSettings(),
     ]);
     return {
-      name: helper ? fullName(user?.person?.firstName, user?.person?.lastName) || me.username : c.name,
-      cedula: c.personCedula,
+      name: helper ? fullName(user?.person?.firstName, user?.person?.lastName) || me.username : leader ? leader.name : c.name,
+      // El líder: la suya (su foto es la de «su foto»; no se le da la del coordinador)
+      cedula: leader ? leader.cedula : c.personCedula,
       // El Ayudante: para quién digita (su pantalla lo dice arriba) y si él ya puso su foto
       // (con la foto obligatoria, sin la del coordinador el Ayudante tampoco digita)
       helperOf: helper ? { cedula: c.personCedula, name: c.name, hasPhoto: !!c.person?.photoPath } : null,
+      // El líder que digita su propia gente (punto 91): él mismo y su coordinador (lo revisa su verificador)
+      leaderSelf: leader
+        ? { cedula: leader.cedula, name: leader.name, hasPhoto: leader.hasPhoto, coordinatorName: c.name, typedBefore: await this.typedBefore(me, leader.cedula) }
+        : null,
       digit: digitState(c, now),
       digitUntil: c.digitUntil ?? null,
       accessUntil: user?.accessUntil ?? null,
       showRejected: c.showRejected,
       // El Ayudante solo digita: ni «Mis Líderes» ni foto propia. Con la foto obligatoria,
       // no digita a un líder sin foto (la toma el coordinador, ver helperPhotoProblem)
-      showLeaders: helper ? false : c.showLeaders,
+      showLeaders: helper || leader ? false : c.showLeaders,
       photoRequired,
       // Los campos del afiliado que no puede dejar vacíos (punto 86; los pide la pantalla, también sin señal)
       requiredFields,
-      photo: helper ? null : await this.personPhotos.view(c.person),
+      photo: helper ? null : await this.personPhotos.view(leader ? leader.person : c.person),
       // Para avisarle mientras digita (ver utils/coordinatorAlerts.js): su
       // celular y su dirección, y desde cuántos iguales se avisa
-      phone: c.person?.phone ?? null,
-      address: c.person?.address ?? null,
+      phone: (leader ? leader.person.phone : c.person?.phone) ?? null,
+      address: (leader ? leader.person.address : c.person?.address) ?? null,
       alerts,
     };
   }
 
   // Los ayudantes que tiene hoy el coordinador (los demás que salen en su lista ya no están)
+  // ¿El líder ya digitó algo alguna vez? (para que vea «No entró» aunque se le acabe el permiso)
+  private async typedBefore(me: CurrentUser, leaderCedula: string): Promise<boolean> {
+    const rows: unknown[] = await this.draftsRepository.query(
+      `SELECT 1 FROM digitizer_drafts WHERE "leaderCedula" = $1 AND "enteredBy" = $2 LIMIT 1`,
+      [leaderCedula, me.username],
+    );
+    return rows.length > 0;
+  }
+
   private async currentHelpers(me: CurrentUser, c: Coordinator): Promise<Set<string>> {
-    if (me.role === 'ayudante') return new Set();
+    if (ownOnly(me)) return new Set();
     const rows: Array<{ username: string }> = await this.usersRepository.query(
       `SELECT username FROM users WHERE role = 'ayudante' AND "helperOf" = $1`,
       [c.personCedula],
@@ -505,13 +601,15 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       byLeader.set(r.leader, list);
     }
     const leaders: Array<Record<string, any>> = await this.coordinatorsRepository.query(
-      `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", p."photoPath", p."photoAt", p.phone, p.address
+      `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", p."photoPath", p."photoAt", p.phone, p.address,
+              l."coordinatorCedula", l."digitSetting", l."digitUntil", l."digitFor"
          FROM leaders l LEFT JOIN persons p ON p.cedula = l."personCedula"
-        WHERE l."coordinatorCedula" = $1
+        WHERE l."coordinatorCedula" = $1 AND ($2::text IS NULL OR l."personCedula" = $2)
         ORDER BY p."firstName", p."lastName"`,
-      [c.personCedula],
+      [c.personCedula, me.role === 'leader' ? me.personCedula : null],
     );
-    const helper = me.role === 'ayudante';
+    const helper = ownOnly(me);
+    const now = new Date();
     return Promise.all(
       leaders.map(async (r) => {
         const typists = typistRows(byLeader.get(r.cedula) ?? [], me.username, current);
@@ -538,6 +636,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
           // Para avisarle si pone el celular o la dirección del líder como del afiliado
           phone: r.phone ?? null,
           address: r.address ?? null,
+          // Si el líder digita su propia gente (punto 91): «Puede digitar · hasta el 30 nov»
+          leaderDigit: leaderDigitState(r as LeaderDigitRow, c, now),
         };
       }),
     );
@@ -549,7 +649,9 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     const c = await this.meCoordinator(me);
     this.assertOpen(c);
     const cedula = text(cedulaInput);
-    if (cedula !== c.personCedula) await this.assertMyLeader(c, cedula);
+    if (me.role === 'leader') {
+      if (cedula !== me.personCedula) throw new ForbiddenException('Solo puedes poner tu foto');
+    } else if (cedula !== c.personCedula) await this.assertMyLeader(c, cedula);
     return { c, cedula };
   }
 
@@ -560,7 +662,10 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
 
   async savePersonPhoto(me: CurrentUser, cedulaInput: unknown, key: unknown) {
     const { c, cedula } = await this.assertPhotoTarget(me, cedulaInput);
-    const out = await this.personPhotos.save(cedula, key, { name: c.name, role: 'coordinator', cedula: c.personCedula }, { replace: false });
+    const by: PhotoBy = c.self
+      ? { name: c.self.name, role: 'leader', cedula: c.self.cedula }
+      : { name: c.name, role: 'coordinator', cedula: c.personCedula };
+    const out = await this.personPhotos.save(cedula, key, by, { replace: false });
     const person = await this.peopleRepository.findOne({ where: { cedula }, select: ['cedula', 'photoPath', 'photoAt', 'photoByName', 'photoByRole'] });
     return { ...out, photo: await this.personPhotos.view(person) };
   }
@@ -574,7 +679,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     const invalid = cedulaValidationError(cedula);
     if (invalid) return { status: 'invalid', message: invalid };
     const leaderCedula = text(leaderInput);
-    await this.assertMyLeader(c, leaderCedula);
+    await this.assertLeaderFor(me, c, leaderCedula);
 
     const existing = await this.affiliatesRepository.findOne({ where: { personCedula: cedula } });
     if (existing) return { status: existing.leaderCedula === leaderCedula ? 'same' : 'other' };
@@ -605,8 +710,9 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     this.assertOpen(c, now);
     this.limit(me, 'add');
     const leaderCedula = text(input.leaderCedula);
-    await this.assertMyLeader(c, leaderCedula);
+    await this.assertLeaderFor(me, c, leaderCedula);
     if (me.role === 'ayudante') await this.assertHelperPhotos(c, leaderCedula);
+    if (c.self && !c.self.hasPhoto && (await this.photoRequired())) throw new ForbiddenException('Antes de digitar, pon tu foto.');
     const data: DraftData = {
       cedula: text(input.cedula),
       firstName: text(input.firstName),
@@ -679,7 +785,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   async myDrafts(me: CurrentUser, leaderInput: unknown) {
     const c = await this.meCoordinator(me);
     const leaderCedula = text(leaderInput);
-    await this.assertMyLeader(c, leaderCedula);
+    await this.assertLeaderFor(me, c, leaderCedula);
     const scope = teamScope(me, c.personCedula, 2);
     const [rows, current] = await Promise.all([
       this.draftsRepository.query(
@@ -743,7 +849,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   async myNotIn(me: CurrentUser) {
     const c = await this.meCoordinator(me);
     if (!c.showRejected) throw new ForbiddenException('Todavía no tienes habilitado ver lo que no entró');
-    const helper = me.role === 'ayudante';
+    const helper = ownOnly(me);
     const scope = teamScope(me, c.personCedula, 1);
     const again = helper
       ? `n."enteredBy" = d."enteredBy"`
@@ -793,7 +899,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   }
 
   private async inMyList(me: CurrentUser, c: Coordinator, draft: { enteredBy: string; sheetId: number }): Promise<boolean> {
-    if (me.role === 'ayudante') return draft.enteredBy === me.username;
+    if (ownOnly(me)) return draft.enteredBy === me.username;
     const rows: unknown[] = await this.draftsRepository.query(`SELECT 1 FROM digitizer_sheets WHERE id = $1 AND "fromCoordinator" = $2`, [
       draft.sheetId,
       c.personCedula,
@@ -1642,7 +1748,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
               coalesce(st.sent, 0) AS sent, coalesce(st."toVerify", 0) AS "toVerify", coalesce(st.returned, 0) AS returned, coalesce(st.verified, 0) AS verified,
               coalesce(st."notIn", 0) AS "notIn", coalesce(st."inBase", 0) AS "inBase", st."lastAt",
               coalesce(td.today, 0) AS today,
-              coalesce(hp.helpers, 0) AS helpers, coalesce(hp."helpersToday", 0) AS "helpersToday"
+              coalesce(hp.helpers, 0) AS helpers, coalesce(hp."helpersToday", 0) AS "helpersToday",
+              coalesce(ldg.n, 0) AS "leadersDigit", rf.fields AS "ownFields"
          FROM coordinators c
          LEFT JOIN persons p ON p.cedula = c."personCedula"
          LEFT JOIN groups g ON g.code = c."groupCode"
@@ -1652,6 +1759,10 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
                            (count(*) FILTER (WHERE lp."photoPath" IS NULL))::int AS "noPhoto"
                       FROM leaders l LEFT JOIN persons lp ON lp.cedula = l."personCedula"
                      GROUP BY l."coordinatorCedula") ld ON ld."coordinatorCedula" = c."personCedula"
+         LEFT JOIN (SELECT l."coordinatorCedula" AS cedula, count(*)::int AS n
+                      FROM leaders l JOIN coordinators c ON c."personCedula" = l."coordinatorCedula"
+                     WHERE ${leaderStateSql('now()')} = 'open' GROUP BY 1) ldg ON ldg.cedula = c."personCedula"
+         LEFT JOIN required_field_overrides rf ON rf."group" = 'coordinator' AND rf."personCedula" = c."personCedula"
          LEFT JOIN (${TODAY_SQL}) td ON td.cedula = c."personCedula"
          LEFT JOIN (${HELPERS_SQL}) hp ON hp.cedula = c."personCedula"
          LEFT JOIN (
@@ -1708,6 +1819,11 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         photo: r.photoPath ? await photoThumbUrl(r.photoPath, r.photoAt) : null,
         leaders: r.leaders,
         leadersNoPhoto: r.leadersNoPhoto,
+        // Sus líderes que pueden digitar su propia gente hoy (punto 91): siguen aunque se le apague a él
+        leadersDigit: r.leadersDigit,
+        // Los campos obligatorios a su medida (punto 92), los mismos para su ayudante
+        own: readOwnFields(r.ownFields),
+        ownText: ownFieldsText(readOwnFields(r.ownFields)),
         // Alertas de datos raros en lo que ha enviado: cuántos registros y de qué tipo
         // (guardadas hasta un minuto: nunca más que los enviados de ahora)
         alerts: { withAlerts: Math.min(alerts.get(r.cedula)?.withAlerts ?? 0, r.sent), kinds: alerts.get(r.cedula)?.kinds ?? {} },
@@ -1935,7 +2051,9 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       typists: typists.map((t) => ({
         username: t.username,
         name: typedByHelper(t.name) ?? 'Él (el coordinador)',
-        helper: !!typedByHelper(t.name),
+        helper: !!typedByHelper(t.name) && !isLeaderSheet(t.name),
+        // El líder que digitó su propia gente (punto 91)
+        leader: isLeaderSheet(t.name),
         n: t.n,
       })),
       page: HISTORY_PAGE,
@@ -1952,8 +2070,9 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     const perDay = days.map((d) => ({
       Día: isoDayText(d.day),
       Digitó: d.typed,
-      Él: d.typed - d.helpers.reduce((sum, h) => sum + h.typed, 0),
+      Él: d.typed - d.helpers.reduce((sum, h) => sum + h.typed, 0) - d.leaders.reduce((sum, h) => sum + h.typed, 0),
       Ayudantes: d.helpers.map((h) => `${helperShortName(h.name)} ${h.typed}`).join(' · '),
+      Líderes: d.leaders.map((h) => `${helperShortName(h.name)} ${h.typed}`).join(' · '),
       Corregidos: d.corrected,
       Aprobados: d.approved,
       'No entraron': d.notIn,

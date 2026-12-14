@@ -8,6 +8,7 @@ import { plural } from '../utils/plural.js'
 import { removalBody } from '../utils/removalReasons.js'
 import RemovalReasonPicker from './RemovalReasonPicker.jsx'
 import { matchesWords } from '../utils/search.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // El <select> nativo con cientos de líderes es difícil de buscar (el
 // "buscador" del navegador solo salta al que empieza igual que lo tecleado,
@@ -21,7 +22,7 @@ function LeaderSearchSelect({ leaders, value, onChange }) {
     return (
       <div className="mb-3 flex items-center justify-between gap-2 border border-gray-300 rounded px-3 py-2 text-sm bg-gray-50">
         <span className="text-gray-800">
-          {selected.person.firstName} {selected.person.lastName} (CC {selected.personCedula})
+          {titleCaseName(`${selected.person?.firstName ?? ''} ${selected.person?.lastName ?? ''}`)} (CC {selected.personCedula})
         </span>
         <button
           type="button"
@@ -61,7 +62,7 @@ function LeaderSearchSelect({ leaders, value, onChange }) {
               onClick={() => onChange(l.personCedula)}
               className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50"
             >
-              {l.person.firstName} {l.person.lastName} <span className="text-gray-400">(CC {l.personCedula})</span>
+              {titleCaseName(`${l.person?.firstName ?? ''} ${l.person?.lastName ?? ''}`)} <span className="text-gray-400">(CC {l.personCedula})</span>
             </button>
           ))
         )}
@@ -357,7 +358,7 @@ function SettingsPanel({ user } = {}) {
 
     // Pregunta, pide el código y borra en la misma ventana (ver ConfirmDialog)
     const data = await confirm({
-      title: `¿Borrar a ${coordName}?`,
+      title: `¿Borrar a ${titleCaseName(coordName)}?`,
       message: `Junto con ${plural(preview.leaders, 'líder', 'líderes')} y ${plural(preview.affiliates, 'afiliado', 'afiliados')} (contando a cada líder como afiliado suyo). Esta acción no se puede deshacer.`,
       confirmLabel: 'Borrar',
       danger: true,
@@ -398,7 +399,7 @@ function SettingsPanel({ user } = {}) {
     const leaderName = `${leader.person.firstName} ${leader.person.lastName}`
 
     const data = await confirm({
-      title: `¿Borrar a ${leaderName}?`,
+      title: `¿Borrar a ${titleCaseName(leaderName)}?`,
       message: `Junto con ${plural(leaderPreview.affiliates, 'afiliado', 'afiliados')} (contando al líder). Esta acción no se puede deshacer.`,
       confirmLabel: 'Borrar',
       danger: true,
@@ -538,8 +539,8 @@ function SettingsPanel({ user } = {}) {
       historyScope === 'all'
         ? 'TODO'
         : historyScope === 'coordinator'
-          ? `Coordinador: ${coordinatorName(coordinators, historyCoordinator)}`
-          : `Líder: ${leaderName(leaders, historyLeader)}`
+          ? `Coordinador: ${titleCaseName(coordinatorName(coordinators, historyCoordinator))}`
+          : `Líder: ${titleCaseName(leaderName(leaders, historyLeader))}`
 
     // Mismo código de seguridad que los demás borrados (el servidor también lo exige)
     const data = await confirm({
@@ -840,7 +841,7 @@ function SettingsPanel({ user } = {}) {
               <option value="">Selecciona un coordinador...</option>
               {coordinators.map((c) => (
                 <option key={c.personCedula} value={c.personCedula}>
-                  {c.person.firstName} {c.person.lastName} (CC {c.personCedula})
+                  {titleCaseName(`${c.person?.firstName ?? ''} ${c.person?.lastName ?? ''}`)} (CC {c.personCedula})
                 </option>
               ))}
             </select>
@@ -1069,7 +1070,7 @@ function SettingsPanel({ user } = {}) {
                   <option value="">Selecciona un coordinador...</option>
                   {coordinators.map((c) => (
                     <option key={c.personCedula} value={c.personCedula}>
-                      {c.person.firstName} {c.person.lastName} (CC {c.personCedula})
+                      {titleCaseName(`${c.person?.firstName ?? ''} ${c.person?.lastName ?? ''}`)} (CC {c.personCedula})
                     </option>
                   ))}
                 </select>

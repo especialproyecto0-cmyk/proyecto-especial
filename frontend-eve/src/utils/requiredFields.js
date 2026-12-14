@@ -15,8 +15,10 @@ export const FIELD_INFO = {
 }
 
 export const GROUP_INFO = {
-  coordinator: { label: 'Coordinadores', sub: 'y sus ayudantes', who: 'coordinadores' },
-  digitizer: { label: 'Digitadores', sub: 'de la oficina', who: 'digitadores' },
+  coordinator: { label: 'Coordinadores', sub: 'y sus ayudantes', who: 'coordinadores', one: 'coordinador', many: 'coordinadores' },
+  // Los líderes que digitan su propia gente (punto 92): su columna arranca igual a la de los coordinadores
+  leader: { label: 'Líderes que digitan', sub: 'su propia gente', who: 'líderes que digitan', one: 'líder', many: 'líderes' },
+  digitizer: { label: 'Digitadores', sub: 'de la oficina', who: 'digitadores', one: 'digitador', many: 'digitadores' },
 }
 
 // Solo los que se pueden pedir, sin repetidos y en el orden del formulario
@@ -62,4 +64,79 @@ export function focusField(form, key) {
   const target = box?.querySelector('select, input:not([type="file"]), button')
   target?.focus()
   box?.scrollIntoView?.({ block: 'center' })
+}
+
+// ---- A la medida de cada persona (punto 92) ----
+// A una persona, cada campo «como todos» (lo de su grupo), «pedirlo» o «no pedirlo». Lo suyo viene como
+// { neighborhood: 'skip', photo: 'require' } (solo lo que no va como todos). Ver required-fields.rules.ts.
+
+export const OWN_CHOICES = [
+  ['group', 'Como todos'],
+  ['require', 'Pedirlo'],
+  ['skip', 'No pedirlo'],
+]
+
+export const hasOwn = (own) => Boolean(own) && Object.keys(own).some((key) => own[key] === 'require' || own[key] === 'skip')
+
+// Lo que se le pide de verdad: lo de su grupo, más lo que se le pide a él, menos lo que no
+export function effectiveFields(groupList, own) {
+  const mine = own ?? {}
+  return REQUIRED_FIELD_KEYS.filter((key) => (mine[key] === 'require' ? true : mine[key] === 'skip' ? false : cleanRequired(groupList).includes(key)))
+}
+
+// Lo de varias personas, si todas tienen lo mismo (para abrir la ventana con eso); si no, null
+export function sharedOwn(list) {
+  const shown = (list ?? []).map((own) => JSON.stringify(REQUIRED_FIELD_KEYS.map((key) => (own ?? {})[key] ?? 'group')))
+  return shown.length > 0 && shown.every((s) => s === shown[0]) ? (list[0] ?? {}) : null
+}
+
+// «1 líder», «3.000 coordinadores»
+export function peopleText(group, count) {
+  const info = GROUP_INFO[group]
+  return count === 1 ? `1 ${info.one}` : `${count.toLocaleString('es-CO')} ${info.many}`
+}
+
+const wordOf = (key) => (key === 'photo' ? 'foto' : FIELD_INFO[key].word)
+
+// «No se le pide: barrio · Se le pide: foto» ('' si va como todos)
+export function ownText(own) {
+  const mine = own ?? {}
+  const skip = REQUIRED_FIELD_KEYS.filter((key) => mine[key] === 'skip')
+  const require = REQUIRED_FIELD_KEYS.filter((key) => mine[key] === 'require')
+  return [skip.length ? `No se le pide: ${listText(skip.map(wordOf))}` : '', require.length ? `Se le pide: ${listText(require.map(wordOf))}` : '']
+    .filter(Boolean)
+    .join(' · ')
+}
+
+// Debajo de la etiqueta «A su medida»: «sin barrio · con foto»
+export function ownShort(own) {
+  const mine = own ?? {}
+  return REQUIRED_FIELD_KEYS.filter((key) => mine[key])
+    .map((key) => `${mine[key] === 'skip' ? 'sin' : 'con'} ${wordOf(key)}`)
+    .join(' · ')
+}
+
+// Lo que va a quedar, en palabras: «Desde ahora, a estos 3 se les pide dirección y celular; el barrio no.»
+export function ownSummary(groupList, own, count) {
+  const fields = effectiveFields(groupList, own)
+  const skipped = REQUIRED_FIELD_KEYS.filter((key) => own?.[key] === 'skip' && cleanRequired(groupList).includes(key))
+  const who = count === 1 ? 'se le pide' : 'se les pide'
+  const head = count === 1 ? 'Desde ahora' : `Desde ahora, a estos ${count.toLocaleString('es-CO')}`
+  const asked = fields.length ? `${head} ${who} ${listText(fields.map(wordOf))}` : `${head} no ${who} ningún campo de más`
+  const notAsked = skipped.length ? `; ${listText(skipped.map(wordOf))} no` : ''
+  return `${asked}${notAsked}.`
+}
+
+// El aviso verde después de guardar a la medida: «Listo: 3 líderes quedan a su medida (sin barrio · con foto).»
+export function ownSavedNotice(group, { own, updated = 0, cleared = 0, skipped = 0 }) {
+  const parts = hasOwn(own)
+    ? [`Listo: ${peopleText(group, updated)} ${updated === 1 ? 'queda' : 'quedan'} con sus campos a su medida (${ownShort(own)}).`]
+    : [cleared > 0 ? `Listo: ${peopleText(group, cleared)} ${cleared === 1 ? 'vuelve' : 'vuelven'} a lo de todos.` : 'Listo: ya iban como todos.']
+  if (skipped > 0)
+    parts.push(
+      skipped === 1
+        ? `1 de los marcados no es ${GROUP_INFO[group].one}: no se tocó.`
+        : `${skipped.toLocaleString('es-CO')} de los marcados no son ${GROUP_INFO[group].many}: no se tocaron.`,
+    )
+  return parts.join(' ')
 }

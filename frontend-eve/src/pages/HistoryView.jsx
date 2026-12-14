@@ -19,6 +19,7 @@ import {
   warnTag,
   whenText,
 } from '../utils/sensitiveLog.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // El «Historial» de lo delicado (docs/contexto.md, punto 11): Admin › Administración › Historial
 // (scope 'admin': su campaña, sin nada del Super Admin) y Super Admin › Seguridad (scope
@@ -333,7 +334,7 @@ export default function HistoryView({ scope = 'admin' }) {
                 <option value="">Todos</option>
                 {(data?.actors ?? []).map((a) => (
                   <option key={a.username} value={a.username}>
-                    {a.name}
+                    {titleCaseName(a.name)}
                     {a.role ? ` · ${roleText(a.role)}` : ''}
                   </option>
                 ))}

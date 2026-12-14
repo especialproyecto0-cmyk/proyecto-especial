@@ -10,6 +10,7 @@ import PersonLink from './PersonLink.jsx'
 import { AssignedGroup, Notice, PickerGroup, SearchBox, Segmented, SelectionBar, Stat, control } from './assignmentsUi.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { splitQuestion } from '../utils/confirmText.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const coordinatorsText = (n) => `${n.toLocaleString('es-CO')} ${n === 1 ? 'coordinador completo' : 'coordinadores completos'}`
 
@@ -138,7 +139,7 @@ function LeaderAssignmentsTab({ pedagogos, coordinators, assignments, leaderAssi
         data.leaders > 0 && `${leadersText(data.leaders)} sueltos`,
       ]
       const done = parts.filter(Boolean).join(' y ') || 'nada nuevo'
-      setAssignNotice({ text: `Listo para ${pedagogoName}: ${done}.${data.skipped > 0 ? ` ${data.skipped} ya los tenía.` : ''}` })
+      setAssignNotice({ text: `Listo para ${titleCaseName(pedagogoName)}: ${done}.${data.skipped > 0 ? ` ${data.skipped} ya los tenía.` : ''}` })
       clearPick()
       await onChanged()
     } catch (err) {
@@ -218,22 +219,22 @@ function LeaderAssignmentsTab({ pedagogos, coordinators, assignments, leaderAssi
               item: r,
               title: byPedagogo ? (
                 <>
-                  Coordinador completo: <PersonLink cedula={r.coordinatorCedula}>{r.coordinatorName}</PersonLink>
+                  Coordinador completo: <PersonLink cedula={r.coordinatorCedula}>{titleCaseName(r.coordinatorName)}</PersonLink>
                 </>
               ) : (
                 <>
-                  <PersonLink cedula={r.pedagogoCedula}>{r.pedagogoName}</PersonLink> · coordinador completo
+                  <PersonLink cedula={r.pedagogoCedula}>{titleCaseName(r.pedagogoName)}</PersonLink> · coordinador completo
                 </>
               ),
               subtitle: `${leadersText(r.leaderCount)}, y los que le entren después`,
-              removeLabel: byPedagogo ? `al coordinador ${r.coordinatorName}` : `a ${r.pedagogoName} de este coordinador`,
+              removeLabel: byPedagogo ? `al coordinador ${titleCaseName(r.coordinatorName)}` : `a ${titleCaseName(r.pedagogoName)} de este coordinador`,
             }
           : {
               key: r.key,
               item: r,
-              title: <PersonLink cedula={r.leaderCedula}>{r.leaderName}</PersonLink>,
-              subtitle: byPedagogo ? `Coordinador: ${r.coordinatorName}` : `Pedagogo: ${r.pedagogoName}`,
-              removeLabel: `a ${r.leaderName}`,
+              title: <PersonLink cedula={r.leaderCedula}>{titleCaseName(r.leaderName)}</PersonLink>,
+              subtitle: byPedagogo ? `Coordinador: ${titleCaseName(r.coordinatorName)}` : `Pedagogo: ${titleCaseName(r.pedagogoName)}`,
+              removeLabel: `a ${titleCaseName(r.leaderName)}`,
             },
       )
     }
@@ -364,7 +365,7 @@ function LeaderAssignmentsTab({ pedagogos, coordinators, assignments, leaderAssi
             <option value="">Elegir pedagogo…</option>
             {pedagogos.map((p) => (
               <option key={p.personCedula} value={p.personCedula}>
-                {fullName(p.person)}
+                {titleCaseName(fullName(p.person))}
                 {isSuspended(p) ? ' (suspendido)' : ''}
               </option>
             ))}
@@ -394,7 +395,7 @@ function LeaderAssignmentsTab({ pedagogos, coordinators, assignments, leaderAssi
                   key={g.key}
                   name={g.name}
                   chip={
-                    hasIt ? `${pedagogoName} ya lo tiene completo` : g.complete.length > 0 ? `Completo para ${g.complete.join(', ')}` : null
+                    hasIt ? `${titleCaseName(pedagogoName)} ya lo tiene completo` : g.complete.length > 0 ? `Completo para ${g.complete.join(', ')}` : null
                   }
                   countText={
                     empty
@@ -414,7 +415,7 @@ function LeaderAssignmentsTab({ pedagogos, coordinators, assignments, leaderAssi
                       label: fullName(l.person),
                       sub: `CC ${l.personCedula}`,
                       disabled: sees(l),
-                      chip: sees(l) ? `${pedagogoName} ya lo ve` : others.length > 0 ? `Lo ve ${others.join(', ')}` : null,
+                      chip: sees(l) ? `${titleCaseName(pedagogoName)} ya lo ve` : others.length > 0 ? `Lo ve ${others.join(', ')}` : null,
                     }
                   })}
                   selected={selected}
@@ -435,7 +436,7 @@ function LeaderAssignmentsTab({ pedagogos, coordinators, assignments, leaderAssi
               <>
                 <p>
                   {pickedLeaders > 0 ? `${leadersText(pickedLeaders)} marcados` : coordinatorsText(plan.coordinators.length)}
-                  {pedagogoName ? ` para ${pedagogoName}` : ''}
+                  {pedagogoName ? ` para ${titleCaseName(pedagogoName)}` : ''}
                 </p>
                 {completeLabels.length > 0 && (
                   <p className="text-[13px] text-ink-2">
@@ -490,7 +491,7 @@ function LeaderAssignmentsTab({ pedagogos, coordinators, assignments, leaderAssi
                 <option value="todos">Todos los pedagogos</option>
                 {rosterPedagogos.map((p) => (
                   <option key={p.personCedula} value={p.personCedula}>
-                    {fullName(p.person)}
+                    {titleCaseName(fullName(p.person))}
                   </option>
                 ))}
               </select>
@@ -536,8 +537,8 @@ function LeaderAssignmentsTab({ pedagogos, coordinators, assignments, leaderAssi
                     removeRecords(
                       [item],
                       item.kind === 'c'
-                        ? `¿Quitarle a ${item.pedagogoName} el coordinador completo ${item.coordinatorName}?`
-                        : `¿Quitarle a ${item.pedagogoName} el líder ${item.leaderName}?`,
+                        ? `¿Quitarle a ${titleCaseName(item.pedagogoName)} el coordinador completo ${titleCaseName(item.coordinatorName)}?`
+                        : `¿Quitarle a ${titleCaseName(item.pedagogoName)} el líder ${titleCaseName(item.leaderName)}?`,
                     )
                   }
                 />

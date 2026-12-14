@@ -391,9 +391,9 @@ function LeaderList({ leaders, onOpen }) {
         <section aria-label="Seguir donde quedaste" className="rounded-card bg-surface shadow-card-sm p-4 flex flex-wrap items-center gap-3">
           <div className="flex-1 min-w-[12rem]">
             <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">Seguir donde quedaste</p>
-            <p className="text-[17px] font-semibold text-ink break-words mt-0.5">{last.name || last.cedula}</p>
+            <p className="text-[17px] font-semibold text-ink break-words mt-0.5">{titleCaseName(last.name) || last.cedula}</p>
             <p className="text-[13px] text-ink-2">
-              Coord. {last.coordinatorName || '—'} · {leaderLine(last)}
+              Coord. {titleCaseName(last.coordinatorName) || '—'} · {leaderLine(last)}
             </p>
           </div>
           <button
@@ -505,7 +505,7 @@ function LeaderList({ leaders, onOpen }) {
 // líderes (de a LIST_STEP). foldable: se abre y se cierra tocando el nombre.
 function LeaderGroup({ summary, leaders, foldable, open, onToggle, onOpen }) {
   const [shown, setShown] = useState(LIST_STEP)
-  const name = summary.coordinatorName || 'Sin coordinador'
+  const name = titleCaseName(summary.coordinatorName) || 'Sin coordinador'
   return (
     <div>
       {foldable ? (
@@ -674,7 +674,7 @@ function LeaderRow({ leader: l, onClick }) {
         className="w-full flex items-center gap-2.5 py-3 text-left hover:bg-field/60 -mx-2 px-2 rounded-card-sm"
       >
         <span className="flex-1 min-w-0">
-          <span className="block text-[15px] font-semibold text-ink break-words">{l.name || l.cedula}</span>
+          <span className="block text-[15px] font-semibold text-ink break-words">{titleCaseName(l.name) || l.cedula}</span>
           <span className="block text-[13px] text-ink-2">{leaderLine(l)}</span>
         </span>
         <span

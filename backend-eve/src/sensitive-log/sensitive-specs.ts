@@ -1,8 +1,9 @@
 import { cleanAccessChange } from '../digitizers/coordinator-digit.rules.js';
-import { readRequiredFields, requiredFieldsText, type RequiredFields } from '../digitizers/required-fields.rules.js';
+import { cleanLeaderDigitChange, cleanTrustChange, type UntilChoice } from '../digitizers/leader-digit.rules.js';
+import { cleanOwnFieldsChange, ownFieldsText, readRequiredFields, requiredFieldsText, type RequiredFields } from '../digitizers/required-fields.rules.js';
 import { deletionDetail } from '../movements/movement-rules.js';
 import type { SensitiveContext, SensitiveSpec } from './sensitive.decorator.js';
-import { accessEntry, accountsEntry, createdEntry, dayText, es, exportEntry, settingsEntries, type SensitiveInput } from './sensitive-rules.js';
+import { accessEntry, accountsEntry, createdEntry, dayText, es, exportEntry, namesText, settingsEntries, type SensitiveInput } from './sensitive-rules.js';
 
 // Qué deja cada ruta delicada en el «Historial» (ver sensitive.decorator.ts y ADR 0012). Solo nombres
 // y números: las cédulas que llegan en la petición se usan para buscar el nombre y nada más.
@@ -167,6 +168,92 @@ export const COORDINATOR_ACCESS: SensitiveSpec = {
     const entry = accessEntry(clean.set, Number(ctx.res?.updated ?? clean.cedulas.length), names, verifierName);
     if (entry && Number(ctx.res?.accounts ?? 0) > 0) entry.tags = [...(entry.tags ?? []), `Se alargó la cuenta de ${es(Number(ctx.res.accounts))}`];
     return entry;
+  },
+};
+
+// ---- Los líderes que digitan su propia gente (Digitadores › Líderes que digitan, punto 91) ----
+
+const untilText = (until: UntilChoice | null): string | null =>
+  !until ? null : until.mode === 'coordinator' ? 'El de su coordinador' : until.mode === 'none' ? 'Sin fecha límite' : `Hasta el ${dayText(until.date)}`;
+
+// Prender, apagar o cambiar el plazo (la pantalla lo manda de a partes)
+export const LEADER_DIGIT: SensitiveSpec = withPart({
+  after: async (ctx) => {
+    const clean = cleanLeaderDigitChange(ctx.req.body);
+    if ('error' in clean) return null;
+    const total = Number(ctx.res?.updated ?? 0);
+    if (total <= 0) return null;
+    const { names } = await ctx.log.peopleNames(ctx.campaignId, clean.cedulas, 3);
+    const who = total === 1 && names[0] ? names[0] : `${es(total)} líderes`;
+    const title =
+      clean.action === 'on'
+        ? `Le prendió a ${who} digitar su propia gente`
+        : clean.action === 'off'
+          ? `Le apagó a ${who} digitar su propia gente`
+          : `Le cambió a ${who} el plazo para digitar su propia gente`;
+    const accountsExtended = Number(ctx.res?.accounts ?? 0);
+    return {
+      kind: 'cuenta',
+      title,
+      tags: [total > 1 ? namesText(names.slice(0, 3), total) : null, accountsExtended > 0 ? `Se alargó la cuenta de ${es(accountsExtended)}` : null],
+      facts: [
+        ['Plazo para digitar', untilText(clean.until)],
+        ...(total > 1 ? ([['A quién', namesText(names.slice(0, 3), total)]] as Array<[string, string]>) : []),
+      ],
+    };
+  },
+});
+
+// Hacer o quitar de confianza a coordinadores: todos sus líderes digitan, también los nuevos
+// Al suspender o eliminar la cuenta de coordinadores, «Apagarles digitar también» a sus líderes (punto 92)
+export const LEADER_DIGIT_OFF_COORDINATORS: SensitiveSpec = {
+  after: async (ctx) => {
+    const res = (ctx.res ?? {}) as { leaders?: number; coordinators?: number; untrusted?: number };
+    const leaders = Number(res.leaders ?? 0);
+    const untrusted = Number(res.untrusted ?? 0);
+    if (leaders <= 0 && untrusted <= 0) return null;
+    const cedulas = Array.isArray((ctx.req.body as { cedulas?: unknown })?.cedulas) ? ((ctx.req.body as { cedulas: string[] }).cedulas) : [];
+    const { names } = await ctx.log.peopleNames(ctx.campaignId, cedulas, 3);
+    const total = Number(res.coordinators ?? cedulas.length);
+    const who = total === 1 && names[0] ? names[0] : `${es(total)} coordinadores`;
+    return {
+      kind: 'cuenta',
+      title: `Les apagó digitar a los líderes de ${who}`,
+      tags: [total > 1 ? namesText(names.slice(0, 3), total) : null, 'Al suspender o eliminar su cuenta'],
+      facts: [
+        ['Líderes que dejaron de poder digitar', es(leaders)],
+        ...(untrusted > 0 ? ([['Coordinadores que dejaron de ser de confianza', es(untrusted)]] as Array<[string, string]>) : []),
+      ],
+    };
+  },
+};
+
+export const LEADER_TRUST: SensitiveSpec = {
+  after: async (ctx) => {
+    const clean = cleanTrustChange(ctx.req.body);
+    if ('error' in clean) return null;
+    const total = Number(ctx.res?.updated ?? 0);
+    if (total <= 0) return null;
+    const { names } = await ctx.log.peopleNames(ctx.campaignId, clean.cedulas, 3);
+    const who = total === 1 && names[0] ? names[0] : `${es(total)} coordinadores`;
+    const leaders = Number(ctx.res?.leaders ?? 0);
+    const tags = total > 1 ? [namesText(names.slice(0, 3), total)] : [];
+    return clean.trusted
+      ? {
+          kind: 'cuenta',
+          title: `Hizo de confianza a ${who}`,
+          tags,
+          facts: [
+            ['Sus líderes', `Todos pueden digitar su propia gente, también los que se le agreguen (hoy ${es(leaders)})`],
+            ['Plazo para digitar', untilText(clean.until)],
+          ],
+        }
+      : {
+          kind: 'cuenta',
+          title: `Le quitó la confianza a ${who}`,
+          tags,
+          facts: [['Sus líderes', 'Ya no digitan por ser de confianza (los que se prendieron uno por uno siguen)']],
+        };
   },
 };
 
@@ -347,7 +434,8 @@ export const DIGITIZER_MODE: SensitiveSpec<string | null> = {
 };
 
 // «Campos obligatorios al digitar afiliados» (punto 86): qué quedó para cada grupo
-const requiredLine = (r: RequiredFields) => `Coordinadores: ${requiredFieldsText(r.coordinator)} · Digitadores: ${requiredFieldsText(r.digitizer)}`;
+const requiredLine = (r: RequiredFields) =>
+  `Coordinadores: ${requiredFieldsText(r.coordinator)} · Líderes que digitan: ${requiredFieldsText(r.leader)} · Digitadores: ${requiredFieldsText(r.digitizer)}`;
 
 export const REQUIRED_FIELDS: SensitiveSpec<RequiredFields> = {
   before: async (ctx) => {
@@ -360,7 +448,7 @@ export const REQUIRED_FIELDS: SensitiveSpec<RequiredFields> = {
   after: ({ prior, res }) => {
     if (!res || typeof res !== 'object') return null;
     const now = readRequiredFields(res);
-    const was = prior ?? readRequiredFields(null);
+    const was = readRequiredFields(prior ?? null);
     if (requiredLine(now) === requiredLine(was)) return null;
     return {
       kind: 'config',
@@ -375,6 +463,31 @@ export const REQUIRED_FIELDS: SensitiveSpec<RequiredFields> = {
     };
   },
 };
+
+// «A la medida de cada persona» (punto 92): a quién (nombres, sin cédulas) y qué se le pide distinto
+const OWN_GROUP_WORDS = { coordinator: 'coordinadores', leader: 'líderes que digitan', digitizer: 'digitadores' } as const;
+export const REQUIRED_FIELDS_OWN: SensitiveSpec = withPart({
+  after: async (ctx) => {
+    const clean = cleanOwnFieldsChange(ctx.req.body);
+    if ('error' in clean) return null;
+    const res = (ctx.res ?? {}) as { updated?: number; cleared?: number };
+    const total = Number(res.updated ?? 0) + Number(res.cleared ?? 0);
+    if (total <= 0) return null;
+    const { names } = await ctx.log.peopleNames(ctx.campaignId, clean.cedulas, 3);
+    const who = total === 1 && names[0] ? names[0] : `${es(total)} ${OWN_GROUP_WORDS[clean.group]}`;
+    const text = ownFieldsText(clean.own);
+    return {
+      kind: 'config',
+      title: text ? `Le puso campos obligatorios a su medida a ${who}` : `Volvió a lo de todos los campos obligatorios de ${who}`,
+      tags: ['Con el código de seguridad', ...(total > 1 ? [namesText(names.slice(0, 3), total)] : [])],
+      facts: [
+        ['Qué cambió', 'Campos obligatorios al digitar afiliados'],
+        ['Ahora', text || 'Como su grupo'],
+        ['Dónde', 'Cargas › Digitadores'],
+      ],
+    };
+  },
+});
 
 export const DIGITIZER_SUSPEND = oneDigitizer((w) => `Suspendió la cuenta de ${w}`, { tags: ['No puede entrar hasta que la reactives'] });
 export const DIGITIZER_REACTIVATE = oneDigitizer((w) => `Reactivó la cuenta de ${w}`);

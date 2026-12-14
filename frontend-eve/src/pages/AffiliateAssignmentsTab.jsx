@@ -10,6 +10,7 @@ import { byName, matches } from '../utils/assignmentsList.js'
 import useOpenGroups from '../hooks/useOpenGroups.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { splitQuestion } from '../utils/confirmText.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Pedagogía de Afiliados › Asignaciones. Arriba, cómo va la ronda; luego
 // asignar (un pedagogo + los líderes que se marquen, de uno o varios
@@ -93,7 +94,7 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
     setAssignNotice(null)
     try {
       const { data } = await api.post('/affiliate-pedagogy/assignments/bulk', { roundId, pedagogoCedula: pedagogo, leaderCedulas: picked })
-      setAssignNotice({ text: `${bulkAssignedText(data)} (a ${pedagogoName})` })
+      setAssignNotice({ text: `${bulkAssignedText(data)} (a ${titleCaseName(pedagogoName)})` })
       setSelected(new Set())
       setReload((n) => n + 1)
     } catch (err) {
@@ -278,7 +279,7 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
             <option value="">Elegir pedagogo…</option>
             {pedagogos.map((p) => (
               <option key={p.personCedula} value={p.personCedula}>
-                {fullName(p.person)}
+                {titleCaseName(fullName(p.person))}
                 {isSuspended(p) ? ' (suspendido)' : ''}
               </option>
             ))}
@@ -318,7 +319,7 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
           <p className="text-[15px] text-ink sm:flex-1">
             {picked.length === 0
               ? 'Marca los líderes que quieres asignar.'
-              : `${leadersText(picked.length)} marcados${pedagogoName ? ` para ${pedagogoName}` : ''}`}
+              : `${leadersText(picked.length)} marcados${pedagogoName ? ` para ${titleCaseName(pedagogoName)}` : ''}`}
           </p>
           {picked.length > 0 && (
             <button
@@ -375,7 +376,7 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
                 <option value="todos">Todos los pedagogos</option>
                 {rosterGroups.map((g) => (
                   <option key={g.pedagogoCedula} value={g.pedagogoCedula}>
-                    {g.pedagogoName}
+                    {titleCaseName(g.pedagogoName)}
                   </option>
                 ))}
               </select>

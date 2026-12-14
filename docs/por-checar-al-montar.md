@@ -14,8 +14,9 @@ reales. Se van tachando a medida que se hacen.
       Propiedades → Control de versiones. Conviene ponerle también una regla
       de ciclo de vida que borre las versiones viejas pasado un tiempo (ej.
       90 días), para que no crezca sin fin.
-- [ ] **CloudFront para las fotos** (el código, en la rama `claude/cloudfront-fotos`, punto 89 de
-      `docs/contexto.md`). Las fotos siguen en el mismo bucket; CloudFront va delante, con el bucket cerrado al
+- [x] **CloudFront para las fotos** — **hecho el 14 dic 2026** (lo que quedó, en el punto 89 de `docs/contexto.md`;
+      «Revisar conexión» en ✅). Queda aquí para volver atrás o cambiar la llave. (El código, punto 89 de
+      `docs/contexto.md`.) Las fotos siguen en el mismo bucket; CloudFront va delante, con el bucket cerrado al
       público, y solo entrega una foto con el enlace firmado que da el servidor. Lo hace el Claude de Chrome; lo que
       dice «el usuario» no se le pasa a nadie (ni en el chat):
       1. **Las llaves, en el computador del usuario** (una terminal; la privada no sale de ahí hasta Railway):
@@ -1219,6 +1220,30 @@ Quedaron, en orden:
       tenía otra dirección, deja de recibir y hay que activarlos otra vez.
       Los informes por coordinadores se arman de a 2 a la vez en cada
       servidor: con varios servidores, cada uno tiene sus 2.
+
+- [ ] **El líder digita su propia gente** (punto 91, ADR 0021): al montar, el
+      servidor agrega solo las columnas `leaders."digitSetting"`,
+      `leaders."digitUntil"`, `leaders."digitFor"`, `coordinators."leadersDigit"`
+      (empieza apagado) y `coordinators."leadersDigitUntil"` en cada campaña;
+      no hay variables nuevas. Nadie queda con permiso hasta que el Admin lo
+      prenda. Revisar en una campaña de prueba: Digitadores › «Líderes que
+      digitan» abre; prenderle a un líder de prueba con su cuenta nueva, que
+      entre desde el celular, digite uno y le llegue al verificador como
+      «NOMBRE, LÍDER»; apagarlo y ver que vuelve a su panel de siempre. El
+      enlace del mensaje de WhatsApp es la dirección donde el Admin tiene
+      abierta la app (o la neutra, con el modo discreto): que el Admin entre
+      por la dirección nueva, no por la vieja.
+
+- [ ] **Campos a la medida y suspender coordinadores** (punto 92, ADR 0022): al
+      montar, el servidor crea solo la tabla `required_field_overrides` en cada
+      campaña (vacía); no hay variables nuevas. La columna «Líderes que
+      digitan» nace igual a la de coordinadores, así que nada cambia solo.
+      Revisar en una campaña de prueba: la tarjeta de Equipo muestra las tres
+      columnas; a un coordinador de prueba ponerle «No pedirlo» en un campo
+      (con el código de seguridad) y ver que su ayudante tampoco lo tiene con
+      *; suspender en Credenciales a un coordinador con un líder que digita y
+      ver la pregunta; los nombres salen con mayúscula inicial en pantalla y
+      en mayúsculas en un Excel.
 
 ## Funciones que quedaron para después
 

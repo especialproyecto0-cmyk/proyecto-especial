@@ -4694,8 +4694,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       ciclo de vida de los baldes. El código (arreglo del disco del vigía y `qa/carga`) sigue en la rama
       `claude/dreamy-mendel-nnvhaw`.
 
-89. **CloudFront para las fotos** — **Subido a main el 7 dic 2026** (con el punto 90; apagado hasta poner sus tres
-    variables en Railway). Se hizo en la rama `claude/cloudfront-fotos` (sale de la del punto 88). El usuario: «puedes ir trabajando en la implementación en una rama» (todavía sin el Claude de Chrome para
+89. **CloudFront para las fotos** — **Subido a main el 7 dic 2026** (con el punto 90) y **prendido en producción el
+    14 dic 2026** (lo configuró el Claude de Chrome; la llave privada la puso el usuario a mano). Se hizo en la rama `claude/cloudfront-fotos` (sale de la del punto 88). El usuario: «puedes ir trabajando en la implementación en una rama» (todavía sin el Claude de Chrome para
     Amazon). Viene de la propuesta del punto 35 (CloudFront por uso, no el plan fijo).
     - **Para qué:** las fotos se ven por CloudFront en vez de directo desde el bucket (us-east-2): más cerca de
       Colombia; con HTTP/2 y HTTP/3 (desde S3 el navegador baja de a 6 fotos a la vez, y una lista con muchas
@@ -4738,6 +4738,25 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       las fotos»); subir la rama a main (con la QA completa y el chequeo de escala) y después, con la revisión en ✅,
       medir Revisión de fotos con las 271 mil fotos de la campaña de carga, en computador y en celular, antes y después.
       Para volver atrás: quitar las tres variables y desplegar (las fotos no se mueven: siguen en el mismo bucket).
+    - **Cómo quedó en Amazon (14 dic 2026):** llave pública `eve-fotos` (ID `K3JY8KWRMB61U1`, va en
+      `CLOUDFRONT_KEY_PAIR_ID`) y grupo de llaves `eve-fotos`; distribución `E3I8MEVS8SIK8L`
+      (`d3ubh081nflsc1.cloudfront.net`, nombre `eve-fotos`), pago por uso, delante del bucket de fotos (origen REST, no
+      «website»), con un «Origin access control» nuevo que firma siempre; HTTPS obligatorio, solo GET y HEAD; «Restrict
+      viewer access» con el grupo `eve-fotos` (el asistente nuevo de Amazon no lo muestra: se puso en Behaviors › Default
+      apenas se creó); CachingDisabled; sin WAF ni registros; todas las ubicaciones; HTTP/2 y HTTP/3. El bucket: cifrado
+      SSE-S3, «Block all public access» prendido; su política estaba vacía y quedó con un solo bloque (CloudFront puede
+      leer, `s3:GetObject`, solo desde esta distribución). En Railway, las tres variables y un despliegue (el servidor
+      igual al del punto 92; el del 93 no lo cambió).
+      - **Revisar conexión:** las 6 revisiones en ✅; la de CloudFront: «con firma entregó el archivo de prueba y sin
+        firma no».
+      - **Medido** (Revisión de fotos de CARGA PRUEBA, 111 fotos, recargando sin caché, desde el computador del
+        usuario): la mitad de las fotos en 2,3 s → 1,9 s y la más lenta en 3,8 s → 1,9 s (antes llegaban por tandas;
+        ahora todas juntas). El protocolo no se ve desde la página (el navegador lo esconde para fotos de otro dominio).
+      - **La línea «Las fotos se ven por CloudFront» no salió en Deploy Logs:** el servidor la escribe la primera vez
+        que usa las fotos después de arrancar, no al arrancar, y se buscó antes de eso. La revisión en ✅ es la prueba.
+      - **De paso (sin tocar):** en CloudFront, la columna «Billing / Pricing plan» dice «Missing permissions» (es de
+        los planes fijos, que no se usan; «Fix this» cambiaría permisos: no hace falta). El bucket de fotos tiene una
+        etiqueta `BucketName` con otro nombre (solo un rótulo; no cambia nada).
     - **La llave privada** es una clave nueva del servidor: la pone el usuario a mano en Railway, nunca en el chat ni en
       el repositorio, y entra en la lista de cambio de claves. Cambiarla sin cortar: crear otra llave, agregar su parte
       pública al mismo grupo de llaves (caben 5), cambiar las dos variables, desplegar y después quitar la vieja del
@@ -4776,7 +4795,310 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       hora la retoma cuando el límite de uso la corta.
     - **Sesión B:** por arrancar.
 
+91. **El líder digita su propia gente (si el Admin se lo prende)** — **Hecho, en main (13 dic 2026; ADR 0021)**, con
+    «dale programa» a la maqueta. El usuario: «si mis jefes están en las calles conociendo amigos, y hay uno que dice
+    "yo tengo 10 amigos"… lo mejor sería que yo creara un coordinador, pusiera esa gente como líderes y ya les paso el
+    link… también para coordinadores de confianza… que le salga avisado "este líder tiene permiso para digitar", y que
+    el coordinador pueda digitar también». Decisiones: «1. solo el admin, 2. sí dale, 3. sí, hazme una maqueta, ten en
+    cuenta el masivo, asignar y quitar masivamente». Maqueta (9 pantallas, privada):
+    https://claude.ai/artifact/4nAtWuyauFLHH87LKCyQjS
+    - **Cómo:** sobre lo de digitar del coordinador (`digitizers/coordinator-digit.*`, el mismo camino del ayudante): el
+      líder es un tercer «quién digita» y digita solo para sí mismo (lo obliga el servidor: solo su cédula y solo lo que
+      él digitó). Lo suyo va a las planillas de su coordinador como «NOMBRE, LÍDER» y lo revisa el verificador de su
+      coordinador (si no tiene, el Admin). Las mismas reglas: plazo, su foto si «Foto obligatoria» está prendida («Antes
+      de digitar, pon tu foto»), campos obligatorios, avisos de datos raros, tope por minuto, sin señal, «Ya está con
+      otro líder» sin decir con quién.
+    - **Admin › Digitadores › «Líderes que digitan»** (también `#/digitadores?pestana=lideres`): buscar por nombre,
+      cédula o usuario; por coordinador; filtros con sus números (Pueden digitar · Se cerró el plazo · No pueden · Les
+      falta la cuenta); marcar los 50 que se ven, «Marcar los N de este filtro» o «Pegar cédulas o subir Excel»; la barra
+      «Prender digitar · Cambiar plazo · Apagar», de a 1.000 y con avance. Al prender: el plazo de su coordinador (o los
+      atajos de Credenciales, una fecha o sin fecha límite), alargar la cuenta hasta esa fecha y generar las cuentas que
+      falten; al final la ventana con usuario, contraseña (solo esa vez) y el mensaje para cada uno: WhatsApp, «Copiar
+      mensaje» o «Descargar en Excel». Queda en el Historial (con nombres, sin cédulas).
+    - **Coordinadores de confianza** (viene apagado): todos sus líderes pueden, también los que se le agreguen después.
+      A uno se le puede apagar solo («Apagado a mano»: no se le vuelve a prender por su coordinador). Al quitar la
+      confianza (pregunta antes) sus líderes dejan de poder, menos los prendidos uno por uno. Con muchos, se ven 6 y
+      «Ver los N», con buscador.
+    - **El líder:** con permiso, entra a la pantalla con pestañas del coordinador: «Mis afiliados» (su panel de siempre,
+      con «Ya puedes digitar tu gente · Ir a Digitar»), «Digitar» («Tu gente», «Poner mi foto», lo que envió) y, si
+      aplica, «Lo que no entró». Sin permiso, su panel de siempre. Se revisa al entrar y cada 5 minutos; si se lo
+      apagan con algo guardado sin señal, ve qué pasó con eso.
+    - **El coordinador:** «Puede digitar · hasta el …» en sus líderes, el aviso «N de tus líderes pueden digitar su
+      propia gente. Tú también puedes seguir digitando para ellos» y el filtro «Digitan ellos». Calendario, «Quién
+      digitó» y el Historial de digitación cuentan lo de cada líder («X (líder)»). El verificador lo ve como del
+      coordinador. No aplica en las campañas Edil.
+    - **El permiso se calcula, no se copia:** columnas nuevas `leaders."digitSetting"`, `"digitUntil"`, `"digitFor"`
+      (lo propio vale solo mientras siga con el mismo coordinador) y `coordinators."leadersDigit"`,
+      `"leadersDigitUntil"`. Rutas nuevas `/leader-digit` (solo Admin); el líder entra a 13 rutas de
+      `coordinator-digit`, a su propia foto y a las listas de ciudades y barrios.
+    - **Pruebas:** servidor 1.420 y pantallas 934 bien, lint y compilación bien. QA nueva que escribe
+      (`escribe/e2e/91-lider-digita`, 5 pruebas): el Admin prende con el plazo del coordinador y genera la cuenta con su
+      mensaje; «Marcar los N» con cada filtro; el líder digita desde el celular, le llega al verificador como «NOMBRE,
+      LÍDER», no digita ni ve lo de otro líder; el que no tiene permiso no guarda; el coordinador ve la etiqueta; el
+      Admin apaga y el líder vuelve a su panel; confianza, «Apagado a mano», el líder nuevo que nace con permiso y
+      quitar la confianza. La matriz de permisos de la API toma sola las rutas nuevas.
+    - **Lo que encontraron la QA y la medición (arreglado):** (1) el formulario del líder no podía pedir ciudades ni
+      barrios (salían errores al abrir «Digitar»); (2) «Apagado a mano (su coordinador es de confianza)» seguía
+      diciéndose cuando ya no era de confianza; (3) «Marcar los N de este filtro» con «Les falta la cuenta» daba error
+      (justo el que sirve para generar cuentas en bloque; la prueba nueva falla sin el arreglo); (4) con 300
+      coordinadores de confianza, la tarjeta los mostraba todos y la lista quedaba muy abajo; (5) la pestaña «Mis
+      afiliados» salía sin ícono. En la QA, la matriz de permisos ahora cuenta al líder sin permiso como «no habilitado»
+      (igual que al coordinador).
+    - **Medido con la base grande** (266.500 afiliados, 3.000 líderes, 300 coordinadores; en una copia, borrada
+      después), con `npm run escala:pantallas` (ahora también mide estas pantallas):
+      | Pantalla | Computador | Celular 4× más lento |
+      |---|---|---|
+      | Admin › Líderes que digitan (nadie prendido) | 1,5 s · 6 KB · 1.048 elementos | 2,4 s · 7 KB · 1.048 |
+      | Admin › Líderes que digitan (300 de confianza, antes de mostrar solo 6) | 1,5 s · 7 KB · 2.299 | 2,6 s · 8 KB · 2.299 |
+      | Líder › Mis afiliados (111 afiliados) | — | 1,7 s · 5 KB · 531 |
+      | Líder › Digitar | — | 1,7 s · 2 KB · 338 |
+      | Coordinador › Mis líderes / Digitar | — | 1,3 s · 3 KB · 246 / 1,4 s · 2 KB · 203 |
+      | Verificador | — | 1,9 s · 7 KB · 267 |
+      Todas «bien». En el servidor, mientras otro usaba EVE (cada 50 ms): la lista del Admin 22–33 ms por página (11 KB,
+      con los números); todas las cédulas de un filtro 23 ms (3.000 cédulas, 38 KB); prender a los 3.000 en 3 partes
+      34–64 ms cada una (~100 KB con los mensajes); apagarlos 19–30 ms; hacer de confianza a los 300: 38 ms (304 KB con
+      los 3.000 mensajes); el líder guarda en 18 ms (el más lento 42 ms); generar cuentas, 2,8 s cada parte de 100 (las
+      2.500 que faltan: ~25 partes, poco más de un minuto con el avance). Los demás esperaron como máximo 17 ms. Aparte,
+      «Verificar» del Admin (el resumen de todos) tarda 0,35–0,38 s y los demás esperan hasta 0,28 s: es de antes, no
+      cambia con esto.
+    - En el navegador (computador, iPhone 13 y Pixel 7, sobre la copia grande): la pestaña del Admin, la barra de
+      marcados, la ventana de prender, pegar cédulas, el líder en «Mis afiliados» y «Digitar», y el coordinador; nada se
+      sale de la pantalla y sin errores.
+    - **Revisión rápida de seguridad:** sin hallazgos. Las rutas del Admin son solo del Admin (retrato de permisos al
+      día); el líder solo usa su cédula y solo ve y cambia lo que digitó; el SQL nuevo va con parámetros (el filtro, de
+      una lista fija); el Historial sin cédulas; las campañas Edil no tienen estas rutas; nada nuevo guardado en el
+      navegador.
+    - **Antes de subir a main** (con «súbelo a main cuando termines», sobre el código final): QA completa, la que mira
+      5.876 bien y la que escribe 222 bien, 0 fallaron (22 saltadas). Chequeo de escala completo (266.500 afiliados): 97
+      revisadas, 0 en falla y 5 avisos, los de siempre (Consolidado en el celular, Cumpleaños y edades en los dos,
+      Gráficas en el celular y Configuración por sus elementos; nada de esta entrega los toca). «Líderes que digitan»:
+      1,4 s en computador y 2,9 s en el celular. Las del líder que digita se saltan en esa base (nadie tiene el
+      permiso): se midieron en la copia (arriba). Los Excel grandes: el del Mapa 3,7 s (11,5 MB) y Llamadas 1,7 s; los
+      demás esperaron como máximo 31 ms.
+    - **Queda:** al montar, nadie queda con permiso hasta que el Admin lo prenda (ver `docs/por-checar-al-montar.md`).
+      La auditoría de la sesión B sigue en pausa («No continúes hasta que yo te diga»).
+
+92. **Campos obligatorios a la medida de cada persona, la ficha en «Líderes que digitan» y una sola forma de escribir
+    los nombres** — **Hecho y subido a main (13 dic 2026)**. El usuario: «esos campos podemos
+    habilitárselos en específico… si a un líder le hago la excepción en algún campo, o x persona… lo tenemos de manera
+    masiva, pero también quisiera ponerlo en específico, ya sea masivo o algo así»; «en esos líderes que digitan,
+    también pon el link para la ficha, ahí en el nombre»; «veo que está en minúsculas, es mejor manejar un solo tamaño
+    de letra, o mayúsculas o minúsculas».
+    - **Hoy:** una regla por campaña (punto 86) con dos columnas, Coordinadores (con su ayudante, y desde el punto 91
+      también los líderes que digitan) y Digitadores; los campos son dirección, barrio, ciudad, celular y foto del
+      afiliado. Los nombres salen mezclados: unas pantallas con mayúscula inicial («Ana Gómez», la regla del punto 84 para
+      las del coordinador) y otras en mayúsculas («ANA GÓMEZ», como se guardan), a veces en la misma pantalla.
+    - **Propuesta 1, campos a la medida:** (a) una tercera columna «Líderes que digitan» en la tarjeta; (b) por persona
+      (coordinador, líder que digita o digitador), cada campo con «Como todos» (lo de siempre), «Pedirlo» o «No pedirlo»;
+      (c) uno por uno con «Campos» en su fila, o a muchos con la misma selección del punto 91 (marcar los que se ven,
+      todos los del filtro, pegar cédulas o Excel) y «Volver a lo de todos»; (d) la etiqueta «Campos a su medida» en su
+      fila y en la tarjeta «N personas con campos a su medida · Ver»; (e) el ayudante sigue lo de su coordinador; (f) con
+      el código de seguridad, como la tarjeta, y en el Historial; (g) sin señal funciona igual (la lista ya viaja con lo
+      que se guarda en el celular). Una tabla por campaña, por partes de 1.000.
+    - **Propuesta 2:** en «Líderes que digitan», el nombre del líder y el del coordinador abren su ficha (y los de la
+      tarjeta de confianza).
+    - **Propuesta 3:** en pantalla, siempre con mayúscula inicial («Ana Gómez Gómez»: se lee mejor en listas largas y es
+      la regla que ya tienen las pantallas del coordinador); en mayúsculas solo lo que es documento (Excel, PDF,
+      planillas e informes impresos) y lo que se escribe. Se arreglan las pantallas que hoy salen en mayúsculas.
+    - Preguntas: ¿la tercera columna para líderes?; ¿las tres opciones por campo o solo «No pedirlo»?; ¿con el mismo
+      código de seguridad?; ¿la regla de los nombres como en la propuesta 3? **Respuesta (13 dic 2026): «sí a todo,
+      hazme la maqueta».** La columna nueva arranca igual a la de los coordinadores, para que nada cambie solo.
+    - **Maqueta** (5 pantallas, privada): https://claude.ai/artifact/QLfmbdkje8UHypsp1andLN — la tarjeta con la columna
+      «Líderes que digitan» y «A la medida de cada persona · 12»; «Líderes que digitan» con la ficha en el nombre, la
+      columna «Campos obligatorios» («A su medida» / «Como todos»), el filtro «Campos a su medida» y «Campos
+      obligatorios…» en la barra; la ventana para los marcados (cada campo: Como todos (sí/no) · Pedirlo · No pedirlo,
+      el resumen, el código de seguridad y «Volver a lo de todos»); el celular del líder (solo cambian los *); y la
+      tabla de cómo quedan los nombres. Los nombres: «mayúscula primero» en todas las pantallas (confirmado).
+    - **Pregunta del usuario antes de empezar** («si yo suspendo a un coordinador que está para digitar, ¿esos líderes
+      pueden seguir digitando?… se me puede olvidar… también tiene sentido que si le quito digitar a un coordinador, el
+      líder pueda seguir»). Hoy sí siguen (el permiso del líder es suyo) y nada lo avisa. **Se suma al punto 92:** (1) al
+      quitarle digitar al coordinador, sus líderes siguen, con un aviso en esa ventana; (2) al suspender o eliminar la
+      cuenta de un coordinador (uno o varios), la app pregunta «¿Qué hacemos con ellos?»: «Que sigan digitando» o
+      «Apagarles digitar también»; (3) en «Líderes que digitan», la etiqueta «Su coordinador está suspendido» y el
+      aviso «N líderes siguen digitando aunque su coordinador está suspendido · Ver»; (4) el ayudante sí se corta solo
+      con su coordinador suspendido y vuelve al reactivarlo (era el hallazgo de la auditoría B sobre el ayudante).
+    - **Aprobado (13 dic 2026): «dale, haz todo como me recomiendas».**
+    - **Entregado (13 dic 2026), en la rama `claude/dreamy-mendel-nnvhaw`** (ADR 0022):
+      - La tarjeta de Equipo con tres columnas: Coordinadores (y su ayudante), **Líderes que digitan** (nace igual a la
+        de coordinadores) y Digitadores; plegada dice «A la medida de cada persona · N · Ver».
+      - **A la medida de cada persona:** en Coordinadores, Líderes que digitan y Equipo se marcan (uno o muchos) y
+        «Campos obligatorios…»: cada campo «Como todos (sí/no)», «Pedirlo» o «No pedirlo», con el resumen de lo que va
+        a quedar, el código de seguridad y «Volver a lo de todos». De a 1.000 con avance; queda en el Historial con
+        nombres. La fila dice «A su medida · sin barrio · con foto» o «Como todos». El ayudante sigue lo de su
+        coordinador. Funciona sin señal (viaja con lo que ya se guarda en el celular). Tabla nueva por campaña:
+        `required_field_overrides`.
+      - **Líderes que digitan:** el nombre del líder, el de su coordinador y los de la tarjeta de confianza abren la
+        ficha; la columna «Campos obligatorios» y el filtro «Campos a su medida».
+      - **Suspender coordinadores:** al suspender o eliminar en Credenciales a coordinadores con líderes que digitan,
+        pregunta «¿Qué hacemos con ellos?» («Que sigan digitando» / «Apagarles digitar también») y no deja seguir sin
+        escoger. En «Líderes que digitan», la etiqueta «Su coordinador está suspendido» (o «se le venció la cuenta») y
+        el aviso «N líderes siguen digitando aunque su coordinador está suspendido… · Ver». Al quitarle digitar a un
+        coordinador, la ventana y el aviso dicen que sus líderes siguen. **El ayudante se corta** con su coordinador
+        suspendido («Tu coordinador está suspendido: no puedes digitar hasta que el admin lo reactive.», aunque tuviera
+        la pantalla abierta) y vuelve solo al reactivarlo.
+      - **Nombres con mayúscula inicial** en las pantallas (unos 400 lugares en unos 100 archivos: listas, fichas,
+        ventanas, avisos, Super Admin). En mayúsculas quedan los informes, Excel, PDF y planillas, y lo que se escribe
+        en los formularios. Las etiquetas para lectores de pantalla no cambiaron.
+      - **Medido con la base grande** (copia de `jornada-base.sql`: 287 mil afiliados, 3.000 líderes y 300
+        coordinadores; mientras otro usa EVE, pidiendo cada 50 ms):
+        - Poner a su medida a los 3.000 líderes (3 partes de 1.000): 31–33 ms cada parte; a los 300 coordinadores,
+          24 ms. Lo que esperó el otro: como máximo 13 ms.
+        - Con 3.300 a su medida: «Líderes que digitan» 33 ms (17 KB); el filtro «Campos a su medida» 41 ms; «Marcar
+          los N» 38 ms (38 KB); Coordinadores (los 300, con sus líderes que digitan y lo suyo) 54 ms (175 KB; la
+          primera vez después de prender el servidor, 491 ms); la lista «A la medida de cada persona» 13–20 ms (8 KB,
+          de a 50); Equipo 217 ms (58 KB).
+        - Suspender a los 300 coordinadores: contar sus líderes que digitan 17 ms; suspender 159 ms; «Líderes que
+          digitan» con el aviso 27 ms (3.000 siguen); «Apagarles digitar también» a los 300, 40 ms; reactivar 103 ms.
+        - Lo que se le pide a cada uno (`me` del coordinador y del líder): 22–25 ms.
+        - Chequeo de escala de las pantallas (`escala:pantallas`, computador y celular con el procesador 4 veces más
+          lento): 99 revisadas, 0 en falla y 4 avisos, los de siempre (Cumpleaños y edades en los dos, Gráficas en el
+          celular y Configuración). Digitadores › Líderes que digitan: 1,3 s en computador y 2,2 s en el celular;
+          Credenciales: 1,4 s y 2,4 s.
+      - **Lo que encontraron las pruebas, arreglado:** prender a un líder fallaba (la consulta de la lista se usaba
+        también para armar los mensajes; ahora va aparte, con una prueba que revisa los parámetros de cada consulta);
+        a los digitadores no se les podían poner campos a su medida (su id interno «DIG-…» no pasaba la revisión);
+        el título de la ficha y el nombre de quien está adentro seguían en mayúsculas; el desglose de «Totales de la
+        Campaña» había quedado con mayúscula inicial y es un informe (vuelve a mayúsculas); la ventana para varios con
+        los mismos campos abre con eso y avisa que quedan con lo que se escoja.
+      - **Verificación:** servidor 1.428 pruebas, pantallas 940, lint (servidor 35 avisos, los de antes; pantallas 2,
+        los de antes) y compilación bien. QA nueva `92-campos-a-la-medida` (2 pruebas) y la 84 al día. QA completa:
+        la que mira 320 bien, 0 fallaron (22 saltadas); la que escribe 222 bien y 1 falló (otra prueba que buscaba un
+        nombre en mayúsculas, «Corregir a FOTO MALA»): ajustada, su archivo completo otra vez, 4 de 4 bien. Las
+        pruebas de la QA que buscaban nombres en mayúsculas ahora usan la misma función de la app o no distinguen
+        mayúsculas. Revisión rápida de seguridad: sin hallazgos (rutas nuevas solo del Admin y en el retrato de
+        permisos; la tabla nueva dentro de cada campaña; SQL con parámetros; el Historial con nombres y sin cédulas).
+        Observación: en una Edil, `POST /digitizers/required-fields/people` también deja guardar los grupos de
+        coordinadores y líderes (está en la lista blanca con todo `/digitizers*`); no hace daño, porque allí no
+        digitan.
+
+93. **Nombres en el mapa de los pedagogos** (Pedagogía de Líderes y de Afiliados › Mapa; también el Visor) — **Hecho y
+    subido a main (14 dic 2026)**, con «dale, prográmalo así» y «dale, cuando pase la QA súbelo a main». El usuario: «en el tema de mapa, de líderes y afiliados, que salga
+    el nombre si uno quiere en la bolita, porque si son muchos no se logra identificar quién es». Hoy cada bolita (verde
+    en línea, gris desconectado) dice quién es solo al tocarla, y la lista de la derecha sale solo al buscar.
+    - **Propuesta:** (1) las iniciales dentro de la bolita, siempre; (2) un botón «Ver nombres» que pone al lado de cada
+      bolita su nombre corto (nombre y primer apellido, con mayúscula inicial, en un recuadro blanco), prendido de
+      entrada y recordado en cada equipo; (3) en el computador, al pasar el mouse sale el nombre aunque esté apagado;
+      tocar sigue abriendo la ventanita de hoy; (4) la lista de la derecha con todos, primero los que están en línea; al
+      tocar uno, el mapa va a él y lo resalta. Si dos están en la misma cuadra los nombres pueden montarse: al acercar se
+      separan. Es un solo componente (`PedagogoLocationsMap.jsx`); el servidor no cambia.
+    - **Maqueta** (3 pantallas, privada): https://claude.ai/artifact/FwtRjLtJeTYHAeGDxhQq1D — computador con «Ver nombres»
+      prendido, computador apagado (iniciales, el nombre al pasar el mouse y la ventanita al tocar) y el celular.
+    - **Lo hecho** (solo pantallas: `PedagogoLocationsMap.jsx`, `utils/pedagogoMap.js` con sus pruebas e `index.css`):
+      - Cada bolita lleva las iniciales (nombre y primer apellido, sin «de», «la»…), verde en línea y gris desconectado;
+        la escogida, más grande y con borde azul.
+      - «Ver nombres» (prendido de entrada; cada equipo recuerda si lo apagaron) pone al lado el nombre y el primer
+        apellido con mayúscula inicial («Luz de la Hoz»). Si dos quedarían iguales, sale el nombre completo de esos dos.
+        En la mitad derecha del mapa el nombre va a la izquierda de la bolita, para que no se corte contra el borde.
+      - Apagado, el nombre sale al pasar el mouse o al llegar con el teclado. Tocar la bolita abre la ventanita de
+        siempre; el lector de pantalla lee el nombre completo y si está en línea.
+      - La lista de al lado trae a todos, primero los que están en línea, con el buscador encima y la cuenta
+        («8 pedagogos · 5 en línea»). Muestra el nombre completo (más que la maqueta, para distinguir). Al tocar uno el
+        mapa va hasta él, lo resalta y abre su ventanita; en el celular la pantalla sube sola hasta el mapa.
+      - El nombre va dentro del mismo ícono de la bolita, no como letrero aparte de Leaflet: con letreros aparte, 300
+        pedagogos tardaban 6,9 s en pintarse en un celular lento y 4,5 s en prender los nombres (Leaflet mide cada
+        letrero uno por uno); así, 0,1–0,3 s y ~1 s.
+    - **Medido** (la base grande no tiene pedagogos con ubicación; el endpoint no cambió): con pedagogos inventados
+      respondidos desde la prueba, procesador 4 veces más lento. Con 300: las bolitas con nombre a los 0,1–0,3 s de abrir
+      el Mapa en computador y celular; la tarea más larga al abrir, 1,1–1,5 s (el mapa de antes, 0,7–0,9 s, sin nombres
+      ni lista); prender o apagar los nombres ~0,6–1,3 s. Con 60: la tarea más larga 0,3–0,5 s. Con 300 juntos los
+      nombres se tapan: para eso está «Ver nombres» y el acercar.
+    - **Pruebas:** pantallas 958 (18 nuevas: iniciales, nombre corto, nombres repetidos, orden, el HTML escapado y lo
+      que se recuerda), lint con los 2 avisos de antes y compilación bien; el servidor no cambió. QA nueva que escribe
+      `93-mapa-pedagogos` (3 de 3: los pedagogos de líderes y de afiliados comparten su ubicación con el latido en la
+      copia; iniciales, nombre, apagar, el mouse, la lista, la ventanita y que el equipo lo recuerde). QA completa: la que
+      mira 320 bien, 0 fallaron (22 saltadas); la que escribe 226 bien, 0 fallaron. Mirado en el navegador en
+      computador y celular. Revisión rápida de seguridad: sin hallazgos (`docs/seguridad/hallazgos.md`).
+
+94. **Modo discreto con palabras neutras para la gente de calle** — **Propuesta con maqueta, esperando el «dale» (14 dic
+    2026)**.
+    El usuario: que a coordinadores y líderes («gente que tenga la app afuera», no Admin, Super Admin, Supervisor ni
+    Visor), con el modo discreto prendido, se les tapen o reemplacen las frases que digan líder, coordinador,
+    campaña…, y cambiar más la entrada: «la idea es que confunda realmente». Hoy el modo discreto (ADR 0011 y 0015)
+    cambia el nombre, el ícono y quita EVE, pero las pantallas siguen diciendo líder, afiliado, puesto de votación…:
+    en las de los roles de calle hay ~330 textos así en ~50 archivos, más los mensajes del servidor, las descargas y
+    lo que se comparte por WhatsApp. La entrada ya no dice nada delicado; el nombre de la campaña no lo ven esos roles.
+    - **Propuesta:** con el modo discreto prendido, los roles de calle (por defecto coordinador, ayudante, líder,
+      digitador, llamador, los dos pedagogos y el encargado de punto) ven las palabras de un «programa» cualquiera,
+      escogidas por el Super Admin de una lista para que las frases sigan bien escritas: campaña → programa,
+      coordinador → gestor (el usuario cambió «jefe de zona» por «gestor», 14 dic 2026; «gestor» sale de las opciones
+      del líder para que dos roles nunca queden con la misma palabra), líder → promotor, afiliado → contacto, pedagogo → visitador, puesto de votación →
+      sede, mesa → grupo, votos → contactos, día de elecciones → día de la jornada. Admin, Supervisor, Visor y Super
+      Admin siguen viendo las de siempre. En la entrada: un color propio del modo discreto (el azul de EVE se
+      reconoce) y una frase opcional debajo del nombre.
+    - **La fachada** (una calculadora con un código que abre la entrada): se propuso cuando el usuario la pidió y
+      después la **descartó** («mejor olvida eso de fachada, mejor no», 14 dic 2026).
+    - **Dónde se cambian las palabras** (pregunta del usuario: «¿sería con un botón o algo así?»): en Super Admin ›
+      Campañas, dentro de «Modo discreto ▾ Cambiar», una parte nueva «Palabras que ve la gente de calle»: un
+      interruptor (prendido o apagado, aparte del nombre y el ícono), una lista para escoger cada palabra, a qué roles
+      les aplica y una vista de cómo lo ve un líder. La gente de calle no toca nada: le cambia sola en menos de un
+      minuto, como hoy el nombre. El Admin solo ve una línea en Configuración.
+    - **Decidido con el usuario (14 dic 2026):** las palabras neutras van con **su propio interruptor**, aparte del
+      modo discreto (se puede prender uno, el otro o los dos); en Super Admin › Campañas, dos líneas: «Modo discreto»
+      y «Palabras neutras», cada una con «Cambiar ▾». **Color y frase en la entrada: sí** («dale, con color y frase»),
+      con el modo discreto (todos menos el Super Admin ven el color escogido en vez del azul de EVE). **Y el fondo**
+      («el fondo podemos hacerlo también, con unos colores predeterminados»): 6 tonos claros (gris de siempre, crema,
+      verde claro, azul claro, lila, durazno), para que todo se siga leyendo; las tarjetas siguen blancas. Falta que
+      confirme las palabras recomendadas y si el Revisor va (se propuso que no).
+    - **Maqueta** (8 pantallas, privada): https://claude.ai/artifact/EMUFBriNvkv88AwZ1xWWfT — Super Admin con las
+      palabras (palabras, a quiénes, cómo lo ve un promotor), el modo discreto con la frase, el color y el fondo, y en el celular la
+      entrada, el inicio del líder y el del coordinador, hoy y después.
+    - **Cómo se garantiza:** un diccionario único del que toman sus palabras las pantallas de esos roles, y una prueba
+      de la QA que entra como cada uno con el modo prendido, abre sus pantallas y descargas, y falla si aparece una
+      palabra prohibida. Con el modo apagado, todo igual que hoy.
+    - **Lo que no tapa:** lo que escribe la campaña (actividades, guiones, notas, mensajes) y lo que sale en fotos de
+      papeles; que los datos (cédula, sede, grupo) hagan sospechar a quien sepa; el código por dentro; la dirección
+      web sin dominio neutro; la app ya instalada (hay que instalarla de nuevo).
+    - **Por fases:** (1) diccionario, palabras y roles en la tarjeta del modo discreto, color y frase de la entrada,
+      y las pantallas de coordinador, ayudante y líder con su prueba; (2) digitador, llamador, pedagogos y encargado
+      de punto, sus descargas, los mensajes del servidor y avisos al celular, y lo que se comparte por WhatsApp.
+
 ## 10. Historial de entregas
+
+- **14 dic 2026** — Punto 94 **subido a main** (solo documentos, con «dale, sube los documentos a main»): la
+  propuesta de las palabras neutras para la gente de calle, con su maqueta y lo decidido (gestor, color, fondo y frase;
+  la fachada descartada). Falta el «dale» para programar la fase 1; la puede hacer otra sesión.
+- **14 dic 2026** — **Subido a main** con «dale, súbelo a main» (solo documentos; la QA no se repite). Punto 89
+  prendido en producción: CloudFront delante de las fotos (llaves y distribución en Amazon
+  por el Claude de Chrome; la llave privada, el usuario a mano en Railway). «Revisar conexión» con las 6 en ✅; las
+  fotos de Revisión de fotos llegan todas juntas (la más lenta 3,8 s → 1,9 s).
+
+- **14 dic 2026** — **Subido a main** con «dale, cuando pase la QA súbelo a main» (main no había avanzado): el punto
+  93, los nombres en el mapa de los pedagogos (iniciales en cada bolita, «Ver nombres», el nombre al pasar el mouse y
+  la lista con todos). Pantallas 958 pruebas, lint y compilación bien; QA completa: la que mira 320 bien y la que
+  escribe 226 bien, 0 fallaron. Chequeo de escala con la base grande: 97 revisadas, 0 en falla y 5 avisos, los de
+  siempre (Consolidado en el celular, Cumpleaños y edades en los dos, Gráficas en el celular y Configuración).
+  Revisión rápida de seguridad sin hallazgos.
+- **14 dic 2026** — Punto 93, en la rama (solo documentos): propuesta y maqueta de los nombres en el mapa de los
+  pedagogos.
+- **13 dic 2026** — **Subido a main** con «dale, súbelo a main» (main no había avanzado): el punto 92, campos
+  obligatorios a la medida de cada persona, suspender coordinadores con sus líderes que digitan y los nombres con
+  mayúscula inicial. QA completa sobre este código: la que mira 320 bien y 0 fallaron; la que escribe 222 bien y 1
+  ajustada (su archivo otra vez, 4 de 4 bien). Chequeo de escala con la base grande, otra vez con los últimos cambios:
+  97 revisadas, 0 en falla y 6 avisos: los de siempre (Consolidado y Cumpleaños y edades en los dos, Gráficas en el
+  celular y Configuración); Consolidado en el computador dio 3,4 s y repetido 2,4 s (ese informe no cambió). Revisión
+  rápida de seguridad sin hallazgos (anotada en `docs/seguridad/hallazgos.md`).
+- **13 dic 2026** — Punto 92 (con «dale haz todo como me recomiendas»), en la rama: campos obligatorios a la medida de
+  cada persona (coordinador con su ayudante, líder que digita y digitador; uno o muchos, con el código de seguridad) y
+  la columna «Líderes que digitan»; el nombre abre la ficha en «Líderes que digitan»; al suspender o eliminar a un
+  coordinador, la pregunta de qué hacer con sus líderes que digitan, el aviso en su pestaña y el ayudante cortado;
+  los nombres con mayúscula inicial en todas las pantallas (en mayúsculas los informes, Excel, PDF y planillas).
+  ADR 0022. Pruebas servidor 1.428 y pantallas 940; QA completa: la que mira 320 bien y 0 fallaron, la que escribe
+  222 bien y 1 ajustada (su archivo otra vez 4 de 4 bien). Medido con la base grande: todo bien, y el chequeo de
+  escala 0 en falla. Las pruebas encontraron 2 errores del servidor, arreglados con su prueba. Revisión rápida de
+  seguridad sin hallazgos.
+- **13 dic 2026** — **Subido a main** con «súbelo a main cuando termines» (main no había avanzado): el punto 91, el
+  líder digita su propia gente si el Admin se lo prende. QA completa sobre este mismo código: la que mira 5.876 bien y
+  la que escribe 222 bien, 0 fallaron. Chequeo de escala con la base grande: 97 revisadas, 0 en falla y 5 avisos, los
+  de siempre. Revisión rápida de seguridad: sin hallazgos.
+- **13 dic 2026** — Punto 91 (con «dale programa»), en la rama: el líder digita su propia gente si el Admin se lo
+  prende (Digitadores › «Líderes que digitan», uno o muchos, con su plazo, sus cuentas y el mensaje de WhatsApp;
+  coordinadores de confianza), con la pantalla del coordinador para el líder y la etiqueta «Puede digitar» para el
+  coordinador. ADR 0021. Pruebas servidor 1.420 y pantallas 934, lint y compilación bien; QA nueva (5 pruebas) y QA
+  completa: la que mira 5.876 bien y la que escribe 222 bien, 0 fallaron. La QA y la medición encontraron 5 cosas,
+  arregladas. Medido con la base grande (3.000 líderes): todo «bien». Revisión rápida de seguridad sin hallazgos.
+  Falta subirlo a main.
+- **12 dic 2026** — Punto 91, en la rama `claude/dreamy-mendel-nnvhaw` (solo documentos): propuesta y maqueta de «el
+  líder digita su propia gente», con las decisiones del usuario. Antes se unió main en la rama (puntos 89 y 90).
 
 - **8 dic 2026** — **Subido a main** (con «Sí, súbelas a main», punto 90): las pruebas de carga y el disco del vigía
   (punto 88), CloudFront para las fotos (punto 89; apagado hasta poner sus variables) y el plan para terminar la fase 4

@@ -221,7 +221,7 @@ function CoordinatorTotalsReport() {
                 <td className="px-4 py-2 text-gray-500">{i + 1}</td>
                 <td className="px-4 py-2 text-gray-600">{r.cedula}</td>
                 <td className="px-4 py-2 text-gray-800">
-                  <PersonLink cedula={r.cedula}>{personName(r.person, byLastName)}</PersonLink>
+                  <PersonLink asIs cedula={r.cedula}>{personName(r.person, byLastName)}</PersonLink>
                 </td>
                 <td className="px-4 py-2 text-gray-600">{r.groupName}</td>
                 <td className="px-4 py-2 text-right font-medium text-gray-800">{r.total.toLocaleString('es-CO')}</td>

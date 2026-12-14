@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import { isSelected, nodeKey } from '../utils/integrateSelection.js'
 import { ROLE_LABEL, parseCedulaList } from '../utils/platformItems.js'
 import { plural } from '../utils/plural.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const fmt = (n) => n.toLocaleString('es-CO')
 const AFFILIATES_STEP = 100
@@ -110,9 +111,9 @@ function IntegrateTreeStep({
                   }}
                   className="w-full text-left px-3 py-2.5 text-sm hover:bg-purple-50"
                 >
-                  <span className="text-gray-800">{p.name}</span>{' '}
+                  <span className="text-gray-800">{titleCaseName(p.name)}</span>{' '}
                   <span className="text-xs text-gray-500">
-                    CC {p.cedula} · {p.role === 'affiliate' && p.leaderName ? `afiliado de ${p.leaderName}` : ROLE_LABEL[p.role]}
+                    CC {p.cedula} · {p.role === 'affiliate' && p.leaderName ? `afiliado de ${titleCaseName(p.leaderName)}` : ROLE_LABEL[p.role]}
                   </span>
                 </button>
               ))}

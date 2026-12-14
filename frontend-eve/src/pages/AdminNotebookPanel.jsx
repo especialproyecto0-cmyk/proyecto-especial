@@ -97,7 +97,7 @@ export default function AdminNotebookPanel() {
             >
               {visors.map((v) => (
                 <option key={v.id} value={v.id}>
-                  {v.name || v.username}
+                  {titleCaseName(v.name) || v.username}
                   {v.suspended ? ' (suspendido)' : ''}
                 </option>
               ))}
@@ -458,7 +458,7 @@ function AdminMeetingView({ visorId, id, onBack }) {
                             onClick={() => ficha?.openPerson(a.cedula)}
                             className="block text-left text-[15px] font-semibold text-ink hover:text-accent"
                           >
-                            {a.name}
+                            {titleCaseName(a.name)}
                           </button>
                           <span className="block text-[12px] text-ink-2">
                             {[ROLE_LABEL[a.role] ?? ROLE_LABEL.other, a.detail].filter(Boolean).join(' · ')}
@@ -703,7 +703,7 @@ function OpenNotes({ visorId, onClose, onClosed }) {
                         onClick={() => ficha?.openPerson(p.personCedula)}
                         className="text-[15px] font-semibold text-ink hover:text-accent truncate"
                       >
-                        {p.personName}
+                        {titleCaseName(p.personName)}
                       </button>
                     ) : (
                       <span className="text-[15px] font-semibold text-ink">Notas sueltas</span>
@@ -747,10 +747,10 @@ export function NoteCard({ note, onPerson }) {
             onClick={() => onPerson(note.personCedula)}
             className="text-[15px] font-semibold text-ink hover:text-accent truncate"
           >
-            {note.personName}
+            {titleCaseName(note.personName)}
           </button>
         ) : (
-          <span className="text-[15px] font-semibold text-ink truncate">{note.personName || 'Nota'}</span>
+          <span className="text-[15px] font-semibold text-ink truncate">{titleCaseName(note.personName) || 'Nota'}</span>
         )}
         {note.role && <span className="shrink-0 text-[12px] px-2 py-0.5 rounded-md bg-field text-ink-2">{ROLE_LABEL[note.role]}</span>}
         {note.authorName && (

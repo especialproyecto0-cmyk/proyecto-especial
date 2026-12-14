@@ -338,7 +338,7 @@ function DirectoryReport() {
                   <td className="px-3 py-2 text-gray-400">{i + 1}</td>
                   <td className="px-3 py-2 text-gray-600 hidden sm:table-cell">{r.cedula}</td>
                   <td className="px-3 py-2 text-gray-800">
-                    <PersonLink cedula={r.cedula}>{personName(r.person, byLastName)}</PersonLink>
+                    <PersonLink asIs cedula={r.cedula}>{personName(r.person, byLastName)}</PersonLink>
                     {/* En el celular la cédula va debajo del nombre, para que quepan las cifras */}
                     <span className="block sm:hidden text-xs text-gray-400">CC {r.cedula}</span>
                   </td>

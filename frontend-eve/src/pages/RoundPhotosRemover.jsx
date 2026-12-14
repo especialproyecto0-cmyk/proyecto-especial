@@ -21,6 +21,7 @@ import { TriCheckbox } from './ListControls.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
 import PhotoThumb from './PhotoThumb.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const toggleIn = (set, key) => {
   const next = new Set(set)
@@ -195,7 +196,7 @@ function RoundPhotosRemover({ round, onClose }) {
                           className="flex-1 min-w-0 flex items-center justify-between gap-2 text-left"
                         >
                           <span className="min-w-0">
-                            <span className="block text-sm font-medium text-gray-800 truncate">{g.coordinatorName}</span>
+                            <span className="block text-sm font-medium text-gray-800 truncate">{titleCaseName(g.coordinatorName)}</span>
                             <span className="block text-xs text-gray-500">
                               {photosText(full.photos)} · {leadersText(full.leaders.length)}
                             </span>
@@ -274,7 +275,7 @@ function LeaderPhotos({ leader, selected, open, loading, affiliates, onToggleOpe
           className="flex-1 min-w-0 flex items-center justify-between gap-2 text-left"
         >
           <span className="min-w-0">
-            <span className="block text-sm text-gray-800 truncate">{leader.leaderName}</span>
+            <span className="block text-sm text-gray-800 truncate">{titleCaseName(leader.leaderName)}</span>
             <span className="block text-xs text-gray-500">
               {photosText(leader.photos)} ·{' '}
               {many ? `subidas por ${pedagogosText(leader.pedagogos)}` : `subidas por ${leader.pedagogos[0]?.name}`}
@@ -305,7 +306,7 @@ function LeaderPhotos({ leader, selected, open, loading, affiliates, onToggleOpe
                           on ? 'bg-red-600 border-red-600 text-white' : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
                         }`}
                       >
-                        {on ? 'Desmarcar' : 'Marcar'} las de {p.name} ({p.photos})
+                        {on ? 'Desmarcar' : 'Marcar'} las de {titleCaseName(p.name)} ({p.photos})
                       </button>
                     )
                   })}
@@ -343,10 +344,10 @@ function LeaderPhotos({ leader, selected, open, loading, affiliates, onToggleOpe
                     </button>
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm text-gray-800 sm:truncate">
-                        {a.affiliateName} <span className="text-xs text-gray-400">CC {a.affiliateCedula}</span>
+                        {titleCaseName(a.affiliateName)} <span className="text-xs text-gray-400">CC {a.affiliateCedula}</span>
                       </span>
                       <span className="block text-xs text-gray-500 sm:truncate">
-                        Subida por {a.pedagogoName} · {shortDate(a.uploadedAt)}
+                        Subida por {titleCaseName(a.pedagogoName)} · {shortDate(a.uploadedAt)}
                       </span>
                     </span>
                   </label>

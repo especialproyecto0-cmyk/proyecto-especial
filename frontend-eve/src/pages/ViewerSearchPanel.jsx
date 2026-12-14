@@ -4,6 +4,7 @@ import { fullName } from '../utils/pedagogyUtils.js'
 import PersonLink from './PersonLink.jsx'
 import useHashRoute from '../hooks/useHashRoute.js'
 import BirthdayCalendar from './BirthdayCalendar.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const ROLE_BADGE = {
   coordinator: { label: 'Coordinador', className: 'bg-purple-100 text-purple-700' },
@@ -19,7 +20,7 @@ function ResultCard({ result }) {
     <div className="border border-gray-200 rounded-lg p-3">
       <div className="flex items-center justify-between mb-1 gap-2">
         <PersonLink cedula={p.cedula} className="font-medium">
-          {fullName(p)}
+          {titleCaseName(fullName(p))}
         </PersonLink>
         <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${badge.className}`}>{badge.label}</span>
       </div>
@@ -44,12 +45,12 @@ function ResultCard({ result }) {
       )}
       {result.type === 'leader' && (
         <p className="text-sm text-gray-600">
-          Coordinador: {result.coordinatorName} — Grupo: {result.groupName ?? 'Sin grupo'} — {result.affiliateCount} afiliado(s)
+          Coordinador: {titleCaseName(result.coordinatorName)} — Grupo: {result.groupName ?? 'Sin grupo'} — {result.affiliateCount} afiliado(s)
         </p>
       )}
       {result.type === 'affiliate' && (
         <p className="text-sm text-gray-600">
-          Líder: {result.leaderName} — Coordinador: {result.coordinatorName} — Grupo: {result.groupName ?? 'Sin grupo'}
+          Líder: {titleCaseName(result.leaderName)} — Coordinador: {titleCaseName(result.coordinatorName)} — Grupo: {result.groupName ?? 'Sin grupo'}
         </p>
       )}
       {result.type === 'person' && (

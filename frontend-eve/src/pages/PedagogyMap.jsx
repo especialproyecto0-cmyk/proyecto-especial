@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
 import { fullName, isApproximate, PRECISION_LABELS } from '../utils/pedagogyUtils.js'
 import { StatusBadge, CoordinatorFilter, PersonSearchList } from './pedagogyShared.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const STATUS_COLOR = { ok: '#16a34a', revisit: '#ca8a04', flagged: '#dc2626' }
 const NO_STATUS_COLOR = '#9ca3af'
@@ -248,7 +249,7 @@ function PedagogyMap({
                   eventHandlers={{ click: () => setSelectedCedula(leader.personCedula) }}
                 >
                   <Popup>
-                    <p className="font-medium text-gray-800 mb-1">{fullName(leader.person)}</p>
+                    <p className="font-medium text-gray-800 mb-1">{titleCaseName(fullName(leader.person))}</p>
                     <p className="text-xs text-gray-500">{leader.person.address}</p>
                     {leader.person.neighborhood && <p className="text-xs text-gray-500">Barrio {leader.person.neighborhood}</p>}
                     <p className="text-xs text-gray-500 mb-2">{leader.person.phone || 'Sin teléfono'}</p>
@@ -300,7 +301,7 @@ function PedagogyMap({
                               {index + 1}
                             </span>
                             <div className="min-w-0">
-                              <p className="text-gray-700 truncate">{fullName(p.leader.person)}</p>
+                              <p className="text-gray-700 truncate">{titleCaseName(fullName(p.leader.person))}</p>
                               <p className="text-xs text-gray-400 truncate">{p.leader.person.address}</p>
                               {p.leader.person.neighborhood && (
                                 <p className="text-xs text-gray-400 truncate">Barrio {p.leader.person.neighborhood}</p>

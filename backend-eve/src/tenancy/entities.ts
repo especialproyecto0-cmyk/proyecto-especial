@@ -38,6 +38,7 @@ import { DigitizerAlert } from '../digitizers/digitizer-alert.entity.js';
 import { CoordinatorActivity } from '../digitizers/coordinator-activity.entity.js';
 import { CoordinatorDigitPeriod } from '../digitizers/coordinator-digit-period.entity.js';
 import { DigitizerPeriod } from '../digitizers/digitizer-period.entity.js';
+import { RequiredFieldOverride } from '../digitizers/required-field-override.entity.js';
 import { LoginDay } from '../users/login-day.entity.js';
 import { BackupDownload } from '../backups/backup-download.entity.js';
 import { PlatformJob } from '../jobs/platform-job.entity.js';
@@ -147,6 +148,7 @@ export const TENANT_ENTITIES = [
   CoordinatorActivity,
   CoordinatorDigitPeriod,
   DigitizerPeriod,
+  RequiredFieldOverride,
   LoginDay,
   VerifyRecord,
   CampaignVerifyActivity,

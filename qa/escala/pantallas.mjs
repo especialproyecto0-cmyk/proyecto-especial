@@ -57,6 +57,8 @@ const ADMIN = [
   ['buscar', '#/buscar'],
   ['cargas', '#/cargas/exportar'],
   ['digitadores', '#/digitadores'],
+  // Punto 91: los líderes que digitan (todos los líderes de la campaña, de a 50, con lo que digitó cada uno)
+  ['digitadores-lideres', '#/digitadores?pestana=lideres'],
   ['fotos', '#/fotos'],
   ['censo', '#/censo'],
   ['comparar', '#/comparar'],
@@ -113,6 +115,7 @@ const ADMIN_PHONE = [
   'org-afiliados',
   'buscar',
   'fotos',
+  'digitadores-lideres',
   'afiliados-eliminados',
   'informe-consolidado',
   'informe-general-de-afiliados',
@@ -148,6 +151,10 @@ const FIELD = [
   ['coordinador-lideres', 'carga.coord.001', '#/mis-lideres'],
   ['coordinador-digitar', 'carga.coord.001', '#/digitar'],
   ['lider', 'carga.lider.0001', '#/'],
+  // Punto 91: el líder con permiso para digitar su propia gente. En la base grande nadie lo tiene: se mide si se le
+  // prendió antes (Admin › Digitadores › «Líderes que digitan»); si no, se salta.
+  ['lider-afiliados', 'carga.lider.0001', '#/mis-afiliados', 'digita'],
+  ['lider-digitar', 'carga.lider.0001', '#/digitar', 'digita'],
   ['digitador', 'carga.dig.01', '#/'],
   ['verificador', 'carga.ver.01', '#/'],
   ['llamador', 'carga.llam.01', '#/'],
@@ -364,9 +371,18 @@ try {
     }
   }
   const sessions = {}
-  for (const [name, user, hash] of FIELD) {
+  for (const [name, user, hash, needs] of FIELD) {
     if (!want(name) && !want(name.split('-')[0])) continue
     sessions[user] ??= await login(user)
+    if (needs === 'digita') {
+      const me = await fetch(`${API}/coordinator-digit/me`, { headers: { authorization: `Bearer ${sessions[user].access_token}` } })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null)
+      if (!me || me.digit === 'off') {
+        console.log(`· ${name}: se salta (${user} no tiene permiso para digitar su propia gente)`)
+        continue
+      }
+    }
     const [role, ...rest] = name.split('-')
     const row = await measure(browser, sessions[user], role, rest.join('-') || 'inicio', hash, true)
     screens.push(row)

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import api from '../api/axios.js'
 import { fullName, formatDate } from '../utils/pedagogyUtils.js'
 import { CALL_RESULT_OPTIONS, CALL_RESULT_LABEL, CALL_RESULT_CLASS } from '../utils/callUtils.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const PAGE_SIZE = 40
 
@@ -62,7 +63,7 @@ function CallDetailModal({ affiliate, onClose, onRegistered }) {
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={onClose}>
       <div className="bg-white rounded-xl p-5 max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-3 gap-2">
-          <p className="font-semibold text-gray-800 text-lg">{fullName(affiliate.person)}</p>
+          <p className="font-semibold text-gray-800 text-lg">{titleCaseName(fullName(affiliate.person))}</p>
           <button onClick={onClose} className="text-sm text-purple-600 hover:underline shrink-0">
             Cerrar
           </button>
@@ -89,10 +90,10 @@ function CallDetailModal({ affiliate, onClose, onRegistered }) {
             <span className="text-gray-400">Barrio:</span> {affiliate.person.neighborhood || 'No registrado'}
           </p>
           <p className="text-gray-600">
-            <span className="text-gray-400">Líder:</span> {affiliate.leaderName}
+            <span className="text-gray-400">Líder:</span> {titleCaseName(affiliate.leaderName)}
           </p>
           <p className="text-gray-600">
-            <span className="text-gray-400">Coordinador:</span> {affiliate.coordinatorName}
+            <span className="text-gray-400">Coordinador:</span> {titleCaseName(affiliate.coordinatorName)}
           </p>
         </div>
 
@@ -156,7 +157,7 @@ function CallDetailModal({ affiliate, onClose, onRegistered }) {
                   <CallStatusBadge result={h.result} />
                   <span className="text-xs text-gray-400">{formatDate(h.calledAt)}</span>
                 </div>
-                <p className="text-xs text-gray-500">Llamó: {fullName(h.caller)}</p>
+                <p className="text-xs text-gray-500">Llamó: {titleCaseName(fullName(h.caller))}</p>
                 {h.note && <p className="text-xs text-gray-600 mt-1">{h.note}</p>}
               </div>
             ))}
@@ -358,9 +359,9 @@ function LlamadorCallPanel() {
               className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50"
             >
               <div className="min-w-0">
-                <p className="text-sm font-medium text-gray-800 truncate">{fullName(a.person)}</p>
+                <p className="text-sm font-medium text-gray-800 truncate">{titleCaseName(fullName(a.person))}</p>
                 <p className="text-xs text-gray-400 truncate">
-                  CC {a.personCedula} — Líder: {a.leaderName} — Coordinador: {a.coordinatorName}
+                  CC {a.personCedula} — Líder: {titleCaseName(a.leaderName)} — Coordinador: {titleCaseName(a.coordinatorName)}
                 </p>
               </div>
               <CallStatusBadge result={a.lastCall?.result} />

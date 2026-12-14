@@ -19,6 +19,7 @@ import PedagogoViewsCard from './PedagogoViewsCard.jsx'
 import MapPointSheet from './MapPointSheet.jsx'
 import { searchUrl } from '../utils/walkDistance.js'
 import { isApproximate } from '../utils/pedagogyUtils.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const GEOCODE_POLL_MS = 4_000
 
@@ -263,13 +264,13 @@ function LeaderNotesView({ leader, onBack }) {
       </button>
       <div className="flex items-center justify-between mb-1">
         <PersonLink cedula={leader.personCedula} className="font-medium">
-          {fullName(leader.person)}
+          {titleCaseName(fullName(leader.person))}
         </PersonLink>
         <StatusBadge status={leader.pedagogyStatus} />
       </div>
       <p className="text-xs text-gray-500 mb-4">
         CC {leader.personCedula} — Coordinador:{' '}
-        <PersonLink cedula={leader.coordinatorCedula}>{fullName(leader.coordinator?.person)}</PersonLink>
+        <PersonLink cedula={leader.coordinatorCedula}>{titleCaseName(fullName(leader.coordinator?.person))}</PersonLink>
       </p>
       <NoteHistoryList notes={notes} loading={loading} />
     </div>
@@ -561,7 +562,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
                 <div className="flex items-center justify-between mb-3">
                   <p className="text-sm font-medium text-gray-800">
                   Coordinador:{' '}
-                  <PersonLink cedula={lookupCoordinator.personCedula}>{fullName(lookupCoordinator.person)}</PersonLink>
+                  <PersonLink cedula={lookupCoordinator.personCedula}>{titleCaseName(fullName(lookupCoordinator.person))}</PersonLink>
                 </p>
                   <button
                     onClick={() => {
@@ -648,11 +649,11 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
               {corrections.map((c) => (
                 <div key={c.noteId} className="border border-gray-200 rounded-lg p-3">
                   <div className="flex items-start justify-between gap-3 mb-2">
-                    <p className="text-sm font-medium text-gray-800 min-w-0">{c.leaderName}</p>
+                    <p className="text-sm font-medium text-gray-800 min-w-0">{titleCaseName(c.leaderName)}</p>
                     <p className="text-xs text-gray-400 text-right">{formatDate(c.createdAt)}</p>
                   </div>
                   <p className="text-xs text-gray-500 mb-2">
-                    CC {c.leaderCedula} — Coordinador: {c.coordinatorName} — Reportó: {c.reportedBy}
+                    CC {c.leaderCedula} — Coordinador: {titleCaseName(c.coordinatorName)} — Reportó: {c.reportedBy}
                   </p>
 
                   {c.addressCorrection && (

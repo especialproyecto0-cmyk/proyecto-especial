@@ -21,8 +21,10 @@ const HEARTBEAT_INTERVAL_MS = 30_000 // cada 30 segundos
 // se pedía de cero con getCurrentPosition cada 30s y 10s de espera: en
 // iPhone/Safari esa espera se vencía seguido, el heartbeat salía sin
 // ubicación, y el Admin nunca veía al Pedagogo en el mapa.
-function useHeartbeat({ withLocation = false } = {}) {
+// enabled: false si ya lo manda otra pantalla que la contiene (el líder con pestañas, ver CoordinatorHome)
+function useHeartbeat({ withLocation = false, enabled = true } = {}) {
   useEffect(() => {
+    if (!enabled) return undefined
     let lastPosition = null
     let watchId = null
 
@@ -71,7 +73,7 @@ function useHeartbeat({ withLocation = false } = {}) {
       document.removeEventListener('visibilitychange', onVisible)
       if (watchId !== null) navigator.geolocation.clearWatch(watchId)
     }
-  }, [withLocation])
+  }, [withLocation, enabled])
 }
 
 export default useHeartbeat

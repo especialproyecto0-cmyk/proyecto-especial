@@ -6,6 +6,7 @@ import { groupState, toggleGroup, toggleLeader, leadersText } from '../utils/lea
 import { TriCheckbox } from './ListControls.jsx'
 import PersonLink, { FichaLink } from './PersonLink.jsx'
 import { showError } from '../utils/notice.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Pedagogía de Líderes › Sugerido: busca un barrio y muestra los líderes que
 // viven ahí (agrupados por barrio exacto), con quién los ve ya. Se marcan los
@@ -55,7 +56,7 @@ function LeaderSuggestedTab({ pedagogos, canAssign, onAssigned }) {
     setNotice('')
     try {
       const { data } = await api.post('/pedagogy/leader-assignments', { pedagogoCedula: pedagogo, leaderCedulas: picked })
-      setNotice(`${assignedText(data)} (a ${pedagogoName})`)
+      setNotice(`${assignedText(data)} (a ${titleCaseName(pedagogoName)})`)
       setSelected(new Set())
       setReload((n) => n + 1)
       onAssigned?.()
@@ -144,12 +145,12 @@ function LeaderSuggestedTab({ pedagogos, canAssign, onAssigned }) {
                           <span className="flex-1 min-w-0">
                             <span className="block text-sm text-gray-800 sm:truncate">
                               {/* Tocar el nombre marca la casilla; la ficha va en su enlace aparte */}
-                              {canAssign ? l.leaderName : <PersonLink cedula={l.leaderCedula}>{l.leaderName}</PersonLink>}{' '}
+                              {canAssign ? titleCaseName(l.leaderName) : <PersonLink cedula={l.leaderCedula}>{titleCaseName(l.leaderName)}</PersonLink>}{' '}
                               <span className="text-xs text-gray-400">CC {l.leaderCedula}</span>
                               {canAssign && <FichaLink cedula={l.leaderCedula} className="ml-1" />}
                             </span>
                             <span className="block text-xs text-gray-500 sm:truncate">
-                              Coordinador: {l.coordinatorName} · {l.affiliates} afiliados{l.address ? ` · ${l.address}` : ''}
+                              Coordinador: {titleCaseName(l.coordinatorName)} · {l.affiliates} afiliados{l.address ? ` · ${l.address}` : ''}
                             </span>
                           </span>
                           <span
@@ -207,7 +208,7 @@ function LeaderSuggestedTab({ pedagogos, canAssign, onAssigned }) {
             <option value="">Elegir pedagogo...</option>
             {pedagogos.map((p) => (
               <option key={p.personCedula} value={p.personCedula}>
-                {fullName(p.person)}
+                {titleCaseName(fullName(p.person))}
               </option>
             ))}
           </select>

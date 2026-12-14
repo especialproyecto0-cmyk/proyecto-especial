@@ -10,7 +10,7 @@ const render = (affiliate, props = {}) =>
 describe('tarjeta del afiliado (Pedagogía de Afiliados)', () => {
   it('sin foto: nombre completo, Tomar foto (cámara), Galería y Marcar para eliminar', () => {
     const html = render(base)
-    expect(html).toContain('MARÍA FERNANDA GÓMEZ DE LA HOZ')
+    expect(html).toContain('María Fernanda Gómez de la Hoz')
     expect(html).not.toContain('truncate')
     expect(html).toContain('📷 Tomar foto')
     expect(html).toContain('capture="environment"')
@@ -29,7 +29,7 @@ describe('tarjeta del afiliado (Pedagogía de Afiliados)', () => {
 
   it('con foto de otro pedagogo: sin botones, dice quién la subió', () => {
     const html = render({ ...base, hasPhoto: true, photoUrl: 'u', uploadedByOther: true, uploadedByName: 'JUAN ROJAS' })
-    expect(html).toContain('La subió JUAN ROJAS')
+    expect(html).toContain('La subió Juan Rojas')
     expect(html).not.toContain('Tomar')
     expect(html).not.toContain('Quitar foto')
   })
@@ -58,12 +58,12 @@ describe('tarjeta del afiliado (Pedagogía de Afiliados)', () => {
     const html = render({ ...base, person: { ...base.person, address: 'CALLE 15 #5-5', neighborhood: 'EL PRADO', phone: '3001112233' } })
     expect(html).toContain('CALLE 15 #5-5 · EL PRADO')
     expect(html).toContain('href="tel:3001112233"')
-    expect(html).toContain('aria-label="Llamar a MARÍA FERNANDA GÓMEZ DE LA HOZ al 300 111 2233"')
+    expect(html).toContain('aria-label="Llamar a María Fernanda Gómez de la Hoz al 300 111 2233"')
     expect(render(base)).not.toContain('📍')
     expect(render(base)).not.toContain('tel:')
   })
 
   it('resalta lo buscado', () => {
-    expect(render(base, { query: 'gomez' })).toContain('<mark class="bg-yellow-200 text-inherit rounded-sm">GÓMEZ</mark>')
+    expect(render(base, { query: 'gomez' })).toContain('<mark class="bg-yellow-200 text-inherit rounded-sm">Gómez</mark>')
   })
 })

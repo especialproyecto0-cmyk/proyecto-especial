@@ -14,6 +14,7 @@ import {
   totalsText,
   usefulFind,
 } from '../utils/personRestore.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Super Admin › Respaldos › «Restaurar personas»: traer de un respaldo a una
 // persona (o una lista) sin restaurar toda la campaña. Lo demás de la campaña
@@ -459,7 +460,7 @@ function PersonCompare({ person, fields, onToggle }) {
     <div className="space-y-3">
       <div>
         <p className="text-[15px] font-semibold text-gray-900">
-          {person.name} <span className="font-normal text-gray-500">· CC {person.cedula}</span>
+          {titleCaseName(person.name)} <span className="font-normal text-gray-500">· CC {person.cedula}</span>
         </p>
         <p
           className={`text-sm ${person.status === 'gone' ? 'text-green-700' : person.status === 'notInBackup' ? 'text-red-600' : 'text-gray-600'}`}
@@ -560,7 +561,7 @@ function Totals({ preview, busy }) {
         <ul className="mt-1.5 text-amber-800 space-y-0.5">
           {[...preview.skipped, ...preview.kept].slice(0, 5).map((s) => (
             <li key={`${s.cedula}-${s.reason}`}>
-              {s.name}: {s.reason}
+              {titleCaseName(s.name)}: {s.reason}
             </li>
           ))}
           {notDone > 5 && <li>… y {(notDone - 5).toLocaleString('es-CO')} más (al terminar puedes bajar la lista)</li>}

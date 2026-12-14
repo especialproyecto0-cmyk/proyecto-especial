@@ -19,6 +19,7 @@ import {
 } from '../utils/digitizerAssignments.js'
 import { AssignedGroup, Notice, PickerGroup, SearchBox, Segmented, SelectionBar, Stat, control } from './assignmentsUi.jsx'
 import { searchMatcher } from '../utils/search.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const fmt = (n) => Number(n ?? 0).toLocaleString('es-CO')
 const NONE = []
@@ -160,8 +161,8 @@ function DigitizerAssignmentsTab({ digitizers, initialDigitizer = '', onChanged 
       })
       const parts = [plan.coordinators.length > 0 && coordinatorsText(plan.coordinators.length), plan.leaders.length > 0 && looseText(plan.leaders.length)]
       const done = data.assigned > 0 ? parts.filter(Boolean).join(' y ') : 'nada nuevo'
-      const skipped = data.skipped?.length ? ` No se asignó: ${data.skipped.map((s) => `${s.name} (${s.reason})`).join(', ')}.` : ''
-      setAssignNotice({ text: `Listo para ${current.name}: ${done}.${skipped}` })
+      const skipped = data.skipped?.length ? ` No se asignó: ${data.skipped.map((s) => `${titleCaseName(s.name)} (${s.reason})`).join(', ')}.` : ''
+      setAssignNotice({ text: `Listo para ${titleCaseName(current.name)}: ${done}.${skipped}` })
       clearPick()
       await onChanged()
     } catch (err) {
@@ -224,16 +225,16 @@ function DigitizerAssignmentsTab({ digitizers, initialDigitizer = '', onChanged 
           ? {
               key: r.key,
               item: r,
-              title: byDigitizer ? `Coordinador completo: ${r.coordinatorName}` : `${r.digitizerName} · coordinador completo`,
+              title: byDigitizer ? `Coordinador completo: ${titleCaseName(r.coordinatorName)}` : `${titleCaseName(r.digitizerName)} · coordinador completo`,
               subtitle: `${leadersText(r.leaderCount)}, y los que le entren después${byDigitizer ? ` · lleva ${fmt(r.typed)}` : ''}`,
-              removeLabel: byDigitizer ? `al coordinador ${r.coordinatorName}` : `a ${r.digitizerName} de este coordinador`,
+              removeLabel: byDigitizer ? `al coordinador ${titleCaseName(r.coordinatorName)}` : `a ${titleCaseName(r.digitizerName)} de este coordinador`,
             }
           : {
               key: r.key,
               item: r,
               title: r.leaderName,
-              subtitle: byDigitizer ? `Coordinador: ${r.coordinatorName} · lleva ${fmt(r.typed)}` : `Digitador: ${r.digitizerName}`,
-              removeLabel: `a ${r.leaderName}`,
+              subtitle: byDigitizer ? `Coordinador: ${titleCaseName(r.coordinatorName)} · lleva ${fmt(r.typed)}` : `Digitador: ${titleCaseName(r.digitizerName)}`,
+              removeLabel: `a ${titleCaseName(r.leaderName)}`,
             },
       )
     }
@@ -376,7 +377,7 @@ function DigitizerAssignmentsTab({ digitizers, initialDigitizer = '', onChanged 
             <option value="">Elegir digitador…</option>
             {assignables.map((d) => (
               <option key={d.personCedula} value={d.personCedula}>
-                {d.name}
+                {titleCaseName(d.name)}
                 {kindLabel(d)}
                 {d.suspended ? ' (suspendido)' : ''}
               </option>
@@ -531,7 +532,7 @@ function DigitizerAssignmentsTab({ digitizers, initialDigitizer = '', onChanged 
                 <option value="todos">Todos los digitadores</option>
                 {rosterDigitizers.map((d) => (
                   <option key={d.personCedula} value={d.personCedula}>
-                    {d.name}
+                    {titleCaseName(d.name)}
                   </option>
                 ))}
               </select>
@@ -578,8 +579,8 @@ function DigitizerAssignmentsTab({ digitizers, initialDigitizer = '', onChanged 
                     removeRecords(
                       [item],
                       item.kind === 'c'
-                        ? `¿Quitarle a ${item.digitizerName} el coordinador completo ${item.coordinatorName}? Lo ya digitado no se borra.`
-                        : `¿Quitarle a ${item.digitizerName} el líder ${item.leaderName}? Lo ya digitado no se borra.`,
+                        ? `¿Quitarle a ${titleCaseName(item.digitizerName)} el coordinador completo ${titleCaseName(item.coordinatorName)}? Lo ya digitado no se borra.`
+                        : `¿Quitarle a ${titleCaseName(item.digitizerName)} el líder ${titleCaseName(item.leaderName)}? Lo ya digitado no se borra.`,
                     )
                   }
                 />
@@ -630,7 +631,7 @@ function DigitizerAssignmentsTab({ digitizers, initialDigitizer = '', onChanged 
                 >
                   {moveTargets.map((d) => (
                     <option key={d.personCedula} value={d.personCedula}>
-                      {d.name}
+                      {titleCaseName(d.name)}
                       {kindLabel(d)}
                       {d.suspended ? ' (suspendido)' : ''}
                     </option>

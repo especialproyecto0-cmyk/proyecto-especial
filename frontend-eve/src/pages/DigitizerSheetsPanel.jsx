@@ -168,7 +168,7 @@ function SheetRows({ sheetId }) {
         <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
           <span className="flex-1 min-w-[10rem]">
             <span className="block text-[14px] text-ink">
-              {r.firstName} {r.lastName}
+              {titleCaseName(`${r?.firstName ?? ''} ${r?.lastName ?? ''}`)}
             </span>
             <span className="block text-[12px] text-ink-2">
               CC {r.cedula}
@@ -497,11 +497,11 @@ function DaySection({
                   />
                   <div className="flex-1 min-w-0">
                     <p className="text-[15px] font-semibold text-ink break-words">
-                      {s.leaderName || s.leaderCedula}
+                      {titleCaseName(s.leaderName) || s.leaderCedula}
                       {s.seq > 1 && <span className="text-[13px] font-normal text-ink-2"> · {s.seq}.ª del día</span>}
                     </p>
                     <p className="text-[13px] text-ink-2">
-                      Coord. {s.coordinatorName || '—'} · {titleCaseName(s.enteredByName)} · {affiliatesText(s.total)}
+                      Coord. {titleCaseName(s.coordinatorName) || '—'} · {titleCaseName(s.enteredByName)} · {affiliatesText(s.total)}
                       {s.lastAt ? ` · ${time(s.lastAt)}` : ''}
                     </p>
                     <div className="mt-1.5 flex flex-wrap gap-1">
@@ -734,7 +734,7 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
         const { data } = await api.post(`/digitizers/sheets/${s.id}/${path}`, body)
         results.push(data)
       } catch (err) {
-        failed.push(`${s.leaderName}: ${err.response?.data?.message || 'no se pudo'}`)
+        failed.push(`${titleCaseName(s.leaderName)}: ${err.response?.data?.message || 'no se pudo'}`)
       }
       setWorking({ verb, done: i + 1, total: list.length })
     }

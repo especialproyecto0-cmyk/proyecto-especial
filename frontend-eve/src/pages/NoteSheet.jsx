@@ -4,6 +4,7 @@ import Sheet from './Sheet.jsx'
 import NotebookPersonSearch from './NotebookPersonSearch.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { ROLE_LABEL, colombiaToday, addDays, longDay, notifyNotebookChanged, remindChoices } from '../utils/notebook.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // «Anotar»: una nota privada sobre alguien (desde su ficha) o suelta (desde
 // Mi libreta, con «¿Sobre quién?» opcional), con «¿Te lo recuerdo?». Con
@@ -72,7 +73,7 @@ export default function NoteSheet({ person = null, note = null, onClose, onSaved
     }
   }
 
-  const title = editing ? 'Tu nota' : about ? `Anotar sobre ${about.name}` : 'Nueva nota'
+  const title = editing ? 'Tu nota' : about ? `Anotar sobre ${titleCaseName(about.name)}` : 'Nueva nota'
   const subtitle = [about && ROLE_LABEL[about.role], 'solo la ves tú'].filter(Boolean).join(' · ')
 
   return (
@@ -82,7 +83,7 @@ export default function NoteSheet({ person = null, note = null, onClose, onSaved
           (about ? (
             <div className="flex items-center gap-2 rounded-card-sm bg-field px-3 py-2">
               <span className="flex-1 min-w-0 text-[15px] text-ink truncate">
-                Sobre <strong className="font-semibold">{about.name}</strong>
+                Sobre <strong className="font-semibold">{titleCaseName(about.name)}</strong>
                 {about.role && <span className="text-ink-2"> · {ROLE_LABEL[about.role]}</span>}
               </span>
               <button type="button" onClick={() => setAbout(null)} className="text-[14px] font-medium text-accent px-2 min-h-10">

@@ -129,7 +129,7 @@ test('[lib-contactos-bloque] El Visor marca varios y los manda al Admin con un l
   await expect(page.getByText('5 marcados')).toBeVisible()
   await page.getByRole('button', { name: 'Mandar al admin' }).click()
   const sheet = page.getByRole('dialog', { name: 'Pasar 5 a afiliados' })
-  await sheet.getByRole('button', { name: new RegExp(`LIDER CONTACTOS QA ${RUN}`) }).click()
+  await sheet.getByRole('button', { name: new RegExp(`LIDER CONTACTOS QA ${RUN}`, 'i') }).click()
   await expect(sheet.getByText('Quedan con el líder')).toBeVisible()
   await shot(page, 'contactos-mandar')
   const sent = page.waitForResponse((r) => r.url().endsWith('/notebook/contacts/send'))

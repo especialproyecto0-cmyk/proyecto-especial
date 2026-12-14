@@ -12,6 +12,7 @@ import AddressInput from './AddressInput.jsx'
 import NeighborhoodField from './NeighborhoodField.jsx'
 import { cellphoneProblem, cleanPhone } from '../utils/addressFormat.js'
 import { matchesWords } from '../utils/search.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Panel de campo del Pedagogo: lista los Líderes de sus Coordinadores
 // asignados, y por cada uno deja ver el historial de visitas y agregar una
@@ -378,10 +379,10 @@ function PedagogyFieldPanel() {
         </button>
 
         <div className="flex items-center justify-between mb-1">
-          <p className="font-medium text-gray-800">{fullName(selectedLeader.person)}</p>
+          <p className="font-medium text-gray-800">{titleCaseName(fullName(selectedLeader.person))}</p>
           <StatusBadge status={selectedLeader.pedagogyStatus} />
         </div>
-        <p className="text-xs text-gray-500 mb-1">CC {selectedLeader.personCedula} — Coordinador: {fullName(selectedLeader.coordinator?.person)}</p>
+        <p className="text-xs text-gray-500 mb-1">CC {selectedLeader.personCedula} — Coordinador: {titleCaseName(fullName(selectedLeader.coordinator?.person))}</p>
         <p className="text-xs text-gray-500 mb-4">
           Dirección registrada: {selectedLeader.person?.address || 'Sin registrar'} · Barrio: {selectedLeader.person?.neighborhood || 'Sin registrar'} · Tel:{' '}
           {selectedLeader.person?.phone || 'Sin registrar'}
@@ -662,7 +663,7 @@ function PedagogyFieldPanel() {
             <div key={group.coordinator?.personCedula ?? 'sin-coordinador'}>
               {showGroupHeaders && (
                 <p className="text-xs font-semibold text-purple-700 uppercase tracking-wide mb-1.5">
-                  {fullName(group.coordinator?.person) || 'Sin coordinador'}
+                  {titleCaseName(fullName(group.coordinator?.person)) || 'Sin coordinador'}
                 </p>
               )}
               <div className="space-y-1">
@@ -673,7 +674,7 @@ function PedagogyFieldPanel() {
                     className="w-full flex items-center justify-between text-left px-3 py-2 rounded border border-gray-100 hover:bg-gray-50"
                   >
                     <div>
-                      <p className="text-sm text-gray-800">{fullName(l.person)}</p>
+                      <p className="text-sm text-gray-800">{titleCaseName(fullName(l.person))}</p>
                       <p className="text-xs text-gray-400">
                         CC {l.personCedula}
                         {l.person?.neighborhood && ` · Barrio ${l.person.neighborhood}`}

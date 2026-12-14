@@ -6,6 +6,7 @@ import { groupState, toggleGroup, toggleLeader, leadersText } from '../utils/lea
 import { TriCheckbox } from './ListControls.jsx'
 import { FichaLink } from './PersonLink.jsx'
 import { showError } from '../utils/notice.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const STATUS_STYLE = {
   free: 'bg-amber-50 text-amber-800',
@@ -73,7 +74,7 @@ function AffiliateSuggestedTab({ rounds, pedagogos }) {
     setNotice('')
     try {
       const { data } = await api.post('/affiliate-pedagogy/assignments/bulk', { roundId, pedagogoCedula: pedagogo, leaderCedulas: picked })
-      setNotice(`${bulkAssignedText(data)} (a ${pedagogoName}, ${roundName})`)
+      setNotice(`${bulkAssignedText(data)} (a ${titleCaseName(pedagogoName)}, ${roundName})`)
       setSelected(new Set())
       setReload((n) => n + 1)
     } catch (err) {
@@ -210,10 +211,10 @@ function AffiliateSuggestedTab({ rounds, pedagogos }) {
                                 <span className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
                                   <span className="flex-1 min-w-0">
                                     <span className="block text-[15px] font-medium text-ink sm:truncate">
-                                      {l.leaderName} <span className="text-[13px] font-normal text-ink-2">CC {l.leaderCedula}</span>
+                                      {titleCaseName(l.leaderName)} <span className="text-[13px] font-normal text-ink-2">CC {l.leaderCedula}</span>
                                       <FichaLink cedula={l.leaderCedula} className="ml-1" />
                                     </span>
-                                    <span className="block text-[13px] text-ink-2 sm:truncate">Coordinador: {l.coordinatorName}</span>
+                                    <span className="block text-[13px] text-ink-2 sm:truncate">Coordinador: {titleCaseName(l.coordinatorName)}</span>
                                   </span>
                                   <span
                                     className={`self-start sm:self-auto shrink-0 rounded-badge px-2.5 py-1 text-[13px] font-medium ${STATUS_STYLE[status.kind]}`}
@@ -257,7 +258,7 @@ function AffiliateSuggestedTab({ rounds, pedagogos }) {
             <option value="">Elegir pedagogo…</option>
             {pedagogos.map((p) => (
               <option key={p.personCedula} value={p.personCedula}>
-                {fullName(p.person)}
+                {titleCaseName(fullName(p.person))}
               </option>
             ))}
           </select>

@@ -37,7 +37,7 @@ test('[dig-obligatorios] El Admin pide campos con el código de seguridad y el c
 }) => {
   const camp = await makeCampaign('QA OBLIGATORIOS')
   const A = camp.admin
-  expect(await ok('GET', '/digitizers/required-fields', A), 'sin nada pedido').toEqual({ coordinator: [], digitizer: [] })
+  expect(await ok('GET', '/digitizers/required-fields', A), 'sin nada pedido').toEqual({ coordinator: [], leader: [], digitizer: [] })
 
   // Sin el código, con un código malo o con otro rol, no
   const noCode = await request('PATCH', '/digitizers/required-fields', { token: A.token, body: { digitizer: ['phone'] } })
@@ -66,7 +66,7 @@ test('[dig-obligatorios] El Admin pide campos con el código de seguridad y el c
   await page.goto('/#/digitadores')
   await settle(page, 800)
   const card = page.getByRole('region', { name: 'Campos obligatorios al digitar afiliados' })
-  await expect(card).toContainText('Coordinadores: ninguno · Digitadores: ninguno')
+  await expect(card).toContainText('Coordinadores: ninguno · Líderes que digitan: ninguno · Digitadores: ninguno')
   await expect(card.getByRole('switch')).toHaveCount(0)
   await card.getByRole('button', { name: 'Cambiar ▾' }).click()
   const dialog = page.getByRole('dialog', { name: 'Cambiar los campos obligatorios' })
@@ -91,9 +91,9 @@ test('[dig-obligatorios] El Admin pide campos con el código de seguridad y el c
   await expect(barrioCoord).toHaveAttribute('aria-checked', 'true')
   await card.getByRole('button', { name: 'Cerrar ▴' }).click()
   await expect(card.getByRole('switch')).toHaveCount(0)
-  await expect(card).toContainText('Coordinadores: barrio · Digitadores: celular')
+  await expect(card).toContainText('Coordinadores: barrio · Líderes que digitan: ninguno · Digitadores: celular')
   await expectHealthy(page, w, { allowApi: [/required-fields\/open/], allowRejected: [/required-fields\/open/] })
-  expect(await ok('GET', '/digitizers/required-fields', A)).toEqual({ coordinator: ['neighborhood'], digitizer: ['phone'] })
+  expect(await ok('GET', '/digitizers/required-fields', A)).toEqual({ coordinator: ['neighborhood'], leader: [], digitizer: ['phone'] })
   const history = sqlCopy(
     `SELECT count(*) FROM public.sensitive_log WHERE "campaignId" = ${camp.id} AND title = 'Cambió los campos obligatorios al digitar afiliados'`,
   )

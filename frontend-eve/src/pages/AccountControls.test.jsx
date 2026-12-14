@@ -8,7 +8,7 @@ const coord = { username: 'coord2.apellido2', role: 'coordinator', firstName: 'C
 
 describe('quién está adentro', () => {
   it('nombre e iniciales', () => {
-    expect(personName(coord)).toBe('COORDINADOR APELLIDO2')
+    expect(personName(coord)).toBe('Coordinador Apellido2')
     expect(initials(coord)).toBe('CA')
     expect(personName({ username: 'jorge.super' })).toBe('jorge.super')
     expect(initials({ username: 'jorge.super' })).toBe('JO')
@@ -25,7 +25,7 @@ describe('Salir', () => {
 describe('encabezado de Líder y Coordinador', () => {
   it('con un solo rol: nombre, rol, Salir y el título; sin "Ver como"', () => {
     const html = renderToStaticMarkup(<Header title="Mis Afiliados" user={{ ...coord, role: 'leader' }} onLogout={() => {}} />)
-    expect(html).toContain('COORDINADOR APELLIDO2')
+    expect(html).toContain('Coordinador Apellido2')
     expect(html).toContain('Líder')
     expect(html).toContain('Salir')
     expect(html).toContain('Mis Afiliados')

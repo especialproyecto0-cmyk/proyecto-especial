@@ -77,11 +77,11 @@ function ClaimsReport({ scope, cedula, entityName }) {
           <ul className="text-sm space-y-1">
             {data.ingresados.map((entry) => (
               <li key={entry.cedula} className="text-gray-700">
-                <PersonLink cedula={entry.cedula}>{entry.name}</PersonLink> <span className="text-gray-400">· {entry.cedula}</span>
+                <PersonLink asIs cedula={entry.cedula}>{entry.name}</PersonLink> <span className="text-gray-400">· {entry.cedula}</span>
                 {scope === 'coordinator' && entry.leader && (
                   <span className="text-gray-400">
                     {' '}
-                    · líder <PersonLink cedula={entry.leader.cedula}>{entry.leader.name}</PersonLink>
+                    · líder <PersonLink asIs cedula={entry.leader.cedula}>{entry.leader.name}</PersonLink>
                   </span>
                 )}
                 <span className="text-gray-400">
@@ -90,7 +90,7 @@ function ClaimsReport({ scope, cedula, entityName }) {
                   {entry.otherLeaders.map((l, i) => (
                     <span key={l.cedula}>
                       {i > 0 && ', '}
-                      <PersonLink cedula={l.cedula}>{l.name}</PersonLink>
+                      <PersonLink asIs cedula={l.cedula}>{l.name}</PersonLink>
                     </span>
                   ))}
                 </span>
@@ -111,9 +111,9 @@ function ClaimsReport({ scope, cedula, entityName }) {
           <ul className="text-sm space-y-1">
             {data.noIngresados.map((entry, i) => (
               <li key={`${entry.cedula}-${i}`} className="text-gray-700">
-                <PersonLink cedula={entry.cedula}>{entry.name}</PersonLink>{' '}
+                <PersonLink asIs cedula={entry.cedula}>{entry.name}</PersonLink>{' '}
                 <span className="text-gray-400">
-                  · {entry.cedula} — ya es de <PersonLink cedula={entry.owner.cedula}>{entry.owner.name}</PersonLink>
+                  · {entry.cedula} — ya es de <PersonLink asIs cedula={entry.owner.cedula}>{entry.owner.name}</PersonLink>
                 </span>
                 {entry.owner.coordinatorName && <span className="text-gray-400"> (coordinador {entry.owner.coordinatorName})</span>}
               </li>

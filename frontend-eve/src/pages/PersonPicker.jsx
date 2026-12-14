@@ -2,6 +2,7 @@ import { FichaLink } from './PersonLink.jsx'
 import { ShowMoreButton } from './ListControls.jsx'
 import useShowMore from '../hooks/useShowMore.js'
 import { toggleOne, toggleAllVisible, allVisibleSelected } from '../utils/selection.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // De a 50 con «Ver más» (punto 68): con 3.000 líderes eran 15 mil elementos y la pantalla pegada.
 // «Seleccionar todos» sigue marcando a todos los que deja el filtro, se vean o no.
@@ -40,7 +41,7 @@ function PersonPicker({ people, selected, onChange, detail, listClassName = 'max
               className="accent-purple-600"
             />
             <span className="text-gray-700">
-              {p.person.firstName} {p.person.lastName}
+              {titleCaseName(`${p.person?.firstName ?? ''} ${p.person?.lastName ?? ''}`)}
             </span>
             <span className="text-gray-400 text-xs">
               CC {p.personCedula}

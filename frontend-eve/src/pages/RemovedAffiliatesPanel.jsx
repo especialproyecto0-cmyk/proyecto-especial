@@ -168,7 +168,7 @@ export default function RemovedAffiliatesPanel({ onCountChange }) {
     setNotice('')
     try {
       await api.post(`/affiliate-removals/returns/${row.id}/keep`)
-      dropDecided(row, `Listo: ${personName(row)} sigue como afiliado.`)
+      dropDecided(row, `Listo: ${titleCaseName(personName(row))} sigue como afiliado.`)
     } catch (err) {
       showError('No se pudo guardar', err)
     } finally {
@@ -178,7 +178,7 @@ export default function RemovedAffiliatesPanel({ onCountChange }) {
 
   async function removeOne(row) {
     const ok = await confirm({
-      title: `¿Eliminar otra vez a ${personName(row)}?`,
+      title: `¿Eliminar otra vez a ${titleCaseName(personName(row))}?`,
       message: 'Deja de ser afiliado y queda en «Siguen eliminados» con el mismo motivo de antes.',
       confirmLabel: 'Eliminar otra vez',
       danger: true,
@@ -190,7 +190,7 @@ export default function RemovedAffiliatesPanel({ onCountChange }) {
       const { data: res } = await api.post(`/affiliate-removals/returns/${row.id}/remove`)
       dropDecided(
         row,
-        res.removed ? `Listo: ${personName(row)} se eliminó otra vez.` : `${personName(row)} ya no estaba como afiliado: sale de la lista.`,
+        res.removed ? `Listo: ${titleCaseName(personName(row))} se eliminó otra vez.` : `${titleCaseName(personName(row))} ya no estaba como afiliado: sale de la lista.`,
       )
     } catch (err) {
       showError('No se pudo eliminar', err)

@@ -620,7 +620,7 @@ function LeaderSheet({ activity, row, op, self = false, state, onClose, onCorrec
             {confirmDrop ? (
               <div className="rounded-card-sm border border-hairline p-3 space-y-2">
                 <p className="text-[14px] text-ink">
-                  {self ? '¿Quitar tu foto del celular? Se borra y puedes subir otra.' : `¿Quitar esta entrega del celular? Se borra la foto y ${name} vuelve a «Faltan».`}
+                  {self ? '¿Quitar tu foto del celular? Se borra y puedes subir otra.' : `¿Quitar esta entrega del celular? Se borra la foto y ${titleCaseName(name)} vuelve a «Faltan».`}
                 </p>
                 <div className="flex gap-2">
                   <button

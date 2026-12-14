@@ -129,6 +129,21 @@ describe('lo que se le entrega a la pantalla', () => {
     expect(only).toMatchObject({ typed: 5, login: false });
   });
 
+  it('lo del líder que digitó su propia gente (punto 91) suma en el día y se ve aparte de los ayudantes', () => {
+    const [d] = assembleDays([
+      row({ typed: 8 }),
+      row({ role: 'helper', username: 'carlos.ruiz.ay1', name: 'MARÍA PÉREZ, AYUDANTE DE CARLOS RUIZ', typed: 3 }),
+      row({ role: 'leader', username: 'pedro.gomez', name: 'PEDRO GÓMEZ, LÍDER', typed: 4, corrected: 1 }),
+      row({ role: 'leader', username: 'luisa.mora', name: 'LUISA MORA, LÍDER', typed: 0 }),
+    ]);
+    expect(d).toMatchObject({ typed: 15, corrected: 1 });
+    expect(d.helpers).toEqual([{ name: 'MARÍA PÉREZ, AYUDANTE DE CARLOS RUIZ', typed: 3, corrected: 0 }]);
+    expect(d.leaders).toEqual([{ name: 'PEDRO GÓMEZ, LÍDER', typed: 4, corrected: 1 }]);
+    // Solo digitó el líder: el coordinador no entró
+    const [only] = assembleDays([row({ role: 'leader', username: 'pedro.gomez', name: 'PEDRO GÓMEZ, LÍDER', typed: 2 })]);
+    expect(only).toMatchObject({ typed: 2, login: false });
+  });
+
   it('nunca da negativo, y sin nombre usa el usuario', () => {
     const [d] = assembleDays([row({ role: 'verifier', username: 'pedro', approved: -1, notIn: 1 })]);
     expect(d.approved).toBe(0);

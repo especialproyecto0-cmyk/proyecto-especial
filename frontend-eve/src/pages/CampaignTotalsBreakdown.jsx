@@ -200,7 +200,7 @@ function CampaignTotalsBreakdown({ kind, data, groupName }) {
                 <tr key={r.cedula || 'sin'} className={`border-t border-gray-100 ${r.orphan ? 'text-gray-500 italic' : ''}`}>
                   <td className="px-3 py-2 text-gray-400">{r.orphan ? '' : i + 1}</td>
                   <td className="px-3 py-2 text-gray-800 whitespace-nowrap">
-                    {r.orphan ? personName(r.person) : <PersonLink cedula={r.cedula}>{personName(r.person, byLastName)}</PersonLink>}
+                    {r.orphan ? personName(r.person) : <PersonLink asIs cedula={r.cedula}>{personName(r.person, byLastName)}</PersonLink>}
                     {r.cedula && <span className="block text-xs text-gray-400">CC {r.cedula}</span>}
                   </td>
                   {kind === 'leaders' && <td className="px-3 py-2 text-gray-600 hidden lg:table-cell whitespace-nowrap">{r.coordName}</td>}
@@ -264,7 +264,7 @@ function MobileCard({ row, n, kind, byLastName, total = false, label }) {
         ) : row.orphan ? (
           personName(row.person)
         ) : (
-          <PersonLink cedula={row.cedula}>{personName(row.person, byLastName)}</PersonLink>
+          <PersonLink asIs cedula={row.cedula}>{personName(row.person, byLastName)}</PersonLink>
         )}
       </p>
       {!total && row.cedula && (

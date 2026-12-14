@@ -24,6 +24,7 @@ import { AssignedGroup, Notice, PickerGroup, SearchBox, Segmented, SelectionBar,
 import useOpenGroups from '../hooks/useOpenGroups.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { splitQuestion } from '../utils/confirmText.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Llamadas › Asignaciones, igual que en Pedagogía: arriba las cifras; luego
 // asignar (un llamador + lo que se marque: la casilla de un coordinador lo da
@@ -221,18 +222,18 @@ function CallAssignmentsTab({ canEdit }) {
         const byCaller = groupBy === 'caller'
         const title = whole ? (
           byCaller ? (
-            <PersonLink cedula={a.coordinatorCedula}>{a.coordinatorName}</PersonLink>
+            <PersonLink cedula={a.coordinatorCedula}>{titleCaseName(a.coordinatorName)}</PersonLink>
           ) : (
             callerOf(a)
           )
         ) : (
-          <PersonLink cedula={a.leaderCedula}>{a.leaderName}</PersonLink>
+          <PersonLink cedula={a.leaderCedula}>{titleCaseName(a.leaderName)}</PersonLink>
         )
         const subtitle = whole
           ? byCaller
             ? size(a)
             : `Todos sus líderes · ${size(a)}`
-          : `${byCaller ? `Coordinador: ${a.coordinatorName}` : `Llamador: ${callerOf(a)}`} · ${affiliatesText(a.affiliates)}`
+          : `${byCaller ? `Coordinador: ${titleCaseName(a.coordinatorName)}` : `Llamador: ${callerOf(a)}`} · ${affiliatesText(a.affiliates)}`
         return {
           key: a.id,
           title,
@@ -242,7 +243,7 @@ function CallAssignmentsTab({ canEdit }) {
               {subtitle}
             </>
           ),
-          removeLabel: whole ? `${a.coordinatorName} completo, de ${callerOf(a)}` : `${a.leaderName}, de ${callerOf(a)}`,
+          removeLabel: whole ? `${titleCaseName(a.coordinatorName)} completo, de ${callerOf(a)}` : `${titleCaseName(a.leaderName)}, de ${callerOf(a)}`,
           item: a,
         }
       })
@@ -335,7 +336,7 @@ function CallAssignmentsTab({ canEdit }) {
                   <option value="">Elegir llamador…</option>
                   {llamadores.map((l) => (
                     <option key={l.personCedula} value={l.personCedula}>
-                      {l.name}
+                      {titleCaseName(l.name)}
                     </option>
                   ))}
                 </select>

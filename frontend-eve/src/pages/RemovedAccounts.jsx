@@ -6,6 +6,7 @@ import { credentialsText } from '../utils/digitizers.js'
 import { campaignIsDiscreet, neutralAddress } from '../utils/look.js'
 import { removedDate, removedSummary } from '../utils/removedAccounts.js'
 import Sheet from './Sheet.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // «Eliminados» (punto 49, ver docs/adr/0013): las cuentas de staff que se eliminaron, con
 // «Recuperar» (mismo usuario, su historial y lo que tenía asignado, y una contraseña nueva).
@@ -90,7 +91,7 @@ export function RemovedAccountsList({ base, search = '', role = '', onRecovered 
           {rows.map((r) => (
             <li key={r.id} className="rounded-card-sm border border-hairline bg-surface p-3.5 space-y-1.5">
               <div className="flex items-baseline justify-between gap-2">
-                <b className="text-[16px] text-ink">{r.name}</b>
+                <b className="text-[16px] text-ink">{titleCaseName(r.name)}</b>
                 <span className="text-[13px] text-ink-2 shrink-0">{removedDate(r.removedAt)}</span>
               </div>
               <p className="text-[14px] text-ink-2">
@@ -131,11 +132,11 @@ export function RemovedAccountsList({ base, search = '', role = '', onRecovered 
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-b border-hairline last:border-0">
-                  <td className="px-3 py-3 font-semibold text-ink">{r.name}</td>
+                  <td className="px-3 py-3 font-semibold text-ink">{titleCaseName(r.name)}</td>
                   <td className="px-3 py-3 font-mono text-ink-2">{r.username}</td>
                   <td className="px-3 py-3 text-ink">
                     {r.roleLabel}
-                    {r.coordinatorName && <span className="block text-[12px] text-ink-2">De {r.coordinatorName}</span>}
+                    {r.coordinatorName && <span className="block text-[12px] text-ink-2">De {titleCaseName(r.coordinatorName)}</span>}
                   </td>
                   <td className="px-3 py-3 text-ink-2">
                     {removedDate(r.removedAt)}
@@ -231,7 +232,7 @@ export function RecoverFlow({ base, account, onClose, onRecovered }) {
 
   if (done)
     return (
-      <Sheet title={`Listo: ${done.name} ya puede entrar`} subtitle={recoveredSubtitle(done)} onClose={onClose}>
+      <Sheet title={`Listo: ${titleCaseName(done.name)} ya puede entrar`} subtitle={recoveredSubtitle(done)} onClose={onClose}>
         <dl className="mt-1 rounded-card-sm bg-field p-4 text-[15px] space-y-1.5">
           <div className="flex gap-2">
             <dt className="text-ink-2 w-36 shrink-0">Usuario</dt>
@@ -261,7 +262,7 @@ export function RecoverFlow({ base, account, onClose, onRecovered }) {
     )
 
   return (
-    <Sheet title={`¿Recuperar a ${account.name}?`} subtitle={`Vuelve como ${account.roleLabel}, con:`} onClose={onClose}>
+    <Sheet title={`¿Recuperar a ${titleCaseName(account.name)}?`} subtitle={`Vuelve como ${account.roleLabel}, con:`} onClose={onClose}>
       {!preview && !error && <p className="text-[14px] text-ink-2 py-3">Revisando…</p>}
       {preview && (
         <ul className="mt-1 space-y-2.5 text-[14px] leading-snug text-ink">
@@ -379,7 +380,7 @@ export function ExistedBeforeSheet({ base, match, onCreateNew, onClose, onRecove
   const [recovering, setRecovering] = useState(false)
   if (recovering) return <RecoverFlow base={base} account={match} onClose={onClose} onRecovered={onRecovered} />
   return (
-    <Sheet title={`Ya existió ${match.name} como ${match.roleLabel}`} onClose={onClose}>
+    <Sheet title={`Ya existió ${titleCaseName(match.name)} como ${match.roleLabel}`} onClose={onClose}>
       <p className="text-[14px] leading-relaxed text-ink">
         La eliminaste el {removedDate(match.removedAt, { long: true })}. Si es la misma persona, <b>recupérala</b>: vuelve con su usuario{' '}
         <b className="font-mono">{match.username}</b>

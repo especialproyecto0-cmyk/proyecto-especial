@@ -16,6 +16,7 @@ import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
 import { fileTooBig } from '../utils/uploadLimit.js'
 import { matchesWords } from '../utils/search.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const TABS = [
   { id: 'rounds', label: 'Rondas' },
@@ -110,7 +111,7 @@ export function AffiliateHistoryModal({ cedula, onClose }) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
                     <p className="text-gray-800 font-semibold text-base sm:col-span-2 mb-1">
                       <PersonLink cedula={data.affiliate.personCedula}>
-                        {data.affiliate.firstName} {data.affiliate.lastName}
+                        {titleCaseName(`${data.affiliate?.firstName ?? ''} ${data.affiliate?.lastName ?? ''}`)}
                       </PersonLink>
                     </p>
                     <p className="text-gray-600">
@@ -143,7 +144,7 @@ export function AffiliateHistoryModal({ cedula, onClose }) {
                       </button>
                       <div className="p-2">
                         <p className="text-sm text-gray-800 font-semibold">{h.roundName}</p>
-                        <p className="text-xs text-gray-500 break-words">Pedagogo: {h.pedagogoName}</p>
+                        <p className="text-xs text-gray-500 break-words">Pedagogo: {titleCaseName(h.pedagogoName)}</p>
                         <p className="text-xs text-gray-400">{formatDate(h.uploadedAt)}</p>
                       </div>
                     </div>
@@ -407,7 +408,7 @@ function RoundProgressRow({ leaderCedula, row, onOpenAffiliate }) {
       <button onClick={toggle} className="w-full flex items-center gap-3 text-left px-1 py-1 rounded hover:bg-gray-50">
         <span className="w-24 shrink-0 truncate text-xs text-gray-600">{row.roundName}</span>
         <ProgressBar value={row.withPhoto} total={row.totalAffiliates} />
-        <span className="truncate flex-1 text-xs text-gray-400">Pedagogo: {row.pedagogoName}</span>
+        <span className="truncate flex-1 text-xs text-gray-400">Pedagogo: {titleCaseName(row.pedagogoName)}</span>
         <span className="text-gray-400 text-xs shrink-0">{open ? '▾' : '▸'}</span>
       </button>
       {open && (
@@ -553,7 +554,7 @@ export function ProgressTab() {
                 {g.leaders.map((l) => (
                   <div key={l.leaderCedula} className="px-2 py-2 rounded hover:bg-gray-50">
                     <p className="text-sm text-gray-800">
-                      {l.leaderName} <span className="text-xs text-gray-400">CC {l.leaderCedula}</span>
+                      {titleCaseName(l.leaderName)} <span className="text-xs text-gray-400">CC {l.leaderCedula}</span>
                     </p>
                     <div className="mt-1">
                       {l.rounds.map((r) => (
@@ -617,7 +618,7 @@ export function HistoryTab() {
           ) : (
             results.map((a) => (
               <button key={a.personCedula} onClick={() => setOpenCedula(a.personCedula)} className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50">
-                {fullName(a.person)} — CC {a.personCedula}
+                {titleCaseName(fullName(a.person))} — CC {a.personCedula}
               </button>
             ))
           )}
@@ -775,7 +776,7 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
             <option value="">Todos los pedagogos</option>
             {pedagogos.map((p) => (
               <option key={p.personCedula} value={p.personCedula}>
-                {fullName(p.person)}
+                {titleCaseName(fullName(p.person))}
               </option>
             ))}
           </select>
@@ -790,7 +791,7 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
             <option value="">Todos los coordinadores</option>
             {coordinators.map((c) => (
               <option key={c.cedula} value={c.cedula}>
-                {c.name}
+                {titleCaseName(c.name)}
               </option>
             ))}
           </select>
@@ -798,7 +799,7 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
             <option value="">Todos los líderes</option>
             {leadersForFilter.map((l) => (
               <option key={l.personCedula} value={l.personCedula}>
-                {fullName(l.person)}
+                {titleCaseName(fullName(l.person))}
               </option>
             ))}
           </select>
@@ -879,21 +880,21 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
                   <tr key={r.personCedula} className="border-b border-gray-100">
                     <td className="py-1.5 pr-2 text-gray-800">
                       <PersonLink cedula={r.personCedula}>
-                        {r.firstName} {r.lastName}
+                        {titleCaseName(`${r?.firstName ?? ''} ${r?.lastName ?? ''}`)}
                       </PersonLink>{' '}
                       <span className="text-xs text-gray-400">CC {r.personCedula}</span>
                     </td>
                     <td className="py-1.5 pr-2 text-gray-600">
-                      <PersonLink cedula={r.leaderCedula}>{r.leaderName}</PersonLink>
+                      <PersonLink cedula={r.leaderCedula}>{titleCaseName(r.leaderName)}</PersonLink>
                     </td>
                     <td className="py-1.5 pr-2 text-gray-600">
-                      <PersonLink cedula={r.coordinatorCedula}>{r.coordinatorName}</PersonLink>
+                      <PersonLink cedula={r.coordinatorCedula}>{titleCaseName(r.coordinatorName)}</PersonLink>
                     </td>
                     <td className="py-1.5 pr-2 text-gray-600">
                       {AFFILIATE_FLAG_REASON_LABEL[r.reason] ?? r.reason}
                       {r.comment && <span className="text-xs text-gray-400"> — {r.comment}</span>}
                     </td>
-                    <td className="py-1.5 pr-2 text-gray-600">{r.flaggedByName}</td>
+                    <td className="py-1.5 pr-2 text-gray-600">{titleCaseName(r.flaggedByName)}</td>
                     <td className="py-1.5 pr-2 text-gray-400 text-xs">{formatDate(r.flaggedAt)}</td>
                     <td className="py-1.5 text-right">
                       <button onClick={() => handleClearFlag(r.personCedula)} className="text-xs text-gray-400 hover:underline">

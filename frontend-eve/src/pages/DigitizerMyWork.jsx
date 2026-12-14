@@ -90,11 +90,11 @@ function DigitizerMyWork({ columns, name }) {
                 <li key={s.id} className="py-2.5 flex items-center gap-3">
                   <div className="flex-1 min-w-0">
                     <p className="text-[15px] font-medium text-ink break-words">
-                      {s.leaderName || s.leaderCedula}
+                      {titleCaseName(s.leaderName) || s.leaderCedula}
                       {s.seq > 1 && <span className="text-[13px] font-normal text-ink-2"> · {s.seq}.ª del día</span>}
                     </p>
                     <p className="text-[13px] text-ink-2">
-                      Coord. {s.coordinatorName || '—'} · {affiliatesText(s.total)}
+                      Coord. {titleCaseName(s.coordinatorName) || '—'} · {affiliatesText(s.total)}
                     </p>
                   </div>
                   {label && <span className={`shrink-0 rounded-badge px-2 py-0.5 text-[12px] font-semibold ${tone}`}>{label}</span>}

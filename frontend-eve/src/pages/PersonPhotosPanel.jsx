@@ -556,7 +556,7 @@ function PhotoDetail({ row, onClose, onChanged }) {
   async function remove() {
     const ok = await confirm({
       title: '¿Quitar la foto?',
-      message: `${name} queda sin foto de la persona. Si digita o le digitan, se la vuelven a pedir.`,
+      message: `${titleCaseName(name)} queda sin foto de la persona. Si digita o le digitan, se la vuelven a pedir.`,
       confirmLabel: 'Quitar foto',
       danger: true,
     })
@@ -573,7 +573,7 @@ function PhotoDetail({ row, onClose, onChanged }) {
     return (
       <PhotoConfirm
         file={file}
-        title={`¿Es la foto de ${name}?`}
+        title={`¿Es la foto de ${titleCaseName(name)}?`}
         note={
           row.fromDigit
             ? 'Reemplaza la de registro aquí; la del registro sigue en su ficha, en «📷 Fotos».'

@@ -1,5 +1,6 @@
 import { LogoutButton } from './AccountControls.jsx'
 import { PersonAvatar } from './PersonPhotoPicker.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // El aviso va aparte: también lo usa el de «Sin conexión», que está en todas las pantallas
 export { NoticeBox } from './NoticeBox.jsx'
@@ -86,6 +87,14 @@ export function BottomTabs({ tabs, active, onSelect, label = 'Qué ver' }) {
 }
 
 const ICONS = {
+  // «Mis afiliados» del líder que digita (punto 91): una persona con su lista
+  affiliates: (
+    <>
+      <circle cx="8.5" cy="8.5" r="3.2" />
+      <path d="M3 19.5c0-3.2 2.5-5.5 5.5-5.5s5.5 2.3 5.5 5.5" />
+      <path d="M15.5 8h5M15.5 12h5M17.5 16h3" />
+    </>
+  ),
   digit: (
     <>
       <path d="M4 20h4L19 9l-4-4L4 16z" />
@@ -197,7 +206,7 @@ export function PersonRow({ photo, name, sub, right, children }) {
     <div className="flex items-center gap-3 min-w-0">
       <PersonAvatar src={photo} name={name} size="w-10 h-10 text-[13px]" />
       <div className="flex-1 min-w-0">
-        <p className="text-[15px] font-semibold text-ink truncate">{name}</p>
+        <p className="text-[15px] font-semibold text-ink truncate">{titleCaseName(name)}</p>
         {sub && <div className="text-[13px] text-ink-2">{sub}</div>}
         {children}
       </div>

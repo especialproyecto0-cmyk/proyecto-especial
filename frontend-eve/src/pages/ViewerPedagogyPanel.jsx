@@ -9,6 +9,7 @@ import { PedagogoAssignmentsList, LeaderList } from './pedagogyLists.jsx'
 import useUrlTab from '../hooks/useUrlTab.js'
 import { LEADER_PEDAGOGY_TABS } from '../utils/pedagogyTabs.js'
 import LeaderVisits from './LeaderVisits.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // Las secciones de esta vista, con la misma palabra en la URL que usa el panel
 // de Admin (#/pedagogia/lideres?vista=marcados lleva al mismo lugar).
@@ -37,13 +38,13 @@ function LeaderNotesView({ leader, onBack }) {
       </button>
       <div className="flex items-center justify-between mb-1">
         <PersonLink cedula={leader.personCedula} className="font-medium">
-          {fullName(leader.person)}
+          {titleCaseName(fullName(leader.person))}
         </PersonLink>
         <StatusBadge status={leader.pedagogyStatus} />
       </div>
       <p className="text-xs text-gray-500 mb-4">
         CC {leader.personCedula} — Coordinador:{' '}
-        <PersonLink cedula={leader.coordinatorCedula}>{fullName(leader.coordinator?.person)}</PersonLink>
+        <PersonLink cedula={leader.coordinatorCedula}>{titleCaseName(fullName(leader.coordinator?.person))}</PersonLink>
       </p>
       <NoteHistoryList notes={notes} loading={loading} />
     </div>
@@ -153,7 +154,7 @@ function ViewerPedagogyPanel() {
             <>
               <div className="flex items-center justify-between mb-3">
                 <p className="text-sm font-medium text-gray-800">
-                  Coordinador: <PersonLink cedula={lookupCoordinator.personCedula}>{fullName(lookupCoordinator.person)}</PersonLink>
+                  Coordinador: <PersonLink cedula={lookupCoordinator.personCedula}>{titleCaseName(fullName(lookupCoordinator.person))}</PersonLink>
                 </p>
                 <button
                   onClick={() => {

@@ -25,8 +25,9 @@ const isOld = (key) => OLD_KEYS.includes(key) || OLD_PREFIXES.some((prefix) => k
 // Avisa que no hay señal (lo escucha useOfflineQueue)
 export const NO_SIGNAL_EVENT = 'eve:sin-senal'
 
-// Quiénes digitan (y guardan en el equipo): el digitador y el coordinador que digita
-export const DIGITS_OFFLINE = ['digitador', 'coordinator', 'ayudante', 'encargado_punto']
+// Quiénes digitan (y guardan en el equipo): el digitador y el coordinador que digita (y el líder
+// que digita su propia gente, punto 91)
+export const DIGITS_OFFLINE = ['digitador', 'coordinator', 'ayudante', 'encargado_punto', 'leader']
 
 // De quién guardar: quien digita y está adentro ('' = nadie, no se guarda)
 export function keptOwner(storage = globalThis.localStorage) {

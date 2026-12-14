@@ -159,11 +159,34 @@ Reparto y reglas en `docs/seguridad/pasada-2.md`. Hallazgos nuevos de esta sesi�
 
 | Fecha | Fase | Perfil | Qué se revisó | Resultado |
 |---|---|---|---|---|
+| 8 a 14 dic 2026 | 4 | standard | Los 19 temas de la tabla B sobre el código `d68e91d` (7 dic): 13 revisores, 24 candidatos probados en una copia local, un verificador independiente por candidato y la revisión final de cada registro. El 14 dic, los hallazgos cuyos archivos cambiaron se volvieron a probar contra main de ese día. | 19 confirmados (12 medios, 6 bajos, 1 informativo; n.º 100 a 118), 3 por validar (n.º 119 a 121) y 2 descartados (uno sin impacto; el otro es un fallo del «Modo práctica» de Transporte, que se cuenta aparte). La auditoría no arregló nada; el n.º 101 ya lo cortó el punto 92. |
 
 ### Hallazgos
 
 | # | Área | Qué pasa | Gravedad | Estado | Fecha |
 |---|---|---|---|---|---|
+| 100 | Permisos por rol | Un coordinador puede saber de quién es cualquier cédula de la campaña: el informe de cruces le muestra el nombre del líder, del coordinador y del afiliado que ya la tienen, aunque no sean suyos. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 101 | Permisos por rol | Con el coordinador suspendido, su ayudante seguía entrando, viendo los celulares de los líderes y digitando. | media | arreglado por el punto 92 (comprobado contra main el 14 dic: el ayudante ya no ve ni digita) | 14 dic 2026 |
+| 102 | Datos sensibles | Un digitador puede averiguar de qué líder es cualquier cédula de la campaña: «revisar cédula» frena a las 60, pero al guardar no hay freno y cada rechazo dice el nombre del líder dueño. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 103 | Archivos | Después de que el verificador aprueba un registro, el permiso viejo para subir su foto sigue sirviendo: la foto ya aprobada se puede cambiar sin que nadie la vuelva a revisar. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 104 | Archivos | Al pasar un afiliado a otro líder, el líder anterior sigue pudiendo cambiar su foto con un permiso que pidió antes (y el líder nuevo la ve), y con un enlace viejo ve la foto que sube el nuevo. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 105 | Entrada y sesiones | Cuando al Visor se le vence el plazo, su auxiliar sigue entrando y trabajando en la libreta; y como el Visor ve la clave de su auxiliar, puede seguir entrando por esa cuenta. El usuario decidió (14 dic) que el plazo del Visor corta también al auxiliar. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 106 | Datos sensibles | Al aprobar, rechazar o devolver una foto, la respuesta al Revisor trae la ficha completa del afiliado (correo, nacimiento, otro celular, ubicación, quién lo digitó…), aunque su lista solo muestra nombre, celular y dirección. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 107 | Costos y abuso | Una carga de Excel armada de cierta forma, sin archivo, hace que el servidor guarde en memoria unos 200 MB antes de responder; varias seguidas pueden dejarlo sin memoria para todas las campañas. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 108 | Datos sensibles (Historial) | Un nombre armado de cierta forma hace que el Historial no guarde la fila: un traspaso de afiliados o un cambio de nombre de un líder puede quedar sin rastro. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 109 | Costos y abuso (Historial) | Ciertos avisos de descarga pueden dejar el Historial del Admin y el del Super Admin sin abrir (error) hasta que se borren a mano. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 110 | Pantallas | Si alguien cierra sesión mientras se suben los invitados de una reunión y en ese navegador entra otra cuenta, los invitados que faltaban quedan en la reunión y en los contactos de la otra cuenta, aunque sea de otra campaña. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 111 | Pantallas | Lo que un digitador deja escrito sin guardar le aparece a otro digitador que entre después en el mismo navegador (aunque sea de otra campaña), cuando la sesión terminó sin «Salir». | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 112 | Archivos | El auxiliar del Visor puede dejar sin archivo una foto de reunión del Visor, aunque no tiene permiso para borrarla; la reunión queda sin su foto. | baja | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 113 | Datos sensibles | En «Quién ha abierto» las notas de la libreta, cuando el Super Admin entra como soporte, el Admin ve el usuario del Super Admin en vez de «Soporte de EVE». | baja | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 114 | Datos sensibles (Historial) | Los avisos de descargas grandes se le pueden esconder al Admin: «Entendido» marca como vistos avisos que nunca le salieron. | baja | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 115 | Costos y abuso | No hay tope de cuántos avisos de descarga manda una cuenta: con muchos, el Excel del Historial se vuelve enorme y lento, y bajarlo frena un poco a las demás campañas. | baja | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 116 | Pantallas (avisos al celular) | Si la sesión de un Admin se vence y en ese navegador entra otra cuenta, el navegador sigue recibiendo los avisos de Transporte del Admin. El usuario decidió (14 dic) que deben dejar de llegar. | baja | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 117 | Pantallas | Un enlace con una ficha mal formada hace que la pantalla de quien lo abre (Admin, Supervisor o Visor) pida a su nombre una descarga de afiliados por puesto, que queda en el Historial; los datos no salen de su pantalla. | baja | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 118 | Permisos por rol (Edil) | En una campaña Edil, una ruta escrita con otras mayúsculas pasa el filtro de «función no incluida» y llega a pedir el código de seguridad; sin el código no se hace nada. | informativo | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 119 | Datos sensibles | Una restauración vieja pudo dejar el usuario del Super Admin en «Restaurado por» de algunas personas, y la búsqueda y la lista del líder lo muestran. | por validar | por validar: falta saber si en producción (o en algún respaldo) quedó alguno | 14 dic 2026 |
+| 120 | Costos y abuso | Un Excel pequeño armado de cierta forma hace que el proceso que lo lee use unos 1.600 MB (su tope es 256 MB). | por validar | por validar: falta saber qué hace Railway al pasar el límite de memoria (si corta solo ese proceso o reinicia el servidor); sigue en main del 14 dic | 14 dic 2026 |
+| 121 | Costos y abuso | Un archivo CSV armado de cierta forma hace subir mucho la memoria del servidor y del proceso que lo lee. | por validar | por validar: falta medir el caso grande y el tope de memoria del servidor en Railway | 14 dic 2026 |
 
 ## Pasada 2 — sesión B (la edita solo la sesión B)
 

@@ -169,22 +169,22 @@ Caminos de partida: `b/` es `backend-eve/src/` y `f/` es `frontend-eve/src/`. So
 
 | # | Tema | Clase | Dónde empezar | Estado |
 |---|---|---|---|---|
-| 17 | Coordinador y ayudante | Permisos | `b/digitizers/coordinator-digit.service.ts`, `b/digitizers/coordinator-digit.rules.ts`, `b/digitizers/coordinator-helpers.service.ts` | pendiente |
-| 4 | Líder: sus afiliados y fotos | Permisos | `b/affiliates/affiliates.controller.ts`, `b/affiliates/affiliates.service.ts`, `b/storage/photo-storage.ts` | pendiente |
-| 22 | Mapa de planeación y puestos | Permisos | `b/map`, `b/voting-places` | pendiente |
-| 18 | Digitador y verificador | Permisos | `b/digitizers/digitizers.service.ts`, `b/digitizers/digitizer-sheets.service.ts`, `b/digitizers/digitizer-rate.ts` | pendiente |
-| 24 | Visor, auxiliar y libreta | Permisos | `b/notebook` | pendiente |
-| 28 | Lo que escriben o borran el Supervisor y el Visor | Permisos | `b/qa/__snapshots__/route-permissions.txt`, `b/auth/roles.guard.ts`, `b/leaders/leaders.controller.ts` | pendiente |
-| 37 | Lista blanca de la campaña Edil | Permisos | `b/tenancy/campaign-features.ts`, `b/tenancy/tenant.middleware.ts`, `b/affiliates/affiliates.controller.ts` | pendiente |
-| 2 | Actividades con los líderes | Permisos | `b/activities` | pendiente |
-| 31 | Registros, errores, Historial y Movimientos | Abuso y fugas | `b/sensitive-log`, `b/movements`, `b/shared/safe-exceptions.filter.ts` | pendiente |
-| 45 | Respuestas con más datos de los que el rol necesita | Abuso y fugas | `b/users`, `b/lookup`, `b/digitizers/coordinator-helpers.service.ts` | pendiente |
-| 33 | Cargas de Excel en el servidor | Archivos y recursos | `b/shared/upload-file.ts`, `b/shared/spreadsheet-reader.ts`, `b/shared/spreadsheet.worker.ts` | pendiente |
-| 50 | Archivos leídos en el navegador (Excel, zip, gz) | Archivos y recursos | `f/utils/zipReader.js`, `f/utils/backupExcel.js`, `f/pages/ExcelUploadCard.jsx` | pendiente |
-| 29 | Avisar al Historial de un exporte y los formatos de informe | Inyección | `b/sensitive-log`, `b/report-formats` | pendiente |
-| 34 | Exportes e informes (Excel y datos de los PDF) | Abuso y fugas | `b/shared/xlsx-stream.ts`, `b/affiliates/affiliate-report-data.ts`, `b/calls` | pendiente |
-| 47 | Lo guardado en el navegador al salir, en un 401, al cambiar de cuenta o de rol | Abuso y fugas | `f/App.jsx`, `f/api/axios.js`, `f/utils/offlineData.js` | pendiente |
-| 51 | Service worker y avisos al celular | Cadena de confianza | `frontend-eve/sw/sw.js`, `f/utils/webPush.js`, `b/transport/transport-push.service.ts` | pendiente |
-| 48 | Colas sin señal que se reenvían | Lógica | `f/hooks/useOfflineQueue.js`, `f/utils/offlineQueue.js`, `f/utils/transportQueue.js` | pendiente |
-| 49 | Parámetros de la dirección y lo que la pantalla pinta o abre | Inyección | `f/utils/hashRoute.js`, `f/pages/PersonDetailPanel.jsx`, `f/pages/PersonDetailProvider.jsx` | pendiente |
-| 52 | Encabezados, marcos y CORS del servidor | Lo obvio | `frontend-eve/vercel.json`, `frontend-eve/vite.config.js`, `frontend-eve/index.html` | pendiente |
+| 17 | Coordinador y ayudante | Permisos | `b/digitizers/coordinator-digit.service.ts`, `b/digitizers/coordinator-digit.rules.ts`, `b/digitizers/coordinator-helpers.service.ts` | terminado: n.º 100 y 101 (el 101 ya lo cortó el punto 92) |
+| 4 | Líder: sus afiliados y fotos | Permisos | `b/affiliates/affiliates.controller.ts`, `b/affiliates/affiliates.service.ts`, `b/storage/photo-storage.ts` | terminado: n.º 104 |
+| 22 | Mapa de planeación y puestos | Permisos | `b/map`, `b/voting-places` | terminado, sin hallazgos |
+| 18 | Digitador y verificador | Permisos | `b/digitizers/digitizers.service.ts`, `b/digitizers/digitizer-sheets.service.ts`, `b/digitizers/digitizer-rate.ts` | terminado: n.º 102 y 103 |
+| 24 | Visor, auxiliar y libreta | Permisos | `b/notebook` | terminado: n.º 105 y 112 |
+| 28 | Lo que escriben o borran el Supervisor y el Visor | Permisos | `b/qa/__snapshots__/route-permissions.txt`, `b/auth/roles.guard.ts`, `b/leaders/leaders.controller.ts` | terminado, sin hallazgos |
+| 37 | Lista blanca de la campaña Edil | Permisos | `b/tenancy/campaign-features.ts`, `b/tenancy/tenant.middleware.ts`, `b/affiliates/affiliates.controller.ts` | terminado: n.º 118 (informativo) |
+| 2 | Actividades con los líderes | Permisos | `b/activities` | terminado, sin hallazgos |
+| 31 | Registros, errores, Historial y Movimientos | Abuso y fugas | `b/sensitive-log`, `b/movements`, `b/shared/safe-exceptions.filter.ts` | terminado: n.º 108, 113 y 114 |
+| 45 | Respuestas con más datos de los que el rol necesita | Abuso y fugas | `b/users`, `b/lookup`, `b/digitizers/coordinator-helpers.service.ts` | terminado: n.º 106; n.º 119 por validar; 1 descartado |
+| 33 | Cargas de Excel en el servidor | Archivos y recursos | `b/shared/upload-file.ts`, `b/shared/spreadsheet-reader.ts`, `b/shared/spreadsheet.worker.ts` | terminado: n.º 107; n.º 120 y 121 por validar |
+| 50 | Archivos leídos en el navegador (Excel, zip, gz) | Archivos y recursos | `f/utils/zipReader.js`, `f/utils/backupExcel.js`, `f/pages/ExcelUploadCard.jsx` | terminado, sin hallazgos |
+| 29 | Avisar al Historial de un exporte y los formatos de informe | Inyección | `b/sensitive-log`, `b/report-formats` | terminado: n.º 109 y 115 |
+| 34 | Exportes e informes (Excel y datos de los PDF) | Abuso y fugas | `b/shared/xlsx-stream.ts`, `b/affiliates/affiliate-report-data.ts`, `b/calls` | terminado, sin hallazgos |
+| 47 | Lo guardado en el navegador al salir, en un 401, al cambiar de cuenta o de rol | Abuso y fugas | `f/App.jsx`, `f/api/axios.js`, `f/utils/offlineData.js` | terminado: n.º 111 |
+| 51 | Service worker y avisos al celular | Cadena de confianza | `frontend-eve/sw/sw.js`, `f/utils/webPush.js`, `b/transport/transport-push.service.ts` | terminado: n.º 116 |
+| 48 | Colas sin señal que se reenvían | Lógica | `f/hooks/useOfflineQueue.js`, `f/utils/offlineQueue.js`, `f/utils/transportQueue.js` | terminado: n.º 110; 1 descartado (un fallo del «Modo práctica», no de seguridad) |
+| 49 | Parámetros de la dirección y lo que la pantalla pinta o abre | Inyección | `f/utils/hashRoute.js`, `f/pages/PersonDetailPanel.jsx`, `f/pages/PersonDetailProvider.jsx` | terminado: n.º 117 |
+| 52 | Encabezados, marcos y CORS del servidor | Lo obvio | `frontend-eve/vercel.json`, `frontend-eve/vite.config.js`, `frontend-eve/index.html` | terminado, sin hallazgos |

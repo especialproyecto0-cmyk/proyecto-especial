@@ -4785,9 +4785,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `docs/seguridad/hallazgos.md` de su rama, ninguno arreglado. A medias: c15, c16 y c18 (6 candidatos sin validar
       o sin juntar) y c17 (el revisor se cortó sin escribir). Falta: validar esos 6, sus verificadores, otro crítico,
       el crítico de los 52 temas con la tabla B, el informe y explicarle al usuario.
-    - **Sesión B (14 dic):** las 13 tandas de revisores terminadas (19 temas); la verificación también: 24 candidatos →
-      17 confirmados (11 medios, 5 bajos, 1 informativo), 5 por validar y 2 rechazados, todos probados en una copia
-      local. De la revisión final van 10 de 24. En pausa por el usuario desde el 9 dic.
+    - **Sesión B: terminada (14 dic 2026), en modo automático desde ese día.** Sus 19 temas revisados sobre el código
+      del 7 dic, con 24 candidatos probados en una copia local, un verificador independiente para cada uno y la revisión
+      final de cada registro. **19 confirmados (12 medios, 6 bajos, 1 informativo; n.º 100 a 118), 3 por validar
+      (n.º 119 a 121, dependen de Railway) y 2 descartados.** Vueltos a probar contra main del 14 dic los que tocan
+      archivos que cambiaron: siguen vivos todos menos el n.º 101 (el ayudante con su coordinador suspendido), que ya
+      cortó el punto 92. Tabla B en `docs/seguridad/pasada-2.md` y sección B en `docs/seguridad/hallazgos.md` (en la
+      rama, para que la sesión A los lea en su crítico de los 52 temas). Ninguno arreglado: cada arreglo espera el «dale».
+      Aparte, no de seguridad: el «Modo práctica» de Transporte, al volver la señal, sube como reales los pedidos y
+      carros de práctica (se le cuenta al usuario).
     - **Decisiones del usuario (14 dic 2026):** el plazo vencido del Visor corta también a su auxiliar (sí), y los
       avisos de Transporte de una sesión vencida dejan de llegar cuando entra otra cuenta en ese navegador (sí): esos dos
       «por validar» de B pasan a confirmados. La otra sesión termina primero el punto 94; después las dos siguen con
@@ -5061,6 +5067,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       de punto, sus descargas, los mensajes del servidor y avisos al celular, y lo que se comparte por WhatsApp.
 
 ## 10. Historial de entregas
+
+- **14 dic 2026** — Seguridad, sesión B terminada (en la rama): 19 hallazgos confirmados (n.º 100 a 118), 3 por
+  validar y 2 descartados, con la tabla B y la sección B de hallazgos; vueltos a probar contra main de hoy (el n.º 101
+  ya lo arregló el punto 92). Ningún arreglo todavía.
 
 - **14 dic 2026** — Punto 94 **subido a main** (solo documentos, con «dale, sube los documentos a main»): la
   propuesta de las palabras neutras para la gente de calle, con su maqueta y lo decidido (gestor, color, fondo y frase;

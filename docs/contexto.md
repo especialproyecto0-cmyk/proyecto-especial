@@ -4939,8 +4939,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         coordinadores y líderes (está en la lista blanca con todo `/digitizers*`); no hace daño, porque allí no
         digitan.
 
-93. **Nombres en el mapa de los pedagogos** (Pedagogía de Líderes y de Afiliados › Mapa; también el Visor) — **Propuesta
-    con maqueta, esperando el «dale» (14 dic 2026)**. El usuario: «en el tema de mapa, de líderes y afiliados, que salga
+93. **Nombres en el mapa de los pedagogos** (Pedagogía de Líderes y de Afiliados › Mapa; también el Visor) — **Hecho y
+    subido a main (14 dic 2026)**, con «dale, prográmalo así» y «dale, cuando pase la QA súbelo a main». El usuario: «en el tema de mapa, de líderes y afiliados, que salga
     el nombre si uno quiere en la bolita, porque si son muchos no se logra identificar quién es». Hoy cada bolita (verde
     en línea, gris desconectado) dice quién es solo al tocarla, y la lista de la derecha sale solo al buscar.
     - **Propuesta:** (1) las iniciales dentro de la bolita, siempre; (2) un botón «Ver nombres» que pone al lado de cada
@@ -4951,9 +4951,40 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       separan. Es un solo componente (`PedagogoLocationsMap.jsx`); el servidor no cambia.
     - **Maqueta** (3 pantallas, privada): https://claude.ai/artifact/FwtRjLtJeTYHAeGDxhQq1D — computador con «Ver nombres»
       prendido, computador apagado (iniciales, el nombre al pasar el mouse y la ventanita al tocar) y el celular.
+    - **Lo hecho** (solo pantallas: `PedagogoLocationsMap.jsx`, `utils/pedagogoMap.js` con sus pruebas e `index.css`):
+      - Cada bolita lleva las iniciales (nombre y primer apellido, sin «de», «la»…), verde en línea y gris desconectado;
+        la escogida, más grande y con borde azul.
+      - «Ver nombres» (prendido de entrada; cada equipo recuerda si lo apagaron) pone al lado el nombre y el primer
+        apellido con mayúscula inicial («Luz de la Hoz»). Si dos quedarían iguales, sale el nombre completo de esos dos.
+        En la mitad derecha del mapa el nombre va a la izquierda de la bolita, para que no se corte contra el borde.
+      - Apagado, el nombre sale al pasar el mouse o al llegar con el teclado. Tocar la bolita abre la ventanita de
+        siempre; el lector de pantalla lee el nombre completo y si está en línea.
+      - La lista de al lado trae a todos, primero los que están en línea, con el buscador encima y la cuenta
+        («8 pedagogos · 5 en línea»). Muestra el nombre completo (más que la maqueta, para distinguir). Al tocar uno el
+        mapa va hasta él, lo resalta y abre su ventanita; en el celular la pantalla sube sola hasta el mapa.
+      - El nombre va dentro del mismo ícono de la bolita, no como letrero aparte de Leaflet: con letreros aparte, 300
+        pedagogos tardaban 6,9 s en pintarse en un celular lento y 4,5 s en prender los nombres (Leaflet mide cada
+        letrero uno por uno); así, 0,1–0,3 s y ~1 s.
+    - **Medido** (la base grande no tiene pedagogos con ubicación; el endpoint no cambió): con pedagogos inventados
+      respondidos desde la prueba, procesador 4 veces más lento. Con 300: las bolitas con nombre a los 0,1–0,3 s de abrir
+      el Mapa en computador y celular; la tarea más larga al abrir, 1,1–1,5 s (el mapa de antes, 0,7–0,9 s, sin nombres
+      ni lista); prender o apagar los nombres ~0,6–1,3 s. Con 60: la tarea más larga 0,3–0,5 s. Con 300 juntos los
+      nombres se tapan: para eso está «Ver nombres» y el acercar.
+    - **Pruebas:** pantallas 958 (18 nuevas: iniciales, nombre corto, nombres repetidos, orden, el HTML escapado y lo
+      que se recuerda), lint con los 2 avisos de antes y compilación bien; el servidor no cambió. QA nueva que escribe
+      `93-mapa-pedagogos` (3 de 3: los pedagogos de líderes y de afiliados comparten su ubicación con el latido en la
+      copia; iniciales, nombre, apagar, el mouse, la lista, la ventanita y que el equipo lo recuerde). QA completa: la que
+      mira 320 bien, 0 fallaron (22 saltadas); la que escribe 226 bien, 0 fallaron. Mirado en el navegador en
+      computador y celular. Revisión rápida de seguridad: sin hallazgos (`docs/seguridad/hallazgos.md`).
 
 ## 10. Historial de entregas
 
+- **14 dic 2026** — **Subido a main** con «dale, cuando pase la QA súbelo a main» (main no había avanzado): el punto
+  93, los nombres en el mapa de los pedagogos (iniciales en cada bolita, «Ver nombres», el nombre al pasar el mouse y
+  la lista con todos). Pantallas 958 pruebas, lint y compilación bien; QA completa: la que mira 320 bien y la que
+  escribe 226 bien, 0 fallaron. Chequeo de escala con la base grande: 97 revisadas, 0 en falla y 5 avisos, los de
+  siempre (Consolidado en el celular, Cumpleaños y edades en los dos, Gráficas en el celular y Configuración).
+  Revisión rápida de seguridad sin hallazgos.
 - **14 dic 2026** — Punto 93, en la rama (solo documentos): propuesta y maqueta de los nombres en el mapa de los
   pedagogos.
 - **13 dic 2026** — **Subido a main** con «dale, súbelo a main» (main no había avanzado): el punto 92, campos

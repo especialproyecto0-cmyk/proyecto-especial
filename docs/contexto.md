@@ -4996,7 +4996,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       mira 320 bien, 0 fallaron (22 saltadas); la que escribe 226 bien, 0 fallaron. Mirado en el navegador en
       computador y celular. Revisión rápida de seguridad: sin hallazgos (`docs/seguridad/hallazgos.md`).
 
-94. **Modo discreto con palabras neutras para la gente de calle** — **Propuesta, esperando el «dale» (14 dic 2026)**.
+94. **Modo discreto con palabras neutras para la gente de calle** — **Propuesta con maqueta, esperando el «dale» (14 dic
+    2026)**.
     El usuario: que a coordinadores y líderes («gente que tenga la app afuera», no Admin, Super Admin, Supervisor ni
     Visor), con el modo discreto prendido, se les tapen o reemplacen las frases que digan líder, coordinador,
     campaña…, y cambiar más la entrada: «la idea es que confunda realmente». Hoy el modo discreto (ADR 0011 y 0015)
@@ -5017,6 +5018,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       interruptor (prendido o apagado, aparte del nombre y el ícono), una lista para escoger cada palabra, a qué roles
       les aplica y una vista de cómo lo ve un líder. La gente de calle no toca nada: le cambia sola en menos de un
       minuto, como hoy el nombre. El Admin solo ve una línea en Configuración.
+    - **Decidido con el usuario (14 dic 2026):** las palabras neutras van con **su propio interruptor**, aparte del
+      modo discreto (se puede prender uno, el otro o los dos); en Super Admin › Campañas, dos líneas: «Modo discreto»
+      y «Palabras neutras», cada una con «Cambiar ▾». **Color y frase en la entrada: sí** («dale, con color y frase»),
+      con el modo discreto (todos menos el Super Admin ven el color escogido en vez del azul de EVE). Falta que
+      confirme las palabras recomendadas y si el Revisor va (se propuso que no).
+    - **Maqueta** (8 pantallas, privada): https://claude.ai/artifact/EMUFBriNvkv88AwZ1xWWfT — Super Admin con las
+      palabras (palabras, a quiénes, cómo lo ve un promotor), el modo discreto con la frase y el color, y en el celular la
+      entrada, el inicio del líder y el del coordinador, hoy y después.
     - **Cómo se garantiza:** un diccionario único del que toman sus palabras las pantallas de esos roles, y una prueba
       de la QA que entra como cada uno con el modo prendido, abre sus pantallas y descargas, y falla si aparece una
       palabra prohibida. Con el modo apagado, todo igual que hoy.

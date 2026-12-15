@@ -709,6 +709,17 @@ reales. Se van tachando a medida que se hacen.
       repositorio nuevo) con cédulas en el nombre del archivo. Revisar si son de personas reales (no se abrieron) y, si
       lo son, sacarlas del repositorio y de su historia, y agregar `uploads/photos/` al `.gitignore` del servidor.
 
+## Fotos (tanda 2 de la sesión B de la pasada 2, hallazgos n.º 103, 104 y 112, diciembre 2026)
+
+- [ ] **Subir la foto de un afiliado y la de un registro** después de montar: ahora se suben a
+      `c<campaña>/afiliados/subidas/…` y `c<campaña>/planillas/subidas/…` y el servidor las copia a la foto guardada
+      (usa el mismo permiso de copiar dentro del bucket que aprobar fotos e integrar campañas). Si al registrar sale
+      «No se pudo guardar la foto» o «La foto no llegó», revisar ese permiso. La miniatura de la lista debe salir igual.
+- [ ] **Subidas sueltas:** si una foto sube a Amazon pero no se registra (se cae la señal justo ahí, o alguien usa un
+      permiso viejo), queda un archivo en `…/subidas/` que nadie usa. Son pocos y livianos (~150 KB). Si algún día
+      pesan, borrar los de más de un día con un trabajo programado (la regla de limpieza del bucket no sirve: va por
+      carpeta y cada campaña tiene la suya).
+
 ## Código y respaldos (tanda 3 de la fase 4 de seguridad, hallazgos n.º 40, 41 y 44, noviembre 2026)
 
 - [ ] Los respaldos «antes de…» ahora se guardan hasta 60 por campaña (antes, 60 entre todas) y 30 días: revisar en

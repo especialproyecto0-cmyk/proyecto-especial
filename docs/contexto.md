@@ -4785,6 +4785,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `frontend-eve/src/pages/AccessDeadlineDialog.jsx` y `CredentialsPanel.jsx` (el aviso en «Plazo»),
       `NotebookPanel.jsx` y `hooks/notebookAux.js` (el motivo en la pantalla del auxiliar), y sus pruebas
       (`qa/api/03-scope.test.mjs`, `qa/escribe/e2e/63-auxiliar-visor.spec.mjs`).
+      Sesión B, tanda 2 (n.º 103, 104, 112, desde el 15 dic): `backend-eve/src/storage/photo-storage.ts` (llaves de
+      subida), `backend-eve/src/affiliates/affiliates.controller.ts` y `affiliates.service.ts` (foto del volante),
+      `backend-eve/src/digitizers/coordinator-digit.service.ts` y `digitizer-sheets.service.ts` (foto del registro),
+      `backend-eve/src/notebook/meetings.service.ts` (fotos de reunión), y sus pruebas.
     - **Tanda 1 arreglada en la rama (15 dic 2026, con «Empezar tanda 1»):** n.º 100 (el informe de cruces queda solo
       para Admin, Supervisor y Visor), n.º 102 (guardar una cédula de otro líder entra en el freno de «anotar cruce»; el
       Excel del digitador sube el cruce sin el nombre del dueño; crear un líder ajeno entra en el freno de «revisar
@@ -4792,6 +4796,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       con el Visor suspendido o sin Visor, que antes decía «Intenta de nuevo»—; la ventana «Plazo» lo avisa; ADR 0014) y
       n.º 106 (decidir una foto devuelve solo estado, cuándo y quién, no la ficha). Cada arreglo con su prueba,
       que falla sin él. Verificación: ver el historial del 15 dic. Falta subir a main (con «súbelo a main»).
+    - **Tanda 2 arreglada en la rama (15 dic 2026, con «Empezar tanda 2»):** fotos. n.º 104 (el líder sube la foto del
+      afiliado a un camino nuevo por permiso y el servidor la pasa a la foto del afiliado solo al registrarla, con el
+      dueño revisado), n.º 103 (lo mismo con la foto de un registro del coordinador, su ayudante o el digitador en modo
+      planilla: se guarda una copia propia del registro) y n.º 112 (una foto de reunión no se guarda dos veces y su
+      archivo se borra solo si nadie más lo usa). Sigue abierto del n.º 104: con una dirección para ver firmada antes
+      del traspaso (vale hasta 2 horas), el líder anterior podría ver en ese rato la foto que suba el nuevo; cerrarlo
+      pide guardar cada foto con su propia marca y cambiar la reconexión por cédula (propuesta aparte, si se quiere).
+    - **Pruebas del censo que dependen del disco (visto el 15 dic 2026):** 4 pruebas de `census.service.spec.ts` fallan
+      si en `backend-eve/uploads/census/` hay un `censo.dbf` o un `divipol.dbf` (el servidor local los baja ahí del
+      simulador de Amazon). No es de ningún arreglo: pasan sin esos archivos. Propuesta: que esas pruebas usen una
+      carpeta propia y no la del servidor.
     - **Sesión A (su estado, 14 dic 2026; pausada el 13 dic):** 47 de 51 temas terminados (sus 33 revisados y 14 de
       los 18 que agregó su crítico de cobertura; c6, pruebas de carga y vigía, queda para aparte). **47 hallazgos
       confirmados (2 altos, 15 medios, 27 bajos, 3 informativos) y 3 por validar**, n.º 69 a 99 y 150 a 166 en
@@ -5133,6 +5148,19 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **15 dic 2026** — Seguridad, tanda 2 de arreglos de la sesión B (fotos), en la rama (con «Empezar tanda 2»): n.º 104
+  (la foto del afiliado se sube a un camino nuevo por permiso y el servidor la pasa a la del afiliado solo al
+  registrarla, con el dueño revisado), n.º 103 (la foto de un registro se sube aparte y se guarda una copia propia del
+  registro) y n.º 112 (una foto de reunión no se guarda dos veces y su archivo se borra solo si nadie más lo usa). Cada
+  arreglo con su prueba, que falla sin él (17 pruebas nuevas). Servidor 1.467 pruebas, lint (0 errores, los avisos de
+  siempre) y compilación bien; pantallas sin cambios. QA completa: la que mira 5.978 bien y 4 fallaron, todas del censo
+  y por dos archivos de prueba que el servidor local bajó a `backend-eve/uploads/census/` (apartados, las 27 del censo
+  pasan; ver punto 90); la que escribe 236 bien y 0 fallaron, con el traspaso del afiliado y el registro verificado.
+  Los sondeos de la auditoría contra el arreglo: el líder nuevo sigue viendo la foto de antes del traspaso; el registro
+  aprobado conserva su foto; el auxiliar ya no puede volver a guardar la foto del Visor (400) y el archivo sigue. Sigue
+  abierto del n.º 104 ver la foto con una dirección firmada antes del traspaso (hasta 2 horas). Sin medición con la base
+  grande: nada nuevo muestra, cuenta ni baja «de todos». Revisión rápida de seguridad: sin hallazgos nuevos. Falta
+  subir a main (con «súbelo a main»).
 - **15 dic 2026** — Seguridad, tanda 1 de arreglos de la sesión B, en la rama (con «Empezar tanda 1»): n.º 100
   (cruces solo para Admin, Supervisor y Visor), n.º 102 (guardar una cédula de otro líder dentro del freno de «anotar
   cruce», el Excel del digitador sin el nombre del dueño, crear un líder ajeno dentro del freno de «revisar cédula»),

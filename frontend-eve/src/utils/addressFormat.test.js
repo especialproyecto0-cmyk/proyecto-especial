@@ -144,3 +144,13 @@ describe('celular', () => {
     expect(cellphoneProblem('2001234567')).toMatch(/empezar por 3/)
   })
 })
+
+// Hallazgos n.º 161 y 167: con un texto muy largo la lectura tardaba con el cuadrado del largo y la pantalla se pegaba
+describe('dirección muy larga', () => {
+  it('no se demora: queda como «otra»', () => {
+    const text = `CALLE ${'1'.repeat(40000)}`
+    const t = performance.now()
+    expect(parseAddress(text)).toBeNull()
+    expect(performance.now() - t).toBeLessThan(300)
+  })
+})

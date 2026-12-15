@@ -62,10 +62,16 @@ const cleanComplement = (raw) =>
     .replace(/^[\s,.;:-]+/, '')
     .trim()
 
+// Hasta dónde se intenta leer una dirección: con un texto muy largo las expresiones de arriba tardaban con el
+// cuadrado del largo y la pantalla se quedaba pegada (hallazgos n.º 161 y 167). Mismo tope en el servidor
+// (backend-eve/src/shared/address-format.ts).
+export const ADDRESS_PARSE_MAX = 200
+
 // De un texto ("CL 45 # 23-10 apto 301", "Kra 7a bis No 12-04") a sus partes;
 // null si no se reconoce (ej. "MZ 4 LT 12", "CL 17 KR 8 ESQ").
 export function parseAddress(raw) {
   const s = squeeze(raw).replace(/N[°º]\s*/g, '# ')
+  if (s.length > ADDRESS_PARSE_MAX) return null
   for (const [pattern, via] of VIAS) {
     const m = s.match(pattern)
     if (!m) continue

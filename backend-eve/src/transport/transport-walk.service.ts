@@ -36,7 +36,7 @@ export const WALK_STATES: WalkState[] = ['needs', 'ok', 'check', 'no_address', '
 // Cada paso de Google dice cuál falló y qué hacer (punto 44): «key» y «quota» son al
 // ubicar las casas («Geocoding API»); «route_key» y «route_quota», al medir el camino
 // («Routes API»). El motivo exacto que da Google queda en el registro de Railway.
-const STOPS = ['key', 'quota', 'limit', 'other', 'paused', 'off', 'route_key', 'route_quota'] as const;
+const STOPS = ['key', 'quota', 'limit', 'other', 'paused', 'off', 'route_key', 'route_quota', 'suspended'] as const;
 type Stop = (typeof STOPS)[number];
 const CHECK_HINT = 'El Super Admin lo revisa con «Probar Google» (Super Admin › Google Maps).';
 export const PLACES_STOP_TEXT = {
@@ -51,6 +51,8 @@ export const STOP_TEXT: Record<Stop, string> = {
   limit: GEOCODE_STOP.limit,
   other: 'Google no respondió varias veces seguidas. Lo que faltaba quedó pendiente: vuelve a intentarlo en un rato.',
   paused: 'Lo pausaste. Lo que faltaba quedó pendiente: sigue cuando vuelvas a calcular.',
+  // Hallazgo n.º 154: una campaña suspendida no sigue mandando direcciones a Google
+  suspended: 'La campaña está suspendida: se dejó de calcular. Lo que faltaba quedó pendiente.',
   off: 'El Super Admin apagó Google Maps para esta campaña. Lo que faltaba quedó pendiente.',
 };
 
@@ -329,6 +331,7 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
   private async paused(key: string, campaignId: number): Promise<Stop | null> {
     if ((await this.jobs.status(`${key}:pause`)).running) return 'paused';
     if (!(await this.google.campaign(campaignId)).enabled) return 'off';
+    if (this.tenancy?.findCampaign(campaignId)?.active === false) return 'suspended';
     return null;
   }
 
@@ -704,18 +707,25 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
       try {
         const today = dayOf(now);
         for (const c of this.tenancy.listCampaigns()) {
-          const setting = await this.google.campaign(c.id);
-          if (!setting.enabled || !setting.nightly || setting.lastNightlyDay === today) continue;
-          await this.google.saveCampaign(c.id, { lastNightlyDay: today });
-          await this.tenancy.run(c.id, async () => {
-            const key = this.jobKey(c.id);
-            if (!(await this.jobs.tryStart(key))) return;
-            try {
-              await this.run(key, c.id, { coordinators: null }, 'Cada noche', 'nightly');
-            } finally {
-              await this.jobs.finish(key);
-            }
-          });
+          // Una campaña suspendida no corre (hallazgo n.º 154): no gasta el cupo de Google de todas ni le manda sus
+          // direcciones. Y si la de una falla, siguen las demás (n.º 181)
+          if (!c.active) continue;
+          try {
+            const setting = await this.google.campaign(c.id);
+            if (!setting.enabled || !setting.nightly || setting.lastNightlyDay === today) continue;
+            await this.google.saveCampaign(c.id, { lastNightlyDay: today });
+            await this.tenancy.run(c.id, async () => {
+              const key = this.jobKey(c.id);
+              if (!(await this.jobs.tryStart(key))) return;
+              try {
+                await this.run(key, c.id, { coordinators: null }, 'Cada noche', 'nightly');
+              } finally {
+                await this.jobs.finish(key);
+              }
+            });
+          } catch (err) {
+            this.logger.warn(`Cada noche, campaña ${c.id}: ${err instanceof Error ? err.message : String(err)}`);
+          }
         }
       } finally {
         await qr.query('SELECT pg_advisory_unlock($1)', [NIGHT_LOCK]);

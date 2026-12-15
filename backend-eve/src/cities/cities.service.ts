@@ -6,7 +6,7 @@ import { schemaFor } from '../tenancy/entities.js';
 import { BackupsService } from '../backups/backups.service.js';
 import { isOfficialMunicipality, loadAddedMunicipalities, municipalityKey, officialMunicipality } from '../shared/municipalities.js';
 import { AddedMunicipality } from './added-municipality.entity.js';
-import { addedCityName, cityReview, type CityToReview } from './city-review.js';
+import { addedCityName, cityReview, knownCityFixes, pendingCities, type CityReview } from './city-review.js';
 
 // Super Admin › Barrios y ciudades › Ciudades. La lista de municipios es fija
 // (viene en el código, ver shared/municipalities.ts) y solo el Super Admin le
@@ -75,23 +75,28 @@ export class CitiesService implements OnApplicationBootstrap, OnApplicationShutd
 
   private campaignName = (id: number) => this.tenancy.findCampaign(id)?.name ?? `Campaña ${id}`;
 
-  async review(): Promise<{ items: CityToReview[]; added: Array<{ id: number; name: string; people: number; createdBy: string | null; createdAt: Date }> }> {
+  async review(): Promise<
+    CityReview & { added: Array<{ id: number; name: string; people: number; createdBy: string | null; createdAt: Date }> }
+  > {
     const rows = await this.refresh();
     const usage = await this.usage();
-    const items = cityReview(usage, this.campaignName);
-    this.summaryCache = { pending: items.length, at: Date.now() };
+    const review = await cityReview(usage, this.campaignName);
+    this.summaryCache = { pending: review.total, at: Date.now() };
     const people = new Map<string, number>();
     for (const u of usage) people.set(u.value, (people.get(u.value) ?? 0) + u.people);
     return {
-      items,
+      ...review,
       added: rows.map((r) => ({ id: r.id, name: r.name, people: people.get(r.name) ?? 0, createdBy: r.createdBy, createdAt: r.createdAt })),
     };
   }
 
-  // Para el número de la pestaña
+  // Para el número de la pestaña: solo cuenta (sin sugerencias)
   async summary(): Promise<{ pending: number }> {
     if (this.summaryCache && Date.now() - this.summaryCache.at < SUMMARY_MS) return { pending: this.summaryCache.pending };
-    return { pending: (await this.review()).items.length };
+    await this.refresh();
+    const pending = pendingCities((await this.usage()).map((u) => u.value));
+    this.summaryCache = { pending, at: Date.now() };
+    return { pending };
   }
 
   // Cambiar lo escrito (from) por una de la lista (o sin ciudad: null) en todas
@@ -137,14 +142,11 @@ export class CitiesService implements OnApplicationBootstrap, OnApplicationShutd
 
   // Las que son la misma ciudad escrita distinto («BOGOTA», «Cartagena»), todas de una vez
   async fixKnown(by: string): Promise<{ updated: number; cities: number }> {
-    const known = (await this.review()).items.filter((i) => i.known && i.suggestion);
-    if (known.length === 0) return { updated: 0, cities: 0 };
-    const updated = await this.relabel(
-      new Map(known.map((i) => [i.value, i.suggestion])),
-      `Ciudades: ${known.length === 1 ? 'una escrita distinto' : `${known.length} escritas distinto`}`,
-      by,
-    );
-    return { updated, cities: known.length };
+    await this.refresh();
+    const known = await knownCityFixes((await this.usage()).map((u) => u.value));
+    if (known.size === 0) return { updated: 0, cities: 0 };
+    const updated = await this.relabel(known, `Ciudades: ${known.size === 1 ? 'una escrita distinto' : `${known.size} escritas distinto`}`, by);
+    return { updated, cities: known.size };
   }
 
   // Solo el Super Admin agrega ciudades a la lista

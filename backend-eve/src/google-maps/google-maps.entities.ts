@@ -19,6 +19,23 @@ export class GoogleUsage {
   updatedAt: Date;
 }
 
+// Lo usado cada mes por cada campaña (hallazgo n.º 82: el cupo es uno para toda la plataforma y una sola campaña podía
+// gastarlo entero; ver GoogleUsageService.take)
+@Entity({ name: 'google_campaign_usage', schema: 'public' })
+export class GoogleCampaignUsage {
+  @PrimaryColumn({ type: 'varchar', length: 7 })
+  month: string;
+
+  @PrimaryColumn({ type: 'int' })
+  campaignId: number;
+
+  @PrimaryColumn({ type: 'varchar', length: 16 })
+  kind: string;
+
+  @Column({ type: 'int', default: 0 })
+  used: number;
+}
+
 // Cómo se gasta: 'free' (solo lo gratis) o 'budget' (lo gratis y después hasta budgetUsd al mes). Una fila (id 1).
 @Entity({ name: 'google_settings', schema: 'public' })
 export class GoogleSettings {

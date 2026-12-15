@@ -11,6 +11,7 @@ import { DataSource, In, Repository } from 'typeorm';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { BackupsService } from '../backups/backups.service.js';
+import { inParts } from '../shared/in-parts.js';
 import {
   Neighborhood,
   type NeighborhoodSource,
@@ -46,6 +47,9 @@ const MAX_BULK = 5000;
 // Barrios en un Excel de «Cargar una lista»
 const MAX_LIST = 20_000;
 const KEY = neighborhoodKeySql('neighborhood');
+// Barrios «por revisar» que puede dejar cada campaña: los que pasen esperan a que el Super Admin revise los que hay
+// (la lista es una para todas; sin tope, una campaña la llenaba de nombres falsos; hallazgos n.º 85 y 172)
+export const NEW_PER_CAMPAIGN = 3000;
 
 type NewEntry = Omit<NewNeighborhood, 'source'> & {
   source: NeighborhoodSource;
@@ -61,6 +65,9 @@ export class NeighborhoodsService
   private readonly logger = new Logger('Barrios');
   private timer: NodeJS.Timeout | null = null;
   private writes: Promise<unknown> = Promise.resolve();
+  // Cuántos «por revisar» tiene cada campaña (se rehace al refrescar) y a cuáles ya se les avisó que llegaron al tope
+  private pendingOf = new Map<number, number>();
+  private full = new Set<number>();
 
   constructor(
     @InjectRepository(Neighborhood)
@@ -113,6 +120,13 @@ export class NeighborhoodsService
   async refresh(): Promise<void> {
     const rows = await this.repo.find();
     const byId = new Map(rows.map((r) => [r.id, r]));
+    const pending = new Map<number, number>();
+    for (const r of rows)
+      if (r.status === 'new' && r.campaignId)
+        pending.set(r.campaignId, (pending.get(r.campaignId) ?? 0) + 1);
+    this.pendingOf = pending;
+    for (const id of this.full)
+      if ((pending.get(id) ?? 0) < NEW_PER_CAMPAIGN) this.full.delete(id);
     loadNeighborhoodRegistry(
       rows.map((r) => ({
         key: r.key,
@@ -147,7 +161,7 @@ export class NeighborhoodsService
         const key = neighborhoodKey(name);
         if (!name || !key || known.has(key)) continue;
         known.add(key);
-        await this.insertNew({
+        const listed = await this.insertNew({
           name,
           key,
           source: 'existing',
@@ -155,7 +169,7 @@ export class NeighborhoodsService
           username: null,
           role: null,
         });
-        added++;
+        if (listed) added++;
       }
     }
     if (added > 0) {
@@ -177,7 +191,20 @@ export class NeighborhoodsService
       );
   }
 
-  private async insertNew(e: NewEntry): Promise<void> {
+  private async insertNew(e: NewEntry): Promise<boolean> {
+    // La persona queda guardada con su barrio igual; solo no entra a la lista hasta que haya cupo
+    if (
+      e.campaignId &&
+      (this.pendingOf.get(e.campaignId) ?? 0) >= NEW_PER_CAMPAIGN
+    ) {
+      if (!this.full.has(e.campaignId)) {
+        this.full.add(e.campaignId);
+        this.logger.warn(
+          `Campaña ${e.campaignId}: ya tiene ${NEW_PER_CAMPAIGN} barrios por revisar; los nuevos no entran a la lista hasta que el Super Admin revise`,
+        );
+      }
+      return false;
+    }
     const who =
       e.username && e.campaignId
         ? await this.personName(e.campaignId, e.username)
@@ -197,6 +224,12 @@ export class NeighborhoodsService
       })
       .orIgnore()
       .execute();
+    if (e.campaignId)
+      this.pendingOf.set(
+        e.campaignId,
+        (this.pendingOf.get(e.campaignId) ?? 0) + 1,
+      );
+    return true;
   }
 
   private async personName(
@@ -219,8 +252,10 @@ export class NeighborhoodsService
 
   // ================= Para escoger al digitar =================
 
-  // Los nombres (los de la lista y los nuevos) y los alias (llave → nombre bueno)
+  // Los nombres (los de la lista y los nuevos de esta campaña) y los alias (llave → nombre bueno). Los nuevos de otra
+  // campaña no salen: no los ha revisado el Super Admin (n.º 85)
   async names(): Promise<{ names: string[]; aliases: Record<string, string> }> {
+    const campaignId = this.tenancy.currentCampaignId();
     const rows = await this.repo.find();
     const byId = new Map(rows.map((r) => [r.id, r]));
     const aliases: Record<string, string> = {};
@@ -231,7 +266,11 @@ export class NeighborhoodsService
     }
     return {
       names: rows
-        .filter((r) => r.status !== 'alias')
+        .filter(
+          (r) =>
+            r.status === 'ok' ||
+            (r.status === 'new' && r.campaignId === campaignId),
+        )
         .map((r) => r.name)
         .sort((a, b) => a.localeCompare(b, 'es', { numeric: true })),
       aliases,
@@ -258,8 +297,10 @@ export class NeighborhoodsService
     );
     const aliases = new Map<number, string[]>();
     for (const r of rows) {
-      if (r.status === 'alias' && r.aliasOf)
-        aliases.set(r.aliasOf, [...(aliases.get(r.aliasOf) ?? []), r.name]);
+      if (r.status !== 'alias' || !r.aliasOf) continue;
+      const list = aliases.get(r.aliasOf);
+      if (list) list.push(r.name);
+      else aliases.set(r.aliasOf, [r.name]);
     }
     const items = rows
       .filter((r) => r.status !== 'alias')
@@ -582,8 +623,17 @@ export class NeighborhoodsService
     const rows = await this.repo.find();
     const byKey = new Map(rows.map((r) => [r.key, r]));
     const usage = await this.usage();
+    // Las correcciones de cada uno, juntadas una vez (antes se recorría la lista entera por cada barrio: con 40 mil,
+    // 18 s sin atender a nadie; hallazgo n.º 172)
+    const aliasesOf = new Map<number, Neighborhood[]>();
+    for (const a of rows) {
+      if (a.status !== 'alias' || !a.aliasOf) continue;
+      const list = aliasesOf.get(a.aliasOf);
+      if (list) list.push(a);
+      else aliasesOf.set(a.aliasOf, [a]);
+    }
     const peopleOf = (r: Neighborhood) =>
-      [r, ...rows.filter((a) => a.status === 'alias' && a.aliasOf === r.id)]
+      [r, ...(aliasesOf.get(r.id) ?? [])]
         .map((x) => usage.get(x.key)?.total ?? 0)
         .reduce((a, b) => a + b, 0);
     const add = wanted.filter((w) => {
@@ -615,6 +665,7 @@ export class NeighborhoodsService
     const rows = await this.repo.find();
     const byKey = new Map(rows.map((r) => [r.key, r]));
     const toInsert: Array<Partial<Neighborhood>> = [];
+    const nowOk: number[] = [];
     for (const w of wanted) {
       const row = byKey.get(w.key);
       if (!row)
@@ -632,9 +683,11 @@ export class NeighborhoodsService
           status: 'ok',
           aliasOf: null,
         });
-      else if (row.status === 'new')
-        await this.repo.update(row.id, { status: 'ok' });
+      else if (row.status === 'new') nowOk.push(row.id);
     }
+    // Los «por revisar» que vienen en el archivo, de una vez por partes (no uno por uno; n.º 172)
+    for (const part of inParts(nowOk))
+      await this.repo.update({ id: In(part) }, { status: 'ok' });
     for (let i = 0; i < toInsert.length; i += 1000)
       await this.repo
         .createQueryBuilder()

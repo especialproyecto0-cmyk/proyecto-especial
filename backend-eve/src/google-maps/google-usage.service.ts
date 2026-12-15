@@ -12,6 +12,7 @@ import {
   type GoogleSettingsView,
   type Usage,
 } from './google-maps.rules.js';
+import { tenantStorage } from '../tenancy/tenant-context.js';
 
 // Lleva la cuenta de lo usado de Google Maps en el mes (toda la plataforma) y
 // no deja pasar de lo que permite el Super Admin (ver google-maps.rules.ts).
@@ -69,13 +70,32 @@ export class GoogleUsageService {
     return out;
   }
 
-  // Aparta hasta `want` consultas de este mes; devuelve cuántas se pueden hacer
+  // Aparta hasta `want` consultas de este mes; devuelve cuántas se pueden hacer. Dentro de una campaña, además, como
+  // mucho su parte del cupo del mes: lo de toda la plataforma dividido entre las campañas activas con Google prendido
+  // (hallazgo n.º 82: el Admin de una campaña podía gastarlo entero y las demás se quedaban sin Google hasta el mes
+  // siguiente).
   async take(kind: GoogleKind, want: number, now = new Date()): Promise<number> {
     if (want <= 0) return 0;
     const month = monthOf(now);
+    const campaignId = tenantStorage.getStore()?.campaignId;
     return this.main.transaction(async (m) => {
       await m.query('SELECT pg_advisory_xact_lock($1)', [GOOGLE_LOCK]);
-      const granted = grant(kind, want, await this.usage(month, m), await this.settings(m), this.limits);
+      const settings = await this.settings(m);
+      let granted = grant(kind, want, await this.usage(month, m), settings, this.limits);
+      if (granted > 0 && campaignId !== undefined) {
+        const share = await this.campaignShare(kind, settings, m);
+        const [mine] = (await m.query(
+          `SELECT used FROM public.google_campaign_usage WHERE month = $1 AND "campaignId" = $2 AND kind = $3`,
+          [month, campaignId, kind],
+        )) as Array<{ used: number }>;
+        granted = Math.min(granted, Math.max(0, share - Number(mine?.used ?? 0)));
+        if (granted > 0)
+          await m.query(
+            `INSERT INTO public.google_campaign_usage (month, "campaignId", kind, used) VALUES ($1, $2, $3, $4)
+             ON CONFLICT (month, "campaignId", kind) DO UPDATE SET used = google_campaign_usage.used + EXCLUDED.used`,
+            [month, campaignId, kind, granted],
+          );
+      }
       if (granted > 0)
         await m.query(
           `INSERT INTO public.google_usage (month, kind, used, "updatedAt") VALUES ($1, $2, $3, now())
@@ -86,13 +106,31 @@ export class GoogleUsageService {
     });
   }
 
+  // La parte de cada campaña: todo lo del mes (lo gratis y, con tope en dólares, lo pagado) entre las campañas activas
+  // que tienen Google prendido (sin fila de ajustes, prendido)
+  private async campaignShare(kind: GoogleKind, settings: GoogleSettingsView, m: Q): Promise<number> {
+    const [{ n }] = (await m.query(
+      `SELECT count(*)::int AS n FROM public.campaigns c
+        WHERE c.active AND NOT EXISTS (SELECT 1 FROM public.google_campaign_settings s WHERE s."campaignId" = c.id AND NOT s.enabled)`,
+    )) as Array<{ n: number }>;
+    const all = grant(kind, Number.MAX_SAFE_INTEGER, {}, settings, this.limits);
+    return Math.floor(all / Math.max(1, Number(n)));
+  }
+
   async giveBack(kind: GoogleKind, n: number, now = new Date()): Promise<void> {
     if (n <= 0) return;
+    const month = monthOf(now);
     await this.main.query(`UPDATE public.google_usage SET used = GREATEST(0, used - $3), "updatedAt" = now() WHERE month = $1 AND kind = $2`, [
-      monthOf(now),
+      month,
       kind,
       n,
     ]);
+    const campaignId = tenantStorage.getStore()?.campaignId;
+    if (campaignId !== undefined)
+      await this.main.query(
+        `UPDATE public.google_campaign_usage SET used = GREATEST(0, used - $4) WHERE month = $1 AND "campaignId" = $2 AND kind = $3`,
+        [month, campaignId, kind, n],
+      );
   }
 
   // Para una corrida: aparta de a varios (no una consulta a la base por cada una a Google)

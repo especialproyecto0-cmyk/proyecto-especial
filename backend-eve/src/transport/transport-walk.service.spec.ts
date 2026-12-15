@@ -282,3 +282,45 @@ describe('preguntarle a Google por un puesto', () => {
     expect(geocodeAddress).not.toHaveBeenCalled();
   });
 });
+
+// Hallazgos n.º 154 y 181: la «Distancia a pie» de cada noche corría también para campañas suspendidas (gastando el
+// cupo de Google de todas y mandándole sus direcciones), y si la de una fallaba, las siguientes se quedaban sin correr
+describe('la distancia a pie de cada noche', () => {
+  it('salta las campañas suspendidas y, si una falla, sigue con las demás', async () => {
+    const at2am = new Date('2026-10-20T07:10:00Z'); // 2:10 a. m. en Colombia
+    const campaigns = [
+      { id: 1, active: true },
+      { id: 2, active: false },
+      { id: 3, active: true },
+    ];
+    const ran: number[] = [];
+    const tenancy = {
+      listCampaigns: () => campaigns,
+      findCampaign: (id: number) => campaigns.find((c) => c.id === id),
+      run: async (id: number, fn: () => Promise<void>) => {
+        ran.push(id);
+        if (id === 1) throw new Error('falla la campaña 1');
+        return fn();
+      },
+    };
+    const qr = { connect: vi.fn(), release: vi.fn(async () => undefined), query: vi.fn(async (sql: string) => (sql.includes('try_advisory') ? [{ ok: true }] : [])) };
+    const google = {
+      campaign: vi.fn(async () => ({ enabled: true, nightly: true, lastNightlyDay: null })),
+      saveCampaign: vi.fn(async () => undefined),
+    };
+    const service = new TransportWalkService({ query: vi.fn() } as never, google as never, { createQueryRunner: () => qr } as never, tenancy as never);
+    (service as unknown as { run: unknown }).run = vi.fn(async () => undefined);
+    await service.tick(at2am);
+    expect(ran).toEqual([1, 3]);
+    expect(google.campaign).not.toHaveBeenCalledWith(2);
+  });
+
+  it('una corrida empezada se detiene si suspenden la campaña', async () => {
+    const google = { campaign: vi.fn(async () => ({ enabled: true })) };
+    const tenancy = { findCampaign: () => ({ id: 4, active: false }) };
+    const service = new TransportWalkService({ query: vi.fn() } as never, google as never, {} as never, tenancy as never);
+    const paused = (service as unknown as { paused: (k: string, id: number) => Promise<string | null> }).paused.bind(service);
+    expect(await paused('k', 4)).toBe('suspended');
+    expect(STOP_TEXT.suspended).toContain('suspendida');
+  });
+});

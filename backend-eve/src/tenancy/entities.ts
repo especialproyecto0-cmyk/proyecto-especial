@@ -3,7 +3,7 @@ import { getMetadataArgsStorage } from 'typeorm';
 import { Campaign } from './campaign.entity.js';
 import { PlatformSetting } from './platform-setting.entity.js';
 import { PlatformIcon } from './platform-icon.entity.js';
-import { GoogleCampaignSetting, GoogleRun, GoogleSettings, GoogleUsage } from '../google-maps/google-maps.entities.js';
+import { GoogleCampaignSetting, GoogleCampaignUsage, GoogleRun, GoogleSettings, GoogleUsage } from '../google-maps/google-maps.entities.js';
 import { PlatformAdmin } from './platform-admin.entity.js';
 import { CensusRecord } from '../census/census-record.entity.js';
 import { CensusExtraRecord } from '../census/census-extra-record.entity.js';
@@ -107,6 +107,7 @@ export const GLOBAL_ENTITIES = [
   PlatformIcon,
   // Google Maps con tope: lo usado del mes, cómo se gasta, por campaña y lo que se calculó (punto 44)
   GoogleUsage,
+  GoogleCampaignUsage,
   GoogleSettings,
   GoogleCampaignSetting,
   GoogleRun,

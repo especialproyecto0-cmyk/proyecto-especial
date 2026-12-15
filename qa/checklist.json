@@ -178,6 +178,18 @@
     "tag": "datos"
    },
    {
+    "id": "fot-traspaso",
+    "what": "Un líder sube la foto de un afiliado y pide otro permiso de subida; el Admin pasa el afiliado a otro líder; el primero sube otra foto con el permiso que tenía.",
+    "expect": "El líder nuevo sigue viendo la foto de antes del traspaso, y el anterior no puede registrar la que subió (hallazgo n.º 104).",
+    "tag": "datos"
+   },
+   {
+    "id": "fot-registro",
+    "what": "Un coordinador digita un registro con foto y pide otro permiso de subida; el verificador lo aprueba; el coordinador sube otra foto con el permiso que tenía.",
+    "expect": "El registro aprobado conserva la foto que se revisó, y la nueva no se puede guardar (hallazgo n.º 103).",
+    "tag": "datos"
+   },
+   {
     "id": "avi-destino",
     "what": "Activa los avisos al celular en Transporte (Chrome, Edge, Firefox o Safari); por la API, intenta activarlos con una dirección escrita rara.",
     "expect": "Con el navegador se activan como siempre; una dirección rara no se guarda y el servidor nunca la llama (hallazgo n.º 45).",

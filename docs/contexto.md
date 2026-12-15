@@ -4789,8 +4789,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       red) y el tercero, del tema 1, espera una respuesta del dueño (el detalle queda fuera del repositorio). Del n.º 160
       falta saber si en Railway hay respaldos de antes del 24/28 nov de campañas con verificación. Cada registro lo
       revisó un verificador nuevo que no veía el veredicto anterior: ninguno se descartó. Tabla A al día. Informe
-      completo fuera del repositorio. El cuarto crítico de cobertura agregó 4 temas más (c15 a c18): en curso, la quinta
-      ronda. Falta: otro crítico hasta que uno no encuentre nada nuevo, el de los 52 temas cuando termine B, explicarle cada hallazgo al usuario y arreglarlos con su «dale».
+      completo fuera del repositorio.
+      **14–15 dic, en modo automático:** el cuarto y el quinto crítico agregaron c15 a c22 y el crítico de los 52 temas
+      (leyó las tablas A y B y los hallazgos 100 a 121) agregó c23 y c24; también vio que tres hallazgos de A tienen la
+      misma causa que el 103, el 106 y el 119 de B. Cada candidato lo valida un agente en un espacio local propio (copia
+      de `evesim`, servidor con el main de hoy) y hace la revisión final de una vez. Van 16 de 20: 11 confirmados (n.º 167
+      a 177: 2 altos, 6 medios y 3 bajos), 1 por validar (n.º 178, depende de Railway), 2 descartados (fallas de
+      robustez que solo provocan el Super Admin o un corte de la base) y 2 sin veredicto, porque el sistema cortó la
+      prueba (decide el usuario cómo seguir). Los dos altos nuevos: el n.º 167 (una dirección con un texto armado, que
+      guarda un coordinador o un ayudante, congela el servidor de todas las campañas cada vez que se abre Verificar) y
+      el n.º 168 (lo mismo con una ciudad, desde roles de menos confianza). Casi todos los nuevos son de «Costos y
+      abuso»: una campaña que frena o congela el servidor que comparten todas. Además: de los 50 registros de antes,
+      solo 6 tienen un cambio de main dentro de las funciones de su camino y los 6 siguen vivos (dos ahora también
+      llegan al líder que digita, por el punto 91).
+      Falta: 4 candidatos (c22 a c24), el crítico final, volver a probar en local 5 registros contra main de hoy, el
+      informe completo y explicarle cada hallazgo al usuario (empezando por los altos); arreglarlos, con su «dale».
       `qa/carga` y el vigía (c6) quedaron fuera de esta pasada: se propone revisarlos aparte. Una tarea programada cada
       hora la retoma cuando el límite de uso la corta.
     - **Sesión B:** por arrancar.

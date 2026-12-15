@@ -1,3 +1,5 @@
+import { tenantStorage } from '../tenancy/tenant-context.js';
+import { Turns } from './turns.js';
 import { BadRequestException } from '@nestjs/common';
 import { fork } from 'node:child_process';
 import { createReadStream } from 'node:fs';
@@ -41,25 +43,13 @@ export interface SheetRead<Row> {
   rows: Row[];
 }
 
-// Una fila de espera por tipo de lectura: el que termina le pasa su puesto al
-// siguiente que espera
-interface Lane {
-  running: number;
-  waiting: Array<() => void>;
-}
-const lanes = new WeakMap<ReadLimits, Lane>();
+// Una fila de espera por tipo de lectura, con los turnos repartidos entre campañas: una que sube muchos archivos ya no
+// deja esperando las subidas de las demás (tanda A4, hallazgo n.º 88; ver shared/turns.ts)
+const lanes = new WeakMap<ReadLimits, Turns>();
 async function slot<T>(limits: ReadLimits, task: () => Promise<T>): Promise<T> {
-  const lane = lanes.get(limits) ?? { running: 0, waiting: [] };
+  const lane = lanes.get(limits) ?? new Turns(limits.parallel ?? 1);
   lanes.set(limits, lane);
-  if (lane.running < (limits.parallel ?? 1)) lane.running += 1;
-  else await new Promise<void>((resolve) => lane.waiting.push(resolve));
-  try {
-    return await task();
-  } finally {
-    const next = lane.waiting.shift();
-    if (next) next();
-    else lane.running -= 1;
-  }
+  return lane.run(task, { owner: String(tenantStorage.getStore()?.campaignId ?? '') });
 }
 
 // El proceso aparte: en el servidor, el .js compilado; en las pruebas, el .ts.

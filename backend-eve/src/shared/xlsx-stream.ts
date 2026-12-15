@@ -11,6 +11,8 @@
 import { crc32 as nodeCrc32, deflateRaw, constants } from 'node:zlib';
 import { promisify } from 'node:util';
 import type { Writable } from 'node:stream';
+import { tenantStorage } from '../tenancy/tenant-context.js';
+import { TurnLeft, Turns, TurnsBusy } from './turns.js';
 
 export type XlsxCell = string | number | boolean | null | undefined;
 export type XlsxRow = Record<string, XlsxCell>;
@@ -39,6 +41,11 @@ const MAX_CELL_TEXT = 32_767;
 const ROWS_PER_PIECE = 1_000;
 // Cuántas descargas grandes se arman a la vez; las demás esperan su turno
 export const XLSX_AT_ONCE = 3;
+// Lo más que se espera a que quien descarga reciba lo que ya salió. Si no lee (la pestaña abierta y quieta, o alguien
+// que lo hace a propósito), la descarga se corta: así suelta su turno y lo que tenía tomado en la base, que dejaba
+// esperando sin fin a borrar o restaurar la campaña (tanda A4, hallazgo n.º 170).
+export const DRAIN_MAX_MS = 120_000;
+export const XLSX_BUSY = 'Hay muchas descargas preparándose. Intenta de nuevo en un momento.';
 
 const ZIP_LIMIT = 0xffff_ffff;
 
@@ -92,6 +99,28 @@ const FLAGS = 0x0808;
 const DEFLATE = 8;
 const VERSION = 20;
 
+// Espera a que quien descarga reciba lo que ya salió. Si se va, o si pasan maxMs sin que lea, la descarga se corta
+// (DownloadCancelled) y se cierra la conexión (ver DRAIN_MAX_MS)
+export function drained(out: Writable, maxMs = DRAIN_MAX_MS): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const stalled = setTimeout(() => {
+      cancel();
+      out.destroy();
+    }, maxMs);
+    const done = () => {
+      clearTimeout(stalled);
+      out.off('drain', drain);
+      out.off('close', cancel);
+      out.off('error', cancel);
+    };
+    const drain = () => (done(), resolve());
+    const cancel = () => (done(), reject(new DownloadCancelled()));
+    out.once('drain', drain);
+    out.once('close', cancel);
+    out.once('error', cancel);
+  });
+}
+
 export class ZipStream {
   private offset = 0;
   private readonly entries: ZipEntry[] = [];
@@ -110,18 +139,7 @@ export class ZipStream {
     this.offset += data.length;
     if (this.offset > ZIP_LIMIT) throw new Error('El archivo pasa de 4 GB');
     if (this.out.write(data)) return;
-    await new Promise<void>((resolve, reject) => {
-      const done = () => {
-        this.out.off('drain', done);
-        this.out.off('close', cancel);
-        this.out.off('error', cancel);
-      };
-      const drain = () => (done(), resolve());
-      const cancel = () => (done(), reject(new DownloadCancelled()));
-      this.out.once('drain', drain);
-      this.out.once('close', cancel);
-      this.out.once('error', cancel);
-    });
+    await drained(this.out);
   }
 
   // Un archivo del .zip, de a pedazos de texto
@@ -386,25 +404,13 @@ export async function writeXlsx(
 
 // ---- La respuesta ----
 
-// Turnos: hasta XLSX_AT_ONCE descargas a la vez; las demás esperan (la pantalla dice «Preparando…»)
-let running = 0;
-const waiting: Array<() => void> = [];
-// Al soltar el turno pasa directo al que espera (si no, otro podría colarse en medio)
-async function turn(): Promise<() => void> {
-  if (running < XLSX_AT_ONCE) running++;
-  else await new Promise<void>((resolve) => waiting.push(resolve));
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    const next = waiting.shift();
-    if (next) next();
-    else running--;
-  };
-}
+// Turnos: hasta XLSX_AT_ONCE descargas a la vez; las demás esperan (la pantalla dice «Preparando…»). Se reparten entre
+// campañas (una que pide muchas no hace esperar a las demás), con tope de cuántas esperan, y la de quien se fue sale de
+// la fila sin armarse (tanda A4, hallazgo n.º 88; ver shared/turns.ts).
+const XLSX_TURNS = new Turns(XLSX_AT_ONCE, { waiting: 30, perOwner: 8 });
 
 // Para las pruebas: cuántas descargas se están armando y cuántas esperan
-export const xlsxTurns = () => ({ running, waiting: waiting.length });
+export const xlsxTurns = () => XLSX_TURNS.state;
 
 export interface XlsxResponse extends Writable {
   setHeader(name: string, value: string): unknown;
@@ -420,17 +426,28 @@ export async function sendXlsx(
   sheets: XlsxSheet[],
   log?: { error: (message: string) => void },
 ): Promise<{ rows: number } | null> {
-  const release = await turn();
+  const left = new AbortController();
+  res.once('close', () => left.abort());
   try {
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-    res.setHeader('Cache-Control', 'no-store');
-    return await writeXlsx(res, sheets);
+    return await XLSX_TURNS.run(
+      async () => {
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+        res.setHeader('Cache-Control', 'no-store');
+        return await writeXlsx(res, sheets);
+      },
+      { owner: String(tenantStorage.getStore()?.campaignId ?? ''), signal: left.signal },
+    );
   } catch (error) {
-    if (!(error instanceof DownloadCancelled)) log?.error(`No se pudo terminar «${fileName}»: ${(error as Error).message}`);
+    // Muchas esperando: se le dice que intente en un momento (todavía no salió nada del archivo)
+    const status = (res as { status?: (code: number) => { json: (body: unknown) => unknown } }).status;
+    if (error instanceof TurnsBusy && !res.headersSent && typeof status === 'function') {
+      status.call(res, 503).json({ statusCode: 503, message: XLSX_BUSY });
+      return null;
+    }
+    if (!(error instanceof DownloadCancelled || error instanceof TurnLeft))
+      log?.error(`No se pudo terminar «${fileName}»: ${(error as Error).message}`);
     res.destroy();
     return null;
-  } finally {
-    release();
   }
 }

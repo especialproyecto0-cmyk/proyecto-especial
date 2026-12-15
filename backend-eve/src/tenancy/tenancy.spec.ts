@@ -119,7 +119,9 @@ describe('middleware: cada petición corre en la campaña de su token', () => {
   const jwt = new JwtService({ secret: jwtSecret() });
   const tenancy = {
     defaultCampaignId: () => 1,
-    findCampaign: (id: number) => (id === 1 || id === 2 ? { id, type: 'concejal' } : undefined),
+    findCampaign: (id: number) => (id === 1 || id === 2 || id === 4 ? { id, type: 'concejal' } : undefined),
+    // La 4 la está restaurando el Super Admin (tanda A4, n.º 177)
+    isRestoring: (id: number) => id === 4,
     // La 3 se creó en otro servidor: este la conoce solo después de repasar la lista
     findCampaignFresh: (id: number) => Promise.resolve(id === 3 ? { id, type: 'concejal' } : undefined),
     run: vi.fn((id: number, fn: () => void) => {
@@ -165,6 +167,15 @@ describe('middleware: cada petición corre en la campaña de su token', () => {
     middleware(request(jwt.sign({ role: 'admin', cid: 3 })), r as never, vi.fn());
     await vi.waitFor(() => expect(vi.mocked(tenancy.run).mock.calls.at(-1)?.[0]).toBe(3));
     expect(r.statusCode).toBe(0);
+  });
+
+  it('mientras el Super Admin la restaura, sus pedidos reciben 503 enseguida (n.º 177)', () => {
+    vi.mocked(tenancy.run).mockClear();
+    const r = res();
+    middleware(request(jwt.sign({ role: 'coordinator', cid: 4 })), r as never, vi.fn());
+    expect(r.statusCode).toBe(503);
+    expect(r.body).toEqual({ message: 'La campaña se está restaurando. Vuelve a intentar en unos minutos.' });
+    expect(tenancy.run).not.toHaveBeenCalled();
   });
 
   it('un token firmado con otra clave no elige campaña', () => {

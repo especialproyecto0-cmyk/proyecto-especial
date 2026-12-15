@@ -49,6 +49,11 @@ export function tenantMiddleware(tenancy: TenancyService) {
         res.status(403).json({ message: 'Esta función no está incluida en tu campaña.' });
         return;
       }
+      // Mientras el Super Admin la restaura (tanda A4, hallazgo n.º 177)
+      if (tenancy.isRestoring(campaignId)) {
+        res.status(503).json({ message: 'La campaña se está restaurando. Vuelve a intentar en unos minutos.' });
+        return;
+      }
       tenancy.run(campaignId, () => next(), user).catch(next);
     };
     // Si este servidor no la conoce (ej. se creó hace un momento en otro), se

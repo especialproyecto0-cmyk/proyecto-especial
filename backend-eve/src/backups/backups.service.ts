@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -72,6 +73,11 @@ const BEFORE_THROTTLE_MS = 2 * 60_000;
 const UPLOAD_TTL_MS = 6 * HOUR;
 const NIGHTLY_LOCK = 724_362;
 const RESTORE_LOCK = 724_363;
+// Lo más que espera una restauración (ver load) y qué responde si se pasa
+const RESTORE_WAIT = '60s';
+const LOCK_TIMEOUT_CODE = '55P03';
+export const RESTORE_BUSY =
+  'No se pudo restaurar ahora: hay otra restauración en curso o la campaña está en uso (por ejemplo, una descarga que no ha terminado). Intenta de nuevo en unos minutos.';
 
 export interface CreateBackupOptions {
   kind: BackupKind;
@@ -800,8 +806,14 @@ export class BackupsService
     const restored = new Map<number, { tables: number; rows: number; foreignPhotos: number }>();
     let sharedInserted = 0;
     const skipped: string[] = [];
+    // Mientras se restaura, sus pedidos se responden enseguida que vuelvan en unos minutos: los de sus coordinadores
+    // llenaban las conexiones que comparten todas las campañas (tanda A4, hallazgo n.º 177)
+    this.tenancy.markRestoring(targets, true);
     try {
       await qr.query('BEGIN');
+      // Lo más que espera a otra restauración o a lo que tenga tomadas sus tablas (una descarga abierta que nadie lee):
+      // antes esperaba sin fin, y frenaba las demás restauraciones (n.º 170)
+      await qr.query(`SET LOCAL lock_timeout = '${RESTORE_WAIT}'`);
       await qr.query('SELECT pg_advisory_xact_lock($1)', [RESTORE_LOCK]);
 
       // Columnas de hoy de cada tabla (un respaldo viejo puede tener menos o más).
@@ -942,8 +954,10 @@ export class BackupsService
       await qr.query('COMMIT');
     } catch (err) {
       await qr.query('ROLLBACK').catch(() => undefined);
+      if ((err as { code?: string }).code === LOCK_TIMEOUT_CODE) throw new ConflictException(RESTORE_BUSY);
       throw err;
     } finally {
+      this.tenancy.markRestoring(targets, false);
       await qr.release();
     }
     return {

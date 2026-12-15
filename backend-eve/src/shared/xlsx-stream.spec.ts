@@ -1,7 +1,19 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { PassThrough, Writable } from 'node:stream';
 import * as XLSX from 'xlsx';
-import { writeXlsx, sendXlsx, xlsxTurns, XLSX_AT_ONCE, columnLetter, escapeXml, DownloadCancelled, type XlsxRow, type XlsxSheet } from './xlsx-stream.js';
+import {
+  writeXlsx,
+  sendXlsx,
+  xlsxTurns,
+  drained,
+  XLSX_AT_ONCE,
+  XLSX_BUSY,
+  columnLetter,
+  escapeXml,
+  DownloadCancelled,
+  type XlsxRow,
+  type XlsxSheet,
+} from './xlsx-stream.js';
 import { readInParts } from './in-parts.js';
 
 // Escribe el Excel en memoria y lo lee con SheetJS, como lo abriría cualquiera
@@ -209,6 +221,51 @@ describe('sendXlsx — turnos', () => {
     const results = await Promise.all(all);
     expect(results.every((r) => r?.rows === 4)).toBe(true);
     expect(max).toBe(XLSX_AT_ONCE);
+    expect(xlsxTurns()).toEqual({ running: 0, waiting: 0 });
+  });
+});
+
+// Tanda A4, hallazgos n.º 88 y 170 de la sesión A
+describe('sendXlsx — quien no lee y quien se fue', () => {
+  // Una conexión que no lee nada: lo primero que se le escribe ya queda esperando
+  const stuck = () => {
+    const out = new Writable({ highWaterMark: 1, write: () => undefined });
+    return Object.assign(out, {
+      setHeader: () => undefined,
+      headersSent: false,
+      status: vi.fn(function (this: unknown) {
+        return this;
+      }),
+      json: vi.fn(),
+    });
+  };
+  const sheet = (): XlsxSheet[] => [{ name: 'X', columns: [{ title: 'A' }], rows: (async function* () { yield [{ A: 'x'.repeat(5000) }]; })() }];
+
+  it('si quien descarga no lee, la descarga se corta a los maxMs y cierra la conexión', async () => {
+    const out = new Writable({ highWaterMark: 1, write: () => undefined });
+    out.write('x');
+    await expect(drained(out, 30)).rejects.toBeInstanceOf(DownloadCancelled);
+    expect(out.destroyed).toBe(true);
+  });
+
+  it('las que esperan turno y se van salen de la fila; con demasiadas de una misma campaña, 503 en español', async () => {
+    const running = Array.from({ length: XLSX_AT_ONCE }, () => stuck());
+    const first = running.map((res, i) => sendXlsx(res, `r${i}.xlsx`, sheet()));
+    await vi.waitFor(() => expect(xlsxTurns()).toEqual({ running: XLSX_AT_ONCE, waiting: 0 }));
+    const waiting = Array.from({ length: 8 }, () => stuck());
+    const queued = waiting.map((res, i) => sendXlsx(res, `w${i}.xlsx`, sheet()));
+    await vi.waitFor(() => expect(xlsxTurns().waiting).toBe(8));
+    // La novena de la misma campaña ya no espera: 503 enseguida
+    const extra = stuck();
+    await expect(sendXlsx(extra, 'extra.xlsx', sheet())).resolves.toBeNull();
+    expect(extra.status).toHaveBeenCalledWith(503);
+    expect(extra.json).toHaveBeenCalledWith(expect.objectContaining({ message: XLSX_BUSY }));
+    // Las que esperaban y se van salen de la fila sin armarse
+    for (const res of waiting) res.destroy();
+    await Promise.all(queued);
+    expect(xlsxTurns()).toEqual({ running: XLSX_AT_ONCE, waiting: 0 });
+    for (const res of running) res.destroy();
+    await Promise.all(first);
     expect(xlsxTurns()).toEqual({ running: 0, waiting: 0 });
   });
 });

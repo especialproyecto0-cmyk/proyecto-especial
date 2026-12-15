@@ -18,6 +18,10 @@ interface CurrentUser {
 
 // Para que dos verificadores que piden paquete a la vez no se lleven el mismo
 const CLAIM_LOCK = 724_388;
+// Lo más que espera un pedido de paquete a que otro termine de apartar el suyo, y qué responde si se pasa
+const CLAIM_WAIT = '5s';
+const LOCK_TIMEOUT_CODE = '55P03';
+export const CLAIM_BUSY = 'Otra persona está apartando su paquete en este momento. Vuelve a intentar en unos segundos.';
 
 const nameOrder = (alias: string) => `lower(coalesce(${alias}."firstName", '') || ' ' || coalesce(${alias}."lastName", ''))`;
 
@@ -172,7 +176,16 @@ export class VerifyTeamService {
   private async claimPacket(a: VerifierAccess): Promise<boolean> {
     const S = a.S;
     return this.main.transaction(async (m) => {
-      await m.query('SELECT pg_advisory_xact_lock($1, $2)', [CLAIM_LOCK, a.sourceId]);
+      // Espera el candado hasta CLAIM_WAIT y no sin fin: cada pedido que espera tiene tomada una de las conexiones que
+      // comparten todas las campañas, y muchos a la vez las acababan (tanda A4, hallazgo n.º 173)
+      await m.query(`SET LOCAL lock_timeout = '${CLAIM_WAIT}'`);
+      try {
+        await m.query('SELECT pg_advisory_xact_lock($1, $2)', [CLAIM_LOCK, a.sourceId]);
+      } catch (err) {
+        if ((err as { code?: string }).code === LOCK_TIMEOUT_CODE) throw new ConflictException(CLAIM_BUSY);
+        throw err;
+      }
+      await m.query(`SET LOCAL lock_timeout = 0`);
       await m.query(
         `DELETE FROM public.campaign_verify_holds
           WHERE "sourceId" = $1 AND ("verifierUsername" = $2 OR "touchedAt" < now() - make_interval(days => $3))`,

@@ -239,3 +239,32 @@ describe('Armar el índice de búsqueda', () => {
     expect(inCampaign(92, () => canUseSearchIndex('martinez'))).toBe(true);
   });
 });
+
+// Tanda A4, hallazgos n.º 176 y 178 de la sesión A
+describe('Armar el índice de búsqueda: sin tomar conexiones mientras espera, y sin esperar sin fin', () => {
+  it('mientras otro tiene el candado, suelta la conexión entre intento e intento', async () => {
+    vi.useFakeTimers();
+    const events: string[] = [];
+    const { main, runner } = fakeDb({ functions: true, index: 'valid', lockBusy: 2 });
+    runner.connect.mockImplementation(() => void events.push('conecta'));
+    runner.release.mockImplementation(() => void events.push('suelta'));
+    const query = runner.query.getMockImplementation()!;
+    runner.query.mockImplementation((sql: string) => {
+      if (sql.includes('pg_try_advisory_lock')) events.push('candado?');
+      return query(sql);
+    });
+    const done = ensureSearchIndex(main, 91, 'campaign_91');
+    await vi.advanceTimersByTimeAsync(2_000);
+    await done;
+    expect(events.slice(0, 8)).toEqual(['conecta', 'candado?', 'suelta', 'conecta', 'candado?', 'suelta', 'conecta', 'candado?']);
+    expect(events.at(-1)).toBe('suelta');
+  });
+  it('al armarlo, espera a las consultas de antes como mucho 2 minutos', async () => {
+    const { main, queries } = fakeDb({ functions: true, index: null });
+    await ensureSearchIndex(main, 91, 'campaign_91');
+    const limit = queries.indexOf("SET lock_timeout = '2min'");
+    expect(limit).toBeGreaterThan(-1);
+    expect(limit).toBeLessThan(queries.findIndex((q) => q.startsWith('CREATE INDEX CONCURRENTLY')));
+    expect(queries).toContain('RESET lock_timeout');
+  });
+});

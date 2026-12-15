@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import { DataSource, EntityTarget, ObjectLiteral, Repository } from 'typeorm';
 import type { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions.js';
 import { randomInt } from 'node:crypto';
@@ -62,6 +62,9 @@ type CampaignPatch = Partial<
     | 'censusOffAt'
   >
 >;
+
+export const CAMPAIGN_IN_USE =
+  'No se pudo borrar ahora: la campaña está en uso (por ejemplo, una descarga que no ha terminado). Intenta de nuevo en unos minutos.';
 
 @Injectable()
 export class TenancyService implements OnApplicationShutdown {
@@ -265,16 +268,37 @@ export class TenancyService implements OnApplicationShutdown {
   // líderes, afiliados, usuarios, configuración...) y su fila. Primero la
   // base (todo o nada), luego se cierra su grupo de conexiones.
   async deleteCampaign(id: number): Promise<void> {
-    await this.main.transaction(async (m) => {
-      await m.query(`DROP SCHEMA IF EXISTS "${schemaFor(id)}" CASCADE`);
-      await m.delete(Campaign, { id });
-    });
+    await this.main
+      .transaction(async (m) => {
+        // Lo más que espera a lo que tenga tomadas sus tablas (una descarga abierta que nadie lee): antes esperaba sin
+        // fin (tanda A4, hallazgo n.º 170)
+        await m.query(`SET LOCAL lock_timeout = '60s'`);
+        await m.query(`DROP SCHEMA IF EXISTS "${schemaFor(id)}" CASCADE`);
+        await m.delete(Campaign, { id });
+      })
+      .catch((err: unknown) => {
+        if ((err as { code?: string }).code === '55P03') throw new ConflictException(CAMPAIGN_IN_USE);
+        throw err;
+      });
     await this.refreshCampaigns();
     const pending = this.sources.get(id);
     this.sources.delete(id);
     const ds = await pending?.catch(() => null);
     if (ds?.isInitialized) await ds.destroy();
     this.logger.log(`Campaña eliminada: ${id}`);
+  }
+
+  // Las campañas que se están restaurando en este servidor (ver BackupsService.load y tenant.middleware.ts)
+  private readonly restoring = new Map<number, number>();
+  markRestoring(ids: number[], on: boolean): void {
+    for (const id of ids) {
+      const n = (this.restoring.get(id) ?? 0) + (on ? 1 : -1);
+      if (n > 0) this.restoring.set(id, n);
+      else this.restoring.delete(id);
+    }
+  }
+  isRestoring(id: number): boolean {
+    return this.restoring.has(id);
   }
 
   // El código de seguridad de una campaña (o de la de la petición en curso).

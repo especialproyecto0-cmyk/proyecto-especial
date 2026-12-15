@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { DataSource } from 'typeorm';
+import type { DataSource, QueryRunner } from 'typeorm';
 import { tenantStorage } from '../tenancy/tenant-context.js';
 
 // Búsqueda rápida de personas (Buscar, Organización › Afiliados, Llamadas,
@@ -46,8 +46,14 @@ export const AFFILIATE_UPLOADED_INDEX = 'affiliates_uploaded_at';
 export const CALLS_CALLED_AT_INDEX = 'call_logs_called_at';
 
 // Número fijo para el candado de Postgres: con 2 servidores arrancando a la
-// vez, uno arma el índice y el otro espera y luego lo ve listo.
-const SEARCH_LOCK = 724_362;
+// vez, uno arma el índice y el otro espera y luego lo ve listo. Era el mismo
+// número del candado del respaldo de la noche (724_362): mientras se armaba un
+// índice, el respaldo de la noche de todas las campañas no se hacía (n.º 176).
+const SEARCH_LOCK = 724_395;
+// Lo más que se espera a que terminen las consultas de antes para armar un índice
+// (CONCURRENTLY espera a todas): con una descarga abierta que nadie lee, esperaba
+// sin fin. Si se pasa, el índice queda a medio armar y el próximo intento lo rehace.
+const INDEX_LOCK_TIMEOUT = '2min';
 
 const logger = new Logger('Búsqueda');
 
@@ -284,21 +290,10 @@ async function buildSearchIndex(
   campaignId: number,
   schema: string,
 ): Promise<void> {
-  const runner = main.createQueryRunner();
   const started = Date.now();
+  const runner = await lockedRunner(main);
   try {
-    await runner.connect();
-    // El candado se pide de a ratos y no esperando en la base: CONCURRENTLY
-    // espera a que terminen las consultas que ya estaban, y una que se quedara
-    // esperando el candado sería un abrazo mortal (deadlock).
-    while (
-      !(
-        await runner.query('SELECT pg_try_advisory_lock($1) AS ok', [
-          SEARCH_LOCK,
-        ])
-      )[0].ok
-    )
-      await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_MS));
+    await runner.query(`SET lock_timeout = '${INDEX_LOCK_TIMEOUT}'`);
     try {
       for (const sql of SETUP_SQL) await runner.query(sql);
       for (const [signature, sql] of FUNCTIONS) {
@@ -361,9 +356,35 @@ async function buildSearchIndex(
         );
       }
     } finally {
+      await runner.query('RESET lock_timeout');
       await runner.query('SELECT pg_advisory_unlock($1)', [SEARCH_LOCK]);
     }
   } finally {
     await runner.release();
+  }
+}
+
+// Una conexión con el candado del índice. El candado se pide de a ratos y no
+// esperando en la base: CONCURRENTLY espera a que terminen las consultas que ya
+// estaban, y una que se quedara esperando el candado sería un abrazo mortal
+// (deadlock). Mientras no lo tiene, suelta la conexión: con todas las campañas
+// arrancando a la vez, esperar con la conexión tomada dejaba sin conexiones a los
+// demás pedidos (n.º 178).
+async function lockedRunner(main: DataSource): Promise<QueryRunner> {
+  for (;;) {
+    const runner = main.createQueryRunner();
+    try {
+      await runner.connect();
+      const [{ ok }] = (await runner.query(
+        'SELECT pg_try_advisory_lock($1) AS ok',
+        [SEARCH_LOCK],
+      )) as Array<{ ok: boolean }>;
+      if (ok) return runner;
+    } catch (err) {
+      await runner.release();
+      throw err;
+    }
+    await runner.release();
+    await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_MS));
   }
 }

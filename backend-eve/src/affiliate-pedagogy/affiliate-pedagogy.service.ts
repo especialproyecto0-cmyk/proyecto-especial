@@ -1,4 +1,4 @@
-import { Injectable, Optional, OnModuleInit, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, Optional, OnModuleInit, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PedagogoLocation, pedagogoLocation } from '../pedagogy/pedagogo-location.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -123,13 +123,24 @@ export class AffiliatePedagogyService implements OnModuleInit {
   // mismo esto les arma el espejo que les faltaba). Se corre en cada arranque
   // — es barato (solo los marcados) e inofensivo repetirlo (upsert). Se hace
   // en cada campaña (al arrancar no hay ninguna activa).
+  // Hallazgo n.º 166: si fallaba en una campaña (por ejemplo, una restaurada con una marca de un pedagogo que ya no
+  // está), el servidor no arrancaba para ninguna. Ahora se salta esa campaña y queda en los registros.
   async onModuleInit(): Promise<void> {
-    await this.tenancy?.forEachCampaign(() => this.backfillFlagMirror());
+    await this.tenancy?.forEachCampaign(async (campaign) => {
+      try {
+        await this.backfillFlagMirror();
+      } catch (err) {
+        new Logger('Pedagogía de afiliados').warn(
+          `No se pudo rellenar el espejo de marcas de la campaña ${campaign.id}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    });
   }
 
   // Todo dentro de la base, en una sola consulta (n.º 63): antes traía a la memoria del servidor cada afiliado
   // marcado con su nota completa (con muchas notas largas, varios GB al arrancar). Solo escribe lo que falta o
-  // cambió; los que no tienen quién los marcó se saltan (el espejo lo exige).
+  // cambió; los que no tienen quién los marcó, o cuya persona ya no está, se saltan (el espejo lo exige: su llave
+  // foránea a persons; hallazgo n.º 166).
   private async backfillFlagMirror(): Promise<void> {
     await this.flagsRepository.manager.query(
       `INSERT INTO affiliate_pedagogy_flags ("affiliateCedula", reason, comment, "flaggedAt", "flaggedByCedula", "flaggedRoundId")
@@ -137,6 +148,7 @@ export class AffiliatePedagogyService implements OnModuleInit {
               a."pedagogyFlaggedByCedula", a."pedagogyFlaggedRoundId"
          FROM affiliates a
         WHERE a."pedagogyFlagReason" IS NOT NULL AND a."pedagogyFlaggedByCedula" IS NOT NULL
+          AND EXISTS (SELECT 1 FROM persons p WHERE p.cedula = a."pedagogyFlaggedByCedula")
        ON CONFLICT ("affiliateCedula") DO UPDATE
           SET reason = EXCLUDED.reason, comment = EXCLUDED.comment, "flaggedAt" = EXCLUDED."flaggedAt",
               "flaggedByCedula" = EXCLUDED."flaggedByCedula", "flaggedRoundId" = EXCLUDED."flaggedRoundId"

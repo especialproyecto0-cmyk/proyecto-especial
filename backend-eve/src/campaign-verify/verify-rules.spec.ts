@@ -7,12 +7,10 @@ import {
   cleanVerifySettings,
   currentDestinationSql,
   effectiveStatusSql,
-  fingerprintUpgradeSql,
   onlyVerified,
   PACKET_SIZE,
   packetsFor,
   personFingerprintSql,
-  personFingerprintV1Sql,
   releasesAt,
   schemaOf,
   statusesSql,
@@ -115,11 +113,6 @@ describe('Las consultas de la campaña de origen', () => {
   it('la huella lleva todo lo que pasa al integrar: también nacimiento, sexo y la foto de registro', () => {
     const fp = personFingerprintSql('p');
     for (const col of ['birthDate', 'sex', 'photoPath']) expect(fp).toContain(`p."${col}"::text`);
-    // La de antes, igual que siempre (para pasar lo ya decidido a la nueva)
-    expect(personFingerprintV1Sql('p')).not.toContain('birthDate');
-    const upgrade = fingerprintUpgradeSql('"campaign_3"');
-    expect(upgrade).toContain('UPDATE "campaign_3".campaign_verify_records v SET fingerprint = ' + fp);
-    expect(upgrade).toContain('v.fingerprint = ' + personFingerprintV1Sql('p'));
   });
 
   it('lo decidido para otra campaña destino no cuenta (vuelve a «por verificar»)', () => {

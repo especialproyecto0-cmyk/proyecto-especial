@@ -230,13 +230,17 @@ export function backupsToPrune(
   // El tope de 60 es por dueño: los «antes de…» de una campaña cuentan solo
   // contra los de esa campaña, así una campaña no puede empujar fuera los de
   // otra (hallazgo n.º 41); los del Super Admin, entre ellos.
+  // Hallazgo n.º 80: con muchos «antes de…» seguidos, un Admin con el código podía empujar fuera del tope el de antes
+  // de «Borrar TODO», y la campaña ya no se recuperaba desde ahí. Ahora el más completo de cada campaña (el de más
+  // afiliados y el más pesado) tampoco cuenta para el tope: se guarda sus 30 días.
+  const fullest = fullestBefore(other);
   const seen = new Map<string, number>();
   const overCap = new Set(
     other.filter((b) => {
       const owner = capOwner(b);
       const position = seen.get(owner) ?? 0;
       seen.set(owner, position + 1);
-      return position >= KEEP_OTHER_MAX && !b.deletedCampaignId;
+      return position >= KEEP_OTHER_MAX && !b.deletedCampaignId && !fullest.has(b);
     }),
   );
   return [
@@ -245,6 +249,21 @@ export function backupsToPrune(
       (b) => overCap.has(b) || new Date(b.createdAt).getTime() < limit,
     ),
   ];
+}
+
+// De cada campaña, sus «antes de…» más completos: el de más afiliados y el más pesado
+function fullestBefore(list: BackupMeta[]): Set<BackupMeta> {
+  const most = new Map<string, BackupMeta>();
+  const heaviest = new Map<string, BackupMeta>();
+  for (const b of list) {
+    if (b.kind !== 'before' || b.campaigns.length !== 1) continue;
+    const owner = capOwner(b);
+    const m = most.get(owner);
+    if (!m || b.campaigns[0].affiliates > m.campaigns[0].affiliates) most.set(owner, b);
+    const h = heaviest.get(owner);
+    if (!h || b.bytes > h.bytes) heaviest.set(owner, b);
+  }
+  return new Set([...most.values(), ...heaviest.values()]);
 }
 
 // De quién es un respaldo para el tope: el «antes de…» de una sola campaña es

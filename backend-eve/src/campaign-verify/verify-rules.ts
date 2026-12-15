@@ -49,17 +49,6 @@ const FINGERPRINT_COLUMNS = [...VERIFY_EDITABLE, 'birthDate', 'sex', 'photoPath'
 export const personFingerprintSql = (alias: string) =>
   `md5(concat_ws('|', ${FINGERPRINT_COLUMNS.map((c) => `coalesce(${alias}."${c}"::text, '')`).join(', ')}))`;
 
-// La huella de antes (solo lo que el verificador corrige): para pasar a la nueva
-// lo ya decidido cuyos datos no han cambiado, sin que vuelva a «por verificar»
-// (ver CampaignVerifyService.onApplicationBootstrap)
-export const personFingerprintV1Sql = (alias: string) =>
-  `md5(concat_ws('|', ${VERIFY_EDITABLE.map((c) => `coalesce(${alias}."${c}", '')`).join(', ')}))`;
-
-// Pasar a la huella nueva lo ya decidido cuyos datos no cambiaron desde que se decidió (en el esquema de esa campaña)
-export const fingerprintUpgradeSql = (schema: string) =>
-  `UPDATE ${schema}.campaign_verify_records v SET fingerprint = ${personFingerprintSql('p')}
-     FROM ${schema}.persons p WHERE p.cedula = v.cedula AND v.fingerprint = ${personFingerprintV1Sql('p')}`;
-
 // Cómo está de verdad: sin fila, con la huella cambiada, o decidido para otra
 // campaña destino (destination: la de hoy), por verificar. Antes, al pasar la
 // verificación a otro destino, lo aprobado para el de antes entraba al nuevo
@@ -109,6 +98,15 @@ export const universeSql = (schema: string, coords?: string, cedulas?: string) =
     ) x
    ORDER BY cedula, level`;
 };
+
+// ¿Esa cédula (col) es hoy de la gente que se verifica (coordinador, líder o afiliado con su líder)? Lo mismo que
+// universeSql, para contar sin traer la lista (hallazgo n.º 97: los avisos de celular o dirección repetidos contaban
+// también a personas que la campaña de origen ya quitó)
+export const isMemberSql = (schema: string, col: string) => `(
+  EXISTS (SELECT 1 FROM ${schema}.coordinators c WHERE c."personCedula" = ${col})
+  OR EXISTS (SELECT 1 FROM ${schema}.leaders l WHERE l."personCedula" = ${col})
+  OR EXISTS (SELECT 1 FROM ${schema}.affiliates a JOIN ${schema}.leaders al ON al."personCedula" = a."leaderCedula"
+              WHERE a."personCedula" = ${col}))`;
 
 // Cada persona con su estado de verdad (ver effectiveStatusSql)
 export const statusesSql = (schema: string, coords?: string, cedulas?: string) => `

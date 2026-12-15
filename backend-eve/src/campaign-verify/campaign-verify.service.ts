@@ -22,8 +22,8 @@ import {
   cleanCampaignReturn,
   cleanDecision,
   cleanReviewNote,
+  isMemberSql,
   personFingerprintSql,
-  fingerprintUpgradeSql,
   recordsWhere,
   rejectText,
   ROLE_LABELS,
@@ -89,31 +89,12 @@ export class CampaignVerifyService {
     @Optional() private readonly dataVersions?: DataVersions,
   ) {}
 
-  // Lo decidido antes de guardar para qué destino era (hallazgo n.º 10): se le pone el destino que tiene hoy esa
-  // verificación. Corre en cada arranque, pero solo toca lo que todavía no lo tiene.
+  // Al arrancar (hallazgo n.º 160): ya no se completa el destino de lo decidido sin destino ni se pasa a la huella nueva
+  // lo decidido con la de antes. Eso fue para pasar los datos de noviembre (los arreglos del 24 y 28 nov), y en cada
+  // arranque volvía «verificado» para el destino de hoy lo que trajera un respaldo de esa época restaurado después,
+  // aunque nadie de ese destino lo revisara y aunque la foto, el nacimiento o el sexo hubieran cambiado. Ahora eso
+  // queda por verificar (ver effectiveStatusSql): sin destino o con la huella de antes no cuenta como decidido.
   async onApplicationBootstrap(): Promise<void> {
-    try {
-      const setups: Array<{ sourceId: number; destinationId: number }> = await this.main.query(
-        `SELECT "sourceId", "destinationId" FROM public.campaign_verify_setups`,
-      );
-      for (const s of setups.filter((x) => this.tenancy.findCampaign(x.sourceId))) {
-        await this.main.query(
-          `UPDATE ${schemaOf(s.sourceId)}.campaign_verify_records SET "destinationId" = $1
-            WHERE "destinationId" IS NULL AND ("decidedAt" IS NOT NULL OR "integratedAt" IS NOT NULL OR "lastReturnByName" IS NOT NULL)`,
-          [s.destinationId],
-        );
-      }
-    } catch (err) {
-      VERIFY_LOGGER.warn(`No se pudo completar a qué destino era lo ya decidido: ${err instanceof Error ? err.message : String(err)}`);
-    }
-    // La huella ahora también lleva nacimiento, sexo y foto (por validar n.º 7): lo ya decidido cuyos datos no han
-    // cambiado pasa a la huella nueva sin volver a «por verificar». Lo que ya había cambiado sigue por verificar.
-    for (const c of this.tenancy.listCampaigns()) {
-      const S = schemaOf(c.id);
-      await this.main
-        .query(fingerprintUpgradeSql(S))
-        .catch((err: unknown) => VERIFY_LOGGER.warn(`Huella nueva de lo verificado (campaña ${c.id}): ${err instanceof Error ? err.message : String(err)}`));
-    }
     // Las verificaciones de campañas que ya no están (eliminadas antes de que se limpiaran solas, ver forgetCampaign)
     try {
       const orphans: Array<{ sourceId: number }> = await this.main.query(
@@ -214,17 +195,19 @@ export class CampaignVerifyService {
       ) as Promise<Array<{ cedula: string; role: string; leaderName: string | null }>>,
       this.main.query(
         `SELECT p.cedula, d.n FROM ${S}.persons p
-           JOIN (SELECT phone, count(*)::int AS n FROM ${S}.persons
-                  WHERE phone IN (SELECT phone FROM ${S}.persons WHERE cedula = ANY($1) AND phone IS NOT NULL AND phone <> '')
-                  GROUP BY phone HAVING count(*) >= $2) d ON d.phone = p.phone
+           JOIN (SELECT x.phone, count(*)::int AS n FROM ${S}.persons x
+                  WHERE x.phone IN (SELECT phone FROM ${S}.persons WHERE cedula = ANY($1) AND phone IS NOT NULL AND phone <> '')
+                    AND ${isMemberSql(S, 'x.cedula')}
+                  GROUP BY x.phone HAVING count(*) >= $2) d ON d.phone = p.phone
           WHERE p.cedula = ANY($1)`,
         [cedulas, limits.phoneMin],
       ) as Promise<Array<{ cedula: string; n: number }>>,
       this.main.query(
         `SELECT p.cedula, d.n FROM ${S}.persons p
-           JOIN (SELECT address, count(*)::int AS n FROM ${S}.persons
-                  WHERE address IN (SELECT address FROM ${S}.persons WHERE cedula = ANY($1) AND address IS NOT NULL AND address <> '')
-                  GROUP BY address HAVING count(*) >= $2) d ON d.address = p.address
+           JOIN (SELECT x.address, count(*)::int AS n FROM ${S}.persons x
+                  WHERE x.address IN (SELECT address FROM ${S}.persons WHERE cedula = ANY($1) AND address IS NOT NULL AND address <> '')
+                    AND ${isMemberSql(S, 'x.cedula')}
+                  GROUP BY x.address HAVING count(*) >= $2) d ON d.address = p.address
           WHERE p.cedula = ANY($1)`,
         [cedulas, limits.addressMin],
       ) as Promise<Array<{ cedula: string; n: number }>>,

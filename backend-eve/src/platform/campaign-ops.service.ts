@@ -72,6 +72,13 @@ export class CampaignOpsService {
     return setup;
   }
 
+  // Lo aprobado, trabado en el origen hasta el final de la integración (FOR SHARE: se puede leer, no cambiar)
+  private async lockApproved(m: EntityManager, sourceId: number, src: string) {
+    if (!this.verify) return;
+    const approved = [...(await this.verify.approved(sourceId, m))];
+    for (const part of inParts(approved)) await m.query(`SELECT 1 FROM ${src}.persons WHERE cedula = ANY($1) FOR SHARE`, [part]);
+  }
+
   private async sourceToIntegrate(m: EntityManager, source: Campaign, verified: boolean) {
     const all = await this.loadSource(m, schemaFor(source.id));
     if (!verified || !this.verify) return { source: all, waiting: 0, notVerified: 0 };
@@ -638,6 +645,10 @@ export class CampaignOpsService {
     const summary = await this.main.transaction(async (m) => {
       // Una integración a la vez sobre el mismo destino.
       await m.query('SELECT pg_advisory_xact_lock($1, $2)', [918_273, destination.id]);
+      // Hallazgo n.º 86: si el origen cambiaba los datos o la foto de alguien aprobado mientras se copiaba, al destino
+      // le llegaba lo cambiado. Ahora lo aprobado se traba en el origen hasta terminar (quien lo edite allá espera) y
+      // se vuelve a mirar ya trabado: lo que cambió justo antes queda por verificar y no entra.
+      if (verified) await this.lockApproved(m, source.id, src);
       const toIntegrate = await this.sourceToIntegrate(m, source, verified);
       const plan = planIntegration(toIntegrate.source, await this.loadDestination(m, schemaFor(destination.id)));
 
@@ -720,17 +731,18 @@ export class CampaignOpsService {
         const s = toIntegrate.source;
         await this.verify.markIntegrated(m, source.id, [...s.coordinators, ...s.leaders, ...s.affiliates].map((p) => p.cedula), destination.id);
       }
+      // Las fotos que se van a copiar, escogidas aquí (con lo aprobado trabado): las que se aprobaron (n.º 86)
+      const photos = await photosToCopy(m, source.id, destination.id, [...plan.newPersons, ...plan.existingPersons]);
       return {
         ...summarizePlan(plan),
         verification: verified ? { waiting: toIntegrate.waiting, notVerified: toIntegrate.notVerified } : null,
-        people: [...plan.newPersons, ...plan.existingPersons],
+        photos,
       };
     });
 
     // 6. Las fotos de la persona, en segundo plano (ver integration-photos.ts)
     await report('photos');
-    const { people, ...counts } = summary;
-    const photos = await photosToCopy(this.main, source.id, destination.id, people);
+    const { photos, ...counts } = summary;
     copyIntegrationPhotosLater(this.main, source.id, destination.id, photos);
     await this.movements?.record(destination.id, {
       kind: 'integracion',

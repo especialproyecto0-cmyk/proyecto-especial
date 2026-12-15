@@ -47,7 +47,8 @@ export class VerifyRecord {
 
   // Para qué campaña destino se decidió (y a cuál entró): si el Super Admin pasa la verificación a otro destino, lo
   // decidido para el de antes no se le muestra al nuevo ni al historial del viejo (hallazgo n.º 10). Lo de antes de
-  // esto se llenó con el destino que tenía la verificación en ese momento (CampaignVerifyService.onApplicationBootstrap).
+  // esto se llenó una vez, en noviembre; desde el hallazgo n.º 160, lo que llegue sin destino (un respaldo viejo
+  // restaurado) queda por verificar.
   @Column({ type: 'int', nullable: true })
   destinationId: number | null;
 

@@ -17,7 +17,11 @@ import { join } from 'node:path';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { MovementsService } from '../movements/movements.service.js';
 import { schemaFor } from '../tenancy/entities.js';
-import { putBackAccessOfToday, saveAccessOfToday } from './restore-access.js';
+import {
+  dropMovedPushSubscriptions,
+  putBackAccessOfToday,
+  saveAccessOfToday,
+} from './restore-access.js';
 import { keepCampaignNumbersAhead } from '../tenancy/campaign-numbers.js';
 import { dropForeignPhotos } from './foreign-photos.js';
 import { PLATFORM_OWNER } from '../tenancy/username-owners.js';
@@ -60,6 +64,7 @@ import {
   LocalBackupStore,
 } from './backup-store.js';
 import { BackupDownload } from './backup-download.entity.js';
+import { Turns, TurnsBusy } from '../shared/turns.js';
 
 const ident = (name: string) => `"${name.replace(/"/g, '""')}"`;
 const FETCH_SIZE = 10_000;
@@ -68,6 +73,12 @@ const HOUR = 3_600_000;
 // Varios borrados seguidos de la misma campaña (ej. tres líderes en un
 // minuto): basta el respaldo de antes del primero, que ya los tiene a todos.
 const BEFORE_THROTTLE_MS = 2 * 60_000;
+// Hallazgo n.º 71: el freno de arriba se anotaba al terminar el respaldo; varios borrados pedidos a la vez armaban
+// cada uno su respaldo completo al mismo tiempo (conexiones y memoria para todas las campañas). Ahora los de una misma
+// campaña esperan el que ya se está armando (sirve para todos: es de antes de cualquiera de ellos), y en todo el
+// servidor se arman como mucho BEFORE_AT_ONCE a la vez (los demás esperan su turno, en orden por campaña).
+const BEFORE_AT_ONCE = 2;
+const BEFORE_TURNS = new Turns(BEFORE_AT_ONCE, { waiting: 50 });
 // Los respaldos que sube el Super Admin desde su computador quedan unas horas
 // (para revisarlos y restaurarlos), aparte de los demás (ver uploads()).
 const UPLOAD_TTL_MS = 6 * HOUR;
@@ -125,6 +136,7 @@ export class BackupsService
   private storeInstance: BackupStore | null = null;
   private uploadsInstance: BackupStore | null = null;
   private readonly lastBefore = new Map<number, number>();
+  private readonly beforeRunning = new Map<number, Promise<void>>();
   private timers: NodeJS.Timeout[] = [];
   private ticking = false;
   private pruning: Promise<void> | null = null;
@@ -191,15 +203,41 @@ export class BackupsService
   ): Promise<void> {
     const last = this.lastBefore.get(campaignId) ?? 0;
     if (Date.now() - last < BEFORE_THROTTLE_MS) return;
+    // Otro borrado de esta campaña ya está armando su respaldo: ese sirve para este también
+    const running = this.beforeRunning.get(campaignId);
+    if (running) return running;
+    const work = this.saveBefore(campaignId, reason, by);
+    this.beforeRunning.set(campaignId, work);
     try {
-      await this.create({
-        kind: 'before',
-        reason,
-        by,
-        campaignIds: [campaignId],
-      });
+      await work;
+    } finally {
+      if (this.beforeRunning.get(campaignId) === work)
+        this.beforeRunning.delete(campaignId);
+    }
+  }
+
+  private async saveBefore(
+    campaignId: number,
+    reason: string,
+    by: string | null,
+  ): Promise<void> {
+    try {
+      await BEFORE_TURNS.run(
+        () =>
+          this.create({
+            kind: 'before',
+            reason,
+            by,
+            campaignIds: [campaignId],
+          }),
+        { owner: String(campaignId) },
+      );
       this.lastBefore.set(campaignId, Date.now());
     } catch (err) {
+      if (err instanceof TurnsBusy)
+        throw new ServiceUnavailableException(
+          'Hay muchos respaldos armándose en este momento, así que no se borró nada. Intenta de nuevo en unos minutos.',
+        );
       this.logger.error(
         `No se pudo guardar el respaldo antes de "${reason}": ${errorText(err)}`,
       );
@@ -924,11 +962,17 @@ export class BackupsService
             info.createdAt,
           ]);
           await putBackAccessOfToday(qr, t);
-        } else
+        } else {
           await qr.query(
             `UPDATE public.campaigns SET name = $2, type = $3, "securityCode" = $4, "createdAt" = $5 WHERE id = $1`,
             [t, info.name, info.type, info.securityCode, info.createdAt],
           );
+          await dropMovedPushSubscriptions(
+            qr,
+            t,
+            this.tenancy.listCampaigns().map((c) => c.id),
+          );
+        }
         await this.resetSequences(qr, schemaFor(t));
         // Si hoy está sin censo (el Super Admin se lo quitó, punto 67), queda sin puesto ni mesa
         // aunque el respaldo los traiga (eso también se deja como está hoy)

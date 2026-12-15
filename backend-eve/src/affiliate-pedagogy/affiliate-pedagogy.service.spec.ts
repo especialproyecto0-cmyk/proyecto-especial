@@ -458,7 +458,7 @@ describe('AffiliatePedagogyService — la nota de «Marcar para eliminar»', () 
   function build() {
     const flagsRepository = mockRepository();
     const affiliatesRepository = mockRepository();
-    const tenancy = { forEachCampaign: vi.fn(async (fn: () => Promise<void>) => fn()) };
+    const tenancy = { forEachCampaign: vi.fn(async (fn: (c: { id: number }) => Promise<void>) => fn({ id: 1 })) };
     const service = new AffiliatePedagogyService(
       mockRepository(),
       mockRepository(),
@@ -497,5 +497,14 @@ describe('AffiliatePedagogyService — la nota de «Marcar para eliminar»', () 
     const sql = vi.mocked(flagsRepository.manager.query).mock.calls[0][0] as string;
     expect(sql).toMatch(/INSERT INTO affiliate_pedagogy_flags[\s\S]*SELECT[\s\S]*FROM affiliates a/);
     expect(sql).toContain('IS DISTINCT FROM');
+    // Hallazgo n.º 166: solo las marcas cuya persona sigue en la campaña (la llave foránea del espejo lo exige)
+    expect(sql).toContain('EXISTS (SELECT 1 FROM persons p WHERE p.cedula = a."pedagogyFlaggedByCedula")');
+  });
+
+  // Hallazgo n.º 166: una campaña con una marca rota no deja al servidor sin arrancar para todas
+  it('si el espejo falla en una campaña, el arranque sigue con las demás', async () => {
+    const { service, flagsRepository } = build();
+    vi.mocked(flagsRepository.manager.query).mockRejectedValueOnce(new Error('viola la llave foránea')).mockResolvedValue([]);
+    await expect(service.onModuleInit()).resolves.toBeUndefined();
   });
 });

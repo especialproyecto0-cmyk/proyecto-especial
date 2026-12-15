@@ -28,6 +28,7 @@ describe('encontrar de qué campaña es un usuario', () => {
       getRepository: () => ({
         find: vi.fn().mockResolvedValue(campaigns),
         findOneBy: vi.fn().mockResolvedValue(null), // no es el Super Admin
+        save: vi.fn(async (row: object) => row), // el modo discreto (refreshLook)
       }),
     } as unknown as DataSource;
     return { service: new TenancyService(main), query };

@@ -295,6 +295,24 @@ describe('cuáles respaldos se borran', () => {
     const spam = Array.from({ length: 61 }, (_, i) => of(`s${i}`, 1, 100 - i));
     expect(backupsToPrune([otra, ...spam], now).map((b) => b.id)).toEqual(['s60']);
   });
+
+  // Hallazgo n.º 80: muchos «antes de…» seguidos ya no empujan fuera del tope el de antes de «Borrar TODO»
+  it('el «antes de…» más completo de una campaña no sale por el tope: se guarda sus 30 días', () => {
+    const of = (id: string, minute: number, affiliates: number, bytes: number): BackupMeta => ({
+      ...meta(id, 'before', new Date(Date.UTC(2026, 9, 30, 0, minute)).toISOString()),
+      reason: id === 'todo' ? 'Borrar TODO' : 'Quitar un líder',
+      scope: 'campaigns',
+      campaigns: [{ id: 1, name: 'C1', affiliates }],
+      bytes,
+    });
+    const todo = of('todo', 0, 250_000, 90_000_000); // el más viejo, con toda la campaña
+    const spam = Array.from({ length: 62 }, (_, i) => of(`s${i}`, 200 - i, 1, 2_000));
+    const pruned = backupsToPrune([todo, ...spam], now).map((b) => b.id);
+    expect(pruned).not.toContain('todo');
+    expect(pruned).toEqual(['s60', 's61']);
+    // Pasados sus 30 días, sale como todos
+    expect(backupsToPrune([todo], new Date('2026-12-01T00:00:00Z')).map((b) => b.id)).toEqual(['todo']);
+  });
 });
 
 describe('las fotos de una campaña eliminada (hallazgo n.º 44)', () => {

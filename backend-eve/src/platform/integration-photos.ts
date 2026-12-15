@@ -29,7 +29,8 @@ export interface PhotoToCopy {
 }
 
 // Las de esas cédulas que tienen foto en el origen y no en el destino
-export function photosToCopy(main: DataSource, sourceId: number, destinationId: number, cedulas: readonly string[]): Promise<PhotoToCopy[]> {
+// main: la base, o la transacción de integrar (así la foto es la que se aprobó, hallazgo n.º 86)
+export function photosToCopy(main: Pick<DataSource, 'query'>, sourceId: number, destinationId: number, cedulas: readonly string[]): Promise<PhotoToCopy[]> {
   const src = `"${schemaFor(sourceId)}"`;
   const dst = `"${schemaFor(destinationId)}"`;
   return findInParts(cedulas, (part) =>

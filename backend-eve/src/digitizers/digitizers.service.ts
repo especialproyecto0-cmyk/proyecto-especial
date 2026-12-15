@@ -638,20 +638,27 @@ export class DigitizersService {
     };
   }
 
+  // Las campañas cuya gente se ve en lo que verificaron los digitadores de esta: las que HOY se verifican para entrar a
+  // esta, con la verificación prendida y la campaña de origen activa. Si el Super Admin la apaga o suspende la campaña
+  // de origen, sus cédulas y nombres ya no se ven aquí; el calendario sigue con los números (hallazgo n.º 81)
+  private async verifiedSources(campaignId: number | undefined): Promise<Array<{ id: number; name: string }>> {
+    const sources: Array<{ sourceId: number }> = await this.main.query(
+      `SELECT "sourceId" FROM public.campaign_verify_setups WHERE "destinationId" = $1 AND enabled`,
+      [campaignId ?? null],
+    );
+    return sources
+      .map((s) => ({ id: s.sourceId, campaign: this.tenancy.findCampaign(s.sourceId) }))
+      .filter((s) => Number.isInteger(s.id) && s.campaign?.active && s.campaign.name)
+      .map((s) => ({ id: s.id, name: s.campaign!.name }));
+  }
+
   // La lista de todo (ver digitizerHistorySql) con la búsqueda y las fechas
   private async historySql(username: string, f: HistoryFilters) {
     const params: unknown[] = [username];
     // Lo verificado de otra campaña: solo de las que HOY se verifican para entrar a esta, y solo lo decidido para
     // esta. Si el Super Admin pasó esa verificación a otro destino, su gente ya no se ve aquí (hallazgo n.º 10)
     const campaignId = this.tenancy.currentCampaignId();
-    const sources: Array<{ sourceId: number }> = await this.main.query(
-      `SELECT "sourceId" FROM public.campaign_verify_setups WHERE "destinationId" = $1`,
-      [campaignId ?? null],
-    );
-    const known = sources
-      .map((s) => ({ id: s.sourceId, name: this.tenancy.findCampaign(s.sourceId)?.name ?? '' }))
-      .filter((s) => s.name && Number.isInteger(s.id));
-    const union = digitizerHistorySql(known, params, campaignId);
+    const union = digitizerHistorySql(await this.verifiedSources(campaignId), params, campaignId);
     const where = rangeSql('x.at', params, f.from, f.to);
     const search = searchSql(f.q, params, 'x.cedula', 'x."firstName"', 'x."lastName"');
     if (search) where.push(search);
@@ -689,11 +696,9 @@ export class DigitizersService {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new BadRequestException('Ese día no es válido');
     const sourceId = Math.trunc(Number(sourceIdInput));
     const campaignId = this.tenancy.currentCampaignId();
-    const [setup] = (await this.main.query(`SELECT 1 FROM public.campaign_verify_setups WHERE "sourceId" = $1 AND "destinationId" = $2`, [
-      sourceId,
-      campaignId,
-    ])) as unknown[];
-    if (!Number.isInteger(sourceId) || !setup || !this.tenancy.findCampaign(sourceId)) throw new NotFoundException('Esa campaña no se verifica para entrar a esta');
+    // Solo mientras se verifica (prendida y con la campaña de origen activa; hallazgo n.º 81)
+    if (!Number.isInteger(sourceId) || !(await this.verifiedSources(campaignId)).some((s) => s.id === sourceId))
+      throw new NotFoundException('Esa campaña no se verifica para entrar a esta');
     const offset = Math.max(0, Math.trunc(Number(offsetInput) || 0));
     const S = `"campaign_${sourceId}"`;
     const where = `FROM ${S}.campaign_verify_records v JOIN ${S}.persons p ON p.cedula = v.cedula

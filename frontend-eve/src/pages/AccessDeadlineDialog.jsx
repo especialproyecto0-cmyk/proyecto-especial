@@ -4,8 +4,9 @@ import { PLAZO_OPTIONS, bogotaDateInput, deadlineFor, deadlineProblem, untilPhra
 // Poner o ampliar el plazo de acceso (Credenciales › Plazo / Poner plazo):
 // atajos o fecha y hora exactas, y en palabras hasta cuándo pueden entrar.
 // many: son varias personas (cambia "puede" por "pueden").
+// withVisor: hay un Visor entre ellos (su plazo también deja sin libreta a sus auxiliares).
 // onSave(fecha) guarda; onRemove() quita el plazo (solo si alguno tiene).
-function AccessDeadlineDialog({ name, many, hasPlazo, busy, error, onCancel, onSave, onRemove }) {
+function AccessDeadlineDialog({ name, many, hasPlazo, withVisor, busy, error, onCancel, onSave, onRemove }) {
   const [option, setOption] = useState('1w')
   const [customDate, setCustomDate] = useState(() => bogotaDateInput())
   const [customTime, setCustomTime] = useState('18:00')
@@ -69,6 +70,8 @@ function AccessDeadlineDialog({ name, many, hasPlazo, busy, error, onCancel, onS
             {/* La frase termina en "a. m." / "p. m.": ese punto ya cierra la oración */}
             {many ? 'Pueden' : 'Puede'} entrar <b>{untilPhrase(until, now)}</b> Después la app{' '}
             {many ? 'los saca y ya no entran' : 'lo saca y ya no entra'}.
+            {/* El auxiliar trabaja en la libreta de su Visor: sin el Visor, tampoco él (hallazgo n.º 105) */}
+            {withVisor && (many ? ' Los auxiliares de los Visores tampoco podrán trabajar en su libreta.' : ' Si tiene auxiliares, ellos tampoco podrán trabajar en su libreta.')}
           </p>
         )}
         {error && <p className="text-sm text-red-600 mb-3">{error}</p>}

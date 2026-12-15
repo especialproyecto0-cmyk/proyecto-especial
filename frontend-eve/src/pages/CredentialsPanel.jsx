@@ -89,7 +89,7 @@ function CredentialsPanel() {
   const [accountDialog, setAccountDialog] = useState(null)
   const withLeaderDigit = useCampaignHas('leaderDigit')
   const [accountBusy, setAccountBusy] = useState(false)
-  // Plazo de acceso: { cedulas, name, many, hasPlazo } (ver AccessDeadlineDialog)
+  // Plazo de acceso: { cedulas, name, many, hasPlazo, withVisor } (ver AccessDeadlineDialog)
   const [plazoDialog, setPlazoDialog] = useState(null)
   const [plazoError, setPlazoError] = useState('')
 
@@ -428,6 +428,8 @@ function CredentialsPanel() {
       name: chosenUsers.length === 1 ? fullNameOf(chosenUsers[0]) : howMany(chosenUsers.length),
       many: chosenUsers.length > 1,
       hasPlazo: chosenUsers.some((u) => u.accessUntil),
+      // El plazo de un Visor alcanza a sus auxiliares (hallazgo n.º 105): la ventana lo dice
+      withVisor: chosenUsers.some((u) => u.role === 'viewer'),
     })
   }
 
@@ -1333,6 +1335,7 @@ function CredentialsPanel() {
           name={plazoDialog.name}
           many={plazoDialog.many}
           hasPlazo={plazoDialog.hasPlazo}
+          withVisor={plazoDialog.withVisor}
           busy={accountBusy}
           error={plazoError}
           onCancel={() => setPlazoDialog(null)}

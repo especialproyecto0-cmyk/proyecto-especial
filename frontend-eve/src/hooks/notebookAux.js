@@ -15,3 +15,10 @@ export function createdBy(by, word = 'Creada') {
   if (!by) return null
   return by === 'tú' ? `${word} por ti` : `${word} por ${titleCaseName(by)}`
 }
+
+// El auxiliar sin su Visor (el Visor ya no está, está suspendido o se le venció el plazo): el servidor
+// responde 403 con el motivo, ya escrito para él. Ese motivo, o '' si el error es otro (hallazgo n.º 105).
+export function auxBlockedReason(aux, err) {
+  const message = err?.response?.data?.message
+  return aux && err?.response?.status === 403 && typeof message === 'string' ? message : ''
+}

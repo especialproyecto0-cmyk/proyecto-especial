@@ -28,7 +28,7 @@ import ContactsTab from './ContactsTab.jsx'
 import ContactSheet from './ContactSheet.jsx'
 import ContactSendSheet from './ContactSendSheet.jsx'
 import VisorTeamCard from './VisorTeamCard.jsx'
-import { NotebookAuxContext, createdBy, useNotebookAux } from '../hooks/notebookAux.js'
+import { NotebookAuxContext, auxBlockedReason, createdBy, useNotebookAux } from '../hooks/notebookAux.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 
 const TAB_SLUGS = { notes: 'notas', meetings: 'reuniones', contacts: 'contactos' }
@@ -94,6 +94,8 @@ function NotebookHome({ owner, onOpenMeeting, onNewMeeting, onDueCount }) {
   const [tab, selectTab] = useUrlTab('ver', TAB_SLUGS, 'notes')
   const [today, setToday] = useState(null)
   const [todayError, setTodayError] = useState('')
+  // Auxiliar que no puede usar la libreta de su Visor: por qué (ver auxBlockedReason)
+  const [blocked, setBlocked] = useState('')
   const [sheet, setSheet] = useState(null)
   // Contactos: la ventana de uno (nuevo o el que se tocó) y «Pasar a afiliado» de uno
   const [contactSheet, setContactSheet] = useState(null)
@@ -115,21 +117,40 @@ function NotebookHome({ owner, onOpenMeeting, onNewMeeting, onDueCount }) {
       .then((res) => {
         setToday(res.data)
         setTodayError('')
+        setBlocked('')
         onDueCount?.(res.data.remindersDue ?? res.data.reminders?.length ?? 0)
       })
-      .catch(() =>
+      .catch((err) => {
+        const why = auxBlockedReason(aux, err)
+        if (why) return setBlocked(why)
         setTodayError(
           navigator.onLine === false
             ? 'Sin señal: tu libreta se ve cuando vuelva la conexión.'
             : 'No se pudo cargar tu libreta. Intenta de nuevo.',
-        ),
-      )
-  }, [version, onDueCount])
+        )
+      })
+  }, [version, onDueCount, aux])
 
   async function done(note) {
     await api.patch(`/notebook/notes/${note.id}`, { remindDone: true }).catch(() => {})
     reload()
   }
+
+  // Sin su Visor no hay nada que hacer aquí: el motivo y volver a intentar (cuando el Admin lo arregle)
+  if (blocked)
+    return (
+      <div role="alert" className="bg-surface rounded-card shadow-card-sm px-5 py-5 space-y-3">
+        <h2 className="font-display text-[22px] leading-tight font-bold text-ink">Por ahora no puedes usar la libreta</h2>
+        <p className="text-[15px] text-ink">{blocked}</p>
+        <button
+          type="button"
+          onClick={reload}
+          className="h-11 px-4 rounded-full bg-accent/10 text-accent text-[15px] font-semibold"
+        >
+          Intentar de nuevo
+        </button>
+      </div>
+    )
 
   return (
     <div className="min-w-0 space-y-5 pb-24 sm:pb-6 [overflow-wrap:anywhere]">

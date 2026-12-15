@@ -57,3 +57,23 @@ export function toReviewSummaryRow(r: Record<string, string | number | null>): R
     noPhoto: n(r.noPhoto),
   };
 }
+
+// Lo que vuelve al decidir una foto (aprobar, rechazar o volver a «por validar»): solo lo que pinta la
+// pantalla (PhotoReviewPanel.jsx), nunca la ficha. Antes volvía el afiliado con su persona entera
+// (correo, nacimiento, otro celular, ubicación, quién lo digitó…) también al Revisor (hallazgo n.º 106).
+export interface ReviewDecisionView {
+  personCedula: string;
+  photoStatus: Affiliate['photoStatus'];
+  reviewedAt: Date | null;
+  reviewedByPerson: { firstName: string; lastName: string } | null;
+}
+
+export function toReviewDecision(a: Affiliate | null): ReviewDecisionView | null {
+  if (!a) return null;
+  return {
+    personCedula: a.personCedula,
+    photoStatus: a.photoStatus,
+    reviewedAt: a.reviewedAt ?? null,
+    reviewedByPerson: a.reviewedByPerson ? { firstName: a.reviewedByPerson.firstName, lastName: a.reviewedByPerson.lastName } : null,
+  };
+}

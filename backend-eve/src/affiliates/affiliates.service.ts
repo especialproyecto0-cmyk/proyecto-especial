@@ -19,7 +19,7 @@ import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import { orderByFor, toLeaderCounts, COUNTS_BY_LEADER_SQL, type AffiliatePageQuery, type LeaderAffiliateCounts } from './affiliate-page.js';
-import { toReviewRow, toReviewSummaryRow } from './affiliate-review.js';
+import { toReviewDecision, toReviewRow, toReviewSummaryRow, type ReviewDecisionView } from './affiliate-review.js';
 import {
   compactReport,
   REPORT_COLUMNS,
@@ -950,7 +950,7 @@ export class AffiliatesService {
   // decision 'uploaded' = volver a "por validar" (deshacer una decisión tomada
   // por error). Se puede cambiar una decisión cuantas veces haga falta: queda
   // quién tomó la última y cuándo.
-  async reviewPhoto(personCedula: string, decision: ReviewDecision, reviewedByCedula: string | null): Promise<Affiliate | null> {
+  async reviewPhoto(personCedula: string, decision: ReviewDecision, reviewedByCedula: string | null): Promise<ReviewDecisionView | null> {
     if (!REVIEW_DECISIONS.includes(decision)) {
       throw new BadRequestException('Decisión inválida');
     }
@@ -966,7 +966,7 @@ export class AffiliatesService {
       await this.affiliatesRepository.update({ personCedula }, { photoStatus: 'uploaded', reviewedAt: null as unknown as Date, reviewedByCedula: null });
       // Sin decisión no hay nada que reconectar si la cédula se vuelve a subir.
       await this.photoReviewsRepository.delete({ affiliateCedula: personCedula });
-      return this.affiliatesRepository.findOne({ where: { personCedula }, relations: ['person', 'reviewedByPerson'] });
+      return this.reviewDecision(personCedula);
     }
 
     // Aprobada: pasa a su propio camino, al que no apunta ningún permiso de subida (hallazgo n.º 42)
@@ -994,10 +994,12 @@ export class AffiliatesService {
       );
     }
 
-    return this.affiliatesRepository.findOne({
-      where: { personCedula },
-      relations: ['person', 'reviewedByPerson'],
-    });
+    return this.reviewDecision(personCedula);
+  }
+
+  // Lo que vuelve al decidir: solo estado, cuándo y quién, sin la ficha del afiliado (hallazgo n.º 106)
+  private async reviewDecision(personCedula: string): Promise<ReviewDecisionView | null> {
+    return toReviewDecision(await this.affiliatesRepository.findOne({ where: { personCedula }, relations: ['reviewedByPerson'] }));
   }
 
   // Reporte para la tarjeta de UN líder en Organización.

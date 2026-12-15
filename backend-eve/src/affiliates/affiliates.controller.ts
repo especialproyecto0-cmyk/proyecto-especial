@@ -193,28 +193,21 @@ export class AffiliatesController {
     return this.affiliatesService.progressForCoordinator(coordinatorCedula);
   }
 
-  // GET /affiliates/claims/by-leader/:leaderCedula — "Cruzado ingresado" / "Cruzado no ingresado" de UN líder
+  // GET /affiliates/claims/by-leader/:leaderCedula — "Cruzado ingresado" / "Cruzado no ingresado" de UN líder.
+  // Trae de quién es cada cédula cruzada (líder, coordinador y afiliado de otros): solo para quien ve toda la
+  // campaña. El coordinador y el líder ya no (hallazgo n.º 100): con digitar una cédula ajena se enteraban de
+  // quién la tenía, también el coordinador que es su propio líder con «Ver como». Ninguna pantalla de campo la usa.
   @Get('claims/by-leader/:leaderCedula')
-  @Roles('admin', 'coordinator', 'leader', 'supervisor', 'viewer')
-  async findClaimsForLeader(@Param('leaderCedula') leaderCedula: string, @Req() req: any) {
-    const { role, personCedula } = req.user;
-    if (role === 'leader' && personCedula !== leaderCedula) {
-      throw new ForbiddenException('No puedes ver el reporte de otro líder');
-    }
-    if (role === 'coordinator' && !(await this.affiliatesService.leaderBelongsToCoordinator(leaderCedula, personCedula))) {
-      throw new ForbiddenException('No puedes ver el reporte de un líder que no es tuyo');
-    }
+  @Roles('admin', 'supervisor', 'viewer')
+  findClaimsForLeader(@Param('leaderCedula') leaderCedula: string) {
     return this.affiliatesService.findClaimsForLeader(leaderCedula);
   }
 
-  // GET /affiliates/claims/by-coordinator/:coordinatorCedula — lo mismo, sumado sobre todos sus líderes
+  // GET /affiliates/claims/by-coordinator/:coordinatorCedula — lo mismo, sumado sobre todos sus líderes (Informes
+  // del Admin, el Supervisor y el Visor: CoordinatorFullReport.jsx). Tampoco para el coordinador (hallazgo n.º 100).
   @Get('claims/by-coordinator/:coordinatorCedula')
-  @Roles('admin', 'coordinator', 'supervisor', 'viewer')
-  findClaimsForCoordinator(@Param('coordinatorCedula') coordinatorCedula: string, @Req() req: any) {
-    const { role, personCedula } = req.user;
-    if (role === 'coordinator' && personCedula !== coordinatorCedula) {
-      throw new ForbiddenException('No puedes ver el reporte de otro coordinador');
-    }
+  @Roles('admin', 'supervisor', 'viewer')
+  findClaimsForCoordinator(@Param('coordinatorCedula') coordinatorCedula: string) {
     return this.affiliatesService.findClaimsForCoordinator(coordinatorCedula);
   }
 

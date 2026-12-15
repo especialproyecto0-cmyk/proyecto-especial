@@ -121,6 +121,9 @@ const MIN_ACCESS_MS = 59 * 60 * 1000;
 // La fecha de registro como instante, y si un afiliado entró por una planilla
 // suya: ver digitizer-activity.ts (los usa también el calendario de actividad)
 
+// El cruce del Excel del digitador al subirlo: sin el nombre del dueño (ver addAffiliate)
+const CROSS_WITHOUT_OWNER = 'Es de otro líder: queda anotado como cruce';
+
 @Injectable()
 export class DigitizersService {
   constructor(
@@ -1395,7 +1398,7 @@ export class DigitizersService {
   async createAffiliate(me: CurrentUser, input: PersonInput & { leaderCedula?: string }) {
     const user = await this.meUser(me);
     if (!user.scope.affiliates) throw new ForbiddenException('No digitas afiliados');
-    const out = await this.addAffiliate(user, input);
+    const out = await this.addAffiliate(user, input, undefined, 'brake');
     // kind: si ya estaba o es cruce, para lo que se digitó sin señal y se sube después (ver offlineQueue.js)
     if (out.kind === 'same' || out.kind === 'cross') {
       throw new ConflictException({ statusCode: 409, error: 'Conflict', message: out.message, kind: out.kind });
@@ -1412,11 +1415,17 @@ export class DigitizersService {
   // internet). Datos o líder mal: excepción. Si ya estaba o es de otro líder,
   // lo dice el resultado (ver placeAffiliate) y el cruce queda anotado: gana
   // quien la tenía primero.
+  // Guardar una cédula de otro líder también contesta «¿de quién es?» (hallazgo
+  // n.º 102), así que el cruce sale según reveal: 'brake', el digitador desde la
+  // app, dentro del freno de «anotar cruce» (ver digitizer-rate.ts); 'nameless',
+  // su Excel, sin el nombre del dueño (ya lo vio al revisar el archivo, con su
+  // freno); 'full', el Admin subiéndolo a nombre de un digitador.
   private async addAffiliate(
     user: User,
     input: PersonInput & { leaderCedula?: string },
     // 'excel': viene de su Excel sin internet (así sale en «Movimientos»)
-    via?: 'excel',
+    via: 'excel' | undefined,
+    reveal: 'brake' | 'nameless' | 'full',
   ): Promise<
     { kind: 'created' | 'pending'; message: string | null; kept: boolean; draftId?: number } | { kind: 'same' | 'cross'; message: string; kept?: undefined }
   > {
@@ -1440,7 +1449,11 @@ export class DigitizersService {
       // En una planilla pendiente (suya o de otro digitador): no se repite
       pending: existing ? null : await this.sheets.pendingFor(data.cedula),
     });
-    if (place.kind === 'cross') await this.claimCross(data.cedula, leaderCedula);
+    if (place.kind === 'cross') {
+      if (reveal === 'brake') await this.limit(user, 'cross');
+      await this.claimCross(data.cedula, leaderCedula);
+      if (reveal === 'nameless') return { kind: 'cross', message: CROSS_WITHOUT_OWNER };
+    }
     if (place.kind !== 'new') return place;
 
     const roles = await personRoles(this.peopleRepository.manager, data.cedula);
@@ -1629,7 +1642,7 @@ export class DigitizersService {
         continue;
       }
       try {
-        const out = await this.addAffiliate(user, row, 'excel');
+        const out = await this.addAffiliate(user, row, 'excel', 'me' in who ? 'nameless' : 'full');
         results.push({ ...base, kind: out.kind, message: out.message ?? '' });
       } catch (err) {
         if (!(err instanceof HttpException)) throw err;
@@ -1654,6 +1667,8 @@ export class DigitizersService {
       throw new ConflictException(existing.enteredBy === user.username ? 'Ya lo digitaste con este coordinador' : 'Ya está con este coordinador');
     }
     if (existing) {
+      // Dice de qué coordinador es: dentro del freno de «revisar cédula», como la revisión (hallazgo n.º 102)
+      await this.limit(user, 'check');
       const coordinator = await this.peopleRepository.findOneBy({ cedula: existing.coordinatorCedula });
       throw new ConflictException(`Ya es líder de otro coordinador: ${fullName(coordinator?.firstName, coordinator?.lastName)}`);
     }

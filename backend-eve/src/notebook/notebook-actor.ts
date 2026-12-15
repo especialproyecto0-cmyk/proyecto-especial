@@ -45,6 +45,7 @@ export const canChange = (a: NotebookActor | undefined, authorUserId: number | n
 export const NOT_YOURS = 'Esto lo creó otra persona. Solo lo puede cambiar o borrar quien lo creó, o el Visor.';
 export const VISOR_GONE = 'El Visor al que ayudas ya no está en la campaña. Habla con el admin.';
 export const VISOR_SUSPENDED = 'La cuenta del Visor al que ayudas está suspendida. Habla con el admin.';
+export const VISOR_EXPIRED = 'Al Visor al que ayudas se le venció el plazo de acceso, y con él el tuyo. Habla con el admin.';
 
 // Quién lo creó, para la pantalla («Creada por …»), solo cuando dice algo: el Visor ve el nombre del
 // auxiliar en lo que hizo un auxiliar (lo suyo, nada); el auxiliar ve «tú» o el nombre de quien lo creó

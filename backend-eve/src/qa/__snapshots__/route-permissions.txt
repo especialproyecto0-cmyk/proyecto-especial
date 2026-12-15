@@ -76,8 +76,8 @@ GET    /affiliates/:cedula/upload-signature                             leader, 
 POST   /affiliates/bulk-upload                                          admin
 GET    /affiliates/by-leader/:leaderCedula                              admin, coordinator, leader, supervisor, viewer
 GET    /affiliates/claims                                               admin, supervisor, viewer
-GET    /affiliates/claims/by-coordinator/:coordinatorCedula             admin, coordinator, supervisor, viewer
-GET    /affiliates/claims/by-leader/:leaderCedula                       admin, coordinator, leader, supervisor, viewer
+GET    /affiliates/claims/by-coordinator/:coordinatorCedula             admin, supervisor, viewer
+GET    /affiliates/claims/by-leader/:leaderCedula                       admin, supervisor, viewer
 GET    /affiliates/counts-by-leader                                     admin, supervisor, viewer
 GET    /affiliates/for-review                                           admin, reviewer
 GET    /affiliates/for-review/by-leader/:leaderCedula                   admin, reviewer

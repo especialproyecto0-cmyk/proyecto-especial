@@ -281,6 +281,27 @@ describe('AffiliatesService', () => {
       expect(photoReviewsRepository.manager.query).not.toHaveBeenCalled();
     });
 
+    it('la respuesta trae solo estado, cuándo y quién decidió: nunca la ficha del afiliado (hallazgo n.º 106)', async () => {
+      const { service, affiliatesRepository } = buildService();
+      vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue(withPhoto('uploaded'));
+      const reviewedAt = new Date('2026-12-14T15:00:00Z');
+      const full = {
+        personCedula: '123',
+        photoStatus: 'approved',
+        reviewedAt,
+        enteredBy: 'dig-1',
+        person: { cedula: '123', email: 'x@y.co', birthDate: '1990-01-01', phone2: '300', lat: 10.9, lng: -74.8 },
+        reviewedByPerson: { cedula: 'rev-1', firstName: 'Rita', lastName: 'Revisa', phone: '301' },
+      } as unknown as Affiliate;
+      vi.mocked(affiliatesRepository.findOne).mockResolvedValue(full);
+      for (const decision of ['approved', 'uploaded'] as const) {
+        const out = await service.reviewPhoto('123', decision, 'rev-1');
+        expect(out).toEqual({ personCedula: '123', photoStatus: 'approved', reviewedAt, reviewedByPerson: { firstName: 'Rita', lastName: 'Revisa' } });
+      }
+      // Ya ni se pide la persona del afiliado
+      expect(vi.mocked(affiliatesRepository.findOne).mock.calls.every(([o]) => !JSON.stringify(o).includes('"person"'))).toBe(true);
+    });
+
     it('rechaza decisiones inválidas y afiliados sin foto', async () => {
       const { service, affiliatesRepository } = buildService();
       await expect(service.reviewPhoto('123', 'borrado' as any, 'rev-1')).rejects.toThrow('Decisión inválida');

@@ -8,6 +8,8 @@
 // (ej. "MZ 4 LT 12", "CL 17 KR 8 ESQ") o como celular (ej. dos números con
 // "/") se guarda tal como venía, solo en mayúsculas y sin espacios de más.
 
+import { clip, PERSON_PHONE_MAX } from './text-limits.js';
+
 const VIAS: Array<[RegExp, string]> = [
   [/^(?:CALLE|CLL|CL|CALE)\.?(?=[\s\d]|$)/, 'CALLE'],
   [
@@ -106,6 +108,8 @@ export function formatAddress(p: AddressParts): string {
 export function cleanAddress(value?: string | null): string | undefined {
   const text = squeeze(value);
   if (!text) return undefined;
+  // Lo que pase del tope no se lee ni se guarda entero (tanda A2, n.º 175)
+  if (text.length > ADDRESS_PARSE_MAX) return clip(text, ADDRESS_PARSE_MAX);
   const parts = parseAddress(text);
   return parts ? formatAddress(parts) : text;
 }
@@ -116,9 +120,7 @@ export function cleanPhone(value?: string | number | null): string | undefined {
   const s = String(value ?? '').trim();
   if (!s) return undefined;
   const compact = s.replace(/[\s.\-()]/g, '');
-  if (!/^\+?\d+$/.test(compact)) return s;
+  if (!/^\+?\d+$/.test(compact)) return clip(s, PERSON_PHONE_MAX);
   const digits = compact.replace(/^\+/, '');
-  return digits.length === 12 && digits.startsWith('57')
-    ? digits.slice(2)
-    : digits;
+  return clip(digits.length === 12 && digits.startsWith('57') ? digits.slice(2) : digits, PERSON_PHONE_MAX);
 }

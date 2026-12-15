@@ -9,6 +9,7 @@ import { TenancyService } from './tenancy/tenancy.service.js';
 import { tenantMiddleware } from './tenancy/tenant.middleware.js';
 import { corsOrigins, originAllowed } from './shared/cors-origins.js';
 import { SafeExceptionsFilter } from './shared/safe-exceptions.filter.js';
+import { bodyTextLimit } from './shared/text-limits.js';
 import { productionKeyProblems } from './auth/jwt-secret.js';
 
 // Columnas `timestamp` (sin zona horaria) se llenan de DOS formas distintas:
@@ -75,6 +76,8 @@ async function bootstrap() {
   // Hasta 5 MB de JSON por petición (el límite por defecto, 100 KB, no
   // alcanza para borrar en bloque miles de llamadas por su número).
   app.useBodyParser('json', { limit: '5mb' });
+  // …pero ningún texto suelto de más de 20.000 letras (ver shared/text-limits.ts, tanda A2)
+  app.use(bodyTextLimit);
 
   // Interruptor de "cuenta suspendida": para instalaciones de clientes que
   // corren fuera de tu control directo, ACCOUNT_ACTIVE=false en las variables

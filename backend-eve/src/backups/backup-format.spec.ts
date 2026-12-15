@@ -16,6 +16,7 @@ import {
   nightlyDue,
   orderByDependencies,
   photosGoneWith,
+  rowPieces,
 } from './backup-format.js';
 
 const header = (over: Partial<BackupHeader> = {}): BackupHeader => ({
@@ -370,5 +371,21 @@ describe('respaldo de cada noche', () => {
     expect(
       nightlyDue('2026-10-04T08:00:00Z', new Date('2026-10-05T15:00:00Z')),
     ).toBe(true);
+  });
+});
+
+// Tanda A2, hallazgo n.º 165: con filas enormes, juntar la tanda en un solo texto pasaba el largo máximo de un texto y
+// el respaldo fallaba (y con él todo borrado que lo pide)
+describe('las filas del respaldo van al compresor por pedazos', () => {
+  it('ningún pedazo junta más de lo que cabe, y no se pierde ni se repite ninguna fila', () => {
+    const rows = Array.from({ length: 50 }, (_, i) => `{"n":${i},"nota":"${'x'.repeat(300_000)}"}`);
+    const pieces = [...rowPieces(rows)];
+    expect(pieces.length).toBeGreaterThan(10);
+    for (const p of pieces) expect(p.length).toBeLessThan(1_000_000 + 310_000);
+    expect(pieces.join('')).toBe(`${rows.join('\n')}\n`);
+  });
+  it('una tanda chica sale de una vez', () => {
+    expect([...rowPieces(['{"a":1}', '{"a":2}'])]).toEqual(['{"a":1}\n{"a":2}\n']);
+    expect([...rowPieces([])]).toEqual([]);
   });
 });

@@ -87,6 +87,25 @@ export const GLOBAL_BACKUP_TABLES = ['voting_places', 'census_extra_records', 'n
 
 export const controlLine = (obj: object) => `#${JSON.stringify(obj)}\n`;
 
+// Las filas de una tanda, juntas en pedazos de hasta ~max letras (cada uno termina en salto de línea), para pasárselas
+// al compresor. Juntar la tanda entera en un solo texto fallaba con filas enormes (una nota de varios MB, que en la
+// base casi no pesa): pasaba el largo máximo de un texto y con eso fallaba el respaldo y todo borrado que lo pide
+// (tanda A2, hallazgo n.º 165).
+export function* rowPieces(rows: Iterable<string>, max = 1_000_000): Generator<string> {
+  let piece: string[] = [];
+  let size = 0;
+  for (const row of rows) {
+    piece.push(row);
+    size += row.length + 1;
+    if (size >= max) {
+      yield `${piece.join('\n')}\n`;
+      piece = [];
+      size = 0;
+    }
+  }
+  if (piece.length > 0) yield `${piece.join('\n')}\n`;
+}
+
 // Nombre de cada respaldo (su carpeta en Amazon y el archivo al bajarlo):
 // fecha y hora de COLOMBIA, de qué tipo es y de qué campaña, para
 // reconocerlo de un vistazo — también desde la consola de Amazon, si en una

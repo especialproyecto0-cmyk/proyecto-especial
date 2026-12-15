@@ -562,3 +562,30 @@ describe('PedagogyService — el historial de visitas para el pedagogo', () => {
     expect(params).toEqual(['L1', 'PED1']);
   });
 });
+
+// Tanda A2, hallazgo n.º 163: la observación de una visita con tope, y el estado solo entre los que existen
+describe('visita del Pedagogo de líderes: tope de la observación y estados válidos', () => {
+  const base = { leaderCedula: 'lider-1', status: 'ok' as const, hasPublicity: true, addressCorrect: true, phoneCorrect: true, notes: 'Bien' };
+  function withNote() {
+    const ctx = buildService();
+    vi.spyOn(ctx.service, 'assertPedagogoCanAccessLeader').mockResolvedValue(undefined);
+    vi.mocked(ctx.notesRepository.create).mockImplementation((x: any) => x);
+    vi.mocked(ctx.notesRepository.save).mockImplementation(async (x: any) => ({ id: 9, ...x }));
+    vi.mocked(ctx.leadersRepository.update).mockResolvedValue({} as any);
+    return ctx;
+  }
+  it('una observación de más de 2.000 letras no se guarda', async () => {
+    const { service, notesRepository } = withNote();
+    await expect(service.createNote('ped-1', { ...base, notes: 'x'.repeat(2001) } as any)).rejects.toThrow('hasta 2.000 letras');
+    expect(notesRepository.save).not.toHaveBeenCalled();
+  });
+  it('un estado que no existe no se guarda', async () => {
+    const { service, notesRepository } = withNote();
+    await expect(service.createNote('ped-1', { ...base, status: 'x'.repeat(100) } as any)).rejects.toThrow('Estado de la visita inválido');
+    expect(notesRepository.save).not.toHaveBeenCalled();
+  });
+  it('lo normal se guarda', async () => {
+    const { service } = withNote();
+    await expect(service.createNote('ped-1', { ...base, notes: 'x'.repeat(2000) } as any)).resolves.toMatchObject({ id: 9, status: 'ok' });
+  });
+});

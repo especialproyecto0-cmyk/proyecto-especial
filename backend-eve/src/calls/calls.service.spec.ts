@@ -135,3 +135,19 @@ describe('CallsService.bulkImport — carga de llamadas desde Excel', () => {
     ).toMatchObject({ personCedula: '0', callerCedula: '777', result: 'no_contesta' });
   });
 });
+
+// Tanda A2, hallazgo n.º 164: la nota de una llamada con tope, y el historial de un afiliado con las más nuevas
+describe('CallsService: tope de las notas y del historial', () => {
+  it('una nota de más de 500 letras no se guarda', async () => {
+    const { service, callsRepository, affiliatesRepository } = buildService();
+    vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue({ personCedula: '1' } as Affiliate);
+    await expect(service.registerCall('1', '2', 'no_contesta', 'x'.repeat(501), null)).rejects.toThrow('hasta 500 letras');
+    expect(callsRepository.save).not.toHaveBeenCalled();
+  });
+  it('el historial de un afiliado trae como mucho las 100 más nuevas', async () => {
+    const { service, callsRepository } = buildService();
+    vi.mocked(callsRepository.find).mockResolvedValue([]);
+    await service.getHistory('1');
+    expect(callsRepository.find).toHaveBeenCalledWith(expect.objectContaining({ take: 100, order: { calledAt: 'DESC' } }));
+  });
+});

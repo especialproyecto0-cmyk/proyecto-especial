@@ -52,8 +52,7 @@ import {
   orderByDependencies,
   readBackup,
   isCampaignNumber,
-  WRONG_CAMPAIGN_NUMBER,
-} from './backup-format.js';
+  WRONG_CAMPAIGN_NUMBER, rowPieces } from './backup-format.js';
 import {
   BackupStore,
   S3BackupStore,
@@ -283,9 +282,9 @@ export class BackupsService
           };
           await write(controlLine({ table }));
           const select = `SELECT row_to_json(x)::text AS j FROM ${ident(s.schema)}.${ident(t.name)} x`;
+          // De a pedazos (ver rowPieces): juntar la tanda entera en un solo texto fallaba con filas enormes (n.º 165)
           const writeBatch = async (batch: Array<{ j: string }>) => {
-            if (batch.length > 0)
-              await write(`${batch.map((r) => r.j).join('\n')}\n`);
+            for (const piece of rowPieces(batch.map((r) => r.j))) await write(piece);
           };
           if (n <= FETCH_SIZE) {
             await writeBatch(await qr.query(select));

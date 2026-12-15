@@ -1,3 +1,4 @@
+import { clip, PERSON_CITY_MAX } from './text-limits.js';
 import { COLOMBIA_DEPARTMENTS, COLOMBIA_MUNICIPALITIES } from './colombia-municipalities.js';
 
 // La ciudad de una persona: el nombre oficial de la lista de municipios (ver
@@ -114,7 +115,7 @@ export function municipalityValue(text: unknown): string | undefined {
     .trim()
     .replace(/\s+/g, ' ');
   if (!raw) return undefined;
-  return officialMunicipality(raw) ?? raw.toUpperCase();
+  return officialMunicipality(raw) ?? clip(raw.toUpperCase(), PERSON_CITY_MAX);
 }
 
 // Cuántas letras cambian de una a otra (se rinde pasado `max`)

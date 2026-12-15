@@ -162,6 +162,10 @@ export interface LeaderLocation {
   coordinator: { person: { firstName: string; lastName: string } } | null;
 }
 
+// Lo más larga que puede ser la observación de una visita, y los estados que existen (n.º 163)
+export const VISIT_NOTE_MAX = 2000;
+const PEDAGOGY_STATUSES: readonly string[] = ['ok', 'revisit', 'flagged'] satisfies PedagogyStatus[];
+
 @Injectable()
 export class PedagogyService {
   constructor(
@@ -343,6 +347,12 @@ export class PedagogyService {
     }
     if (!input.notes || !input.notes.trim()) {
       throw new BadRequestException('Falta la observación de la visita');
+    }
+    // Con tope y solo los estados que existen (tanda A2, hallazgo n.º 163): sin eso, una visita podía guardar varios MB
+    // que Visitas le arma después al Admin, al Supervisor y al Visor
+    if (!PEDAGOGY_STATUSES.includes(input.status)) throw new BadRequestException('Estado de la visita inválido');
+    if (input.notes.trim().length > VISIT_NOTE_MAX) {
+      throw new BadRequestException(`La observación puede tener hasta ${VISIT_NOTE_MAX.toLocaleString('es-CO')} letras (tiene ${input.notes.trim().length.toLocaleString('es-CO')}).`);
     }
     // Si dijo que la dirección o el teléfono están mal, hace falta la corrección —
     // si no, "Correcciones" en Admin no tendría nada que aplicar para esa visita.

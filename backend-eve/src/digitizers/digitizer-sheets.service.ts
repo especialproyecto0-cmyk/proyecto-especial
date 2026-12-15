@@ -8,7 +8,7 @@ import { personRoles } from '../shared/person-roles.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { SecurityCodeService } from '../tenancy/security-code.service.js';
 import type { Campaign } from '../tenancy/campaign.entity.js';
-import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
+import { cleanEmail, normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
 import { municipalityValue } from '../shared/municipalities.js';
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { DigitizerSheet } from './digitizer-sheet.entity.js';
@@ -64,7 +64,7 @@ export const draftColumns = (data: Partial<DraftData>) => ({
   lastName: normalizeUpperRequired(String(data.lastName ?? '')),
   phone: cleanPhone(data.phone) ?? null,
   phone2: cleanPhone(data.phone2) ?? null,
-  email: data.email ? String(data.email).trim() : null,
+  email: cleanEmail(data.email) ?? null,
   address: cleanAddress(data.address) ?? null,
   neighborhood: neighborhoodValue(data.neighborhood) ?? null,
   municipality: municipalityValue(data.municipality) ?? null,

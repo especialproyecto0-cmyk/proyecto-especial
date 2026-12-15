@@ -8,7 +8,7 @@ import { Person } from '../people/person.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { PedagogyNote } from '../pedagogy/pedagogy-note.entity.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
-import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
+import { cleanEmail, normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
 import { municipalityValue } from '../shared/municipalities.js';
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
@@ -107,7 +107,7 @@ export class LeadersService {
         lastName: normalizeUpperRequired(data.lastName),
         phone: cleanPhone(data.phone),
         phone2: cleanPhone(data.phone2),
-        email: data.email,
+        email: cleanEmail(data.email),
         address: cleanAddress(data.address),
         neighborhood: neighborhoodValue(data.neighborhood),
         municipality: municipalityValue(data.municipality),
@@ -123,7 +123,7 @@ export class LeadersService {
       person.lastName = normalizeUpperRequired(data.lastName);
       if (data.phone) person.phone = cleanPhone(data.phone) ?? data.phone;
       if (data.phone2) person.phone2 = cleanPhone(data.phone2) ?? data.phone2;
-      if (data.email) person.email = data.email;
+      if (data.email) person.email = cleanEmail(data.email) ?? person.email;
       person.address = cleanAddress(data.address) ?? person.address;
       person.neighborhood = neighborhoodValue(data.neighborhood) ?? person.neighborhood;
       person.municipality = municipalityValue(data.municipality) ?? person.municipality;
@@ -274,7 +274,7 @@ export class LeadersService {
         normalizeUpperRequired(row.lastName),
         cleanPhone(row.phone) ?? null,
         cleanPhone(row.phone2) ?? null,
-        row.email ?? null,
+        cleanEmail(row.email) ?? null,
         cleanAddress(row.address) ?? null,
         neighborhoodValue(row.neighborhood, 'excel') ?? null,
         municipalityValue(row.municipality) ?? null,
@@ -410,7 +410,7 @@ export class LeadersService {
       if (data.lastName) person.lastName = normalizeUpperRequired(data.lastName);
       if (data.phone !== undefined) person.phone = data.phone ? (cleanPhone(data.phone) ?? data.phone) : data.phone;
       if (data.phone2 !== undefined) person.phone2 = data.phone2 ? (cleanPhone(data.phone2) ?? data.phone2) : data.phone2;
-      if (data.email !== undefined) person.email = data.email;
+      if (data.email !== undefined) person.email = data.email ? (cleanEmail(data.email) ?? data.email) : data.email;
       if (data.address !== undefined) person.address = cleanAddress(data.address) ?? person.address;
       if (data.neighborhood !== undefined) person.neighborhood = neighborhoodValue(data.neighborhood) ?? person.neighborhood;
       if (data.municipality !== undefined) person.municipality = municipalityValue(data.municipality) ?? person.municipality;

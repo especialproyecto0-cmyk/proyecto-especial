@@ -1,6 +1,6 @@
 import type { Person } from '../people/person.entity.js';
 import { cleanAddress, cleanPhone } from './address-format.js';
-import { normalizeUpper } from './normalize.util.js';
+import { cleanEmail, normalizeUpper } from './normalize.util.js';
 import { municipalityValue } from './municipalities.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 
@@ -51,7 +51,7 @@ export function fillMissingPersonFields(person: Person, data: PersonFieldsInput)
   const values: Partial<Record<keyof PersonFieldsInput, string | undefined>> = {
     phone: cleanPhone(data.phone),
     phone2: cleanPhone(data.phone2),
-    email: data.email,
+    email: cleanEmail(data.email),
     address: cleanAddress(data.address),
     neighborhood: neighborhoodValue(data.neighborhood),
     municipality: municipalityValue(data.municipality),

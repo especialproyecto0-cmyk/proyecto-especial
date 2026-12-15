@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Optional } from '@nestjs/common';
+import { clip } from '../shared/text-limits.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { CallLog, CallResult, CALL_RESULTS, CALL_RESULT_LABELS } from './call-log.entity.js';
@@ -50,6 +51,11 @@ type NameRow = { cedula: string; firstName: string | null; lastName: string | nu
 const CALL_RESULT_BY_LABEL: Record<string, CallResult> = Object.fromEntries(
   CALL_RESULTS.map((code) => [normalizeUpper(CALL_RESULT_LABELS[code]), code]),
 );
+
+// La nota de una llamada y cuántas llamadas trae el historial de un afiliado (tanda A2, hallazgo n.º 164): sin tope,
+// el Llamador podía guardar notas de varios MB y pedir después el historial con todas enteras
+export const CALL_NOTE_MAX = 500;
+export const CALL_HISTORY_MAX = 100;
 
 @Injectable()
 export class CallsService {
@@ -165,11 +171,13 @@ export class CallsService {
     }
   }
 
+  // Las más nuevas, hasta CALL_HISTORY_MAX (antes todas, enteras; n.º 164)
   getHistory(personCedula: string) {
     return this.callsRepository.find({
       where: { personCedula },
       relations: ['caller'],
       order: { calledAt: 'DESC' },
+      take: CALL_HISTORY_MAX,
     });
   }
 
@@ -183,6 +191,10 @@ export class CallsService {
     if (!CALL_RESULTS.includes(result)) {
       throw new BadRequestException('Resultado de llamada inválido');
     }
+    const cleanNote = note?.trim() || null;
+    if (cleanNote && cleanNote.length > CALL_NOTE_MAX) {
+      throw new BadRequestException(`La nota puede tener hasta ${CALL_NOTE_MAX} letras (tiene ${cleanNote.length}).`);
+    }
     const affiliate = await this.affiliatesRepository.findOneBy({ personCedula });
     if (!affiliate) {
       throw new NotFoundException('Ese afiliado no existe');
@@ -192,7 +204,7 @@ export class CallsService {
       personCedula,
       callerCedula,
       result,
-      note: note?.trim() || null,
+      note: cleanNote,
       callbackAt: callbackAt ? new Date(callbackAt) : null,
     });
     return this.callsRepository.save(call);
@@ -353,7 +365,7 @@ export class CallsService {
           personCedula: row.personCedula,
           callerCedula,
           result: resultCode,
-          note: row.note?.trim() || null,
+          note: row.note?.trim() ? clip(row.note.trim(), CALL_NOTE_MAX) : null,
         }),
       );
       results.push({ cedula: row.personCedula, firstName: affiliate.person.firstName, lastName: affiliate.person.lastName, success: true, isNew: true });

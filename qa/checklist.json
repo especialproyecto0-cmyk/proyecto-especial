@@ -310,6 +310,18 @@
     "tag": "datos"
    },
    {
+    "id": "val-cola-reunion-otra-persona",
+    "what": "Con invitados de una reunión guardados sin señal subiendo y la señal floja, sal de la libreta y entra con el Visor de otra campaña en la misma pestaña.",
+    "expect": "Los que faltaban no salen con la cuenta del que entró ni quedan en una reunión suya; siguen guardados para quien los guardó (hallazgo n.º 110).",
+    "tag": "datos"
+   },
+   {
+    "id": "val-borrador-otra-persona",
+    "what": "Escribe una persona en el formulario de digitar sin guardar; deja que la sesión termine (sin «Salir») y entra con otra cuenta en la misma pestaña.",
+    "expect": "A la otra cuenta el formulario le sale vacío, sin «Recuperamos lo que estabas escribiendo…»; quien lo escribía, al volver a entrar, sí lo recupera (hallazgo n.º 111).",
+    "tag": "datos"
+   },
+   {
     "id": "val-distancia-salir",
     "what": "Como Admin, escoge un coordinador en Transporte › Distancia al puesto, sal y entra con el Admin de otra campaña en el mismo equipo.",
     "expect": "Al salir no queda en el equipo la cédula del coordinador; al Admin de la otra campaña no le sale nada de la primera.",

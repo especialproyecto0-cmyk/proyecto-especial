@@ -127,6 +127,138 @@ test('[val-cola-otra-persona] Lo digitado sin señal que estaba subiendo no sigu
   expect(inCampaign(b.C.id, second.cedula)).toBe(0)
 })
 
+// Hallazgo n.º 111: lo que un digitador deja escrito sin guardar no le sale a otro digitador que entra después en la
+// misma pestaña (de otra campaña), cuando la sesión terminó sin «Salir». La misma persona, al volver a entrar, sí lo
+// recupera.
+test('[val-borrador-otra-persona] Lo que se escribía sin guardar no le sale a otra cuenta que entra en la misma pestaña', async ({ page }) => {
+  const code = `B${RUN}`.slice(0, 12)
+  const digitizer = async (label, n) => {
+    const C = await makeCampaign(label)
+    await ok('POST', '/groups', C.admin, { code, name: `GRUPO BORRADOR ${n} ${RUN}` })
+    await ok('PATCH', `/platform/campaigns/${C.id}/digitizer-quota`, 'superadmin', { quota: 1 })
+    const d = await ok('POST', '/digitizers', C.admin, { firstName: 'DIGITADOR', lastName: `BORRADOR ${n} ${RUN}`, scope: { coordinators: true } })
+    const login = await loginAs(d.username, d.password)
+    return { C, d: { ...d, token: login.body.access_token, user: login.body.user } }
+  }
+  const x = await digitizer('QA BORRADOR UNO', 1)
+  const y = await digitizer('QA BORRADOR DOS', 2)
+  const cedula = cedulaOf(F, 30)
+  const drafts = () => page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('eve:borrador:')))
+  const writeDraftAs = async () => {
+    await page.goto('/#/coordinadores')
+    await page.getByLabel('Nombres *').waitFor({ timeout: 20_000 })
+    await page.getByLabel('Cédula *').fill(cedula)
+    await page.getByLabel('Nombres *').fill('PRUEBA')
+    await page.getByLabel('Apellidos *').fill(`BORRADOR ${RUN}`)
+    await expect.poll(() => drafts(), { message: 'quedó el borrador en la pestaña' }).toHaveLength(1)
+  }
+  // La sesión de X termina sin «Salir» (el Admin le pone otra clave): la pestaña vuelve a la entrada
+  const endSession = async () => {
+    const r = await ok('PATCH', `/users/by-cedula/${x.d.personCedula ?? x.d.cedula}/reset-password`, x.C.admin, {})
+    await page.reload()
+    await expect(page.locator('#login-user')).toBeVisible({ timeout: 40_000 })
+    return r.password
+  }
+
+  await enterWith(page, x.d.token, x.d.user)
+  await writeDraftAs()
+  const again = await endSession()
+  // La misma persona vuelve a entrar: recupera lo que escribía
+  await typeLogin(page, { username: x.d.username, password: again })
+  await page.goto('/#/coordinadores')
+  await expect(page.getByLabel('Cédula *')).toHaveValue(cedula, { timeout: 20_000 })
+  await expect(page.getByText('Recuperamos lo que estabas escribiendo').first()).toBeVisible()
+
+  // Se vuelve a cortar su sesión y entra otra cuenta, de otra campaña, con un grupo del mismo código
+  await endSession()
+  await typeLogin(page, y.d)
+  await page.goto('/#/coordinadores')
+  await page.getByLabel('Nombres *').waitFor({ timeout: 20_000 })
+  await expect(page.getByLabel('Cédula *')).toHaveValue('')
+  await expect(page.getByLabel('Nombres *')).toHaveValue('')
+  await expect(page.getByText('Recuperamos lo que estabas escribiendo')).toHaveCount(0)
+  expect(await drafts(), 'lo de la otra cuenta ya no está en la pestaña').toEqual([])
+})
+
+// Hallazgo n.º 110: si el Visor sale mientras se suben los invitados que guardó sin señal y en la misma pestaña entra el
+// Visor de otra campaña, los que faltaban no se suben con el pase del que entró (a una reunión suya del mismo número):
+// esperan guardados a que vuelva quien los guardó.
+test('[val-cola-reunion-otra-persona] Los invitados guardados sin señal no se suben con la cuenta del Visor que entra después', async ({
+  page,
+}) => {
+  const viewerOf = async (label) => {
+    const C = await makeCampaign(label)
+    const v = await ok('POST', '/users/visores', C.admin, { firstName: 'VERA', lastName: `${label} ${RUN}` })
+    const login = await loginAs(v.username, v.password)
+    return { C, v: { ...v, token: login.body.access_token, user: login.body.user } }
+  }
+  const meetingOf = async (v) => {
+    const m = await ok('POST', '/notebook/meetings', { token: v.token }, { name: `REUNION ${RUN}`, place: '', startsAt: new Date().toISOString(), groups: {} })
+    return Number(m.meeting?.id ?? m.id)
+  }
+  const one = await viewerOf('QA INVITADOS UNO')
+  const two = await viewerOf('QA INVITADOS DOS')
+  const id = await meetingOf(one.v)
+  // La otra campaña tiene una reunión con el mismo número (así antes pasaba la revisión de dueño)
+  let other = await meetingOf(two.v)
+  for (let i = 0; i < 5 && other < id; i++) other = await meetingOf(two.v)
+  expect(other, 'las dos reuniones tienen el mismo número').toBe(id)
+
+  const owner = `${one.v.user.campaign.id}:${one.v.user.username}`
+  const queueKey = `eve:libreta:porSubir:${owner}`
+  const guests = [1, 2, 3].map((n) => ({
+    meetingId: id,
+    clientId: `qa-invitado-${RUN}-${n}`,
+    name: `INVITADO ${n} QA ${RUN}`,
+    phone: '3000000000',
+    note: 'prueba',
+    at: new Date().toISOString(),
+  }))
+  await page.addInitScript(
+    ([key, queue]) => {
+      if (!sessionStorage.getItem('qa-invitados-set')) {
+        localStorage.setItem(key, queue)
+        sessionStorage.setItem('qa-invitados-set', '1')
+      }
+    },
+    [queueKey, JSON.stringify({ marks: [], guests })],
+  )
+  // La señal está floja: lo que sale queda en camino hasta que entra la otra cuenta (las dos colas que suben la libreta
+  // arrancan con el primero)
+  const sent = []
+  let release
+  const held = new Promise((r) => (release = r))
+  await page.route('**/notebook/meetings/*/guests', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    sent.push(route.request().headers().authorization ?? '')
+    await held
+    await route.continue()
+  })
+
+  await enterWith(page, one.v.token, one.v.user)
+  await page.goto(`/#/libreta?reunion=${id}`)
+  await expect.poll(() => sent.length, { message: 'empezó a subir los invitados', timeout: 30_000 }).toBeGreaterThan(0)
+  // Sale (con el primero todavía en camino) y entra el Visor de la otra campaña, en la misma pestaña
+  await page.getByRole('button', { name: /^(Salir|Cerrar sesión)$/ }).first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar sesión' }).click()
+  await expect(page.locator('#login-user')).toBeVisible({ timeout: 15_000 })
+  // Lo que alcanzó a salir antes, con el pase de quien los guardó
+  const before = sent.length
+  await typeLogin(page, two.v)
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('user') ?? '{}').username), { timeout: 30_000 })
+    .toBe(two.v.username)
+  release()
+  await settle(page, 5000)
+
+  const inTwo = Number(sqlCopy(`SELECT count(*) FROM campaign_${Number(two.C.id)}.meeting_guests WHERE name LIKE 'INVITADO % QA ${RUN}'`))
+  expect(inTwo, 'ninguno quedó en la reunión de la otra campaña').toBe(0)
+  expect(sent.filter((t) => t !== `Bearer ${one.v.token}`).length, 'ninguno salió con el pase del Visor que entró').toBe(0)
+  expect(sent.length, 'después de entrar la otra cuenta no salió ninguno más').toBe(before)
+  const left = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), queueKey)) ?? '{}')
+  expect(left.guests?.length ?? 0, 'los que faltaban siguen guardados en el equipo').toBeGreaterThan(0)
+})
+
 test('[val-distancia-salir] A quién se escogió en Distancia no queda en el equipo al salir ni le sale a quien entra después', async ({
   page,
 }) => {

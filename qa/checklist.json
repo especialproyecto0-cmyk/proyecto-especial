@@ -2282,6 +2282,12 @@
     "what": "Como Visor, abre «Mi libreta».",
     "expect": "Sale «Tus auxiliares» con usuario y contraseña; sus notas dicen «por <auxiliar>» y hay «Todas · Mías · De <auxiliar>»; las reuniones dicen «Creada por …». El Visor puede borrar todo, también lo del auxiliar.",
     "tag": "datos"
+   },
+   {
+    "id": "aux-plazo",
+    "what": "En Credenciales › Plazo, ponle al Visor un plazo y déjalo vencer; luego, con el auxiliar, abre la libreta.",
+    "expect": "Con el plazo del Visor vencido, el auxiliar tampoco trabaja: «Al Visor al que ayudas se le venció el plazo de acceso, y con él el tuyo. Habla con el admin.». Al ampliarle el plazo al Visor, el auxiliar vuelve a trabajar.",
+    "tag": "datos"
    }
   ]
  },

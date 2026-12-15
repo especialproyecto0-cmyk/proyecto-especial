@@ -29,6 +29,8 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
     const other = foreignLeader(null, me)
     assert.equal((await get(`/affiliates/by-leader/${other}`, { role: 'leader' })).status, 403)
     assert.equal((await get(`/affiliates/claims/by-leader/${other}`, { role: 'leader' })).status, 403)
+    // Los cruces traen de quién es cada cédula: tampoco los suyos (hallazgo n.º 100)
+    assert.equal((await get(`/affiliates/claims/by-leader/${me}`, { role: 'leader' })).status, 403, 'sus propios cruces')
   })
 
   it('[lid-lista] Líder: en el mapa solo cuenta a los suyos', { skip: !has('leader') && 'sin usuario Líder' }, async () => {
@@ -69,6 +71,10 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
       const other = foreignLeader(me, null)
       assert.equal((await get(`/affiliates/by-leader/${other}`, { role: 'coordinator' })).status, 403, 'afiliados de un líder ajeno')
       assert.equal((await get(`/affiliates/claims/by-leader/${other}`, { role: 'coordinator' })).status, 403, 'cruces de un líder ajeno')
+      // Ni los de sus propios líderes ni los suyos: traen de quién es cada cédula (hallazgo n.º 100)
+      const mine = leaders.find((l) => l.coordinatorCedula === me)?.personCedula
+      if (mine) assert.equal((await get(`/affiliates/claims/by-leader/${mine}`, { role: 'coordinator' })).status, 403, 'cruces de su líder')
+      assert.equal((await get(`/affiliates/claims/by-coordinator/${me}`, { role: 'coordinator' })).status, 403, 'sus propios cruces')
     },
   )
 

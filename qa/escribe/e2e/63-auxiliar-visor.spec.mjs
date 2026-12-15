@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { request } from '../../lib/api.mjs'
+import { request, session } from '../../lib/api.mjs'
 import { credentialFor } from '../../lib/env.mjs'
 import { settle } from '../../e2e/lib.mjs'
-import { RUN, enterAs, enterWith, expectHealthy, loginAs, ok } from '../lib.mjs'
+import { RUN, enterAs, enterWith, expectHealthy, loginAs, ok, sqlCopy } from '../lib.mjs'
 
 // El Auxiliar del Visor (docs/contexto.md, punto 60; ADR 0014): el Admin lo crea en Credenciales, trabaja
 // en la libreta de su Visor (con su nombre), ve solo sus notas, no borra lo del Visor ni ve nada más de la
@@ -10,7 +10,7 @@ import { RUN, enterAs, enterWith, expectHealthy, loginAs, ok } from '../lib.mjs'
 
 const AUX_NAME = 'Ana Auxiliar Prueba'
 
-test('[aux-crear] [aux-libreta] [aux-limites] [aux-visor] El Auxiliar del Visor', async ({ browser }) => {
+test('[aux-crear] [aux-libreta] [aux-limites] [aux-visor] [aux-plazo] El Auxiliar del Visor', async ({ browser }) => {
   // ---- El Admin lo crea en Credenciales ----
   const visorUser = credentialFor('viewer')?.username
   const before = await ok('GET', '/visor-aux', 'admin')
@@ -82,6 +82,26 @@ test('[aux-crear] [aux-libreta] [aux-limites] [aux-visor] El Auxiliar del Visor'
   expect(del.status, 'no borra la reunión del Visor').toBe(403)
   const peek = await request('PATCH', `/notebook/notes/${visorNote.id}`, { token, body: { text: 'cambiada' } })
   expect(peek.status, 'no encuentra la nota del Visor').toBe(404)
+
+  // ---- Al Visor se le vence el plazo: su auxiliar tampoco trabaja (hallazgo n.º 105) ----
+  // El Admin no deja poner un plazo de menos de 1 hora: se vence a mano en la copia y se devuelve como estaba
+  const users = `campaign_${Number((await session('admin')).user.campaign.id)}.users`
+  const visorRow = `username = '${visorUser.replace(/'/g, "''")}' AND role = 'viewer'`
+  const wasUntil = sqlCopy(`SELECT coalesce("accessUntil"::text, '') FROM ${users} WHERE ${visorRow}`)
+  try {
+    sqlCopy(`UPDATE ${users} SET "accessUntil" = now() - interval '1 minute' WHERE ${visorRow}`)
+    const cut = await request('GET', '/notebook/notes', { token })
+    expect(cut.status, 'con el plazo del Visor vencido, el auxiliar no usa la libreta').toBe(403)
+    expect(String(cut.data?.message ?? ''), 'y le dice por qué').toMatch(/venció el plazo/)
+    // En su pantalla: el motivo, no «Intenta de nuevo»
+    await auxPage.goto('/')
+    await settle(auxPage, 800)
+    await expect(auxPage.getByRole('alert').filter({ hasText: 'venció el plazo' })).toBeVisible()
+    await expect(auxPage.getByText('Por ahora no puedes usar la libreta')).toBeVisible()
+  } finally {
+    sqlCopy(`UPDATE ${users} SET "accessUntil" = ${wasUntil ? `'${wasUntil}'` : 'NULL'} WHERE ${visorRow}`)
+  }
+  expect((await request('GET', '/notebook/notes', { token })).status, 'con el plazo al día, vuelve a trabajar').toBe(200)
 
   // ---- El Visor lo ve todo ----
   const visorPage = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()

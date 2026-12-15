@@ -112,3 +112,19 @@ describe('Excel: la ciudad que se decidió antes de subir', () => {
     expect(chosenMunicipality(undefined, choices)).toBeUndefined();
   });
 });
+
+// Hallazgo n.º 168: con un texto largo armado a propósito, leer la ciudad tardaba con el cuadrado del largo
+describe('ciudad muy larga', () => {
+  it('no se demora y no se confunde con una ciudad', () => {
+    for (const text of [`X${' D'.repeat(20_000)} 1`, `X${' DISTRITO'.repeat(4_000)} 1`]) {
+      const t = performance.now();
+      expect(officialMunicipality(text)).toBeUndefined();
+      expect(municipalityValue(text)).toBe(text);
+      expect(performance.now() - t).toBeLessThan(300);
+    }
+  });
+  it('las formas de siempre se siguen leyendo', () => {
+    expect(officialMunicipality('BOGOTA D.C.')).toBe('BOGOTÁ');
+    expect(officialMunicipality('Bogotá, Distrito Capital')).toBe('BOGOTÁ');
+  });
+});

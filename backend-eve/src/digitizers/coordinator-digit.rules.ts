@@ -1,5 +1,6 @@
 // Reglas de los coordinadores que digitan y de su verificación que no
 // dependen de la base (ver coordinator-digit.service.ts).
+import { trimTrailingSlashes } from '../shared/trailing-slash.js';
 
 // Por qué no entra un registro (lo escoge el verificador)
 export const REJECT_REASONS = {
@@ -88,7 +89,7 @@ const ALWAYS: Array<[string, RegExp]> = [
 export function coordinatorRouteAllowed(method: string, path: string, access: Pick<CoordinatorAccess, 'showLeaders'> | null | undefined): boolean {
   if (access?.showLeaders) return true;
   const m = method.toUpperCase() === 'HEAD' ? 'GET' : method.toUpperCase();
-  const p = path.split('?')[0].replace(/\/+$/, '') || '/';
+  const p = trimTrailingSlashes(path.split('?')[0]) || '/';
   return ALWAYS.some(([allowed, re]) => (allowed === '*' || allowed === m) && re.test(p));
 }
 

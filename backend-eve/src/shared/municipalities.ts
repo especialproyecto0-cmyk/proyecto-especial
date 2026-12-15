@@ -67,9 +67,15 @@ const ALIASES = new Map<string, string>(
   ].map(([alias, name]) => [municipalityKey(alias), name]),
 );
 
+// Hasta dónde se prueban las formas de leer una ciudad (el nombre oficial más largo, con su departamento, no llega a 60)
+const CITY_READ_MAX = 100;
+
 // Formas de leer lo escrito, de la más literal a la más libre
 function readings(text: string): string[] {
   const key = municipalityKey(text);
+  // Ninguna ciudad se llama así de largo: sin las lecturas de abajo, que con un texto largo armado a propósito tardaban
+  // con el cuadrado del largo al guardar y cada vez que se relee (hallazgo n.º 168)
+  if (key.length > CITY_READ_MAX) return [key];
   // Lo de antes de una coma, un guion o un paréntesis ("SOLEDAD, ATLÁNTICO")
   const head = municipalityKey(text.split(/[,(–-]/)[0]);
   const out = [key, head];

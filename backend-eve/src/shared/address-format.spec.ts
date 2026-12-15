@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cleanAddress, cleanPhone } from './address-format.js';
+import { ADDRESS_PARSE_MAX, cleanAddress, cleanPhone, parseAddress } from './address-format.js';
 import { onlyFormatChanged } from './google-geocoding.util.js';
 
 describe('dirección al guardar (manual, edición, Excel)', () => {
@@ -110,5 +110,21 @@ describe('ubicación en el mapa: no se le vuelve a pagar a Google si solo cambi�
         address: 'CALLE 45 #23-10',
       }),
     ).toBe(false);
+  });
+});
+
+// Hallazgos n.º 161 y 167: con un texto muy largo (miles de dígitos seguidos) la lectura tardaba con el cuadrado del
+// largo, al guardar y cada vez que se relee
+describe('dirección muy larga', () => {
+  it('no se demora: se guarda tal como venía', () => {
+    const text = `CALLE ${'1'.repeat(40_000)}`;
+    const t = performance.now();
+    expect(cleanAddress(text)).toBe(text);
+    expect(performance.now() - t).toBeLessThan(300);
+  });
+  it('una dirección de verdad, con complemento largo, se sigue leyendo', () => {
+    const complement = 'APTO 301 TORRE 5 CONJUNTO RESIDENCIAL LOS ALMENDROS ETAPA 2 PORTERIA NORTE';
+    expect(cleanAddress(`cl 45 # 23-10 ${complement}`)).toBe(`CALLE 45 #23-10, ${complement}`);
+    expect(parseAddress(`CALLE 45 #23-10 ${'X'.repeat(ADDRESS_PARSE_MAX)}`)).toBeNull();
   });
 });

@@ -223,3 +223,34 @@ describe('La foto en «Imprimir ficha»', () => {
       expect(await service.image('1045')).toEqual({ image: null });
     }));
 });
+
+// Hallazgo n.º 150: una foto guardada con el camino de otra campaña (por la ruta /people, que ya no está)
+describe('Una foto guardada con el camino de otra campaña', () => {
+  it('no se muestra, no se lee para el PDF ni se borra desde esta campaña', () =>
+    inCampaign(async () => {
+      const deleted: string[] = [];
+      const read: string[] = [];
+      setPhotoStorageForTests({
+        client: {
+          send: vi.fn(async (cmd: { constructor: { name: string }; input: any }) => {
+            if (cmd.constructor.name === 'DeleteObjectsCommand') deleted.push(...cmd.input.Delete.Objects.map((o: { Key: string }) => o.Key));
+            if (cmd.constructor.name === 'GetObjectCommand') {
+              read.push(cmd.input.Key);
+              return { Body: { transformToByteArray: async () => new Uint8Array([255, 216, 255]) } };
+            }
+            return {};
+          }),
+          config: {},
+        } as unknown as S3Client,
+        bucket: 'eve-imagenes',
+      });
+      const { service, people } = build();
+      const foreign = { cedula: '1045', photoPath: 'c2/afiliados/1045.jpg', photoAt: null, photoByName: null, photoByRole: null } as unknown as Person;
+      await expect(service.view(foreign)).resolves.toBeNull();
+      vi.mocked(people.findOne).mockResolvedValue(foreign);
+      await expect(service.image('1045')).resolves.toEqual({ image: null });
+      await expect(service.remove('1045')).resolves.toEqual({ removed: true });
+      expect(read).toEqual([]);
+      expect(deleted).toEqual([]);
+    }));
+});

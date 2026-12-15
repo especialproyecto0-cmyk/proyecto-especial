@@ -1,4 +1,5 @@
 import type { CampaignType } from './campaign.entity.js';
+import { trimTrailingSlashes } from '../shared/trailing-slash.js';
 
 // Qué puede usar cada tipo de campaña, decidido EN EL SERVIDOR (esconder el
 // menú no basta: alguien podría llamar la API directo).
@@ -117,6 +118,8 @@ export function isRouteAllowedForCampaign(type: CampaignType, method: string, pa
   if (m === 'HEAD') m = 'GET'; // Express responde HEAD con la ruta GET
   // Express busca las rutas sin distinguir mayúsculas: la lista blanca las lee igual (todas van en minúscula), o una
   // exclusión como la de «photo-reviews» se saltaba escribiéndola con otras mayúsculas (hallazgo n.º 118)
-  const clean = (path.length > 1 ? path.replace(/\/+$/, '') : path).toLowerCase();
+  // Las barras del final se quitan recorriendo el camino una vez: la expresión de antes tardaba con el cuadrado del largo
+  // con muchas barras seguidas (hallazgo n.º 174)
+  const clean = (path.length > 1 ? trimTrailingSlashes(path) : path).toLowerCase();
   return EDIL_ROUTES.some(([routeMethod, pattern]) => routeMethod === m && pattern.test(clean));
 }

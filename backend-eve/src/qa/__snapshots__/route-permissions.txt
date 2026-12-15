@@ -400,9 +400,6 @@ GET    /pedagogy/pedagogos                                              admin, s
 GET    /pedagogy/pedagogos-locations                                    admin, supervisor, viewer
 GET    /pedagogy/revisit                                                admin, supervisor, viewer
 GET    /pedagogy/visits                                                 admin, supervisor, viewer
-GET    /people                                                          admin
-POST   /people                                                          admin
-GET    /people/:cedula                                                  admin
 DELETE /person-photos/:cedula                                           admin, supervisor
 GET    /person-photos/:cedula                                           admin, supervisor, viewer
 POST   /person-photos/:cedula                                           admin, supervisor

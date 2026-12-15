@@ -1,6 +1,7 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { coordinatorRouteAllowed } from '../digitizers/coordinator-digit.rules.js';
+import { trimTrailingSlashes } from '../shared/trailing-slash.js';
 
 // Lo único que usa el Encargado de punto (ver transport/transport-day.service.ts)
 const POINT_ROUTES: Array<[string, RegExp]> = [
@@ -11,7 +12,7 @@ const POINT_ROUTES: Array<[string, RegExp]> = [
 ];
 export function pointRouteAllowed(method: string, path: string): boolean {
     const m = method.toUpperCase() === 'HEAD' ? 'GET' : method.toUpperCase();
-    const p = path.split('?')[0].replace(/\/+$/, '') || '/';
+    const p = trimTrailingSlashes(path.split('?')[0]) || '/';
     return POINT_ROUTES.some(([allowed, re]) => (allowed === '*' || allowed === m) && re.test(p));
 }
 
@@ -24,7 +25,7 @@ const AUX_ROUTES: Array<[string, RegExp]> = [
 ];
 export function auxRouteAllowed(method: string, path: string): boolean {
     const m = method.toUpperCase() === 'HEAD' ? 'GET' : method.toUpperCase();
-    const p = path.split('?')[0].replace(/\/+$/, '') || '/';
+    const p = trimTrailingSlashes(path.split('?')[0]) || '/';
     return AUX_ROUTES.some(([allowed, re]) => (allowed === '*' || allowed === m) && re.test(p));
 }
 

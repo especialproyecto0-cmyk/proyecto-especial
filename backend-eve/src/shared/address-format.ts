@@ -65,8 +65,15 @@ export interface AddressParts {
   complement: string;
 }
 
+// Hasta dónde se intenta leer una dirección. Las expresiones de arriba prueban muchas formas de partir los números:
+// con un texto muy largo (ej. miles de dígitos seguidos) tardaban con el cuadrado del largo, y eso pasa al guardar y
+// cada vez que se relee (hallazgos n.º 161 y 167). Una dirección de verdad, con su complemento, cabe de sobra; lo más
+// largo se guarda tal como venía, igual que lo que no se reconoce. Mismo tope en frontend-eve/src/utils/addressFormat.js.
+export const ADDRESS_PARSE_MAX = 200;
+
 export function parseAddress(raw: unknown): AddressParts | null {
   const s = squeeze(raw).replace(/N[°º]\s*/g, '# ');
+  if (s.length > ADDRESS_PARSE_MAX) return null;
   for (const [pattern, via] of VIAS) {
     const m = s.match(pattern);
     if (!m) continue;

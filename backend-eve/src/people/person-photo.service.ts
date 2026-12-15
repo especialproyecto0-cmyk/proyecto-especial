@@ -5,6 +5,8 @@ import { Person } from './person.entity.js';
 import { findInParts } from '../shared/in-parts.js';
 import { colombiaDayStart } from '../digitizers/digitizer-rules.js';
 import {
+  campaignPhotoPrefix,
+  currentCampaignId,
   deletePhoto,
   isPersonPhotoKey,
   isRegistryPhotoKey,
@@ -12,6 +14,7 @@ import {
   photoThumbUrl,
   photoUploadTicket,
   photoViewUrl,
+  isS3Key,
   readPhoto,
 } from '../storage/photo-storage.js';
 
@@ -54,6 +57,15 @@ export const ALREADY_HAS_PHOTO = 'Ya tiene foto. Para cambiarla, comunícate con
 const MAX_CHECK = 20_000;
 const MAX_BATCH = 50;
 const MAX_IMAGES = 30;
+// El camino es de esta campaña (c<campaña>/…). Uno guardado con el camino de otra campaña no se muestra, no se lee ni
+// se borra desde aquí (hallazgo n.º 150: la ruta que lo dejaba guardar ya no está, y esto cuida lo que ya hubiera)
+function ownKey(key: string | null | undefined): key is string {
+  try {
+    return isS3Key(key) && key.startsWith(campaignPhotoPrefix(currentCampaignId()));
+  } catch {
+    return false;
+  }
+}
 const fullName = (first?: string | null, last?: string | null) => (first ? `${first} ${last ?? ''}`.trim() : '');
 
 // Las cédulas de una lista que manda la pantalla (sin repetir ni vacías)
@@ -76,7 +88,7 @@ export class PersonPhotoService {
 
   // Lo que muestra la pantalla de una foto (null si no tiene)
   async view(p: Pick<Person, 'photoPath' | 'photoAt' | 'photoByName' | 'photoByRole'> | null | undefined): Promise<PersonPhotoView | null> {
-    if (!p?.photoPath) return null;
+    if (!ownKey(p?.photoPath)) return null;
     const [url, thumbUrl] = await Promise.all([photoViewUrl(p.photoPath, p.photoAt), photoThumbUrl(p.photoPath, p.photoAt)]);
     return {
       url,
@@ -102,7 +114,7 @@ export class PersonPhotoService {
   async image(cedula: string) {
     const person = await this.peopleRepository.findOne({ where: { cedula }, select: ['cedula', 'photoPath'] });
     if (!person) throw new NotFoundException('No hay nadie con esa cédula');
-    const bytes = person.photoPath ? await readPhoto(person.photoPath).catch(() => null) : null;
+    const bytes = ownKey(person.photoPath) ? await readPhoto(person.photoPath).catch(() => null) : null;
     if (!bytes) return { image: null };
     return { image: `data:image/jpeg;base64,${bytes.toString('base64')}`, kind: isRegistryPhotoKey(person.photoPath) ? 'registro' : 'persona' };
   }
@@ -158,7 +170,7 @@ export class PersonPhotoService {
   // La foto y su miniatura. Si Amazon no responde, quedan sueltas pero nadie
   // las usa. La de un registro no: el registro la sigue usando.
   async removeFiles(key: string) {
-    if (isRegistryPhotoKey(key)) return;
+    if (isRegistryPhotoKey(key) || !ownKey(key)) return;
     await deletePhoto(key).catch(() => undefined);
   }
 

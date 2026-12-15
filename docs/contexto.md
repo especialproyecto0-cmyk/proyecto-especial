@@ -4829,8 +4829,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       validar, ninguno arreglado; sigue trabajando), lo que sigue abierto del n.º 104 (ver la foto con una dirección
       firmada antes del traspaso), los por validar en cuanto haya el dato (n.º 64 y 119, y los 3 de la sesión A) y lo
       que encuentre la revisión final a fondo. Cada arreglo, como las tandas de la sesión B: con su prueba, la QA
-      completa y, para main, «súbelo a main». Por la regla del reparto (`docs/seguridad/pasada-2.md`), los de la
-      sesión A los arregla la sesión A; falta que el usuario diga si la retoma o si la sesión B los toma.
+      completa y, para main, «súbelo a main». La regla del reparto (`docs/seguridad/pasada-2.md`) decía que cada
+      sesión arregla lo suyo; el usuario decidió (15 dic) que los de la sesión A los arregla la sesión B, porque a la
+      sesión A se le está acabando el plan de la semana. Plan propuesto, con la lista de los 64 y en 11 tandas:
+      `docs/seguridad/plan-arreglos-sesion-a.md`. Espera el «dale» del usuario y que la sesión A deje de tocar sus
+      documentos.
     - **Sesión B: terminada (14 dic 2026), en modo automático desde ese día.** Sus 19 temas revisados sobre el código
       del 7 dic, con 24 candidatos probados en una copia local, un verificador independiente para cada uno y la revisión
       final de cada registro. **19 confirmados (12 medios, 6 bajos, 1 informativo; n.º 100 a 118), 3 por validar

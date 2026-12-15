@@ -33,6 +33,7 @@ import { helperPassword } from '../digitizers/coordinator-helpers.rules.js';
 import { BULK_MAX, cleanCedulas } from '../shared/id-list.js';
 import { findInParts, inParts, ROWS_PER_INSERT } from '../shared/in-parts.js';
 import { allWords, normText, wordPatterns } from '../people/person-search.js';
+import { TransportEventsService } from './transport-events.service.js';
 
 const NO_POINT_USER = 'Ese punto no tiene usuario';
 
@@ -83,7 +84,14 @@ export class TransportPlanService {
     private readonly points: TransportPointsService,
     private readonly tenancy: TenancyService,
     @Optional() private readonly loginAttempts?: LoginAttempts,
+    // Para cerrar los avisos en vivo del punto al cambiarle la clave o quitarlo (hallazgo n.º 152)
+    @Optional() private readonly events?: TransportEventsService,
   ) {}
+
+  private closeLive(username: string) {
+    const campaignId = this.tenancy.currentCampaignId();
+    if (campaignId !== undefined) this.events?.closeAccount(campaignId, username);
+  }
 
   // ---- Lo general ----
 
@@ -363,6 +371,7 @@ export class TransportPlanService {
     const change = { passwordHash: await bcrypt.hash(password, 10), helperSecret: seal(password), sessionVersion: NEXT_SESSION };
     await updateAccount(this.users, user.id, change, NO_POINT_USER);
     await this.loginAttempts?.clear([loginKey(user.username)]);
+    this.closeLive(user.username);
     return this.pointUser(pointId);
   }
 
@@ -371,6 +380,7 @@ export class TransportPlanService {
     if (user) {
       await this.users.remove(user);
       if (user.personCedula.startsWith(`${POINT_ID_PREFIX}-`)) await this.people.delete({ cedula: user.personCedula });
+      this.closeLive(user.username);
     }
     plan.userId = null;
   }

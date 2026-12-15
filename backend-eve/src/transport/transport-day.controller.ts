@@ -88,7 +88,7 @@ export class TransportDayController {
   @Sse('point/stream')
   @Roles('encargado_punto')
   pointStream(@Req() req: any): Observable<unknown> {
-    return this.events.stream(req.user.campaignId, Number(req.user.transportPointId) || -1);
+    return this.events.stream(req.user.campaignId, Number(req.user.transportPointId) || -1, req.user.username);
   }
 
   // ---- El admin: el día en vivo ----
@@ -138,7 +138,7 @@ export class TransportDayController {
   @Sse('plan/live/stream')
   @Roles('admin', 'viewer')
   liveStream(@Req() req: any): Observable<unknown> {
-    return this.events.stream(req.user.campaignId, null);
+    return this.events.stream(req.user.campaignId, null, req.user.username);
   }
 
   // ---- Avisos al celular (Web Push): el admin y el punto ----

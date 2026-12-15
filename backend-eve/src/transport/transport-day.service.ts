@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import { TransportCarRequest, TransportCoordinatorCars, TransportDelivery, TransportPointPlan, TransportTrustedCar } from './transport.entities.js';
@@ -28,6 +28,19 @@ import { Leader } from '../leaders/leader.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { deletePhoto, isTransportPhotoKey, photoThumbUrl, photoUploadTicket, photoViewUrl, thumbKeyOf, transportPhotoKey } from '../storage/photo-storage.js';
 import { normText, numberedParams, wordsCondition } from '../people/person-search.js';
+import { RateLimiter } from '../digitizers/digitizer-rate.js';
+
+// Hallazgos n.º 153 y 159 (ver emit, limit y requestCars)
+export const EMIT_GAP_MS = 2_000;
+export const PUSH_GAP_MS = 2 * 60_000;
+export const POINT_LIMITS = {
+  photo: { max: 30, windowMs: 60_000, message: 'Van muchas fotos seguidas: espera un minuto y vuelve a intentar.' },
+  request: {
+    max: 5,
+    windowMs: 10 * 60_000,
+    message: 'Ya avisaron varias veces en estos minutos: el Admin ya lo sabe. Si es urgente, llámalo.',
+  },
+} as const;
 
 // El día de elecciones (ver docs/adr/0002 a 0004). El encargado del punto (y
 // quien esté con él, con el mismo usuario en otro celular) anota los carros que
@@ -68,10 +81,44 @@ export class TransportDayService {
     @Optional() private readonly push?: TransportPushService,
   ) {}
 
+  // Hallazgo n.º 153: la cuenta de un punto podía mandar avisos sin tope (guardando la misma foto una y otra vez) y
+  // dejar quieta o recalculando sin parar la pantalla «El día» del Admin y los Visores. Ahora los avisos de un mismo
+  // punto se juntan: el primero sale enseguida y los que lleguen en los EMIT_GAP_MS siguientes, en uno solo al final.
+  private readonly emitted = new Map<string, { at: number; kinds: Set<TransportEvent['kind']>; timer: NodeJS.Timeout | null }>();
+
   private emit(pointId: number | null, kind: TransportEvent['kind']) {
     const campaignId = this.tenancy.currentCampaignId();
-    if (campaignId !== undefined) this.events.emit({ campaignId, pointId, kind });
+    if (campaignId === undefined) return;
+    const key = `${campaignId}:${pointId ?? 'todos'}`;
+    const now = Date.now();
+    const last = this.emitted.get(key);
+    if (!last || (now - last.at >= EMIT_GAP_MS && !last.timer)) {
+      this.emitted.set(key, { at: now, kinds: new Set(), timer: null });
+      this.events.emit({ campaignId, pointId, kind });
+      return;
+    }
+    last.kinds.add(kind);
+    last.timer ??= setTimeout(
+      () => {
+        last.timer = null;
+        last.at = Date.now();
+        for (const k of last.kinds) this.events.emit({ campaignId, pointId, kind: k });
+        last.kinds.clear();
+      },
+      Math.max(0, EMIT_GAP_MS - (now - last.at)),
+    );
+    last.timer.unref?.();
   }
+
+  // Hallazgos n.º 153 y 159: lo que la cuenta de un punto puede hacer seguido (por campaña y punto)
+  private readonly rate = new RateLimiter();
+  private limit(pointId: number, kind: 'photo' | 'request') {
+    const rule = POINT_LIMITS[kind];
+    if (!this.rate.hit(`${this.tenancy.currentCampaignId() ?? 0}:${pointId}:${kind}`, rule).ok)
+      throw new HttpException(rule.message, HttpStatus.TOO_MANY_REQUESTS);
+  }
+  // El aviso urgente al celular de los Admin: como mucho uno cada PUSH_GAP_MS por punto (el pedido igual queda)
+  private readonly pushedAt = new Map<string, number>();
 
   // El punto de esta cuenta, y si hoy es práctica
   private async ctx(user: PointUser, now: Date) {
@@ -321,7 +368,10 @@ export class TransportDayService {
     if (isErr(at) || !at) return now;
     // Lo hecho sin señal trae su hora; nunca del futuro ni de hace más de 2 días
     if (at.getTime() > now.getTime() + 60_000 || at.getTime() < now.getTime() - 2 * 24 * 3600 * 1000) return now;
-    return at;
+    // Ni de antes de hoy: con la hora del celular de ayer, la entrega contaba en los totales pero no bloqueaba la placa
+    // («una placa, un solo líder en el día» mira desde las 12 de la noche; hallazgo n.º 92)
+    const today = colombiaDayStart(now);
+    return at.getTime() < today.getTime() ? today : at;
   }
 
   private async findByClientId(pointId: number, clientId: string) {
@@ -377,6 +427,10 @@ export class TransportDayService {
         ? await this.deliveries.findOne({ where: { pointId, clientId: waitingClientId } })
         : await this.deliveries.findOne({ where: { pointId, plate: plate as string, practice, deliveredAt: IsNull() }, order: { arrivedAt: 'ASC' } })
       : null;
+    // El carro que esperaba es de esta placa y de este modo (práctica o de verdad): si no, la regla de la placa se
+    // revisaba con la placa equivocada y la misma placa salía dos veces en el día (hallazgo n.º 93)
+    if (waiting && (waiting.plate !== plate || waiting.practice !== practice))
+      throw new BadRequestException('Ese carro llegó con otra placa: escoge el de esa placa o escríbela de nuevo');
     if (waiting?.deliveredAt && leader) {
       if (waiting.leaderCedula === leader.cedula && waiting.leaderName === leader.name) return { saved: true, delivery: await this.deliveryView(waiting) };
       throw new BadRequestException(`Ese carro ya se entregó a ${waiting.leaderName ?? 'otro líder'}`);
@@ -491,6 +545,7 @@ export class TransportDayService {
     const clientId = cleanClientId(clientIdInput);
     bad(clientId);
     if (!isTransportPhotoKey(photoPath, pointId, clientId as string)) throw new BadRequestException('Foto inválida');
+    this.limit(pointId, 'photo');
     const d = await this.findByClientId(pointId, clientId as string);
     if (!d) throw new NotFoundException('Ese carro no está anotado');
     const before = d.photoPath;
@@ -509,6 +564,7 @@ export class TransportDayService {
     bad(clientId);
     const same = await this.requests.findOneBy({ clientId: clientId as string });
     if (same) return { saved: true, request: this.requestView(same) };
+    this.limit(pointId, 'request');
     const by = cleanName(input.by, 'quién lo pide', { max: 60 });
     bad(by);
     const howMany = cleanHowMany(input.howMany);
@@ -528,6 +584,9 @@ export class TransportDayService {
       this.requests.create({ clientId: clientId as string, pointId, howMany: howMany as number | null, coordinatorCedula, note: note as string | null, requestedBy: by as string, practice }),
     );
     this.emit(pointId, 'request');
+    const pushKey = `${this.tenancy.currentCampaignId() ?? 0}:${pointId}`;
+    if (Date.now() - (this.pushedAt.get(pushKey) ?? 0) < PUSH_GAP_MS) return { saved: true, request: this.requestView(saved) };
+    this.pushedAt.set(pushKey, Date.now());
     const point = await this.points.one(pointId);
     await this.push?.notifyAdmins({
       title: `${point.name} pide ${typeof howMany === 'number' ? `${howMany} carros` : 'carros'}`,

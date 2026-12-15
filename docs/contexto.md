@@ -4778,45 +4778,27 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - arreglos solo de sus temas, con el «dale» del usuario, anotando antes el archivo en «Archivos tomados».
     - **Cómo arrancar B:** abrir una sesión con acceso al repositorio y pegarle el texto de «Para arrancar la sesión B»
       en `docs/seguridad/pasada-2.md`.
-    - **Archivos tomados** (para arreglar; se quitan al subir a main): sesión B, tanda 1 (n.º 100, 102, 105, 106,
-      desde el 14 dic): `backend-eve/src/affiliates/affiliates.controller.ts`, `affiliates.service.ts` y
-      `affiliate-review.ts` (cruces y decidir foto), `backend-eve/src/digitizers/digitizers.service.ts`,
-      `backend-eve/src/notebook/notebook-actor*.ts`, `backend-eve/src/qa/__snapshots__/route-permissions.txt`,
-      `frontend-eve/src/pages/AccessDeadlineDialog.jsx` y `CredentialsPanel.jsx` (el aviso en «Plazo»),
-      `NotebookPanel.jsx` y `hooks/notebookAux.js` (el motivo en la pantalla del auxiliar), y sus pruebas
-      (`qa/api/03-scope.test.mjs`, `qa/escribe/e2e/63-auxiliar-visor.spec.mjs`).
-      Sesión B, tanda 2 (n.º 103, 104, 112, desde el 15 dic): `backend-eve/src/storage/photo-storage.ts` (llaves de
-      subida), `backend-eve/src/affiliates/affiliates.controller.ts` y `affiliates.service.ts` (foto del volante),
-      `backend-eve/src/digitizers/coordinator-digit.service.ts` y `digitizer-sheets.service.ts` (foto del registro),
-      `backend-eve/src/notebook/meetings.service.ts` (fotos de reunión), y sus pruebas.
-      Sesión B, tanda 3 (n.º 110, 111, 116, 117, desde el 15 dic): `frontend-eve/src/utils/webPush.js`,
-      `utils/offlineData.js`, `utils/hashRoute.js`, `App.jsx`, `pages/MeetingAttendance.jsx`, `pages/PersonDetailPanel.jsx`,
-      `pages/PersonPhotos.jsx` y `pages/ClaimsReport.jsx`, y sus pruebas.
-      Sesión B, tanda 4 (n.º 107, 108, 109, 113, 114, 115, 118, 120, 121, desde el 15 dic): `backend-eve/src/sensitive-log/`
-      (Historial y avisos de descarga), `backend-eve/src/notebook/notebook-admin.*` y `notebook.entities.ts`,
-      `backend-eve/src/shared/upload-file.ts`, `spreadsheet.worker.ts` y `spreadsheet-reader.ts`,
-      `backend-eve/src/tenancy/campaign-features.ts`, `frontend-eve/src/pages/BigDownloadAlert.jsx`, y sus pruebas.
-    - **Tanda 1 arreglada en la rama (15 dic 2026, con «Empezar tanda 1»):** n.º 100 (el informe de cruces queda solo
+    - **Tanda 1 arreglada y en main (15 dic 2026, con «Empezar tanda 1»):** n.º 100 (el informe de cruces queda solo
       para Admin, Supervisor y Visor), n.º 102 (guardar una cédula de otro líder entra en el freno de «anotar cruce»; el
       Excel del digitador sube el cruce sin el nombre del dueño; crear un líder ajeno entra en el freno de «revisar
       cédula»), n.º 105 (el plazo vencido del Visor deja sin libreta a su auxiliar, y su pantalla le dice por qué —también
       con el Visor suspendido o sin Visor, que antes decía «Intenta de nuevo»—; la ventana «Plazo» lo avisa; ADR 0014) y
       n.º 106 (decidir una foto devuelve solo estado, cuándo y quién, no la ficha). Cada arreglo con su prueba,
-      que falla sin él. Verificación: ver el historial del 15 dic. Falta subir a main (con «súbelo a main»).
-    - **Tanda 2 arreglada en la rama (15 dic 2026, con «Empezar tanda 2»):** fotos. n.º 104 (el líder sube la foto del
+      que falla sin él. Verificación: ver el historial del 15 dic.
+    - **Tanda 2 arreglada y en main (15 dic 2026, con «Empezar tanda 2»):** fotos. n.º 104 (el líder sube la foto del
       afiliado a un camino nuevo por permiso y el servidor la pasa a la foto del afiliado solo al registrarla, con el
       dueño revisado), n.º 103 (lo mismo con la foto de un registro del coordinador, su ayudante o el digitador en modo
       planilla: se guarda una copia propia del registro) y n.º 112 (una foto de reunión no se guarda dos veces y su
       archivo se borra solo si nadie más lo usa). Sigue abierto del n.º 104: con una dirección para ver firmada antes
       del traspaso (vale hasta 2 horas), el líder anterior podría ver en ese rato la foto que suba el nuevo; cerrarlo
       pide guardar cada foto con su propia marca y cambiar la reconexión por cédula (propuesta aparte, si se quiere).
-    - **Tanda 3 arreglada en la rama (15 dic 2026, con «Empezar tanda 3»):** navegador. n.º 110 («Pasar lista» del Visor
+    - **Tanda 3 arreglada y en main (15 dic 2026, con «Empezar tanda 3»):** navegador. n.º 110 («Pasar lista» del Visor
       ya no sube los invitados guardados con la cuenta que entró después: esperan a quien los guardó), n.º 111 (lo que se
       escribe sin guardar lleva su dueño: otra cuenta en la pestaña no lo ve; la misma persona sí lo recupera), n.º 116
       (el navegador suelta los avisos de Transporte de otra cuenta al entrar una distinta; decisión del 14 dic) y n.º 117
       (la ficha de un enlace tiene que ser una sola cédula). Una vez después de este cambio, quien tenía los avisos de
       Transporte prendidos los vuelve a prender (no se sabía de quién eran).
-    - **Tanda 4 arreglada en la rama (15 dic 2026, con «Empezar tanda 4»):** Historial y servidor. n.º 107 (tope de
+    - **Tanda 4 arreglada y en main (15 dic 2026, con «Empezar tanda 4»):** Historial y servidor. n.º 107 (tope de
       campos de texto en las cargas), n.º 108 (el Historial ya no pierde una fila por un emoji partido), n.º 109 (la suma
       del resumen en bigint), n.º 113 («Soporte de EVE» en «Quién las ha abierto»), n.º 114 (el aviso de descargas grandes
       muestra primero las más viejas sin ver), n.º 115 (tope de avisos de descarga por minuto y Excel del Historial por
@@ -5176,6 +5158,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **15 dic 2026** — Seguridad: las tandas 1 a 4 de arreglos de la sesión B, subidas a main (con «súbelo a main»):
+  n.º 100, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 120 y 121. La rama ya
+  tenía main: no hubo nada que juntar, y el código que sube es el mismo de la QA. QA completa: la que mira 6.008 bien y 0
+  fallaron; la que escribe, otra vez entera antes de subir, 238 bien y 0 fallaron. Chequeo de escala con la base grande
+  (287 mil afiliados): 0 en falla, 6 con aviso, 97 revisadas. Cinco avisos son los de siempre (informe consolidado y de
+  cumpleaños y edades en el celular, cumpleaños y edades en el computador, gráficas en el celular y Configuración con
+  6.536 elementos). El sexto es el informe consolidado en el computador: 3,1 s, con el mismo peso y los mismos elementos
+  (en las subidas anteriores, de 2,6 a 3,4 s, y con aviso también en la del punto 92); está en el borde del límite y
+  estas tandas no tocan los informes. Revisión rápida de seguridad: una por tanda, sin hallazgos nuevos. Siguen
+  abiertos el n.º 119 (por validar) y, del n.º 104, ver la foto con una dirección firmada antes del traspaso (hasta 2
+  horas).
 - **15 dic 2026** — Seguridad, tanda 4 de arreglos de la sesión B (Historial y servidor), en la rama (con «Empezar
   tanda 4»): n.º 107 (tope de campos de texto en las cargas), n.º 108 (el Historial ya no pierde una fila por un emoji
   partido), n.º 109 (la suma del resumen del Historial en bigint), n.º 113 («Soporte de EVE» en «Quién las ha

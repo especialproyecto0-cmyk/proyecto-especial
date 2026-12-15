@@ -8,25 +8,38 @@ import { alertDetail, alertHeadline } from '../utils/sensitiveLog.js'
 // lo tocó; la descarga sigue en el Historial.
 export default function BigDownloadAlert({ onNavigate }) {
   const [alerts, setAlerts] = useState([])
+  // Los que quedan sin ver además de los que llegaron (el servidor manda primero los más viejos, hallazgo n.º 114)
+  const [more, setMore] = useState(0)
+  const [version, setVersion] = useState(0)
 
   useEffect(() => {
     let cancelled = false
     api
       .get('/history/alerts')
-      .then((res) => !cancelled && setAlerts(res.data?.alerts ?? []))
+      .then((res) => {
+        if (cancelled) return
+        setAlerts(res.data?.alerts ?? [])
+        setMore(res.data?.more ?? 0)
+      })
       .catch(() => {})
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [version])
 
   if (alerts.length === 0) return null
   const [newest] = alerts
-  const rest = alerts.length - 1
+  const rest = alerts.length - 1 + more
 
+  // Da por vistos los que salieron; si quedan más, salen enseguida
   function seen() {
+    const upTo = Math.max(...alerts.map((a) => a.id))
+    const pending = more
     setAlerts([])
-    api.post('/history/alerts/seen', { upTo: Math.max(...alerts.map((a) => a.id)) }).catch(() => {})
+    api
+      .post('/history/alerts/seen', { upTo })
+      .then(() => pending > 0 && setVersion((v) => v + 1))
+      .catch(() => {})
   }
 
   return (

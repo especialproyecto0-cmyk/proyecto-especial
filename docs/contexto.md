@@ -4792,6 +4792,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       Sesión B, tanda 3 (n.º 110, 111, 116, 117, desde el 15 dic): `frontend-eve/src/utils/webPush.js`,
       `utils/offlineData.js`, `utils/hashRoute.js`, `App.jsx`, `pages/MeetingAttendance.jsx`, `pages/PersonDetailPanel.jsx`,
       `pages/PersonPhotos.jsx` y `pages/ClaimsReport.jsx`, y sus pruebas.
+      Sesión B, tanda 4 (n.º 107, 108, 109, 113, 114, 115, 118, 120, 121, desde el 15 dic): `backend-eve/src/sensitive-log/`
+      (Historial y avisos de descarga), `backend-eve/src/notebook/notebook-admin.*` y `notebook.entities.ts`,
+      `backend-eve/src/shared/upload-file.ts`, `spreadsheet.worker.ts` y `spreadsheet-reader.ts`,
+      `backend-eve/src/tenancy/campaign-features.ts`, `frontend-eve/src/pages/BigDownloadAlert.jsx`, y sus pruebas.
     - **Tanda 1 arreglada en la rama (15 dic 2026, con «Empezar tanda 1»):** n.º 100 (el informe de cruces queda solo
       para Admin, Supervisor y Visor), n.º 102 (guardar una cédula de otro líder entra en el freno de «anotar cruce»; el
       Excel del digitador sube el cruce sin el nombre del dueño; crear un líder ajeno entra en el freno de «revisar
@@ -4812,11 +4816,25 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (el navegador suelta los avisos de Transporte de otra cuenta al entrar una distinta; decisión del 14 dic) y n.º 117
       (la ficha de un enlace tiene que ser una sola cédula). Una vez después de este cambio, quien tenía los avisos de
       Transporte prendidos los vuelve a prender (no se sabía de quién eran).
+    - **Tanda 4 arreglada en la rama (15 dic 2026, con «Empezar tanda 4»):** Historial y servidor. n.º 107 (tope de
+      campos de texto en las cargas), n.º 108 (el Historial ya no pierde una fila por un emoji partido), n.º 109 (la suma
+      del resumen en bigint), n.º 113 («Soporte de EVE» en «Quién las ha abierto»), n.º 114 (el aviso de descargas grandes
+      muestra primero las más viejas sin ver), n.º 115 (tope de avisos de descarga por minuto y Excel del Historial por
+      partes), n.º 118 (la lista blanca de la Edil sin importar las mayúsculas), n.º 120 (el .xlsx se revisa antes de
+      abrirlo: entradas, repetidas y lo que pesa descomprimido) y n.º 121 (sin filas vacías en el cruce externo y tope
+      de 2 millones de filas). Los n.º 120 y 121 venían «por validar» por lo de Railway: se arreglaron en el código sin
+      esperar esa respuesta.
     - **Pruebas del censo que dependen del disco (visto el 15 dic 2026):** 4 pruebas de `census.service.spec.ts` fallan
       si en `backend-eve/uploads/census/` hay un `censo.dbf` o un `divipol.dbf` (el servidor local los baja ahí del
       simulador de Amazon; los baja la QA que escribe, en sus pruebas del censo, porque su servidor usa la misma carpeta).
       No es de ningún arreglo: pasan sin esos archivos. Mientras tanto, la QA que mira se corre antes que la que escribe,
       o con esa carpeta vacía. Propuesta: que esas pruebas usen una carpeta propia y no la del servidor.
+    - **Pruebas de la libreta que fallan entre las 12 y la 1 a. m. (visto el 15 dic 2026):** `[lib-agregar]`
+      (`qa/escribe/e2e/44-libreta-visor.spec.mjs`) crea una reunión «hace una hora» y espera verla en «Hoy»; corrida
+      entre las 12 y la 1 a. m. de Colombia, la reunión queda de ayer y sale en «Pasadas». No es de ningún arreglo:
+      pasa a cualquier otra hora. Lo mismo puede pasar con `47-contactos` y `45-libreta-admin`, que crean la reunión
+      igual. Propuesta: que esas pruebas pongan la reunión hace una hora, pero nunca antes de las 12:00 a. m. de hoy
+      en Colombia.
     - **Sesión A (su estado, 14 dic 2026; pausada el 13 dic):** 47 de 51 temas terminados (sus 33 revisados y 14 de
       los 18 que agregó su crítico de cobertura; c6, pruebas de carga y vigía, queda para aparte). **47 hallazgos
       confirmados (2 altos, 15 medios, 27 bajos, 3 informativos) y 3 por validar**, n.º 69 a 99 y 150 a 166 en
@@ -5158,6 +5176,30 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **15 dic 2026** — Seguridad, tanda 4 de arreglos de la sesión B (Historial y servidor), en la rama (con «Empezar
+  tanda 4»): n.º 107 (tope de campos de texto en las cargas), n.º 108 (el Historial ya no pierde una fila por un emoji
+  partido), n.º 109 (la suma del resumen del Historial en bigint), n.º 113 («Soporte de EVE» en «Quién las ha
+  abierto»), n.º 114 (el aviso de descargas grandes muestra primero las más viejas sin ver y cuántas quedan), n.º 115
+  (hasta 30 avisos de descarga por minuto por cuenta y 600 por campaña; el Excel del Historial sale por partes), n.º 118
+  (la lista blanca de la Edil sin importar las mayúsculas), n.º 120 (el .xlsx se revisa antes de abrirlo) y n.º 121
+  (sin filas vacías en el cruce externo; tope de 2 millones de filas). Cada arreglo con su prueba, que falla sin él (16
+  pruebas nuevas). Servidor 1.484 pruebas, lint (0 errores, los avisos de siempre) y compilación bien; pantallas 982
+  pruebas, lint (0 errores) y compilación bien. QA completa: la que mira 6.008 bien y 0 fallaron; la que escribe 236
+  bien y 2 fallaron, ninguna de la tanda: `[adm2-pantallas]` (la falla de reloj conocida; sola, bien) y `[lib-agregar]`
+  (corrió entre las 12 y la 1 a. m.; ver punto 90; repetida después de la 1, bien). Sondeos contra el arreglo (copia
+  `evesim_audit`): la Edil frena la ruta escrita con cualquier mayúscula (403); el aviso con medio emoji y el traspaso
+  al líder de nombre largo quedan en el Historial; el aviso del Supervisor sale aunque lleguen 5 inventados; el Admin ve
+  «Soporte de EVE»; con 22 avisos de 100 millones de filas el Historial abre (200); de 300 avisos seguidos de un líder
+  quedan 30 y la fila del freno; 200 campos de 1 MB: 400 en 0,9 s y el servidor de 195 a 249 MB (antes de 214 a 416
+  MB); 10 MB de líneas vacías: 6,6 s, el servidor de 218 a 221 MB y el proceso lector 395 MB (antes 17,6 s, de 463 a
+  874 MB y 1.210 MB); el .xlsx de 75 KB con 1.500 entradas: «demasiado pesado» en 0,2 s y el lector 84 MB (antes 1.535
+  a 1.620 MB). Medido con el Historial lleno (100.000 avisos de un líder, en la copia): el Excel del Historial en 3,3 s
+  y 3,3 MB (antes 14,5 s y 51 MB), el servidor de 211 a 342 MB (antes de 200 a 823 MB) y un pedido de otra campaña
+  mientras tanto con mediana de 15 ms y máximo de 52 ms (antes hasta 5,1 s); con 120.002 filas el Excel abre y trae justo
+  100.000, todas distintas, de la más nueva a la más vieja. En el navegador (computador y celular): con 8 descargas
+  grandes sin ver, el aviso dice «Y 7 descargas grandes más»; «Entendido» trae las 3 que faltaban y el segundo lo
+  quita. No hay pantalla nueva que muestre «de todos» (el aviso trae como mucho 5). Revisión rápida de seguridad: sin
+  hallazgos nuevos. Falta subir a main (con «súbelo a main»).
 - **15 dic 2026** — Seguridad, tanda 3 de arreglos de la sesión B (navegador), en la rama (con «Empezar tanda 3»):
   n.º 110 («Pasar lista» del Visor no sube los invitados guardados con la cuenta que entra después), n.º 111 (lo que se
   escribe sin guardar lleva su dueño), n.º 116 (el navegador suelta los avisos de Transporte de otra cuenta al entrar

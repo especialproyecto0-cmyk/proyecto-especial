@@ -196,7 +196,7 @@ n.º 103, el 106 y el 119 de B, y en el informe se cuentan una vez.
 | c21 | Pedidos de todas las campañas que esperan en el pool principal a una tabla con candado (permiso del coordinador, presencia, verificadores) | Archivos y recursos | `b/auth/jwt.strategy.ts`, `b/campaign-verify`, `b/backups`, `b/app.module.ts` | cubierto: n.º 173 y 177; 1 sin veredicto (el sistema cortó la prueba; decide el usuario) (15 dic) |
 | c22 | La «Distancia a pie» de cada noche: una campaña que falla corta a las que vienen después | Archivos y recursos | `b/transport/transport-walk.service.ts`, `b/google-maps`, `b/jobs` | n.º 181 por validar (depende de Google y de Railway) (15 dic) |
 | c23 | Restaurar un respaldo con las suscripciones a avisos del celular: vuelve lo que se había soltado al cambiar de campaña | Cadena de confianza | `b/backups/backups.service.ts`, `b/backups/restore-access.ts`, `b/transport/transport-push.service.ts` | cubierto: n.º 179 (15 dic) |
-| c24 | Ficha entera de otras personas a los roles de campo: Pedagogo de líderes, Pedagogo de afiliados y Llamador | Abuso y fugas | `b/pedagogy`, `b/affiliate-pedagogy`, `b/calls` | 1 confirmado: n.º 180; 1 validando; dejó un tema más para el crítico final (15 dic) |
+| c24 | Ficha entera de otras personas a los roles de campo: Pedagogo de líderes, Pedagogo de afiliados y Llamador | Abuso y fugas | `b/pedagogy`, `b/affiliate-pedagogy`, `b/calls` | cubierto: n.º 180 y 182; dejó un tema más para el crítico final (15 dic) |
 
 ## Tabla B (la edita solo la sesión B)
 

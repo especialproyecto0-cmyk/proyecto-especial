@@ -64,7 +64,6 @@ GET    /affiliate-removals/person/:cedula                               admin, s
 POST   /affiliate-removals/remove-again                                 admin
 POST   /affiliate-removals/returns/:id/keep                             admin
 POST   /affiliate-removals/returns/:id/remove                           admin
-GET    /affiliates                                                      admin, supervisor, viewer
 POST   /affiliates                                                      admin
 DELETE /affiliates/:cedula                                              admin, supervisor
 PATCH  /affiliates/:cedula                                              admin, supervisor
@@ -79,7 +78,6 @@ GET    /affiliates/claims                                               admin, s
 GET    /affiliates/claims/by-coordinator/:coordinatorCedula             admin, supervisor, viewer
 GET    /affiliates/claims/by-leader/:leaderCedula                       admin, supervisor, viewer
 GET    /affiliates/counts-by-leader                                     admin, supervisor, viewer
-GET    /affiliates/for-review                                           admin, reviewer
 GET    /affiliates/for-review/by-leader/:leaderCedula                   admin, reviewer
 GET    /affiliates/page                                                 admin, supervisor, viewer
 GET    /affiliates/pending-review                                       admin
@@ -109,7 +107,6 @@ POST   /auth/two-factor/recovery-codes                                  admin
 GET    /calls                                                           admin, supervisor
 POST   /calls                                                           admin, llamador
 DELETE /calls/:id                                                       admin
-GET    /calls/affiliates                                                admin
 GET    /calls/affiliates/:cedula/history                                admin, llamador
 GET    /calls/affiliates/filter-options                                 admin, llamador
 GET    /calls/affiliates/page                                           admin, llamador

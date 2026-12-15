@@ -335,26 +335,10 @@ export class AffiliatesService {
     return !!row && row.total > 0 && row.picked === row.total;
   }
 
-  findAll(): Promise<Affiliate[]> {
-    return this.affiliatesRepository.find({
-      relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person', 'reviewedByPerson'],
-    });
-  }
 
-  // Versión recortada de findAll() para Revisión de Fotos: solo los campos que
-  // esa pantalla realmente pinta (ver PhotoReviewPanel.jsx). Menos por
-  // rendimiento — es por no filtrar hacia el rol Revisor el teléfono, dirección,
-  // email, etc. de cada Líder/Coordinador (y de quien haya revisado antes),
-  // que ese rol no tiene por qué ver.
-  async findAllForReview() {
-    const affiliates = await this.affiliatesRepository.find({
-      relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person', 'reviewedByPerson'],
-    });
-    return affiliates.map(toReviewRow);
-  }
 
   // Revisión de Fotos, de UN líder (se pide al desplegarlo). Antes la pantalla
-  // bajaba a todos los afiliados (findAllForReview, ~18 MB con 40 mil) cada 15 s.
+  // bajaba a todos los afiliados (~18 MB con 40 mil) cada 15 s; esa ruta ya no está (tanda A3, n.º 156).
   async findForReviewByLeader(leaderCedula: string) {
     const affiliates = await this.affiliatesRepository.find({
       where: { leaderCedula },

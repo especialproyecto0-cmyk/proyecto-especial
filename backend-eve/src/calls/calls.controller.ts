@@ -49,14 +49,8 @@ export class CallsController {
   ) {}
 
   // GET /calls/affiliates — para el panel del Llamador: toda la lista de
-  // Afiliados con su última llamada (si tiene) y a qué Líder/Coordinador pertenecen.
-  // Ya no la usa ninguna pantalla (el Llamador va por páginas): solo Admin,
-  // para que un Llamador no pueda bajar a todos los afiliados.
-  @Get('affiliates')
-  @Roles('admin')
-  listAffiliates() {
-    return this.callsService.listAffiliatesForCalling();
-  }
+  // GET /calls/affiliates (todos los afiliados con su última llamada, de una vez) se quitó el 15 dic 2026: ninguna
+  // pantalla la usaba (el Llamador va por páginas) y con 286 mil afiliados mandaba 207 MB en 23 s (tanda A3, n.º 162).
 
   // GET /calls/affiliates/page?search=&status=&coordinatorCedula=&leaderCedula=&limit=&offset=
   // La misma lista, por páginas y filtrada en el servidor (ver calling-page.ts).

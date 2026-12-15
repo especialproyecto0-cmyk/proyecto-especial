@@ -27,18 +27,6 @@ import { SecurityCodeService } from '../tenancy/security-code.service.js';
 const BULK_DELETE_MAX = 200_000;
 const DELETE_CHUNK = 5000;
 
-function fullName(person: { firstName: string; lastName: string } | null | undefined): string {
-  return person ? `${person.firstName} ${person.lastName}` : 'Sin asignar';
-}
-
-interface LastCallRow {
-  personCedula: string;
-  result: CallResult;
-  calledAt: Date;
-  callerFirstName: string;
-  callerLastName: string;
-}
-
 export interface NamedPerson {
   cedula: string;
   name: string;
@@ -129,35 +117,6 @@ export class CallsService {
     }));
   }
 
-  async listAffiliatesForCalling() {
-    const affiliates = await this.affiliatesRepository.find({
-      relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
-    });
-
-    const lastCallRows: LastCallRow[] = await this.callsRepository.query(`
-      SELECT DISTINCT ON (cl."personCedula") cl."personCedula", cl.result, cl."calledAt",
-             p."firstName" AS "callerFirstName", p."lastName" AS "callerLastName"
-        FROM call_logs cl
-        JOIN persons p ON p.cedula = cl."callerCedula"
-       ORDER BY cl."personCedula", cl."calledAt" DESC
-    `);
-    const lastCallByCedula = new Map(lastCallRows.map((r) => [r.personCedula, r]));
-
-    return affiliates.map((a) => {
-      const lastCall = lastCallByCedula.get(a.personCedula);
-      return {
-        personCedula: a.personCedula,
-        person: a.person,
-        leaderCedula: a.leaderCedula,
-        leaderName: fullName(a.leader?.person),
-        coordinatorCedula: a.leader?.coordinatorCedula ?? null,
-        coordinatorName: fullName(a.leader?.coordinator?.person),
-        lastCall: lastCall
-          ? { result: lastCall.result, calledAt: lastCall.calledAt, callerName: `${lastCall.callerFirstName} ${lastCall.callerLastName}` }
-          : null,
-      };
-    });
-  }
 
   // Un Llamador solo puede ver el historial y registrar llamadas de los
   // afiliados que le asignaron (el Admin, de todos).

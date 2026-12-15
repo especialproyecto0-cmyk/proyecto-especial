@@ -60,13 +60,10 @@ export class AffiliatesController {
     return this.removals?.whoName(req?.user) ?? Promise.resolve(String(req?.user?.username ?? 'Admin'));
   }
 
-  // Toda la campaña: solo el personal. El Coordinador no — ve lo suyo en
-  // /leaders/by-coordinator y /affiliates/progress/by-coordinator.
-  @Get()
-  @Roles('admin', 'supervisor', 'viewer')
-  findAll() {
-    return this.affiliatesService.findAll();
-  }
+  // GET /affiliates (toda la campaña de una vez) y GET /affiliates/for-review (lo mismo para Revisión de fotos) se
+  // quitaron el 15 dic 2026: ninguna pantalla las usaba y con 286 mil afiliados dejaban al servidor de todas las
+  // campañas sin contestar de 10 a 13 s por pedido (tanda A3, hallazgo n.º 156). Las pantallas van por páginas
+  // (/affiliates/page), por líder o con los informes (/affiliates/report-data).
 
   // GET /affiliates/page?search=&leaderCedula=&photoStatus=&sort=&dir=&limit=&offset=
   // Organización › Afiliados por páginas (ver affiliate-page.ts).
@@ -122,18 +119,6 @@ export class AffiliatesController {
   @Roles('admin', 'supervisor', 'viewer')
   countsByLeader() {
     return this.affiliatesService.countsByLeader();
-  }
-
-  // GET /affiliates/for-review — para Revisión de Fotos (Admin Y Revisor). A
-  // diferencia de GET /affiliates (que trae la Persona completa de cada Líder/
-  // Coordinador — teléfono, dirección, email...), un Revisor solo necesita
-  // nombres para agrupar y comparar la foto. Dárselo por el endpoint general
-  // le regalaría el directorio completo de contactos de toda la organización,
-  // que el rol Revisor no debería poder ver (ver PhotoReviewPanel.jsx).
-  @Get('for-review')
-  @Roles('admin', 'reviewer')
-  findAllForReview() {
-    return this.affiliatesService.findAllForReview();
   }
 
   // GET /affiliates/review-summary — avance de fotos por líder (solo nombres),

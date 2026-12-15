@@ -109,7 +109,8 @@ function Login({ onLoginSuccess }) {
         // 5 intentos fallidos seguidos: en pausa (cuenta hacia atrás)
         setNow(Date.now())
         setPause(pauseFrom(data?.retryAfterSeconds))
-      } else if (err.response?.status === 403 && data?.message) {
+      } else if ((err.response?.status === 403 || err.response?.status === 503) && data?.message) {
+        // 503: hay muchas personas entrando a la vez y la fila está llena (no es la contraseña)
         setError(data.message)
       } else {
         setError('Usuario o contraseña incorrectos')

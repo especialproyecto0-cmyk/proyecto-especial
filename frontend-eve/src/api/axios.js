@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { shouldInvalidateCache } from './apiCache.js'
+import { dropPlatformSession, SUPPORT_ENDED } from '../utils/platformSession.js'
 
 // Instancia de axios pre-configurada con la URL base del backend,
 // así en el resto del código solo escribimos api.get('/people') en vez de
@@ -79,14 +80,22 @@ api.interceptors.response.use(
       // otra vez y se entra en un bucle de alerta + recarga del que no se sale.
       localStorage.removeItem('token')
       localStorage.removeItem('user')
+      // Dando soporte: la sesión del Super Admin guardada aquí también se cierra, en el navegador y en el servidor
+      // (hallazgo n.º 96; ver dropPlatformSession)
+      const platformToken = dropPlatformSession()
 
       // Si varias peticiones fallan a la vez (ej. las de un refresco automático),
       // se hace una sola vez. El motivo (cuenta suspendida, contraseña cambiada,
       // acceso quitado...) lo muestra la pantalla de entrada (ver Login.jsx).
       if (!window.__eveSessionExpiredShown) {
         window.__eveSessionExpiredShown = true
-        saveLogoutReason(error.response.data?.message)
-        window.location.reload()
+        saveLogoutReason(platformToken ? SUPPORT_ENDED : error.response.data?.message)
+        if (!platformToken) window.location.reload()
+        else {
+          // Se recarga cuando el servidor cerró esa sesión (o a los 3 s, sin señal: igual se vence sola)
+          const closing = api.post('/auth/logout', null, { headers: { Authorization: `Bearer ${platformToken}` } }).catch(() => undefined)
+          Promise.race([closing, new Promise((resolve) => setTimeout(resolve, 3000))]).finally(() => window.location.reload())
+        }
       }
     }
     return Promise.reject(error)

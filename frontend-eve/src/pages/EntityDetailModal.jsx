@@ -150,6 +150,7 @@ function EntityDetailModal({
                     inputMode={f.type === 'cellphone' || f.type === 'tel' ? 'tel' : undefined}
                     value={data[f.key] ?? ''}
                     onChange={(e) => updateField(f.key, e.target.value)}
+                    maxLength={f.maxLength}
                     className="mt-1 w-full border border-gray-300 rounded px-2 py-1.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400"
                   />
                   {f.type === 'cellphone' && phoneChanged && cellphoneProblem(data[f.key]) && (

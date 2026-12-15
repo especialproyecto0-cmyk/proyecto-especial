@@ -192,8 +192,8 @@ function GroupForm() {
 
   return (
     <FormWithSidebar sidebar={<CreatedList title="Grupos agregados" columns={['Código', 'Nombre']} rows={created} />}>
-      <Field label="Código *" value={data.code} onChange={(v) => setData({ ...data, code: v })} />
-      <Field label="Nombre *" value={data.name} onChange={(v) => setData({ ...data, name: v })} />
+      <Field label="Código *" value={data.code} maxLength={30} onChange={(v) => setData({ ...data, code: v })} />
+      <Field label="Nombre *" value={data.name} maxLength={120} onChange={(v) => setData({ ...data, name: v })} />
       <button
         onClick={handleSubmit}
         disabled={!data.code || !data.name || saving}

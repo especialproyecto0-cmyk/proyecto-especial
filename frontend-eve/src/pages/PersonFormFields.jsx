@@ -121,7 +121,7 @@ function SexField({ value, onChange }) {
   )
 }
 
-export function Field({ label, value, onChange, type = 'text', inputMode, inputRef, onBlur, readOnly = false }) {
+export function Field({ label, value, onChange, type = 'text', inputMode, inputRef, onBlur, readOnly = false, maxLength }) {
   return (
     <div className="mb-3">
       <label className={`${fieldLabel} mb-1`}>
@@ -134,6 +134,7 @@ export function Field({ label, value, onChange, type = 'text', inputMode, inputR
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
           readOnly={readOnly}
+          maxLength={maxLength}
           className={readOnly ? fieldInput.replace('bg-field', 'bg-hairline/60').replace('text-ink ', 'text-ink-2 ') : fieldInput}
         />
       </label>

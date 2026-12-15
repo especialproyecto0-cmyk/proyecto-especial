@@ -95,7 +95,7 @@ function GroupsPanel({ readOnly = false }) {
           cedulaLabel="Código"
           endpoint="/groups"
           initial={{ name: selected.name }}
-          fields={[{ key: 'name', label: 'Nombre' }]}
+          fields={[{ key: 'name', label: 'Nombre', maxLength: 120 }]}
           onClose={() => setSelected(null)}
           onSaved={() => {
             setSelected(null)

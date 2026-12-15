@@ -530,6 +530,7 @@ function PedagogyFieldPanel() {
           <textarea
             value={observation}
             onChange={(e) => setObservation(e.target.value)}
+            maxLength={2000}
             rows={3}
             className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
             placeholder="Cómo te fue con este líder..."

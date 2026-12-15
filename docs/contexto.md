@@ -4832,8 +4832,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       completa y, para main, «súbelo a main». La regla del reparto (`docs/seguridad/pasada-2.md`) decía que cada
       sesión arregla lo suyo; el usuario decidió (15 dic) que los de la sesión A los arregla la sesión B, porque a la
       sesión A se le está acabando el plan de la semana. Plan propuesto, con la lista de los 64 y en 11 tandas:
-      `docs/seguridad/plan-arreglos-sesion-a.md`. Espera el «dale» del usuario y que la sesión A deje de tocar sus
-      documentos.
+      `docs/seguridad/plan-arreglos-sesion-a.md`. El usuario dio el «dale» el mismo día: «sigue con la tanda A2 hazlo
+      en automático hasta que termines todos». Cada tanda se sube a la rama; nada a main sin «súbelo a main».
+    - **Tanda A1 arreglada en la rama (15 dic 2026), en modo automático:** lo grave. n.º 150 (crear, ver o borrar una
+      persona con la foto de otra campaña: ahora solo sirven las fotos de la propia campaña), n.º 151 (las rutas
+      `/people`, que ninguna pantalla usaba y listaban a todas las personas de una vez, se quitaron), n.º 161 y 167 (una
+      dirección enorme o rara frenaba el servidor para todas las campañas: tope de 200 letras antes de leerla, en el
+      servidor y en las pantallas), n.º 168 (lo mismo con la ciudad: tope de 100) y n.º 174 (las rutas de la Edil, del
+      encargado de punto y del coordinador que digita con muchas «/» al final: se quitan sin repetir la búsqueda).
+      Medido en una copia local, antes y después: foto de otra campaña al crear una persona, 201 → 404; listar
+      personas, 200 → 404; una dirección enorme, 11,9 s (y otra campaña esperó 11,6 s) → 35 ms; una ciudad enorme,
+      8,7 s (la otra esperó 8,5 s) → 32 ms; 20 pedidos de la Edil llenos de «/», 3,7 s (los demás esperaron ~0,5 s cada
+      uno) → 43 ms. Pruebas del servidor 1.492 y de las pantallas 983, lint sin errores y compilan. QA completa: la que
+      mira 5.993 bien y 4 fallaron (las del censo que dependen del disco, punto de arriba: con la carpeta vacía pasan
+      las 27), la que escribe 238 bien y 0 fallaron. Al montar: revisar que ninguna persona tenga una foto de otra
+      campaña (`docs/por-checar-al-montar.md`).
     - **Sesión B: terminada (14 dic 2026), en modo automático desde ese día.** Sus 19 temas revisados sobre el código
       del 7 dic, con 24 candidatos probados en una copia local, un verificador independiente para cada uno y la revisión
       final de cada registro. **19 confirmados (12 medios, 6 bajos, 1 informativo; n.º 100 a 118), 3 por validar
@@ -5169,6 +5182,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **15 dic 2026** — Seguridad, tanda A1 de los arreglos de la sesión A (los hace la sesión B), en la rama, en modo
+  automático («sigue con la tanda A2 hazlo en automático hasta que termines todos»): n.º 150, 151, 161, 167, 168 y
+  174 (punto 90). Fotos de personas solo de la propia campaña; se quitan las rutas `/people`; tope de largo antes de
+  leer una dirección (200) o una ciudad (100); las «/» del final de una ruta se quitan sin repetir la búsqueda.
+  Medido en una copia local: lo que tardaba de 3,7 a 11,9 s (y dejaba esperando a otras campañas) queda entre 32 y
+  43 ms. Pruebas del servidor 1.492 y de las pantallas 983; QA completa: la que mira 5.993 bien y 4 fallaron (las
+  del censo que dependen del disco; con la carpeta vacía pasan), la que escribe 238 bien y 0 fallaron. Revisión
+  rápida de seguridad sin hallazgos nuevos.
 - **15 dic 2026** — Seguridad: las tandas 1 a 4 de arreglos de la sesión B, subidas a main (con «súbelo a main»):
   n.º 100, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 120 y 121. La rama ya
   tenía main: no hubo nada que juntar, y el código que sube es el mismo de la QA. QA completa: la que mira 6.008 bien y 0

@@ -82,8 +82,9 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
     '[coo-lideres] Coordinador: no puede bajar la lista completa de afiliados de la campaña',
     { skip: !has('coordinator') && 'sin usuario Coordinador' },
     async () => {
+      // La ruta ya no existe para nadie (tanda A3, hallazgo n.º 156): 404; antes, 403 para el coordinador
       const r = await get('/affiliates', { role: 'coordinator' })
-      assert.equal(r.status, 403, `GET /affiliates le entrega ${Array.isArray(r.data) ? r.data.length : '?'} afiliados de toda la campaña`)
+      assert.ok([403, 404].includes(r.status), `GET /affiliates le entrega ${Array.isArray(r.data) ? r.data.length : '?'} afiliados de toda la campaña`)
     },
   )
 

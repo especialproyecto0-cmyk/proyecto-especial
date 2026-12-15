@@ -25,9 +25,9 @@ Ordenadas por gravedad; dentro de cada una, lo que toca los mismos archivos.
 
 | Tanda | Tema | Hallazgos | Qué se busca que quede |
 |---|---|---|---|
-| A1 | Lo grave | 150 (alta), 161 (alta), 167 (alta), 168 (alta), 174 | Ninguna campaña ve ni borra fotos de otra. Ningún texto, por raro o largo que sea, frena el servidor. |
+| A1 | Lo grave | 150 (alta), 151, 161 (alta), 167 (alta), 168 (alta), 174 | Ninguna campaña ve ni borra fotos de otra. Ningún texto, por raro o largo que sea, frena el servidor. |
 | A2 | Textos sin tope de largo | 163, 164, 169, 175, 165 | Cada campo con su tope de largo, como ya se hizo en Pedagogía de afiliados (n.º 63). Los respaldos ya no fallan por una nota gigante. |
-| A3 | Rutas que mandan todo de una vez | 151, 156, 162 | Las rutas que ninguna pantalla usa se quitan; las que sí, por partes. |
+| A3 | Rutas que mandan todo de una vez | 156, 162 | Las rutas que ninguna pantalla usa se quitan; las que sí, por partes. (El n.º 151 salió con el 150: es la misma ruta.) |
 | A4 | Esperas sin fin y conexiones | 88, 170, 173, 176, 177, 178 | Toda espera tiene un tiempo máximo, y una persona o campaña no deja esperando a las demás. |
 | A5 | Entrar y sesiones | 69, 70, 73, 77, 79, 91, 95, 96, 99 | Entrar no se puede trabar desde afuera, el usuario del Super Admin no se adivina, y un usuario viejo del Super Admin deja de servir. |
 | A6 | Respaldos, restaurar e integrar | 71, 72, 80, 160, 166, 179, 81, 86, 97 | Un respaldo no da roles de más ni tumba el arranque, el «antes de borrar todo» no se pierde, y verificar e integrar no muestran ni pasan lo que no toca. |
@@ -51,6 +51,12 @@ claves). El n.º 178 y el n.º 181 se arreglan en el código sin esperar ese dat
   medias lo termina la sesión B.
 - **Si la sesión A alcanza, que deje dónde está cada uno** (archivo y función, y el arreglo que propone, sin los pasos
   para aprovecharlo). No es obligatorio: sin eso, la sesión B los vuelve a buscar, solo que tarda más.
+
+## Avance
+
+| Tanda | Estado | Hallazgos cerrados |
+|---|---|---|
+| A1 | arreglada en la rama (15 dic 2026); QA completa pasada (la que escribe 238/238; en la que mira, solo las 4 del censo que dependen del disco) | 150, 151, 161, 167, 168, 174 |
 
 ## La lista (los 64 hallazgos de la sesión A)
 
@@ -91,7 +97,7 @@ Copiada de su `hallazgos.md` (15 dic, 13:12), en palabras simples y sin pasos pa
 | 98 | por validar | Servidor y montaje | La conexión del servidor a la base va cifrada, pero no revisa que del otro lado esté de verdad la base. Si ese camino pasa por una red donde alguien pueda meterse, podría leer o cambiar lo que pasa. | A11 |
 | 99 | por validar | Entrada y sesiones | El tope de intentos por conexión depende de un dato de red que pone Railway. Si Railway deja pasar ese dato como lo manda quien pide, alguien sin cuenta podría apagar ese tope (el de 5 intentos por usuario sigue). | A5 |
 | 150 | alta | Aislamiento entre campañas / Archivos | El Admin de una campaña puede ver y borrar fotos de otra campaña: al crear una persona por una ruta directa, el servidor guarda tal cual el camino de la foto que se le mande, y después la lee o la borra sin revisar que sea de la misma campaña. Le basta saber la cédula de un afiliado de la otra campaña (no pasa en las campañas Edil). | A1 |
-| 151 | media | Costos y abuso | Una ruta que ninguna pantalla usa manda todas las personas de la campaña en una sola respuesta, sin tope. Medido con 287 mil personas: 150 MB en 4 segundos, los demás esperan casi 2 segundos y la memoria del servidor sube unos 600 MB; varias a la vez pueden tumbarlo para todas las campañas. Lo puede pedir un Admin (no en las Edil). | A3 |
+| 151 | media | Costos y abuso | Una ruta que ninguna pantalla usa manda todas las personas de la campaña en una sola respuesta, sin tope. Medido con 287 mil personas: 150 MB en 4 segundos, los demás esperan casi 2 segundos y la memoria del servidor sube unos 600 MB; varias a la vez pueden tumbarlo para todas las campañas. Lo puede pedir un Admin (no en las Edil). | A1 |
 | 152 | media | Costos y abuso / Entrada y sesiones | Los avisos en vivo de Transporte no tienen tope de conexiones ni vida máxima: la cuenta de un punto (compartida entre voluntarios), un Visor o el Admin pueden dejar abiertas las que quieran, y una conexión que no lee va guardando en la memoria del servidor de todas las campañas cada aviso que le llega. Además, siguen abiertas y recibiendo avisos aunque al punto le cambien la clave. | A8 |
 | 153 | baja | Costos y abuso / Permisos por rol | La cuenta de un punto puede mandar avisos sin tope (guardando la misma foto una y otra vez) y con eso dejar quieta la pantalla «El día» del Admin y los Visores, o ponerla a recalcular todo el día varias veces por segundo. | A8 |
 | 154 | baja | Costos y abuso | Una campaña suspendida sigue corriendo cada noche «Distancia a pie»: gasta el cupo de Google de toda la plataforma y manda a Google direcciones de una campaña que ya no debería trabajar. Una corrida empezada antes de suspenderla tampoco se detiene. | A9 |

@@ -314,7 +314,7 @@ test('[trp-excel] [trp-vivo] Excel para la empresa y el día en vivo: el admin r
 
 test('[trp-permisos] El usuario del punto solo trabaja su punto; el coordinador no ve la planeación', async () => {
   const P = { token: S.point.token }
-  for (const path of ['/transport/plan/overview', '/affiliates', '/lookup/search?q=a', '/transport/plan/live'])
+  for (const path of ['/transport/plan/overview', '/affiliates/page', '/lookup/search?q=a', '/transport/plan/live'])
     expect((await request('GET', path, P)).status, `el punto no entra a ${path}`).toBe(403)
   expect((await request('GET', '/transport/point/state', P)).status).toBe(200)
   const coord = S.coord2 ?? (await accountFor(S.C.admin, S.c2.cedula, 'coordinator'))

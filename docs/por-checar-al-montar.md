@@ -720,6 +720,14 @@ reales. Se van tachando a medida que se hacen.
       pesan, borrar los de más de un día con un trabajo programado (la regla de limpieza del bucket no sirve: va por
       carpeta y cada campaña tiene la suya).
 
+## Fotos de personas de otra campaña (tanda A1, hallazgo n.º 150 de la sesión A, diciembre 2026)
+
+- [ ] **Que ninguna persona tenga guardado el camino de una foto de otra campaña.** La ruta que lo permitía ya no
+      está, y desde la tanda A1 esas fotos ya no se muestran ni se borran; pero si alguien la usó antes, el camino
+      sigue en la base. En cada campaña `N`, `SELECT count(*) FROM campaign_N.persons WHERE "photoPath" IS NOT NULL AND
+      "photoPath" !~ '^cN/'` (con el número de la campaña en lugar de `N`) debe dar 0. Si da más, contarle al usuario
+      antes de tocar nada.
+
 ## Código y respaldos (tanda 3 de la fase 4 de seguridad, hallazgos n.º 40, 41 y 44, noviembre 2026)
 
 - [ ] Los respaldos «antes de…» ahora se guardan hasta 60 por campaña (antes, 60 entre todas) y 30 días: revisar en

@@ -4824,8 +4824,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       o sin juntar) y c17 (el revisor se cortó sin escribir). Falta: validar esos 6, sus verificadores, otro crítico,
       el crítico de los 52 temas con la tabla B, el informe y explicarle al usuario.
     - **Decisión del usuario (15 dic 2026): se corrige todo, para estar seguros.** También los bajos y los
-      informativos; nada queda como «riesgo aceptado» sin que él lo diga. Entra: los 47 confirmados de la sesión A
-      (más lo que salga de sus 6 candidatos a medias), lo que sigue abierto del n.º 104 (ver la foto con una dirección
+      informativos; nada queda como «riesgo aceptado» sin que él lo diga. Entra: todos los de la sesión A (en su
+      rama, el 15 dic a las 13:08: 63, del n.º 69 al 181; 4 altos, 21 medios, 32 bajos, 2 informativos y 4 por
+      validar, ninguno arreglado; sigue trabajando), lo que sigue abierto del n.º 104 (ver la foto con una dirección
       firmada antes del traspaso), los por validar en cuanto haya el dato (n.º 64 y 119, y los 3 de la sesión A) y lo
       que encuentre la revisión final a fondo. Cada arreglo, como las tandas de la sesión B: con su prueba, la QA
       completa y, para main, «súbelo a main». Por la regla del reparto (`docs/seguridad/pasada-2.md`), los de la

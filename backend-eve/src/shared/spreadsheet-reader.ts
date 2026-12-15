@@ -11,14 +11,17 @@ export interface ReadLimits {
   maxMb: number;
   timeoutMs: number;
   parallel?: number;
+  // Cuánto puede ocupar un .xlsx ya descomprimido (lo que SheetJS guarda fuera del tope de memoria, ver
+  // spreadsheet.worker.ts, hallazgo n.º 120): con margen sobre lo que de verdad cabe en maxMb. Sin decir, 1 GB
+  inflateMb?: number;
 }
 // Las cargas masivas del Admin, con margen: medido, 300 mil filas de 20
 // columnas (275 MB) usan 2,9 GB y 94 s; 50 mil filas, 313 MB y 5 s. De a una,
 // para no juntar dos archivos gigantes en la memoria del servidor.
-export const BULK_LIMITS: ReadLimits = { maxMb: 3072, timeoutMs: 240_000, parallel: 1 };
+export const BULK_LIMITS: ReadLimits = { maxMb: 3072, timeoutMs: 240_000, parallel: 1, inflateMb: 1024 };
 // El Excel de «Digitar sin internet» (hasta 3.000 filas y 10 MB; 24 mil filas
 // usan 193 MB). En su propia fila: no espera detrás de una carga del Admin.
-export const SMALL_LIMITS: ReadLimits = { maxMb: 256, timeoutMs: 20_000, parallel: 2 };
+export const SMALL_LIMITS: ReadLimits = { maxMb: 256, timeoutMs: 20_000, parallel: 2, inflateMb: 128 };
 
 export interface ReadSheetOptions {
   // Esa hoja o error; sin ella, preferSheet si existe, si no la primera
@@ -137,7 +140,7 @@ export function readSheet<Row = Record<string, unknown>>(source: SheetSource, op
         child.once('close', () => finish(() => reject(new BadRequestException(HEAVY_FILE))));
         // Si se cae antes de recibir todo el archivo, lo responde 'close'
         child.stdin?.on('error', () => undefined);
-        child.send({ header, ...rest });
+        child.send({ header, ...rest, inflateMb: limits.inflateMb ?? 1024 });
         if (file) {
           // No se pudo abrir el temporal (se borró, sin permiso): como un archivo que no se lee
           file.once('error', () => finish(() => reject(new BadRequestException(UNREADABLE_FILE))));

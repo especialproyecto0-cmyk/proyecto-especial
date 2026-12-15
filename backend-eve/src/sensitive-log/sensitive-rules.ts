@@ -87,7 +87,14 @@ export const es = (n: number) => String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!
 export const hideNumbers = (text: string) => text.replace(/\d{6,}/g, '…');
 
 const oneLine = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
-export const cut = (v: unknown, max: number): string => hideNumbers(oneLine(v)).slice(0, max);
+// Nunca medio emoji: el Historial se guarda en jsonb, que no acepta un pedazo suelto de un emoji, y la fila se perdía
+// entera (un nombre de 399 letras y un emoji dejaba un traspaso sin rastro, hallazgo n.º 108)
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+export const cut = (v: unknown, max: number): string => {
+  let text = hideNumbers(oneLine(v)).slice(0, max);
+  if (/[\uD800-\uDBFF]$/.test(text)) text = text.slice(0, -1);
+  return text.replace(LONE_SURROGATE, '\uFFFD');
+};
 
 const count = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(Math.trunc(v), 100_000_000) : null);
 

@@ -1,4 +1,4 @@
-import { CallHandler, ExecutionContext, Injectable, mixin, NestInterceptor, PayloadTooLargeException, Type } from '@nestjs/common';
+import { BadRequestException, CallHandler, ExecutionContext, Injectable, mixin, NestInterceptor, PayloadTooLargeException, Type } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { randomUUID } from 'node:crypto';
@@ -56,10 +56,26 @@ const storage = diskStorage({
   filename: (_req, _file, done) => done(null, `${randomUUID()}.carga`),
 });
 
+// Con el archivo llegan unos pocos campos de texto (la hoja, las ciudades y el líder, coordinador o grupo; las
+// pantallas mandan como mucho 3). Sin tope, un pedido con cientos de campos de 1 MB llenaba la memoria del servidor,
+// uno para todas las campañas (hallazgo n.º 107). Pasado el tope, multer deja de guardar y se responde 400.
+export const UPLOAD_MAX_FIELDS = 5;
+const UPLOAD_FIELD_MAX_BYTES = 1024 * 1024;
+export const TOO_MANY_FIELDS_TEXT = 'El formulario trae más datos de los esperados. Vuelve a subir el archivo desde la pantalla.';
+
 // @UseInterceptors(UploadFile()) en vez de FileInterceptor('file', { storage: memoryStorage() }).
 // El archivo queda en req.file.path (y req.file.size); se lee con readSheet(file).
 export function UploadFile(field = 'file', maxMb = UPLOAD_MAX_MB): Type<NestInterceptor> {
-  const Multer = FileInterceptor(field, { storage, limits: { fileSize: maxMb * 1024 * 1024, files: 1 } });
+  const Multer = FileInterceptor(field, {
+    storage,
+    limits: {
+      fileSize: maxMb * 1024 * 1024,
+      files: 1,
+      fields: UPLOAD_MAX_FIELDS,
+      fieldSize: UPLOAD_FIELD_MAX_BYTES,
+      parts: UPLOAD_MAX_FIELDS + 1,
+    },
+  });
 
   @Injectable()
   class UploadFileInterceptor implements NestInterceptor {
@@ -73,6 +89,9 @@ export function UploadFile(field = 'file', maxMb = UPLOAD_MAX_MB): Type<NestInte
       } catch (err) {
         // Multer ya borró lo que alcanzó a escribir
         if (err instanceof PayloadTooLargeException) throw new PayloadTooLargeException(tooBigText(maxMb));
+        // Los topes de campos de multer (en inglés): «Too many fields», «Too many parts», «Field value too long»
+        if (err instanceof BadRequestException && /too many (fields|parts)|field value too long/i.test(err.message))
+          throw new BadRequestException(TOO_MANY_FIELDS_TEXT);
         throw err;
       }
       return handled.pipe(

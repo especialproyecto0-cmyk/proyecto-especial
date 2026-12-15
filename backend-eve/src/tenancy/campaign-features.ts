@@ -115,6 +115,8 @@ export function isRouteAllowedForCampaign(type: CampaignType, method: string, pa
   let m = method.toUpperCase();
   if (m === 'OPTIONS') return true; // preflight de CORS: no ejecuta nada
   if (m === 'HEAD') m = 'GET'; // Express responde HEAD con la ruta GET
-  const clean = path.length > 1 ? path.replace(/\/+$/, '') : path;
+  // Express busca las rutas sin distinguir mayúsculas: la lista blanca las lee igual (todas van en minúscula), o una
+  // exclusión como la de «photo-reviews» se saltaba escribiéndola con otras mayúsculas (hallazgo n.º 118)
+  const clean = (path.length > 1 ? path.replace(/\/+$/, '') : path).toLowerCase();
   return EDIL_ROUTES.some(([routeMethod, pattern]) => routeMethod === m && pattern.test(clean));
 }

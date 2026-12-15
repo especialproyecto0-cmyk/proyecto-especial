@@ -11,6 +11,7 @@
 //
 // Sin imports del resto de la app: corre solo (también en las pruebas, como .ts).
 import * as XLSX from 'xlsx';
+import { createInflateRaw } from 'node:zlib';
 
 interface Job {
   sheetName?: string;
@@ -19,6 +20,8 @@ interface Job {
   defval?: unknown;
   // Nombres de columna sin espacios de más (las cargas masivas), sin __rowNum__
   trimKeys?: boolean;
+  // Cuánto puede ocupar un .xlsx ya descomprimido (ver zipTooBig)
+  inflateMb?: number;
 }
 
 // Filas por parte (5.000 filas de 20 columnas ≈ 35 ms del servidor al recibirlas)
@@ -34,6 +37,80 @@ const PART_ROWS = 5000;
 const PART_CHARS = 4_000_000;
 const ROW_MAX_CHARS = 100_000;
 const TOTAL_MAX_CHARS = 300_000_000;
+// - Cuántas filas: hasta 2 millones (una carga grande tiene 300 mil). Una fila vacía vale 0 letras y no contaba:
+//   un CSV de 10 MB con 10 millones de saltos de línea le mandaba al servidor 10 millones de filas (hallazgo n.º 121).
+const MAX_ROWS = 2_000_000;
+
+// Un .xlsx es un .zip. SheetJS lo descomprime en JavaScript, a Buffers que el tope de memoria de este proceso no
+// cuenta, y lee cada entrada del índice aunque varias apunten al mismo pedazo: un archivo de 75 KB llevaba este
+// proceso a 1,6 GB con un tope de 256 MB (hallazgo n.º 120). Antes de dárselo, se revisa el índice y se cuenta lo
+// que de verdad se descomprime (por partes, sin guardarlo): con más entradas de las normales, dos entradas en el
+// mismo lugar o más de lo que cabe en el tope, el archivo es «demasiado pesado». Uno normal tiene unas decenas de
+// entradas y pesa descomprimido unas pocas veces lo que pesa el archivo.
+const ZIP_MAX_ENTRIES = 1000;
+
+function inflatedSize(data: Buffer, budget: number): Promise<number | 'heavy' | 'bad'> {
+  return new Promise((resolve) => {
+    const stream = createInflateRaw();
+    let size = 0;
+    let done = false;
+    const end = (value: number | 'heavy' | 'bad') => {
+      if (done) return;
+      done = true;
+      stream.destroy();
+      resolve(value);
+    };
+    stream.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > budget) end('heavy');
+    });
+    stream.on('end', () => end(size));
+    stream.on('error', () => end('bad'));
+    stream.end(data);
+  });
+}
+
+// null: sigue a SheetJS (no es un .zip, o está bien); 'heavy' o 'unreadable': no se lee
+async function zipTooBig(file: Buffer, budget: number): Promise<null | 'heavy' | 'unreadable'> {
+  if (file.length < 22 || file.readUInt32LE(0) !== 0x04034b50) return null;
+  // El final del índice: en los últimos 64 KB (lo que puede medir el comentario del .zip)
+  let eocd = -1;
+  for (let i = file.length - 22; i >= Math.max(0, file.length - 22 - 0xffff); i--) {
+    if (file.readUInt32LE(i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) return 'unreadable';
+  const entries = file.readUInt16LE(eocd + 10);
+  let at = file.readUInt32LE(eocd + 16);
+  // Un .zip de más de 65 mil entradas o de 4 GB (ZIP64) no es un Excel de los que se suben aquí
+  if (entries === 0xffff || at === 0xffffffff || entries > ZIP_MAX_ENTRIES) return 'heavy';
+  const seen = new Set<number>();
+  let total = 0;
+  for (let i = 0; i < entries; i++) {
+    if (at + 46 > file.length || file.readUInt32LE(at) !== 0x02014b50) return 'unreadable';
+    const method = file.readUInt16LE(at + 10);
+    const compressed = file.readUInt32LE(at + 20);
+    const local = file.readUInt32LE(at + 42);
+    at += 46 + file.readUInt16LE(at + 28) + file.readUInt16LE(at + 30) + file.readUInt16LE(at + 32);
+    if (seen.has(local)) return 'heavy';
+    seen.add(local);
+    if (local + 30 > file.length || file.readUInt32LE(local) !== 0x04034b50) return 'unreadable';
+    const start = local + 30 + file.readUInt16LE(local + 26) + file.readUInt16LE(local + 28);
+    // Con el tamaño en 0 (hay archivos así), hasta el final: el descompresor para donde termina el pedazo
+    const data = file.subarray(start, compressed > 0 ? Math.min(start + compressed, file.length) : file.length);
+    if (method === 0) total += data.length;
+    else if (method === 8) {
+      const size = await inflatedSize(data, budget - total);
+      if (size === 'heavy') return 'heavy';
+      if (size === 'bad') return 'unreadable';
+      total += size;
+    } else return 'unreadable';
+    if (total > budget) return 'heavy';
+  }
+  return null;
+}
 
 function rowChars(row: unknown): number {
   let n = 0;
@@ -53,6 +130,7 @@ function partsOf(rows: unknown[]): unknown[][] | 'heavy' {
   let part: unknown[] = [];
   let partChars = 0;
   let total = 0;
+  if (rows.length > MAX_ROWS) return 'heavy';
   for (const row of rows) {
     const n = rowChars(row);
     total += n;
@@ -94,7 +172,9 @@ function run(job: Job, file: Buffer) {
   if (job.sheetName && !names.includes(job.sheetName)) return { error: 'missing-sheet' as const, sheetNames: names };
   const sheetName = job.sheetName ?? (job.preferSheet && names.includes(job.preferSheet) ? job.preferSheet : names[0]);
   const sheet = workbook.Sheets[sheetName];
-  const options: XLSX.Sheet2JSONOpts = job.header === 'array' ? { header: 1 } : {};
+  // En modo arreglo (el cruce externo, que solo usa la primera columna) sin las filas vacías: en un CSV cada línea
+  // vacía era una fila (hallazgo n.º 121). En modo objeto SheetJS ya las salta.
+  const options: XLSX.Sheet2JSONOpts = job.header === 'array' ? { header: 1, blankrows: false } : {};
   if (job.defval !== undefined) options.defval = job.defval;
   const raw: unknown[] = XLSX.utils.sheet_to_json(sheet, options);
   const rows = job.header === 'array' ? raw : raw.map((row) => copyRow(row as Record<string, unknown>, job.trimKeys === true));
@@ -107,7 +187,12 @@ const file = new Promise<Buffer>((resolve) => process.stdin.once('end', () => re
 
 // Recibe qué leer y el archivo, lo lee, responde por partes y termina
 process.once('message', (job: Job) => {
-  void file.then((buffer) => {
+  void file.then(async (buffer) => {
+    const zip = await zipTooBig(buffer, (job.inflateMb ?? 1024) * 1024 * 1024);
+    if (zip) {
+      process.send?.({ error: zip }, () => process.exit(0));
+      return;
+    }
     const result = run(job, buffer);
     if ('error' in result) {
       process.send?.(result, () => process.exit(0));

@@ -4,7 +4,9 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import { tenantStorage, type TenantStore } from '../tenancy/tenant-context.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { describeDevice, type DeviceDescription } from '../auth/session-device.js';
-import { workbook } from '../digitizers/activity-history.js';
+import { hourText } from '../digitizers/activity-history.js';
+import { RateLimiter } from '../digitizers/digitizer-rate.js';
+import type { XlsxSheet } from '../shared/xlsx-stream.js';
 import { colombiaDay } from '../digitizers/digitizer-sheets.rules.js';
 import { deletionCounts, deletionDetail, countsText, inOut } from '../movements/movement-rules.js';
 import {
@@ -26,6 +28,10 @@ const HOUR = 3_600_000;
 const PAGE = 50;
 const EXPORT_PART = 5000;
 const EXPORT_MAX = 100_000;
+// Avisos de descarga (los manda la pantalla): nadie descarga 30 archivos por minuto a mano. Sin tope, una cuenta
+// llenaba el Historial y su Excel frenaba el servidor de todas las campañas (hallazgo n.º 115)
+const NOTICES_PER_ACCOUNT = { max: 30, windowMs: 60_000 };
+const NOTICES_PER_CAMPAIGN = { max: 600, windowMs: 60_000 };
 const PURGE_PART = 5000;
 const PURGE_LOCK = 724_392;
 const NAME_TTL = 10 * 60_000;
@@ -243,11 +249,25 @@ export class SensitiveLogService implements OnApplicationBootstrap, OnApplicatio
 
   // Una descarga, impresión o «Compartir» desde la vista previa: el mismo archivo de la misma
   // persona en pocos segundos cuenta una sola vez
+  // El freno de los avisos de descarga (en la memoria de cada servidor, como el de digitar)
+  private readonly notices = new RateLimiter();
+
   async recordExport(entry: SensitiveInput, ctx: RecordContext = {}): Promise<boolean> {
     const store = tenantStorage.getStore();
     const campaignId = ctx.campaignId ?? store?.campaignId;
     const user = ctx.user ?? store?.user;
     if (!campaignId || !user?.username) return false;
+    // Pasado el tope no se anota más por un minuto; queda una sola fila que lo dice, para que el Admin lo vea
+    const mine = this.notices.hit(`${campaignId}|${user.username}`, NOTICES_PER_ACCOUNT);
+    const all = mine.ok ? this.notices.hit(`${campaignId}|*`, NOTICES_PER_CAMPAIGN) : mine;
+    if (!all.ok) {
+      if (all.firstBlock)
+        await this.record(
+          { kind: 'descarga', title: 'Muchos avisos de descarga seguidos: se dejaron de anotar por un minuto', tags: ['Frenado'] },
+          { campaignId, user },
+        );
+      return false;
+    }
     const actor = await this.actorOf(campaignId, { user });
     const [dup] = (await this.main
       .query(
@@ -354,15 +374,17 @@ export class SensitiveLogService implements OnApplicationBootstrap, OnApplicatio
     const filter = scope === 'platform' ? '' : `AND "campaignId" = $1 AND NOT "bySuperAdmin"`;
     const rows = (await this.main.query(
       `SELECT kind, count(*)::int AS n, count(*) FILTER (WHERE "hasPhone" OR "hasAddress")::int AS contact,
-              coalesce(sum(people), 0)::int AS people, count(DISTINCT "campaignId")::int AS campaigns,
+              coalesce(sum(people), 0)::bigint AS people, count(DISTINCT "campaignId")::int AS campaigns,
               count(*) FILTER (WHERE kind = 'descarga' AND people > ${BIG_FROM_PLATFORM} AND ("hasPhone" OR "hasAddress"))::int AS big,
               count(DISTINCT "campaignId") FILTER (WHERE kind = 'descarga' AND people > ${BIG_FROM_PLATFORM} AND ("hasPhone" OR "hasAddress"))::int AS "bigCampaigns"
          FROM public.sensitive_log WHERE at > now() - interval '7 days' ${filter} GROUP BY kind`,
       params,
-    )) as Array<{ kind: SensitiveKind; n: number; contact: number; people: number; campaigns: number; big: number; bigCampaigns: number }>;
+    )) as Array<{ kind: SensitiveKind; n: number; contact: number; people: string | number; campaigns: number; big: number; bigCampaigns: number }>;
     const out: Record<string, { count: number; contact: number; people: number; campaigns: number; big: number; bigCampaigns: number }> = {};
     for (const k of Object.keys(KIND_TEXT)) out[k] = { count: 0, contact: 0, people: 0, campaigns: 0, big: 0, bigCampaigns: 0 };
-    for (const r of rows) out[r.kind] = { count: r.n, contact: r.contact, people: r.people, campaigns: r.campaigns, big: r.big, bigCampaigns: r.bigCampaigns };
+    // La suma va en bigint: con lo que reporta la vista previa ya no se desborda y la pantalla no falla (hallazgo n.º 109)
+    for (const r of rows)
+      out[r.kind] = { count: r.n, contact: r.contact, people: Number(r.people) || 0, campaigns: r.campaigns, big: r.big, bigCampaigns: r.bigCampaigns };
     return out;
   }
 
@@ -395,18 +417,23 @@ export class SensitiveLogService implements OnApplicationBootstrap, OnApplicatio
     return typeof row?.n === 'number' ? row.n : DEFAULT_ALERT_FROM;
   }
 
-  async alerts(campaignId: number, username: string): Promise<{ from: number; alerts: HistoryEntry[] }> {
+  // Los más viejos sin ver primero (hasta 5) y cuántos más quedan. «Entendido» guarda el mayor que se mostró: así
+  // nunca da por visto uno que no salió (antes salían los 5 más nuevos, y con 5 avisos nuevos de cualquier cuenta
+  // un aviso grande viejo se daba por visto sin que el Admin lo viera, hallazgo n.º 114)
+  async alerts(campaignId: number, username: string): Promise<{ from: number; alerts: HistoryEntry[]; more: number }> {
     const from = await this.alertFrom(campaignId);
-    if (from <= 0) return { from, alerts: [] };
-    const rows = (await this.main.query(
-      `SELECT ${COLUMNS} FROM public.sensitive_log l
-        WHERE l."campaignId" = $1 AND l.kind = 'descarga' AND NOT l."bySuperAdmin" AND l."actorUsername" IS DISTINCT FROM $2
+    if (from <= 0) return { from, alerts: [], more: 0 };
+    const where = `l."campaignId" = $1 AND l.kind = 'descarga' AND NOT l."bySuperAdmin" AND l."actorUsername" IS DISTINCT FROM $2
           AND l.people > $3 AND (l."hasPhone" OR l."hasAddress") AND l.at > now() - interval '30 days'
-          AND l.id > coalesce((SELECT "lastId" FROM public.sensitive_alert_seen s WHERE s."campaignId" = $1 AND s.username = $2), 0)
-        ORDER BY l.id DESC LIMIT 5`,
-      [campaignId, username, from],
-    )) as Row[];
-    return { from, alerts: rows.map((r) => this.toEntry(r, false)).filter((e) => isBigDownload(e, from)) };
+          AND l.id > coalesce((SELECT "lastId" FROM public.sensitive_alert_seen s WHERE s."campaignId" = $1 AND s.username = $2), 0)`;
+    const params = [campaignId, username, from];
+    const rows = (await this.main.query(`SELECT ${COLUMNS} FROM public.sensitive_log l WHERE ${where} ORDER BY l.id ASC LIMIT 5`, params)) as Row[];
+    const [total] = (await this.main.query(`SELECT count(*)::int AS n FROM public.sensitive_log l WHERE ${where}`, params)) as Array<{ n: number }>;
+    const alerts = rows
+      .map((r) => this.toEntry(r, false))
+      .filter((e) => isBigDownload(e, from))
+      .reverse();
+    return { from, alerts, more: Math.max(0, (total?.n ?? rows.length) - rows.length) };
   }
 
   async seen(campaignId: number, username: string, upTo: unknown): Promise<void> {
@@ -421,20 +448,30 @@ export class SensitiveLogService implements OnApplicationBootstrap, OnApplicatio
 
   // ---- El Excel (por partes) ----
 
-  async excel(f: HistoryFilters, scope: { campaignId: number } | 'platform'): Promise<{ file: Buffer; name: string }> {
-    const rows: Array<Record<string, unknown>> = [];
-    let before = f.before;
-    while (rows.length < EXPORT_MAX) {
-      const params: unknown[] = [];
-      const where = this.where({ ...f, before }, scope, params);
-      params.push(EXPORT_PART);
-      const part = (await this.main.query(`SELECT ${COLUMNS} FROM public.sensitive_log ${where} ORDER BY id DESC LIMIT $${params.length}`, params)) as Row[];
-      for (const r of part) {
-        const at = new Date(r.at);
-        rows.push({
-          Fecha: colombiaDay(at),
-          Hora: at.toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit' }),
-          ...(scope === 'platform' ? { Campaña: this.tenancy.findCampaign(r.campaignId)?.name ?? r.campaignName ?? '' } : {}),
+  // El nombre del archivo, con las fechas del filtro
+  excelName(f: HistoryFilters): string {
+    const when = f.from || f.to ? `-${f.from ?? 'inicio'}-a-${f.to ?? 'hoy'}` : `-${colombiaDay(new Date())}`;
+    return `historial${when}.xlsx`;
+  }
+
+  // La hoja del Historial, hasta EXPORT_MAX filas, de a EXPORT_PART: sale por partes (shared/xlsx-stream.ts) y el
+  // servidor sigue atendiendo a las demás campañas mientras se arma (antes se armaba entera en la memoria, n.º 115)
+  excelSheet(f: HistoryFilters, scope: { campaignId: number } | 'platform'): XlsxSheet {
+    const platform = scope === 'platform';
+    const titles = ['Fecha', 'Hora', ...(platform ? ['Campaña'] : []), 'Quién', 'Rol', 'Tipo', 'Qué', 'Cuántos', 'Con celular o dirección', 'Detalle', 'Equipo'];
+    const parts = async function* (self: SensitiveLogService) {
+      let before = f.before;
+      let total = 0;
+      while (total < EXPORT_MAX) {
+        const params: unknown[] = [];
+        const where = self.where({ ...f, before }, scope, params);
+        params.push(Math.min(EXPORT_PART, EXPORT_MAX - total));
+        const limit = '$' + String(params.length);
+        const part = (await self.main.query(`SELECT ${COLUMNS} FROM public.sensitive_log ${where} ORDER BY id DESC LIMIT ${limit}`, params)) as Row[];
+        yield part.map((r) => ({
+          Fecha: colombiaDay(new Date(r.at)),
+          Hora: hourText(r.at),
+          ...(platform ? { Campaña: self.tenancy.findCampaign(r.campaignId)?.name ?? r.campaignName ?? '' } : {}),
           Quién: r.actorName ?? r.actorUsername ?? '',
           Rol: roleLabel(r.actorRole),
           Tipo: KIND_TEXT[r.kind] ?? r.kind,
@@ -443,13 +480,13 @@ export class SensitiveLogService implements OnApplicationBootstrap, OnApplicatio
           'Con celular o dirección': r.hasPhone || r.hasAddress ? 'Sí' : '',
           Detalle: (Array.isArray(r.facts) ? r.facts : []).map((x) => `${x.k}: ${x.v}`).join(' · '),
           Equipo: deviceText(r),
-        });
+        }));
+        total += part.length;
+        if (part.length < EXPORT_PART) break;
+        before = Number(part[part.length - 1].id);
       }
-      if (part.length < EXPORT_PART) break;
-      before = Number(part[part.length - 1].id);
-    }
-    const when = f.from || f.to ? `-${f.from ?? 'inicio'}-a-${f.to ?? 'hoy'}` : `-${colombiaDay(new Date())}`;
-    return { file: workbook([{ name: 'Historial', rows }]), name: `historial${when}.xlsx` };
+    };
+    return { name: 'Historial', columns: titles.map((title) => ({ title })), rows: parts(this), empty: 'No hay nada en esas fechas' };
   }
 
   // ---- Cuánto se guarda: mientras exista la campaña y un año más ----

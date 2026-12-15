@@ -4,18 +4,19 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { NotebookAdminService, type AdminActor } from './notebook-admin.service.js';
 import { isPersonKey } from './notebook.rules.js';
+import { SUPPORT_NAME } from '../shared/support-name.js';
 
 // «Libreta del Visor» para el Admin: solo leer (no hay rutas que cambien la
 // libreta del Visor). Las notas, solo con el código de seguridad (ver el servicio).
-// En el registro (lo ve el Visor) queda el usuario; si es el soporte del Super
-// Admin entrando como el Admin, también quién era (como en los respaldos).
+// En el registro «Quién las ha abierto» (lo ven el Visor y los Admin de la campaña) queda el usuario del Admin;
+// el soporte del Super Admin queda como «Soporte de EVE», sin su usuario (hallazgos n.º 2, 36, 37 y 113).
 const adminOf = (req: any): AdminActor => {
   const userId = Number(req.user?.userId);
   if (!Number.isInteger(userId) || userId <= 0) throw new BadRequestException('Usuario inválido');
   const username = String(req.user?.username || 'Admin');
   return {
     userId,
-    username: req.user?.impersonatedBy ? `${req.user.impersonatedBy} (como ${username})` : username,
+    username: req.user?.impersonatedBy ? SUPPORT_NAME : username,
     sessionId: req.user?.sessionId ? String(req.user.sessionId) : null,
   };
 };

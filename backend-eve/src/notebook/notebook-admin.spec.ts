@@ -139,7 +139,7 @@ describe('Libreta del Visor (Admin): las notas con el código', () => {
 
   it('el soporte del Super Admin (sin sesión) las abre solo para sí', async () => {
     const { service } = setup();
-    const support = { userId: 1, username: 'soporte (como admin)', sessionId: null };
+    const support = { userId: 1, username: 'Soporte de EVE', sessionId: null };
     await service.openNotes(support, 7, '482913', NOW);
     await service.notes(support, 7, {}, NOW);
     await expect(service.notes(ADMIN, 7, {}, NOW)).rejects.toBeInstanceOf(ForbiddenException);
@@ -199,5 +199,26 @@ describe('Libreta del Visor: todas las rutas solo para el Admin, y ninguna cambi
       const method = reflector.get('method', (NotebookAdminController.prototype as any)[name]);
       if (method !== 0) expect(['openNotes', 'closeNotes'], name).toContain(name); // 0 = GET
     }
+  });
+});
+
+// Hallazgo n.º 113: lo que hace el Super Admin dando soporte se ve en la campaña como «Soporte de EVE», nunca con su
+// usuario (tampoco en «Quién las ha abierto»)
+describe('Libreta del Visor: el soporte del Super Admin en «Quién las ha abierto»', () => {
+  it('al abrirlas como soporte queda «Soporte de EVE», sin su usuario', async () => {
+    const { service, access } = setup();
+    const controller = new NotebookAdminController(service);
+    const req = { user: { userId: 1, username: 'admin', impersonatedBy: 'sa-prueba', sessionId: null } };
+    await controller.openNotes(req, 7, '482913');
+    expect(access.rows.map((r) => r.openedByName)).toEqual(['Soporte de EVE']);
+    const status = await service.notesStatus({ userId: 2, username: 'otro', sessionId: 's9' }, 7, new Date());
+    expect(JSON.stringify(status)).not.toContain('sa-prueba');
+  });
+
+  it('lo guardado antes con el usuario del Super Admin también sale como «Soporte de EVE»', async () => {
+    const { service, access } = setup();
+    access.rows.push({ id: 1, ownerUserId: 7, openedByUserId: 1, openedByName: 'sa-prueba (como admin)', sessionId: null, openedAt: new Date(), until: new Date(0) });
+    const status = await service.notesStatus({ userId: 2, username: 'otro', sessionId: 's9' }, 7, new Date());
+    expect(status.log.map((l: { by: string }) => l.by)).toEqual(['Soporte de EVE']);
   });
 });

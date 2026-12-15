@@ -8,6 +8,7 @@ import {
   accountsEntry,
   cleanAlertFrom,
   cleanEntry,
+  cut,
   cleanFilters,
   createdEntry,
   exportEntry,
@@ -236,7 +237,7 @@ describe('Historial: quién ve qué', () => {
 
   it('con el aviso apagado (0) no se consulta nada', async () => {
     const { service, calls } = fakeService((sql) => (sql.includes('system_settings') ? [{ n: 0 }] : []));
-    expect(await service.alerts(7, 'admin1')).toEqual({ from: 0, alerts: [] });
+    expect(await service.alerts(7, 'admin1')).toEqual({ from: 0, alerts: [], more: 0 });
     expect(calls.some((c) => c.sql.includes('FROM public.sensitive_log'))).toBe(false);
   });
 });
@@ -347,5 +348,79 @@ describe('Historial: la marca en las rutas', () => {
     ])
       expect(marked, spec).toContain(spec);
     expect(marked.length).toBeGreaterThanOrEqual(29);
+  });
+});
+
+// Hallazgo n.º 108: medio emoji en un texto del Historial (jsonb) hacía que la fila no se guardara
+describe('Historial: nunca medio emoji', () => {
+  const loneHalves = (text: string) => /\\ud[89ab][0-9a-f]{2}|\\udc[0-9a-f]{2}|\\ud[cdef][0-9a-f]{2}/i.test(JSON.stringify(text));
+  it('el recorte no parte un emoji, y un pedazo suelto se cambia por «�»', () => {
+    const cutName = cut('A'.repeat(399) + '\u{1F600} (líder)', 400);
+    expect(cutName).toBe('A'.repeat(399));
+    expect(loneHalves(cutName)).toBe(false);
+    expect(cut('x\uD83Dy', 10)).toBe('x\uFFFDy');
+    expect(cut('ok \u{1F600}', 10)).toBe('ok \u{1F600}');
+  });
+
+  it('un traspaso a un líder con ese nombre se guarda bien formado', () => {
+    const entry = cleanEntry({ kind: 'traspaso', title: 'Pasó afiliados', facts: [{ k: 'A', v: 'A'.repeat(399) + '\u{1F600} (líder)' }] });
+    expect(entry).not.toBeNull();
+    expect(loneHalves(JSON.stringify(entry))).toBe(false);
+  });
+});
+
+// Hallazgo n.º 109: la suma de personas iba en int; con lo que reporta la vista previa se desbordaba y el Historial
+// del Admin y el del Super Admin no abrían
+describe('Historial: el resumen no se desborda', () => {
+  it('la suma va en bigint y vuelve como número', async () => {
+    const { service, calls } = fakeService(() => [{ kind: 'descarga', n: 22, contact: 0, people: '2200000000', campaigns: 1, big: 0, bigCampaigns: 0 }]);
+    const out = await service.summary({ campaignId: 7 });
+    expect(calls[0].sql).toContain('sum(people), 0)::bigint');
+    expect(out.descarga.people).toBe(2_200_000_000);
+  });
+});
+
+// Hallazgo n.º 114: salían los 5 avisos más nuevos y «Entendido» daba por vistos los viejos que no salieron
+describe('Historial: el aviso de descargas grandes muestra primero los más viejos sin ver', () => {
+  it('los 5 más viejos, de nuevo a viejo para mostrarlos, y cuántos más quedan', async () => {
+    const row = (id: number) => ({ id, kind: 'descarga', people: 5000, hasPhone: true, hasAddress: false, at: new Date(), title: 'Descargó', tags: [], facts: [] });
+    const { service, calls } = fakeService((sql) =>
+      sql.includes('system_settings') ? [{ n: 1000 }] : sql.includes('count(*)') ? [{ n: 8 }] : [1, 2, 3, 4, 5].map(row),
+    );
+    const out = await service.alerts(7, 'admin1');
+    const list = calls.find((c) => c.sql.includes('ORDER BY l.id'))!;
+    expect(list.sql).toContain('ORDER BY l.id ASC LIMIT 5');
+    expect(calls.some((c) => c.sql.includes('count(*)::int AS n FROM public.sensitive_log l'))).toBe(true);
+    expect(out.alerts.map((a) => a.id)).toEqual([5, 4, 3, 2, 1]);
+    expect(out.more).toBe(3);
+  });
+});
+
+// Hallazgo n.º 115: los avisos de descarga no tenían tope y una cuenta llenaba el Historial; su Excel se armaba entero
+// en la memoria y frenaba el servidor de todas las campañas
+describe('Historial: tope de avisos de descarga y Excel por partes', () => {
+  it('31 avisos de una cuenta en un minuto: se anotan 30 y una fila que dice que se frenó; otra cuenta sigue', async () => {
+    const { service, calls } = fakeService(() => []);
+    const inserts = () => calls.filter((c) => c.sql.includes('INSERT INTO public.sensitive_log')).length;
+    for (let i = 0; i < 31; i++)
+      await inCampaign(() => service.recordExport({ kind: 'descarga', title: `Descarga ${i}`, fileName: `a${i}.xlsx` }));
+    expect(inserts()).toBe(31);
+    expect(calls.some((c) => JSON.stringify(c.params).includes('se dejaron de anotar por un minuto'))).toBe(true);
+    // Lo siguiente de esa cuenta ya no se anota en ese minuto; lo de otra cuenta, sí
+    await inCampaign(() => service.recordExport({ kind: 'descarga', title: 'Otra más', fileName: 'b.xlsx' }));
+    expect(inserts()).toBe(31);
+    await inCampaign(() => service.recordExport({ kind: 'descarga', title: 'De otra cuenta', fileName: 'c.xlsx' }), { username: 'pedro', role: 'leader', device });
+    expect(inserts()).toBe(32);
+  });
+
+  it('el Excel del Historial se arma de a partes (no entero en la memoria)', async () => {
+    const { service, calls } = fakeService(() => []);
+    const sheet = service.excelSheet(cleanFilters({}), { campaignId: 7 });
+    expect(sheet.columns.map((c) => c.title)).toContain('Detalle');
+    const parts: unknown[] = [];
+    for await (const part of sheet.rows as AsyncIterable<unknown[]>) parts.push(part);
+    expect(parts).toEqual([[]]);
+    expect(calls[0].sql).toContain('LIMIT $');
+    expect(service.excelName(cleanFilters({ from: '2026-12-01', to: '2026-12-15' }))).toBe('historial-2026-12-01-a-2026-12-15.xlsx');
   });
 });

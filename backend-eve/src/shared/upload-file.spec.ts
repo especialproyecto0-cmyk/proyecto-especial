@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { HEAVY_FILE, readSheet, UNREADABLE_FILE, workerEnv } from './spreadsheet-reader.js';
-import { tooBigText, UPLOAD_DIR, UPLOAD_MAX_MB, UploadFile } from './upload-file.js';
+import { TOO_MANY_FIELDS_TEXT, tooBigText, UPLOAD_DIR, UPLOAD_MAX_MB, UploadFile } from './upload-file.js';
 
 // Hallazgo n.º 19: los archivos que se suben van a un temporal en disco (no a la memoria del
 // servidor), con tope de tamaño y aviso en español, y el temporal se borra siempre.
@@ -91,6 +91,40 @@ describe('UploadFile: las cargas llegan a un temporal en disco, con tope', () =>
   it('el aviso', () => {
     expect(UPLOAD_MAX_MB).toBe(500);
     expect(tooBigText(500)).toBe('El archivo pesa más de 500 MB. Pártelo en varios y súbelos por separado.');
+  });
+});
+
+// Hallazgo n.º 107: los campos de texto que llegan con el archivo tienen tope (cuántos y de qué tamaño); sin él,
+// cientos de campos de 1 MB se guardaban en la memoria del servidor de todas las campañas
+describe('UploadFile: tope de campos de texto', () => {
+  const withFields = (n: number, size = 10, file = true) => {
+    const form = new FormData();
+    for (let i = 0; i < n; i++) form.append(`campo${i}`, 'x'.repeat(size));
+    if (file) form.append('file', new Blob(['CEDULA\n1\n']), 'lista.csv');
+    return fetch(`${base}/prueba/leer`, { method: 'POST', body: form });
+  };
+
+  it('el archivo con los campos de siempre (hoja, ciudades y líder) entra como hoy', async () => {
+    const form = new FormData();
+    form.append('sheetName', 'Hoja1');
+    form.append('cityChoices', JSON.stringify({ BARRANQUILLA: 'BARRANQUILLA' }));
+    form.append('leaderCedula', '2001');
+    form.append('file', new Blob(['CEDULA\n1\n']), 'lista.csv');
+    expect((await fetch(`${base}/prueba/leer`, { method: 'POST', body: form })).status).toBe(201);
+  });
+
+  it('6 campos (sin archivo) o 200 de 64 KB: 400 en español y la ruta no se llama', async () => {
+    const before = seen.length;
+    for (const r of [await withFields(6, 10, false), await withFields(200, 64 * 1024)]) {
+      expect(r.status).toBe(400);
+      expect((await r.json()).message).toBe(TOO_MANY_FIELDS_TEXT);
+    }
+    expect(seen.length).toBe(before);
+  });
+
+  it('un campo de más de 1 MB: 400', async () => {
+    const r = await withFields(1, 1024 * 1024 + 1);
+    expect(r.status).toBe(400);
   });
 });
 

@@ -8,6 +8,12 @@ import { NotebookService } from './notebook.service.js';
 import { MeetingsService } from './meetings.service.js';
 import { InMemoryLoginAttempts, LOGIN_PAUSE_MINUTES, LoginAttempts, LoginAttemptsBase } from '../auth/login-attempts.service.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
+import { SUPPORT_NAME } from '../shared/support-name.js';
+
+// Lo guardado antes del arreglo del n.º 113 (o traído por un respaldo) con el usuario del Super Admin
+// («<usuario> (como <admin>)», sin sesión): a la campaña le sale «Soporte de EVE»
+const shownOpener = (a: { sessionId?: string | null; openedByName: string }) =>
+  !a.sessionId && / \(como [^()]*\)$/.test(a.openedByName) ? SUPPORT_NAME : a.openedByName;
 import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
 import { SecurityCodeService } from '../tenancy/security-code.service.js';
 
@@ -245,6 +251,6 @@ export class NotebookAdminService {
   // «Quién las ha abierto» (solo lo ve el Admin): las últimas 20 veces
   private async accessLog(ownerUserId: number) {
     const rows = await this.accessRepository.find({ where: { ownerUserId }, order: { openedAt: 'DESC', id: 'DESC' }, take: LOG_ROWS });
-    return rows.map((a) => ({ id: a.id, by: a.openedByName, openedAt: a.openedAt }));
+    return rows.map((a) => ({ id: a.id, by: shownOpener(a), openedAt: a.openedAt }));
   }
 }

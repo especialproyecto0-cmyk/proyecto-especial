@@ -191,3 +191,13 @@ describe('qué puede usar una campaña Edil (en el servidor)', () => {
     expect(edil('GET', '/users/')).toBe(false);
   });
 });
+
+// Hallazgo n.º 118: Express busca las rutas sin distinguir mayúsculas; la lista blanca las lee igual
+describe('Edil: la lista blanca no se salta con otras mayúsculas', () => {
+  it('«photo-reviews» queda fuera escrita como sea; lo permitido sigue permitido', () => {
+    for (const path of ['/affiliates/photo-reviews', '/affiliates/Photo-Reviews', '/affiliates/PHOTO-REVIEWS'])
+      expect(edil('DELETE', path), path).toBe(false);
+    expect(edil('DELETE', '/affiliates/123')).toBe(true);
+    expect(edil('DELETE', '/HISTORY')).toBe(false);
+  });
+});

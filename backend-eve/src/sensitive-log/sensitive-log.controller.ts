@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Logger, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -6,6 +6,7 @@ import { Roles } from '../auth/roles.decorator.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { SensitiveLogService, userOf } from './sensitive-log.service.js';
 import { cleanFilters, exportEntry } from './sensitive-rules.js';
+import { sendXlsx } from '../shared/xlsx-stream.js';
 
 // Todas las cuentas de una campaña pueden descargar algo desde la vista previa
 const CAMPAIGN_ROLES = [
@@ -24,11 +25,8 @@ const CAMPAIGN_ROLES = [
   'encargado_punto',
 ];
 
-const sendExcel = (res: Response, file: Buffer, name: string) => {
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
-  res.send(file);
-};
+// El Excel del Historial sale por partes (hallazgo n.º 115): el servidor sigue atendiendo a las demás campañas
+const logger = new Logger('Historial');
 
 // Admin › Administración › «Historial» (docs/contexto.md, punto 11; ADR 0012): lo de su campaña, sin
 // nada del Super Admin.
@@ -63,8 +61,8 @@ export class SensitiveLogController {
   @Get('export.xlsx')
   @Roles('admin')
   async excel(@Query() query: Record<string, unknown>, @Res() res: Response) {
-    const { file, name } = await this.log.excel({ ...cleanFilters(query ?? {}), before: null }, { campaignId: this.campaignId() });
-    sendExcel(res, file, name);
+    const f = { ...cleanFilters(query ?? {}), before: null };
+    await sendXlsx(res, this.log.excelName(f), [this.log.excelSheet(f, { campaignId: this.campaignId() })], logger);
   }
 
   // GET /history/alerts — el aviso de descargas grandes del Inicio
@@ -117,7 +115,7 @@ export class PlatformSensitiveLogController {
   @Get('export.xlsx')
   @Roles('superadmin')
   async excel(@Query() query: Record<string, unknown>, @Res() res: Response) {
-    const { file, name } = await this.log.excel({ ...cleanFilters(query ?? {}), before: null }, 'platform');
-    sendExcel(res, file, name);
+    const f = { ...cleanFilters(query ?? {}), before: null };
+    await sendXlsx(res, this.log.excelName(f), [this.log.excelSheet(f, 'platform')], logger);
   }
 }

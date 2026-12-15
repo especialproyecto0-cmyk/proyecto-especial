@@ -221,7 +221,7 @@ export class NotebookNoteAccess {
   @Column()
   openedByUserId: number;
 
-  // El usuario del Admin como estaba ese día (o «soporte (como admin)»)
+  // El usuario del Admin como estaba ese día, o «Soporte de EVE» si fue el Super Admin dando soporte (n.º 113)
   @Column({ type: 'text' })
   openedByName: string;
 

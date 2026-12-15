@@ -96,6 +96,26 @@ export async function moveCoveredToCampaigns(main: DataSource): Promise<void> {
 // El Super Admin sale de las variables de entorno (en Railway): si existen y
 // no hay uno con ese usuario, se crea; si la contraseña de la variable cambió,
 // se actualiza. Sin las variables no se crea nada (y nadie es Super Admin).
+// Hallazgo n.º 74: las campañas sin código de seguridad propio aceptaban el de antes, que está escrito en el programa.
+// Ahora cada una que no lo tenga recibe uno al azar de 6 cifras (el Super Admin lo ve en Campañas y se lo da a su
+// Admin). Una sola consulta: con varios servidores arrancando a la vez, el segundo ya no encuentra ninguna sin código.
+// En los registros va cuántas, nunca el código.
+export async function ensureSecurityCodes(main: Pick<DataSource, 'query'>): Promise<number> {
+  const res: unknown = await main.query(
+    `UPDATE public.campaigns SET "securityCode" = ${RANDOM_CODE_SQL}
+      WHERE "securityCode" IS NULL OR btrim("securityCode") = ''`,
+  );
+  const count = Array.isArray(res) && typeof res[1] === 'number' ? res[1] : 0;
+  if (count > 0)
+    logger.warn(
+      `${count} campaña(s) no tenían código de seguridad propio: se les puso uno nuevo. El Super Admin lo ve en Campañas.`,
+    );
+  return count;
+}
+
+// Un código de 6 cifras al azar, en la base (100000–999999, como al crear una campaña)
+export const RANDOM_CODE_SQL = `(100000 + floor(random() * 900000))::int::text`;
+
 export async function ensurePlatformAdmin(main: DataSource): Promise<void> {
   const username = process.env.SUPERADMIN_USERNAME?.trim();
   const password = process.env.SUPERADMIN_PASSWORD;

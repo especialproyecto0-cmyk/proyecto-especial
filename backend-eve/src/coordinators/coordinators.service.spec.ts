@@ -33,11 +33,25 @@ describe('CoordinatorsService', () => {
       const coordinator = { personCedula: baseInput.cedula, groupCode: 'G1' } as Coordinator;
       vi.mocked(coordinatorsRepository.findOneBy).mockResolvedValue(coordinator);
       vi.mocked(groupsRepository.findOneBy).mockResolvedValue({ code: 'G2', name: 'Grupo 2' } as Group);
+      vi.mocked(coordinatorsRepository.update).mockResolvedValue({ affected: 1, raw: [], generatedMaps: [] });
+      vi.mocked(coordinatorsRepository.findOne).mockResolvedValue({ personCedula: baseInput.cedula, groupCode: 'G2' } as Coordinator);
 
       await service.update(baseInput.cedula, { groupCode: 'G2' });
 
       expect(groupsRepository.findOneBy).toHaveBeenCalledWith({ code: 'G2' });
-      expect(coordinatorsRepository.save).toHaveBeenCalledWith(expect.objectContaining({ groupCode: 'G2' }));
+      // Solo el grupo, con update: nunca reescribe la fila entera ni la vuelve a crear (hallazgo n.º 158)
+      expect(coordinatorsRepository.update).toHaveBeenCalledWith({ personCedula: baseInput.cedula }, { groupCode: 'G2' });
+      expect(coordinatorsRepository.save).not.toHaveBeenCalled();
+    });
+
+    // Hallazgo n.º 158: si alguien lo quitó mientras otro lo editaba, no vuelve a aparecer
+    it('si lo quitaron mientras lo editaban, avisa y no lo vuelve a crear', async () => {
+      const { service, coordinatorsRepository, groupsRepository } = buildService();
+      vi.mocked(coordinatorsRepository.findOneBy).mockResolvedValue({ personCedula: baseInput.cedula, groupCode: 'G1' } as Coordinator);
+      vi.mocked(groupsRepository.findOneBy).mockResolvedValue({ code: 'G2', name: 'Grupo 2' } as Group);
+      vi.mocked(coordinatorsRepository.update).mockResolvedValue({ affected: 0, raw: [], generatedMaps: [] });
+      await expect(service.update(baseInput.cedula, { groupCode: 'G2' })).rejects.toThrow('alguien lo quitó mientras lo editabas');
+      expect(coordinatorsRepository.save).not.toHaveBeenCalled();
     });
 
     it('rechaza un grupo destino que no existe, sin guardar nada', async () => {
@@ -52,23 +66,26 @@ describe('CoordinatorsService', () => {
     it('si el grupo es el mismo que ya tenía, no hace nada con el grupo', async () => {
       const { service, coordinatorsRepository, groupsRepository } = buildService();
       vi.mocked(coordinatorsRepository.findOneBy).mockResolvedValue({ personCedula: baseInput.cedula, groupCode: 'G1' } as Coordinator);
+      vi.mocked(coordinatorsRepository.findOne).mockResolvedValue({ personCedula: baseInput.cedula, groupCode: 'G1' } as Coordinator);
 
       await service.update(baseInput.cedula, { groupCode: 'G1' });
 
       expect(groupsRepository.findOneBy).not.toHaveBeenCalled();
-      expect(coordinatorsRepository.save).not.toHaveBeenCalled();
+      expect(coordinatorsRepository.update).not.toHaveBeenCalled();
     });
 
     it('editar solo los datos de la persona no lo mueve de grupo', async () => {
       const { service, coordinatorsRepository, peopleRepository, groupsRepository } = buildService();
       vi.mocked(coordinatorsRepository.findOneBy).mockResolvedValue({ personCedula: baseInput.cedula, groupCode: 'G1' } as Coordinator);
-      vi.mocked(peopleRepository.findOneBy).mockResolvedValue({ cedula: baseInput.cedula, firstName: 'ANA', lastName: 'RUIZ' } as Person);
+      vi.mocked(coordinatorsRepository.findOne).mockResolvedValue({ personCedula: baseInput.cedula, groupCode: 'G1' } as Coordinator);
 
       await service.update(baseInput.cedula, { phone: '3001234567' });
 
       expect(groupsRepository.findOneBy).not.toHaveBeenCalled();
-      expect(coordinatorsRepository.save).not.toHaveBeenCalled();
-      expect(peopleRepository.save).toHaveBeenCalledWith(expect.objectContaining({ phone: '3001234567' }));
+      expect(coordinatorsRepository.update).not.toHaveBeenCalled();
+      // Solo el celular: la foto o la aprobación que otro puso mientras tanto se quedan (hallazgo n.º 158)
+      expect(peopleRepository.update).toHaveBeenCalledWith({ cedula: baseInput.cedula }, { phone: '3001234567' });
+      expect(peopleRepository.save).not.toHaveBeenCalled();
     });
 
     it('rechaza transferir a alguien que no es coordinador', async () => {

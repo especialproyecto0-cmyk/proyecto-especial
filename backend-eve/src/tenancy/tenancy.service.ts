@@ -1,8 +1,8 @@
 import { ConflictException, Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import { DataSource, EntityTarget, ObjectLiteral, Repository } from 'typeorm';
 import type { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions.js';
-import { randomInt } from 'node:crypto';
-import { Campaign, CampaignType, LEGACY_SECURITY_CODE } from './campaign.entity.js';
+import { randomBytes, randomInt } from 'node:crypto';
+import { Campaign, CampaignType } from './campaign.entity.js';
 import { PlatformAdmin } from './platform-admin.entity.js';
 import { PlatformSetting } from './platform-setting.entity.js';
 import { LOOK_OFF, lookFromCampaigns, storedBackground, storedColor, type PlatformLook } from './look.js';
@@ -22,6 +22,9 @@ import { ensureSearchIndex } from '../people/person-search.js';
 // Las conexiones que no se usan se cierran solas (idleTimeoutMillis), así que
 // muchas campañas no significan muchas conexiones abiertas a la vez.
 const TENANT_POOL_MAX = Number(process.env.TENANT_POOL_MAX ?? 40);
+
+// Lo que se espera cuando una campaña no tiene código propio: nadie lo puede escribir (cambia en cada arranque)
+const NO_CODE = `sin-codigo:${randomBytes(24).toString('hex')}`;
 
 export type UsernameLocation = { kind: 'platform'; admin: PlatformAdmin } | { kind: 'campaign'; campaign: Campaign };
 
@@ -254,12 +257,17 @@ export class TenancyService implements OnApplicationShutdown {
     return campaign;
   }
 
+  // Solo cambia lo que viene. Antes leía la fila entera y la guardaba con save: si mientras tanto otro cambiaba otra
+  // cosa (el Super Admin suspendía la campaña, le cambiaba el código, le quitaba el censo o le pedía los dos pasos),
+  // el guardado del Admin en Planillas lo deshacía (hallazgo n.º 157).
   async updateCampaign(id: number, patch: CampaignPatch): Promise<Campaign> {
     const repo = this.main.getRepository(Campaign);
+    if (Object.keys(patch).length > 0) {
+      const result = await repo.update({ id }, patch);
+      if (!result.affected) throw new Error(`No existe la campaña ${id}`);
+    }
     const campaign = await repo.findOneBy({ id });
     if (!campaign) throw new Error(`No existe la campaña ${id}`);
-    Object.assign(campaign, patch);
-    await repo.save(campaign);
     await this.refreshCampaigns();
     return campaign;
   }
@@ -301,10 +309,16 @@ export class TenancyService implements OnApplicationShutdown {
     return this.restoring.has(id);
   }
 
-  // El código de seguridad de una campaña (o de la de la petición en curso).
+  // El código de seguridad de una campaña (o de la de la petición en curso). Sin código propio ya no vale el de antes,
+  // que está escrito en el programa (hallazgo n.º 74): no vale ninguno hasta que tenga el suyo (al arrancar se le pone
+  // uno al azar, ver ensureSecurityCodes). Para mostrárselo al Super Admin, storedSecurityCode.
   securityCodeOf(campaignId: number | undefined): string {
     const campaign = campaignId === undefined ? undefined : this.findCampaign(campaignId);
-    return campaign?.securityCode || LEGACY_SECURITY_CODE;
+    return campaign?.securityCode || NO_CODE;
+  }
+
+  storedSecurityCode(campaignId: number): string | null {
+    return this.findCampaign(campaignId)?.securityCode || null;
   }
 
   currentSecurityCode(): string {

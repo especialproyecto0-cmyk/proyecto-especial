@@ -77,6 +77,7 @@ export const NOT_A_LEADER = 'No es líder de esta campaña.';
 // Las cuentas de Admin no se eliminan desde la campaña (la pantalla tampoco lo ofrece): un Admin no puede quitarle la
 // cuenta a otro y volver a crearla con una clave que él sepa (hallazgo n.º 28)
 export const ADMIN_NOT_REMOVABLE = 'Las cuentas de Admin no se eliminan desde la campaña.';
+export const DIGITIZER_REMOVED_ELSEWHERE = 'A un digitador se le quita el acceso en Cargas › Digitadores, con el código de seguridad.';
 
 // Cuentas por pedido al generar, restablecer o crear de a varias (punto 58): la pantalla las
 // manda de a partes y muestra el avance. Así ningún pedido tarda minutos, ni se pierden las
@@ -584,6 +585,14 @@ export class UsersService {
   // staff (sin cédula real) quedan en «Eliminados», para recuperarlas con su mismo
   // usuario e historial; las de líderes y coordinadores se borran (van con su
   // cédula y vuelven con «Generar credenciales»).
+  // Quitar desde Credenciales: igual, menos un digitador, que se quita en su pantalla con el código de seguridad
+  // (antes aquí se quitaba sin el código: hallazgo n.º 94)
+  async deleteFromCredentials(personCedula: string) {
+    const user = await this.usersRepository.findOneBy({ personCedula });
+    if (user?.role === 'digitador') throw new ForbiddenException(DIGITIZER_REMOVED_ELSEWHERE);
+    return this.deleteByPersonCedula(personCedula);
+  }
+
   async deleteByPersonCedula(personCedula: string) {
     const user = await this.usersRepository.findOneBy({ personCedula });
     // Sin cuenta: «no está» (404), no un error del servidor (pasada 2 de la fase 4, paso 0)

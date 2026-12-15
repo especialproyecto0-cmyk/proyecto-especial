@@ -1,6 +1,8 @@
 import { AffiliateRemovalsService, cleanReason } from '../affiliates/affiliate-removals.service.js';
 import type { RemovalReason } from '../affiliates/affiliate-removal.entity.js';
-import { Injectable, BadRequestException, Optional } from '@nestjs/common';
+import { Injectable, BadRequestException, ForbiddenException, Optional } from '@nestjs/common';
+import { tenantStorage } from '../tenancy/tenant-context.js';
+import { CLIENT_MODE_DENIED, CLIENT_MODE_SETTINGS, clientMode } from '../tenancy/client-mode.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
@@ -319,6 +321,9 @@ export class SystemService {
 
   // Solo cambia lo que viene (y nada más que estos interruptores)
   async updateSettings(patch: SettingsPatch): Promise<SystemSettingsResponse> {
+    // Una instalación vendida: lo que ven los líderes lo maneja el dueño (hallazgo n.º 90; el soporte sí puede)
+    if (clientMode() && !tenantStorage.getStore()?.user?.impersonatedBy && CLIENT_MODE_SETTINGS.some((k) => patch[k] !== undefined))
+      throw new ForbiddenException(CLIENT_MODE_DENIED);
     let setting = await this.settingsRepository.findOneBy({ id: 1 });
     if (!setting) {
       setting = this.settingsRepository.create({ id: 1 });

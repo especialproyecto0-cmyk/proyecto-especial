@@ -39,6 +39,7 @@ import { tenantStorage } from '../tenancy/tenant-context.js';
 import { AffiliateRemovalsService } from './affiliate-removals.service.js';
 import type { RemovalReason, RemovalSource } from './affiliate-removal.entity.js';
 import { safeError } from '../shared/safe-error.js';
+import { GONE_WHILE_EDITING, updatePersonFields } from '../people/person-edit.js';
 
 interface CreateAffiliateInput {
   cedula: string;
@@ -1107,26 +1108,17 @@ export class AffiliatesService {
       if (!leader) {
         throw new BadRequestException(`El Líder con cédula "${data.leaderCedula}" no existe`);
       }
-      affiliate.leaderCedula = data.leaderCedula;
-      await this.affiliatesRepository.save(affiliate);
+      // Solo el líder (con save se reescribía la fila, y si alguien lo quitaba mientras tanto, volvía; hallazgo n.º 158)
+      const moved = await this.affiliatesRepository.update({ personCedula }, { leaderCedula: data.leaderCedula });
+      if (!moved.affected) throw new NotFoundException(GONE_WHILE_EDITING);
     }
 
-    const person = await this.peopleRepository.findOneBy({ cedula: personCedula });
-    if (person) {
-      if (data.firstName) person.firstName = normalizeUpperRequired(data.firstName);
-      if (data.lastName) person.lastName = normalizeUpperRequired(data.lastName);
-      if (data.phone !== undefined) person.phone = data.phone ? (cleanPhone(data.phone) ?? data.phone) : data.phone;
-      if (data.phone2 !== undefined) person.phone2 = data.phone2 ? (cleanPhone(data.phone2) ?? data.phone2) : data.phone2;
-      if (data.email !== undefined) person.email = data.email ? (cleanEmail(data.email) ?? data.email) : data.email;
-      if (data.address !== undefined) person.address = cleanAddress(data.address) ?? person.address;
-      if (data.neighborhood !== undefined) person.neighborhood = neighborhoodValue(data.neighborhood) ?? person.neighborhood;
-      if (data.municipality !== undefined) person.municipality = municipalityValue(data.municipality) ?? person.municipality;
-      if (data.birthDate !== undefined) person.birthDate = data.birthDate;
-      if (data.sex !== undefined) person.sex = normalizeUpper(data.sex) ?? person.sex;
-      await this.peopleRepository.save(person);
-    }
+    // Solo lo que viene: lo que otro cambió mientras tanto (la foto, la aprobación) se queda (hallazgo n.º 158)
+    await updatePersonFields(this.peopleRepository, personCedula, data);
 
-    return this.affiliatesRepository.findOne({ where: { personCedula }, relations: ['person'] }) as Promise<Affiliate>;
+    const out = await this.affiliatesRepository.findOne({ where: { personCedula }, relations: ['person'] });
+    if (!out) throw new NotFoundException(GONE_WHILE_EDITING);
+    return out;
   }
 
   // Un afiliado no tiene nada "debajo" — se puede borrar directo. Limpiamos

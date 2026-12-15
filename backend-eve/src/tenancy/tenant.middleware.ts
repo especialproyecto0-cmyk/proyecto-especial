@@ -4,6 +4,7 @@ import { jwtSecret } from '../auth/jwt-secret.js';
 import { describeDevice } from '../auth/session-device.js';
 import { TenancyService } from './tenancy.service.js';
 import { isRouteAllowedForCampaign } from './campaign-features.js';
+import { CLIENT_MODE_DENIED, clientMode, ownerOnlyInClientMode } from './client-mode.js';
 import type { Campaign } from './campaign.entity.js';
 
 // Cada petición con token corre "dentro" de su campaña (ver TenancyService.run):
@@ -47,6 +48,11 @@ export function tenantMiddleware(tenancy: TenancyService) {
       }
       if (!isRouteAllowedForCampaign(campaign.type, req.method, req.path)) {
         res.status(403).json({ message: 'Esta función no está incluida en tu campaña.' });
+        return;
+      }
+      // Una instalación vendida: lo que es solo del dueño (hallazgo n.º 90). El Super Admin dando soporte sí entra
+      if (clientMode() && !payload.imp && ownerOnlyInClientMode(req.method, req.path, payload.role)) {
+        res.status(403).json({ message: CLIENT_MODE_DENIED });
         return;
       }
       // Mientras el Super Admin la restaura (tanda A4, hallazgo n.º 177)

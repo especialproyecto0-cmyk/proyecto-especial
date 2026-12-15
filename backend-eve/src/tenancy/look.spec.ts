@@ -248,6 +248,7 @@ describe('PlatformService: el modo discreto de toda la app lo maneja el Super Ad
       createCampaign: vi.fn().mockResolvedValue(stored),
       updateCampaign: vi.fn().mockImplementation((_id: number, patch: Partial<Campaign>) => Promise.resolve(Object.assign(stored, patch))),
       securityCodeOf: () => '000000',
+      storedSecurityCode: () => '000000',
       look: () => look,
       neutralHost: () => 'registro.com',
       setNeutralHost: vi.fn().mockImplementation((h: string | null) => Promise.resolve(h)),

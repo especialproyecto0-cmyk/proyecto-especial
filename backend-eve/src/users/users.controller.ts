@@ -128,7 +128,7 @@ export class UsersController {
   @Roles('admin')
   @Sensitive(REMOVE_ACCOUNT)
   deleteByCedula(@Param('personCedula') personCedula: string) {
-    return this.usersService.deleteByPersonCedula(personCedula);
+    return this.usersService.deleteFromCredentials(personCedula);
   }
 
   // POST /users/delete-all-access   body: { specialCode } — «BORRAR CREDENCIALES»:

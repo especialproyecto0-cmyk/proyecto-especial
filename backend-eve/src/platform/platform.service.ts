@@ -89,7 +89,7 @@ export class PlatformService {
       return {
         ...campaignInfo(c),
         responsible: responsibles.get(c.id) ?? null,
-        securityCode: this.tenancy.securityCodeOf(c.id),
+        securityCode: this.tenancy.storedSecurityCode(c.id),
         canDelete: campaigns.length > 1,
         active: c.active,
         createdAt: c.createdAt,
@@ -150,7 +150,7 @@ export class PlatformService {
       patch.securityCode = code;
     }
     const campaign = await this.tenancy.updateCampaign(id, patch);
-    return { ...campaignInfo(campaign), active: campaign.active, securityCode: this.tenancy.securityCodeOf(campaign.id) };
+    return { ...campaignInfo(campaign), active: campaign.active, securityCode: this.tenancy.storedSecurityCode(campaign.id) };
   }
 
   // El modo discreto de toda la app (ver docs/adr/0015 y tenancy/look.ts): uno solo, para

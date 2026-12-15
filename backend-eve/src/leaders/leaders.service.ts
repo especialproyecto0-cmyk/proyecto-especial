@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, Optional } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, Optional } from '@nestjs/common';
 import { EntryOptions, enteredByColumns, entryHow, fillMissingPersonFields } from '../shared/entry-options.js';
 import { MovementsService } from '../movements/movements.service.js';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -17,6 +17,7 @@ import { findInParts } from '../shared/in-parts.js';
 import { reconnectAffiliatePhotos } from '../affiliates/affiliate-photo-reconnect.js';
 import { safeError } from '../shared/safe-error.js';
 import { leaderDigitState } from '../digitizers/leader-digit.rules.js';
+import { GONE_WHILE_EDITING, updatePersonFields } from '../people/person-edit.js';
 
 interface CreateLeaderInput {
   cedula: string;
@@ -400,29 +401,20 @@ export class LeadersService {
       if (!coordinator) {
         throw new BadRequestException(`El Coordinador con cédula "${data.coordinatorCedula}" no existe`);
       }
-      leader.coordinatorCedula = data.coordinatorCedula;
-      await this.leadersRepository.save(leader);
+      // Solo el coordinador (con save se reescribía la fila, y si alguien lo quitaba mientras tanto, volvía; hallazgo n.º 158)
+      const moved = await this.leadersRepository.update({ personCedula }, { coordinatorCedula: data.coordinatorCedula });
+      if (!moved.affected) throw new NotFoundException(GONE_WHILE_EDITING);
     }
 
-    const person = await this.peopleRepository.findOneBy({ cedula: personCedula });
-    if (person) {
-      if (data.firstName) person.firstName = normalizeUpperRequired(data.firstName);
-      if (data.lastName) person.lastName = normalizeUpperRequired(data.lastName);
-      if (data.phone !== undefined) person.phone = data.phone ? (cleanPhone(data.phone) ?? data.phone) : data.phone;
-      if (data.phone2 !== undefined) person.phone2 = data.phone2 ? (cleanPhone(data.phone2) ?? data.phone2) : data.phone2;
-      if (data.email !== undefined) person.email = data.email ? (cleanEmail(data.email) ?? data.email) : data.email;
-      if (data.address !== undefined) person.address = cleanAddress(data.address) ?? person.address;
-      if (data.neighborhood !== undefined) person.neighborhood = neighborhoodValue(data.neighborhood) ?? person.neighborhood;
-      if (data.municipality !== undefined) person.municipality = municipalityValue(data.municipality) ?? person.municipality;
-      if (data.birthDate !== undefined) person.birthDate = data.birthDate;
-      if (data.sex !== undefined) person.sex = normalizeUpper(data.sex) ?? person.sex;
-      await this.peopleRepository.save(person);
-    }
+    // Solo lo que viene: lo que otro cambió mientras tanto (la foto, la aprobación) se queda (hallazgo n.º 158)
+    await updatePersonFields(this.peopleRepository, personCedula, data);
 
-    return this.leadersRepository.findOne({
+    const out = await this.leadersRepository.findOne({
       where: { personCedula },
       relations: ['person', 'coordinator', 'coordinator.person'],
-    }) as Promise<Leader>;
+    });
+    if (!out) throw new NotFoundException(GONE_WHILE_EDITING);
+    return out;
   }
 
   // No se deja borrar un líder con afiliados debajo — hay que reasignarlos o

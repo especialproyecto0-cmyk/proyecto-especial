@@ -501,3 +501,19 @@ describe('UsersService', () => {
     });
   });
 });
+
+// Hallazgo n.º 94: quitar un digitador pide el código de seguridad en su pantalla, pero desde Credenciales se quitaba sin él
+describe('quitar una cuenta desde Credenciales', () => {
+  it('a un digitador no: se quita en Cargas › Digitadores, con el código; a los demás sí', async () => {
+    const usersRepo = mockRepository<User>();
+    const remove = vi.fn(async (u: User) => u);
+    (usersRepo as unknown as { remove: unknown }).remove = remove;
+    const service = new UsersService(usersRepo, mockRepository<Person>());
+    vi.mocked(usersRepo.findOneBy).mockResolvedValue({ personCedula: 'D1', role: 'digitador' } as User);
+    await expect(service.deleteFromCredentials('D1')).rejects.toThrow('Cargas › Digitadores');
+    expect(remove).not.toHaveBeenCalled();
+    const ped = { personCedula: 'P1', role: 'pedagogo' } as User;
+    vi.mocked(usersRepo.findOneBy).mockResolvedValue(ped);
+    await expect(service.deleteFromCredentials('P1')).resolves.toMatchObject({ deleted: true });
+  });
+});

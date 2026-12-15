@@ -351,3 +351,49 @@ describe('el modo discreto de toda la app (ADR 0015)', () => {
     expect(row).toMatchObject({ discreetIconId: null, discreetIconVersion: null });
   });
 });
+
+// Hallazgo n.º 74: las campañas sin código propio aceptaban el de antes, que está escrito en el programa
+describe('el código de seguridad de una campaña sin código propio', () => {
+  it('no vale el de antes ni ninguno que se pueda escribir; al Super Admin se le muestra que no tiene', async () => {
+    const { LEGACY_SECURITY_CODE } = await import('./campaign.entity.js');
+    const tenancy = new TenancyService({} as DataSource);
+    (tenancy as unknown as { campaigns: Campaign[] }).campaigns = [
+      { id: 1, name: 'Vieja', securityCode: null } as Campaign,
+      { id: 2, name: 'Nueva', securityCode: 'AB12CD' } as Campaign,
+    ];
+    expect(tenancy.securityCodeOf(1)).not.toBe(LEGACY_SECURITY_CODE);
+    expect(tenancy.securityCodeOf(1)).not.toMatch(/^[A-Za-z0-9]{4,12}$/);
+    expect(tenancy.securityCodeOf(99)).not.toBe(LEGACY_SECURITY_CODE);
+    expect(tenancy.securityCodeOf(2)).toBe('AB12CD');
+    expect(tenancy.storedSecurityCode(1)).toBeNull();
+    expect(tenancy.storedSecurityCode(2)).toBe('AB12CD');
+  });
+
+  it('al arrancar, cada campaña sin código recibe uno al azar de 6 cifras, en una sola consulta', async () => {
+    const { ensureSecurityCodes, RANDOM_CODE_SQL } = await import('./tenancy.bootstrap.js');
+    const query = vi.fn(async () => [[], 2]);
+    expect(await ensureSecurityCodes({ query } as never)).toBe(2);
+    const [sql] = (query.mock.calls as unknown as string[][])[0];
+    expect(sql).toContain(`SET "securityCode" = ${RANDOM_CODE_SQL}`);
+    expect(sql).toContain(`WHERE "securityCode" IS NULL OR btrim("securityCode") = ''`);
+  });
+});
+
+// Hallazgo n.º 157: un guardado del Admin en Planillas (que cambia la campaña) deshacía lo que el Super Admin acababa
+// de cambiar en la misma fila (suspenderla, el código, el censo, los dos pasos)
+describe('cambiar una campaña', () => {
+  it('solo cambia lo que viene: nunca vuelve a escribir la fila entera', async () => {
+    const update = vi.fn(async () => ({ affected: 1 }));
+    const save = vi.fn();
+    const repo = { update, save, findOneBy: vi.fn(async () => ({ id: 4, active: false })), find: vi.fn(async () => []) };
+    const tenancy = new TenancyService({ getRepository: () => repo } as unknown as DataSource);
+    vi.spyOn(tenancy, 'refreshCampaigns').mockResolvedValue([]);
+    const campaign = await tenancy.updateCampaign(4, { digitizerMode: 'sheets' } as never);
+    expect(update).toHaveBeenCalledWith({ id: 4 }, { digitizerMode: 'sheets' });
+    expect(save).not.toHaveBeenCalled();
+    // Lo que el Super Admin cambió mientras tanto se queda (aquí: suspendida)
+    expect(campaign).toMatchObject({ active: false });
+    update.mockResolvedValueOnce({ affected: 0 });
+    await expect(tenancy.updateCampaign(99, { name: 'X' })).rejects.toThrow('No existe la campaña 99');
+  });
+});

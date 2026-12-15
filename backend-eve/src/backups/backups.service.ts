@@ -23,6 +23,7 @@ import {
   saveAccessOfToday,
 } from './restore-access.js';
 import { keepCampaignNumbersAhead } from '../tenancy/campaign-numbers.js';
+import { RANDOM_CODE_SQL } from '../tenancy/tenancy.bootstrap.js';
 import { dropForeignPhotos } from './foreign-photos.js';
 import { PLATFORM_OWNER } from '../tenancy/username-owners.js';
 import { Campaign } from '../tenancy/campaign.entity.js';
@@ -785,7 +786,9 @@ export class BackupsService
         const info = summary.header.campaigns.find((c) => c.id === t)!;
         if (!isCampaignNumber(t)) throw new BadRequestException(WRONG_CAMPAIGN_NUMBER);
         await this.main.query(
-          `INSERT INTO public.campaigns (id, name, type, active, "securityCode", "createdAt", "censusEnabled") VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          // Sin código propio en el respaldo: uno nuevo al azar, nunca el de antes (hallazgo n.º 74)
+          `INSERT INTO public.campaigns (id, name, type, active, "securityCode", "createdAt", "censusEnabled")
+           VALUES ($1, $2, $3, $4, COALESCE(NULLIF(btrim($5::text), ''), ${RANDOM_CODE_SQL}), $6, $7)`,
           [
             info.id,
             info.name,
@@ -964,7 +967,8 @@ export class BackupsService
           await putBackAccessOfToday(qr, t);
         } else {
           await qr.query(
-            `UPDATE public.campaigns SET name = $2, type = $3, "securityCode" = $4, "createdAt" = $5 WHERE id = $1`,
+            `UPDATE public.campaigns SET name = $2, type = $3, "createdAt" = $5,
+               "securityCode" = COALESCE(NULLIF(btrim($4::text), ''), ${RANDOM_CODE_SQL}) WHERE id = $1`,
             [t, info.name, info.type, info.securityCode, info.createdAt],
           );
           await dropMovedPushSubscriptions(

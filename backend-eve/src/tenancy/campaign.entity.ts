@@ -8,8 +8,9 @@ export const CAMPAIGN_TYPES: CampaignType[] = ['concejal', 'edil'];
 
 // Código de seguridad que se pide para los borrados de Configuración y para
 // restablecer la contraseña de un Admin. Era uno solo para todo EVE; ahora
-// cada campaña tiene el suyo (lo pone el Super Admin). Las campañas que ya
-// existían siguen con este hasta que se lo cambien.
+// cada campaña tiene el suyo (lo pone el Super Admin). Desde el hallazgo n.º 74
+// ya no vale para ninguna campaña (la que no tenga el suyo recibe uno al azar al
+// arrancar): solo queda para las pruebas que arman un servicio sin campañas.
 export const LEGACY_SECURITY_CODE = '189220';
 export const SECURITY_CODE_PATTERN = /^[A-Za-z0-9]{4,12}$/;
 
@@ -33,7 +34,7 @@ export class Campaign {
   @Column({ default: true })
   active: boolean;
 
-  // null = el de siempre (LEGACY_SECURITY_CODE). Se guarda tal cual, sin
+  // null = sin código propio: no vale ninguno (hallazgo n.º 74; al arrancar se le pone uno). Se guarda tal cual, sin
   // cifrar, para que el Super Admin lo pueda ver: no es la contraseña para
   // entrar, solo la segunda traba de los borrados.
   @Column({ type: 'varchar', nullable: true })

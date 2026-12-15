@@ -4804,9 +4804,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       llegan al líder que digita, por el punto 91).
       En el main de hoy (paso e, terminado): de 51 registros, solo 6 tienen un cambio dentro de la función del
       camino, y los 6 siguen vivos al volver a probarlos en local; la foto cambiada después de verificar y el barrio
-      sin revisión que ven todas ahora también los provoca el líder que digita (punto 91). Falta el crítico final
-      (corriendo), el informe completo y la explicación (borradores listos, fuera del repositorio); arreglarlos, con su
-      «dale».
+      sin revisión que ven todas ahora también los provoca el líder que digita (punto 91). El crítico que siguió a la
+      oleada 7 propuso un tema más: el Coordinador y el Líder reciben la ficha entera de los afiliados y líderes de su
+      lista (con el usuario de entrada del digitador y la marca «para eliminar» del Pedagogo de afiliados, que su panel
+      no usa). Las listas de Pedagogía que había dejado buscador-59 las dio por cubiertas (misma causa que el n.º 84,
+      igual al 119 de B). Espera la decisión del usuario: correr ese tema (oleada 8) o dejarlo anotado. Luego, el
+      informe completo y la explicación (borradores listos, fuera del repositorio); arreglarlos, con su «dale».
       `qa/carga` y el vigía (c6) quedaron fuera de esta pasada: se propone revisarlos aparte. Una tarea programada cada
       hora la retoma cuando el límite de uso la corta.
     - **Sesión B:** por arrancar.

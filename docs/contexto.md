@@ -4823,6 +4823,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `docs/seguridad/hallazgos.md` de su rama, ninguno arreglado. A medias: c15, c16 y c18 (6 candidatos sin validar
       o sin juntar) y c17 (el revisor se cortó sin escribir). Falta: validar esos 6, sus verificadores, otro crítico,
       el crítico de los 52 temas con la tabla B, el informe y explicarle al usuario.
+    - **Decisión del usuario (15 dic 2026): se corrige todo, para estar seguros.** También los bajos y los
+      informativos; nada queda como «riesgo aceptado» sin que él lo diga. Entra: los 47 confirmados de la sesión A
+      (más lo que salga de sus 6 candidatos a medias), lo que sigue abierto del n.º 104 (ver la foto con una dirección
+      firmada antes del traspaso), los por validar en cuanto haya el dato (n.º 64 y 119, y los 3 de la sesión A) y lo
+      que encuentre la revisión final a fondo. Cada arreglo, como las tandas de la sesión B: con su prueba, la QA
+      completa y, para main, «súbelo a main». Por la regla del reparto (`docs/seguridad/pasada-2.md`), los de la
+      sesión A los arregla la sesión A; falta que el usuario diga si la retoma o si la sesión B los toma.
     - **Sesión B: terminada (14 dic 2026), en modo automático desde ese día.** Sus 19 temas revisados sobre el código
       del 7 dic, con 24 candidatos probados en una copia local, un verificador independiente para cada uno y la revisión
       final de cada registro. **19 confirmados (12 medios, 6 bajos, 1 informativo; n.º 100 a 118), 3 por validar

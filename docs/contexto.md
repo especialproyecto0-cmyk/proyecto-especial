@@ -4802,8 +4802,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       abuso»: una campaña que frena o congela el servidor que comparten todas. Además: de los 50 registros de antes,
       solo 6 tienen un cambio de main dentro de las funciones de su camino y los 6 siguen vivos (dos ahora también
       llegan al líder que digita, por el punto 91).
-      Falta: el crítico final, volver a probar en local 5 registros contra main de hoy, el
-      informe completo y explicarle cada hallazgo al usuario (empezando por los altos); arreglarlos, con su «dale».
+      En el main de hoy (paso e): de 51 registros, solo 6 tienen un cambio dentro de la función del camino. Ya
+      se volvieron a probar 3: el n.º 167 sigue, y la foto cambiada después de verificar y el barrio sin revisión que
+      ven todas siguen y ahora también los provoca el líder que digita (punto 91). Falta volver a probar 3, el crítico
+      final (los dos se detuvieron el 15 dic por una interrupción y esperan la palabra del usuario para volver a
+      lanzarse), el informe completo y la explicación (borradores listos, fuera del repositorio); arreglarlos, con su
+      «dale».
       `qa/carga` y el vigía (c6) quedaron fuera de esta pasada: se propone revisarlos aparte. Una tarea programada cada
       hora la retoma cuando el límite de uso la corta.
     - **Sesión B:** por arrancar.

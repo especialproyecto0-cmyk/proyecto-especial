@@ -13,7 +13,18 @@ import * as bcrypt from 'bcrypt';
 import { Turns } from '../shared/turns.js';
 
 export const LOGIN_AT_ONCE = Math.max(1, Math.floor(Number(process.env.LOGIN_AT_ONCE) || 32));
-export const LOGIN_TURNS = new Turns(LOGIN_AT_ONCE);
+// Hallazgo n.º 70: la fila era una sola para todas las campañas, sin tope de los que esperan y sin soltar a quien ya se
+// fue; alguien sin cuenta, con muchos intentos seguidos, la llenaba y los de verdad no lograban entrar. Ahora:
+// - los turnos se reparten por conexión (la de cada intento, ver client-connection.ts): uno de cada conexión por
+//   vuelta, así los muchos intentos de una no hacen esperar a las demás;
+// - quien cierra la pantalla mientras espera sale de la fila sin gastar turno;
+// - y hay tope de cuántos esperan (en total y por conexión): con más, LOGIN_BUSY enseguida.
+// Holgados: 1.000 personas entrando en 5 minutos (el pico del día de elecciones) casi nunca hacen fila, y una oficina
+// con muchos en la misma red no llega a 100 esperando a la vez.
+export const LOGIN_WAITING = 2_000;
+export const LOGIN_WAITING_PER_CONNECTION = 100;
+export const LOGIN_TURNS = new Turns(LOGIN_AT_ONCE, { waiting: LOGIN_WAITING, perOwner: LOGIN_WAITING_PER_CONNECTION });
+export const LOGIN_BUSY = 'Hay muchas personas entrando en este momento. Espera unos segundos y vuelve a intentar.';
 
 const KEEP = 50;
 const recent: number[] = [];

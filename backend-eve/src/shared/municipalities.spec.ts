@@ -119,7 +119,8 @@ describe('ciudad muy larga', () => {
     for (const text of [`X${' D'.repeat(20_000)} 1`, `X${' DISTRITO'.repeat(4_000)} 1`]) {
       const t = performance.now();
       expect(officialMunicipality(text)).toBeUndefined();
-      expect(municipalityValue(text)).toBe(text);
+      // Se guarda sin leer como ciudad, recortada a su tope (tanda A2, n.º 175)
+      expect(municipalityValue(text)).toBe(text.slice(0, 100));
       expect(performance.now() - t).toBeLessThan(300);
     }
   });

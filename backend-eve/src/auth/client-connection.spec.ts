@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clientConnection } from './client-connection.js';
+import { FORWARDED_MAX, clientConnection } from './client-connection.js';
 
 // Como llega una petición
 function request(
@@ -54,27 +54,67 @@ describe('Desde qué conexión llega un intento de entrar', () => {
     );
   });
 
-  it('un X-Real-IP que no coincide no cuenta para nadie: ni para otro, ni para el borde', () => {
+  // Hallazgo n.º 99: antes un X-Real-IP que no coincidía apagaba el límite por conexión. Si Railway dejara pasar
+  // el que manda quien pide, cualquiera lo apagaba inventándolo. Ahora cuenta la pareja borde y persona.
+  it('un X-Real-IP inventado no apaga el límite: cuenta la pareja borde y persona, nunca a otro ni al borde', () => {
     const forwarded = { 'x-forwarded-for': '181.50.1.2, 34.1.2.3' };
-    expect(request({ ...forwarded, 'x-real-ip': '9.9.9.9' }).key).toBeNull();
-    expect(request({ ...forwarded, 'x-real-ip': '34.1.2.3' }).key).toBeNull();
-    expect(
-      request({ ...forwarded, 'x-real-ip': '9.9.9.9, 181.50.1.2' }).key,
-    ).toBeNull();
-    expect(request(forwarded).key).toBeNull();
+    const keys = ['9.9.9.9', '34.1.2.3', '9.9.9.9, 181.50.1.2', 'basura'].map(
+      (realIp) => request({ ...forwarded, 'x-real-ip': realIp }).key,
+    );
+    keys.push(request(forwarded).key);
+    expect(keys[0]).toMatch(/^ip:[0-9a-f]{32}$/);
+    // Lo invente como lo invente, es la misma: los intentos se suman
+    expect(new Set(keys).size).toBe(1);
+    // No es la de nadie más: ni la del X-Real-IP inventado, ni la del borde
+    expect(keys[0]).not.toBe(railway('9.9.9.9').key);
+    expect(keys[0]).not.toBe(railway('34.1.2.3', '34.9.9.9').key);
+    // Otra persona por el mismo borde, otra cuenta
+    expect(keys[0]).not.toBe(
+      request({
+        'x-forwarded-for': '190.25.7.8, 34.1.2.3',
+        'x-real-ip': '9.9.9.9',
+      }).key,
+    );
+    expect(request(forwarded).detail).toMatch(
+      /x-real-ip no coincide: cuenta la pareja borde y persona$/,
+    );
   });
 
-  it('si Railway cambiara la forma (sin el borde), no se sabe: no cuenta lo inventable', () => {
+  // Hallazgo n.º 69: una lista enorme de direcciones se leía entera en cada intento de entrar
+  it('de una lista enorme solo mira las últimas, y rápido', () => {
+    const real = railway('181.50.1.2').key;
+    const junk = Array.from(
+      { length: 50_000 },
+      (_, i) => `9.${(i >> 16) & 255}.${(i >> 8) & 255}.${i & 255}`,
+    ).join(', ');
+    const started = performance.now();
+    const c = railway('181.50.1.2', '34.1.2.3', `${junk}, `);
+    expect(performance.now() - started).toBeLessThan(50);
+    expect(c.key).toBe(real);
+    expect(c.route.split(' › ')).toHaveLength(FORWARDED_MAX + 1);
+    // Un X-Real-IP o un Cf-Connecting-IP enorme tampoco se parte entero
+    const again = performance.now();
+    const huge = request({
+      'x-forwarded-for': '181.50.1.2, 34.1.2.3',
+      'x-real-ip': `181.50.1.2, ${junk}`,
+      'cf-connecting-ip': junk,
+    });
+    expect(performance.now() - again).toBeLessThan(50);
+    expect(huge.key).toBe(real);
+  });
+
+  it('si Railway cambiara la forma (sin el borde), no le cuenta los intentos a lo inventable', () => {
     expect(
       request({ 'x-forwarded-for': '181.50.1.2', 'x-real-ip': '181.50.1.2' })
         .key,
     ).toBeNull();
-    expect(
-      request({
-        'x-forwarded-for': '9.9.9.9, 181.50.1.2',
-        'x-real-ip': '181.50.1.2',
-      }).key,
-    ).toBeNull();
+    // Lo de la izquierda (9.9.9.9) lo pudo inventar quien pide: nunca se le cuentan a esa dirección
+    const shifted = request({
+      'x-forwarded-for': '9.9.9.9, 181.50.1.2',
+      'x-real-ip': '181.50.1.2',
+    }).key;
+    expect(shifted).not.toBe(railway('9.9.9.9').key);
+    expect(shifted).not.toBe(railway('9.9.9.9', '34.9.9.9').key);
   });
 
   it('si alguien se conecta directo (sin pasar por Railway), no se sabe aunque invente las dos cabeceras', () => {

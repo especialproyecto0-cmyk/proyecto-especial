@@ -21,8 +21,13 @@ export const MAX_LOGIN_ATTEMPTS = 5;
 export const LOGIN_PAUSE_MINUTES = 15;
 const PAUSE_SECONDS = LOGIN_PAUSE_MINUTES * 60;
 const BAD_CREDENTIALS = 'Usuario o contraseña incorrectos';
-// Las filas viejas (sobre todo de usuarios que no existen) se borran solas
-const CLEANUP_EVERY_MS = 10 * 60_000;
+// Las filas viejas (sobre todo de usuarios que no existen) se borran solas. Una fila sin pausa y sin intentos en
+// 15 minutos ya no cuenta para nada (el siguiente intento empieza de cero), así que se borra a los 20 minutos y no
+// después de un día: con muchos intentos de usuarios inventados, la tabla crecía sin tope y su limpieza se volvía
+// pesada para todas las campañas (hallazgo n.º 79). Se borra de a partes, para que ninguna limpieza sea larga.
+const CLEANUP_EVERY_MS = 5 * 60_000;
+export const STALE_AFTER_SECONDS = PAUSE_SECONDS + 5 * 60;
+export const CLEANUP_PART = 50_000;
 
 // Además, por conexión de internet (ver clientConnection): con 100 fallos en
 // 15 minutos desde la misma conexión, sin importar el usuario, esa conexión
@@ -392,19 +397,32 @@ export class LoginAttempts extends LoginAttemptsBase implements OnModuleInit {
     return new Map(rows.map((r) => [r.key, new Date(r.lockedUntil)]));
   }
 
-  // Cada tanto (no en cada intento), borra lo de hace más de un día
+  // Cada tanto (no en cada intento), borra lo que ya no cuenta: sin pausa vigente y sin intentos en 20 minutos
   private cleanupNowAndThen(): void {
     if (Date.now() - this.lastCleanup < CLEANUP_EVERY_MS) return;
     this.lastCleanup = Date.now();
-    this.main
-      .query(
-        `DELETE FROM public.login_attempts
-          WHERE "lastAttemptAt" < now() - interval '1 day'
-            AND ("lockedUntil" IS NULL OR "lockedUntil" < now())`,
-      )
-      .catch((err) =>
-        this.logger.warn(`No se pudieron borrar los viejos: ${errorText(err)}`),
+    this.removeStale().catch((err) =>
+      this.logger.warn(`No se pudieron borrar los viejos: ${errorText(err)}`),
+    );
+  }
+
+  // De a CLEANUP_PART filas por consulta, hasta que no queden (o 20 partes: lo demás, en la siguiente vuelta)
+  async removeStale(): Promise<number> {
+    let removed = 0;
+    for (let part = 0; part < 20; part++) {
+      const res: unknown = await this.main.query(
+        `DELETE FROM public.login_attempts WHERE key IN (
+           SELECT key FROM public.login_attempts
+            WHERE "lastAttemptAt" < now() - make_interval(secs => $1)
+              AND ("lockedUntil" IS NULL OR "lockedUntil" < now())
+            LIMIT $2)`,
+        [STALE_AFTER_SECONDS, CLEANUP_PART],
       );
+      const count = Array.isArray(res) && typeof res[1] === 'number' ? res[1] : 0;
+      removed += count;
+      if (count < CLEANUP_PART) break;
+    }
+    return removed;
   }
 }
 

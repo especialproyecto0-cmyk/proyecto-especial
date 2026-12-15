@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository, In, IsNull, Not } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { hashMany } from '../auth/password-hash.js';
 import { cleanCedulas } from '../shared/id-list.js';
@@ -15,6 +15,7 @@ import { recordActivity } from '../digitizers/coordinator-activity.js';
 import { recordLoginDay, syncDigitizerPeriods } from '../digitizers/digitizer-activity.js';
 import { ROWS_PER_INSERT } from '../shared/in-parts.js';
 import { seal } from '../auth/secret-box.js';
+import { NEXT_SESSION, accountUpdated, updateAccount, updateAccounts } from './account-writes.js';
 import { RemovedAccountsService } from './removed-accounts.service.js';
 import { isRecoverable, nameKey } from './removed-accounts.rules.js';
 import { SecurityCodeService } from '../tenancy/security-code.service.js';
@@ -629,11 +630,18 @@ export class UsersService {
     }
 
     const plainPassword = this.generateRandomPassword();
-    user.passwordHash = await bcrypt.hash(plainPassword, 10);
-    // El Ayudante: su coordinador y el admin la siguen viendo (cifrada en la base)
-    if (user.role === 'ayudante' || user.role === 'visor_aux') user.helperSecret = seal(plainPassword);
-    user.sessionVersion = (user.sessionVersion ?? 0) + 1; // la sesión abierta con la contraseña vieja se cierra
-    await this.usersRepository.save(user);
+    // El Ayudante: su coordinador y el admin la siguen viendo (cifrada en la base). La sesión abierta con la
+    // contraseña vieja se cierra (sube la versión). Si otra persona la quitó mientras tanto, no vuelve a existir.
+    await updateAccount(
+      this.usersRepository,
+      user.id,
+      {
+        passwordHash: await bcrypt.hash(plainPassword, 10),
+        ...(user.role === 'ayudante' || user.role === 'visor_aux' ? { helperSecret: seal(plainPassword) } : {}),
+        sessionVersion: NEXT_SESSION,
+      },
+      NO_ACCOUNT,
+    );
     await this.clearLoginAttempts([user]);
 
     return {
@@ -659,18 +667,21 @@ export class UsersService {
     const toReset = users.filter((u) => !resetNeedsCode(u.role));
     const passwords = toReset.map(() => this.generateRandomPassword());
     const hashes = await hashMany(passwords);
-    toReset.forEach((u, i) => {
-      u.passwordHash = hashes[i];
-      if (u.role === 'ayudante' || u.role === 'visor_aux') u.helperSecret = seal(passwords[i]);
-      u.sessionVersion = (u.sessionVersion ?? 0) + 1;
-    });
-    if (toReset.length > 0) await this.usersRepository.save(toReset, { chunk: ROWS_PER_INSERT });
-    await this.clearLoginAttempts(toReset);
-    const plainByCedula = new Map(toReset.map((u, i) => [u.personCedula, passwords[i]]));
+    // Una por una (cada una con su clave): la que otra persona quitó mientras tanto no vuelve a existir
+    const plainByCedula = new Map<string, string>();
+    for (const [i, u] of toReset.entries()) {
+      const change = {
+        passwordHash: hashes[i],
+        ...(u.role === 'ayudante' || u.role === 'visor_aux' ? { helperSecret: seal(passwords[i]) } : {}),
+        sessionVersion: NEXT_SESSION,
+      };
+      if (await accountUpdated(this.usersRepository, u.id, change)) plainByCedula.set(u.personCedula, passwords[i]);
+    }
+    await this.clearLoginAttempts(toReset.filter((u) => plainByCedula.has(u.personCedula)));
 
     return cedulas.map((personCedula) => {
       const user = byCedula.get(personCedula);
-      if (!user) return { personCedula, success: false, message: NO_ACCOUNT };
+      if (!user || (!resetNeedsCode(user.role) && !plainByCedula.has(personCedula))) return { personCedula, success: false, message: NO_ACCOUNT };
       const base = { personCedula, firstName: user.person?.firstName, lastName: user.person?.lastName, role: user.role, username: user.username };
       if (resetNeedsCode(user.role)) {
         const who = user.role === 'admin' ? 'Es Admin' : 'Es Visor';
@@ -691,18 +702,16 @@ export class UsersService {
     const users = await this.usersRepository.find({ where: { personCedula: In(cedulas) } });
     const admins = users.filter((u) => u.role === 'admin').length;
     const toChange = users.filter((u) => u.role !== 'admin' && (suspend ? !u.suspendedAt : !!u.suspendedAt));
-    for (const u of toChange) {
-      if (suspend) {
-        u.suspendedAt = new Date();
-        u.sessionVersion = (u.sessionVersion ?? 0) + 1;
-      } else {
-        u.suspendedAt = null;
-      }
-    }
-    if (toChange.length > 0) await this.usersRepository.save(toChange, { chunk: ROWS_PER_INSERT });
+    // Solo las que siguen ahí y siguen como se leyeron (la que otra persona quitó no vuelve a existir)
+    const changed = await updateAccounts(
+      this.usersRepository,
+      toChange.map((u) => u.id),
+      suspend ? { suspendedAt: new Date(), sessionVersion: NEXT_SESSION } : { suspendedAt: null },
+      { role: Not('admin'), suspendedAt: suspend ? IsNull() : Not(IsNull()) },
+    );
     // El historial de plazos de los digitadores (su calendario de actividad)
     if (toChange.some((u) => u.role === 'digitador')) await syncDigitizerPeriods(this.usersRepository);
-    return { changed: toChange.length, skippedAdmins: admins };
+    return { changed, skippedAdmins: admins };
   }
 
   // Plazo de acceso a los marcados (uno o varios): hasta esa fecha y hora pueden
@@ -720,10 +729,9 @@ export class UsersService {
     const users = await this.usersRepository.find({ where: { personCedula: In(cedulas) } });
     const admins = users.filter((u) => u.role === 'admin').length;
     const toChange = users.filter((u) => u.role !== 'admin');
-    toChange.forEach((u) => (u.accessUntil = until));
-    if (toChange.length > 0) await this.usersRepository.save(toChange, { chunk: ROWS_PER_INSERT });
+    const changed = await updateAccounts(this.usersRepository, toChange.map((u) => u.id), { accessUntil: until }, { role: Not('admin') });
     if (toChange.some((u) => u.role === 'digitador')) await syncDigitizerPeriods(this.usersRepository, now);
-    return { changed: toChange.length, skippedAdmins: admins, accessUntil: until };
+    return { changed, skippedAdmins: admins, accessUntil: until };
   }
 
   // Actualiza la "última vez visto" de un usuario — llamado por el heartbeat del frontend.

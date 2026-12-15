@@ -226,3 +226,41 @@ describe('AuthService', () => {
     });
   });
 });
+
+// Hallazgo n.º 77: una clave que no era texto daba con el usuario del Super Admin un error distinto (500) al de los
+// demás (401), y así se podía averiguar cuál era ese usuario
+describe('la clave o el usuario que no son texto', () => {
+  async function service(kind: 'platform' | 'campaign') {
+    const passwordHash = await bcrypt.hash('clave', 4);
+    const user = { id: 1, username: 'u', role: 'pedagogo', passwordHash, person: {} };
+    return new AuthService(
+      { findByUsername: vi.fn().mockResolvedValue(user) } as unknown as UsersService,
+      {} as unknown as JwtService,
+      mockRepository<Leader>(),
+      mockRepository<Coordinator>(),
+      {
+        locateUsername: vi.fn(async (username: string) =>
+          username !== 'u'
+            ? null
+            : kind === 'platform'
+              ? { kind, admin: { username, passwordHash } }
+              : { kind, campaign: { id: 1, active: true, name: 'C', type: 'x' } },
+        ),
+        run: (_id: number, fn: () => unknown) => fn(),
+      } as unknown as TenancyService,
+      {} as unknown as TwoFactorService,
+    );
+  }
+
+  it('el Super Admin y una cuenta de campaña responden igual: usuario o contraseña incorrectos', async () => {
+    forgetCheckTimes();
+    for (const kind of ['platform', 'campaign'] as const) {
+      const svc = await service(kind);
+      // Cuatro: el quinto fallo seguido ya es la pausa de 15 minutos (también igual para todos)
+      for (const password of [12345, { $ne: '' }, ['clave'], null])
+        await expect(svc.login('u', password as unknown as string)).rejects.toThrow(UnauthorizedException);
+      // Un usuario que no es texto es como uno que no existe
+      await expect(svc.login({ u: 1 } as unknown as string, 'clave')).rejects.toThrow(UnauthorizedException);
+    }
+  }, 20_000);
+});

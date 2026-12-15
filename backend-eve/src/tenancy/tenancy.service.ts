@@ -424,12 +424,42 @@ export class TenancyService implements OnApplicationShutdown {
     if (this.campaigns.length === 0) return null;
     const find = async () => {
       const union = this.campaigns.map((c) => `SELECT ${c.id} AS cid FROM "${schemaFor(c.id)}".users WHERE username = $1`).join(' UNION ALL ');
-      const rows: Array<{ cid: number }> = await this.main.query(`${union} LIMIT 1`, [username]);
-      return rows[0] ? this.findCampaign(Number(rows[0].cid)) : undefined;
+      try {
+        const rows: Array<{ cid: number }> = await this.main.query(`${union} LIMIT 1`, [username]);
+        return rows[0] ? this.findCampaign(Number(rows[0].cid)) : undefined;
+      } catch (err) {
+        // Una campaña sin su tabla de cuentas (un momento al crearla o al borrarla, o si eso falló a medias) hacía fallar
+        // la búsqueda de todas: nadie de ninguna campaña podía entrar (hallazgo n.º 91). Se busca en cada una, sin esa.
+        this.noteBrokenUsers(err);
+        return this.findUsernameOneByOne(username);
+      }
     };
     // No está: puede ser de una campaña recién creada en otro servidor
     const campaign = (await find()) ?? ((await this.refreshOnMiss()) ? await find() : undefined);
     return campaign ? { kind: 'campaign', campaign } : null;
+  }
+
+  // La búsqueda de una en una, cuando alguna campaña no tiene lista su tabla de cuentas
+  private async findUsernameOneByOne(username: string): Promise<Campaign | undefined> {
+    for (const c of this.campaigns) {
+      try {
+        const rows: unknown[] = await this.main.query(`SELECT 1 FROM "${schemaFor(c.id)}".users WHERE username = $1 LIMIT 1`, [username]);
+        if (rows.length > 0) return this.findCampaign(c.id);
+      } catch {
+        // Esta es la que no está lista: se sigue con las demás
+      }
+    }
+    return undefined;
+  }
+
+  // En los registros, como mucho una vez por minuto (con muchos intentos de entrar no llena los registros)
+  private brokenUsersNotedAt = 0;
+  private noteBrokenUsers(err: unknown): void {
+    if (Date.now() - this.brokenUsersNotedAt < 60_000) return;
+    this.brokenUsersNotedAt = Date.now();
+    const e = err as { code?: unknown; driverError?: { code?: unknown } } | null;
+    const code = e?.code ?? e?.driverError?.code;
+    this.logger.warn(`Una campaña no tiene lista su tabla de cuentas (${typeof code === 'string' ? code : 'error'}): se busca el usuario de una en una`);
   }
 
   // Usuarios ya tomados FUERA de la tabla de usuarios de la campaña activa: el

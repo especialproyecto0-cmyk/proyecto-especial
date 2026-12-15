@@ -5,6 +5,7 @@ import { RolesGuard } from './roles.guard.js';
 import { Roles } from './roles.decorator.js';
 import type { UserRole } from '../users/user.entity.js';
 import { clientConnection } from './client-connection.js';
+import { leftSignal } from '../shared/left-signal.js';
 import { TwoFactorService } from './two-factor.service.js';
 import { LoginSessions, NOT_IN_SUPPORT, deviceFrom } from './login-sessions.service.js';
 import { AdminTwoFactorService } from './admin-two-factor.service.js';
@@ -55,9 +56,10 @@ export class AuthController {
 
     // La conexión, para el límite de intentos por conexión (ver LoginAttempts).
     // app: entra desde la app instalada (para la lista de sesiones abiertas).
+    // Si quien entra cierra la pantalla mientras espera su turno, sale de la fila (hallazgo n.º 70)
     @Post('login')
     login(@Body() body: { username: string; password: string; app?: boolean }, @Req() req: any) {
-        return this.authService.login(body.username, body.password, clientConnection(req), deviceFrom(req, body));
+        return this.authService.login(body?.username, body?.password, clientConnection(req), deviceFrom(req, body), leftSignal(req));
     }
 
     // Verificación en dos pasos del Super Admin (ver two-factor.service.ts) y del Admin de campaña

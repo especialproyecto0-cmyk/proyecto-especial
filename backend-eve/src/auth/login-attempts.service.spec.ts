@@ -1,12 +1,16 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import type { DataSource } from 'typeorm';
 import {
   ForbiddenException,
   HttpException,
   UnauthorizedException,
 } from '@nestjs/common';
 import {
+  CLEANUP_PART,
   InMemoryLoginAttempts,
+  LoginAttempts,
   LoginPausedException,
+  STALE_AFTER_SECONDS,
   MAX_CONNECTION_FAILURES,
   connectionLimitMode,
   loginKey,
@@ -430,5 +434,34 @@ describe('Límite de intentos por conexión de internet', () => {
     expect(connectionLimitMode(' OFF ')).toBe('off');
     expect(connectionLimitMode(undefined)).toBe('watch');
     expect(connectionLimitMode('si')).toBe('watch');
+  });
+});
+
+// Hallazgo n.º 79: cada intento con un usuario inventado dejaba una fila por un día; con muchos, la tabla crecía sin
+// tope. Ahora se borra lo que ya no cuenta (sin pausa y sin intentos en 20 minutos), de a partes.
+describe('la limpieza de los intentos viejos', () => {
+  it('borra lo de hace más de 20 minutos sin pausa vigente, de a partes', async () => {
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce([[], CLEANUP_PART])
+      .mockResolvedValueOnce([[], 7]);
+    const attempts = new LoginAttempts({ query } as unknown as DataSource);
+    expect(await attempts.removeStale()).toBe(CLEANUP_PART + 7);
+    expect(query).toHaveBeenCalledTimes(2);
+    const [sql, params] = query.mock.calls[0];
+    expect(sql).toMatch(/"lastAttemptAt" < now\(\) - make_interval\(secs => \$1\)/);
+    expect(sql).toMatch(/"lockedUntil" IS NULL OR "lockedUntil" < now\(\)/);
+    expect(params).toEqual([STALE_AFTER_SECONDS, CLEANUP_PART]);
+    // 15 minutos de la pausa más un margen: lo que ya no cuenta para nada, y nunca un día
+    expect(STALE_AFTER_SECONDS).toBe(20 * 60);
+  });
+
+  it('una fila de hace 20 minutos sin pausa ya no cuenta: el siguiente intento empieza de cero', async () => {
+    let now = Date.now();
+    const attempts = new InMemoryLoginAttempts(() => now);
+    for (let i = 0; i < 4; i++) await attempts.guard('ana', wrong).catch(() => null);
+    now += STALE_AFTER_SECONDS * 1000;
+    // Si contara, este sería el 5.º (pausa); empieza de cero: sigue siendo «contraseña incorrecta»
+    await expect(attempts.guard('ana', wrong)).rejects.toThrow(UnauthorizedException);
   });
 });

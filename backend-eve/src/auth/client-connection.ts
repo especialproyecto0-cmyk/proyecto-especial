@@ -12,11 +12,19 @@ import { jwtSecret } from './jwt-secret.js';
 // misma para todos los que entran por él; la de la persona cambia entre el
 // celular con datos y el PC con wifi, y coincide con X-Real-IP.
 //
-// Así que la persona es la dirección de afuera justo antes del borde, y
-// solo si coincide con X-Real-IP. Lo de más a la izquierda lo pudo inventar
-// cualquiera y no se mira. Si algo no cuadra (otra forma, como en local, o
-// alguien inventando cabeceras), no se sabe y el límite por conexión no
-// actúa: nunca bloquea a nadie por equivocación.
+// Así que la persona es la dirección de afuera justo antes del borde, si
+// coincide con X-Real-IP. Lo de más a la izquierda lo pudo inventar
+// cualquiera y no se mira.
+//
+// Si X-Real-IP no coincide (o no viene), antes el límite por conexión se
+// apagaba: si Railway dejara pasar el X-Real-IP que manda quien pide,
+// cualquiera lo apagaba inventándolo (hallazgo n.º 99). Ahora se cuenta la
+// pareja borde y persona: si Railway deja pasar X-Real-IP, esa pareja la puso
+// Railway y nadie la escoge; y si algún día Railway dejara de poner el borde,
+// la pareja lleva la dirección de verdad de quien pide, así que nunca le
+// cuenta los intentos a otro. Si la forma no cuadra (como en local, o alguien
+// conectándose directo), no se sabe y el límite por conexión no actúa: nunca
+// bloquea a nadie por equivocación.
 //
 // Si algún día se pone Cloudflare u otro intermediario delante del servidor,
 // esto hay que revisarlo: la dirección de ese intermediario quedaría en el
@@ -130,12 +138,32 @@ const ADDRESS_HEADERS = [
 const TEXT_HEADERS = ['x-railway-edge', 'via', 'cdn-loop'];
 const PRESENCE_HEADERS = ['cf-ray', 'x-amz-cf-id', 'x-served-by', 'forwarded'];
 
+// Cuántas direcciones de X-Forwarded-For se miran, desde la derecha: la
+// persona, el borde y las de adentro caben de sobra. Antes se leía la lista
+// entera, y una enorme ocupaba el servidor en cada intento de entrar, aun
+// sin cuenta (hallazgo n.º 69).
+export const FORWARDED_MAX = 10;
+const FORWARDED_TEXT_MAX = 1_000;
+
+function lastForwarded(text: string): string[] {
+  const cut = text.length > FORWARDED_TEXT_MAX;
+  const parts = (cut ? text.slice(-FORWARDED_TEXT_MAX) : text).split(',');
+  if (cut) parts.shift(); // la primera quedó partida
+  return parts.filter((s) => s.trim() !== '').slice(-FORWARDED_MAX);
+}
+
+// El primer valor de una cabecera, sin partir una lista enorme
+function firstValue(value: string): string {
+  const comma = value.indexOf(',');
+  return (comma < 0 ? value : value.slice(0, comma)).slice(0, 100);
+}
+
 function signals(headers: RequestLike['headers']): string {
   const out: string[] = [];
   for (const name of ADDRESS_HEADERS) {
     const value = headerText(headers[name]);
     if (value === undefined) continue;
-    const ip = parse(value.split(',')[0]);
+    const ip = parse(firstValue(value));
     out.push(
       `${name}=${!ip ? 'ilegible' : isInternal(ip) ? 'interna' : `«${digestOf(ip).slice(0, 6)}»`}`,
     );
@@ -151,9 +179,9 @@ function signals(headers: RequestLike['headers']): string {
 }
 
 export function clientConnection(req: RequestLike): Connection {
-  const forwarded = (headerText(req.headers['x-forwarded-for']) ?? '')
-    .split(',')
-    .filter((s) => s.trim() !== '');
+  const forwarded = lastForwarded(
+    headerText(req.headers['x-forwarded-for']) ?? '',
+  );
   const chain = [...forwarded, req.socket?.remoteAddress ?? ''].map(parse);
   const hop = (ip: Address | null, withMark: boolean) =>
     !ip
@@ -172,23 +200,33 @@ export function clientConnection(req: RequestLike): Connection {
   while (i >= 0 && chain[i] && isInternal(chain[i] as Address)) i--;
   const edge = chain[i];
   const person = chain[i - 1];
-  const realIp = parse(headerText(req.headers['x-real-ip']) ?? '');
   if (
     i < chain.length - 1 &&
     edge &&
     person &&
-    realIp &&
     !isInternal(edge) &&
     !isInternal(person)
   ) {
     const digest = digestOf(person);
-    if (digest === digestOf(realIp))
+    const realIp = parse(
+      firstValue(headerText(req.headers['x-real-ip']) ?? ''),
+    );
+    if (realIp && digestOf(realIp) === digest)
       return {
         key: `ip:${digest.slice(0, 32)}`,
         mark: digest.slice(0, 6),
         route,
         detail,
       };
+    const pair = createHmac('sha256', jwtSecret())
+      .update(`conexión-pareja:${digestOf(edge)}:${digest}`)
+      .digest('hex');
+    return {
+      key: `ip:${pair.slice(0, 32)}`,
+      mark: pair.slice(0, 6),
+      route,
+      detail: `${detail}; x-real-ip no coincide: cuenta la pareja borde y persona`,
+    };
   }
   return { key: null, mark: '', route, detail };
 }

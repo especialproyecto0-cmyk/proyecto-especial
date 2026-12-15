@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { NEXT_SESSION, updateAccount } from '../users/account-writes.js';
 import * as bcrypt from 'bcrypt';
 import { User } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
@@ -11,6 +12,8 @@ import { seal, unseal } from '../auth/secret-box.js';
 import { colombiaDayStart } from './digitizer-rules.js';
 import { cleanHelperName, helperPassword, helperPersonName, helperShortName, helperUsernameBase } from './coordinator-helpers.rules.js';
 import { RemovedAccountsService } from '../users/removed-accounts.service.js';
+
+const HELPER_GONE = 'Ese ayudante ya no está';
 
 // Los Ayudantes de un coordinador: cuentas que digitan para él, como él (solo
 // sus líderes, con su plazo para digitar, y lo revisa su verificador). Lo que
@@ -66,7 +69,7 @@ export class CoordinatorHelpersService {
   private async helperOrFail(idInput: unknown) {
     const id = Number(idInput);
     const user = Number.isInteger(id) && id > 0 ? await this.usersRepository.findOne({ where: { id, role: ROLE }, relations: ['person'] }) : null;
-    if (!user) throw new NotFoundException('Ese ayudante ya no está');
+    if (!user) throw new NotFoundException(HELPER_GONE);
     return user;
   }
 
@@ -142,10 +145,9 @@ export class CoordinatorHelpersService {
   async newPassword(idInput: unknown) {
     const user = await this.helperOrFail(idInput);
     const password = helperPassword();
-    user.passwordHash = await bcrypt.hash(password, 10);
-    user.helperSecret = seal(password);
-    user.sessionVersion = (user.sessionVersion ?? 0) + 1;
-    await this.usersRepository.save(user);
+    // Si otra persona lo quitó mientras tanto, no vuelve a existir (hallazgo n.º 95)
+    const change = { passwordHash: await bcrypt.hash(password, 10), helperSecret: seal(password), sessionVersion: NEXT_SESSION };
+    await updateAccount(this.usersRepository, user.id, change, HELPER_GONE);
     await this.loginAttempts?.clear([loginKey(user.username)]);
     return this.listFor(user.helperOf);
   }
@@ -154,12 +156,10 @@ export class CoordinatorHelpersService {
   async setSuspended(idInput: unknown, suspend: boolean) {
     const user = await this.helperOrFail(idInput);
     if (suspend && !user.suspendedAt) {
-      user.suspendedAt = new Date();
-      user.sessionVersion = (user.sessionVersion ?? 0) + 1;
+      await updateAccount(this.usersRepository, user.id, { suspendedAt: new Date(), sessionVersion: NEXT_SESSION }, HELPER_GONE);
     } else if (!suspend) {
-      user.suspendedAt = null;
+      await updateAccount(this.usersRepository, user.id, { suspendedAt: null }, HELPER_GONE);
     }
-    await this.usersRepository.save(user);
     return this.listFor(user.helperOf);
   }
 

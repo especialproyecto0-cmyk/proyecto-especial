@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { NEXT_SESSION, updateAccount } from '../users/account-writes.js';
 import * as bcrypt from 'bcrypt';
 import * as XLSX from 'xlsx';
 import { TransportCoordinatorCars, TransportDelivery, TransportPointPlan, TransportRecommender, TransportSettings, TransportTrustedCar } from './transport.entities.js';
@@ -32,6 +33,8 @@ import { helperPassword } from '../digitizers/coordinator-helpers.rules.js';
 import { BULK_MAX, cleanCedulas } from '../shared/id-list.js';
 import { findInParts, inParts, ROWS_PER_INSERT } from '../shared/in-parts.js';
 import { allWords, normText, wordPatterns } from '../people/person-search.js';
+
+const NO_POINT_USER = 'Ese punto no tiene usuario';
 
 // La planeación de Transporte (ver docs/adr/0002 y 0017): el admin escoge los
 // puntos de la campaña, pone a cada coordinador en su punto con su número fijo
@@ -354,12 +357,11 @@ export class TransportPlanService {
     const plan = await this.planOrFail(pointId);
     if (!plan.managerName) throw new BadRequestException(NEEDS_MANAGER);
     const user = plan.userId ? await this.users.findOneBy({ id: plan.userId }) : null;
-    if (!user) throw new NotFoundException('Ese punto no tiene usuario');
+    if (!user) throw new NotFoundException(NO_POINT_USER);
     const password = helperPassword();
-    user.passwordHash = await bcrypt.hash(password, 10);
-    user.helperSecret = seal(password);
-    user.sessionVersion = (user.sessionVersion ?? 0) + 1;
-    await this.users.save(user);
+    // Si otra persona lo quitó mientras tanto, no vuelve a existir (hallazgo n.º 95)
+    const change = { passwordHash: await bcrypt.hash(password, 10), helperSecret: seal(password), sessionVersion: NEXT_SESSION };
+    await updateAccount(this.users, user.id, change, NO_POINT_USER);
     await this.loginAttempts?.clear([loginKey(user.username)]);
     return this.pointUser(pointId);
   }

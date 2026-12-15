@@ -116,10 +116,10 @@ describe('ubicación en el mapa: no se le vuelve a pagar a Google si solo cambi�
 // Hallazgos n.º 161 y 167: con un texto muy largo (miles de dígitos seguidos) la lectura tardaba con el cuadrado del
 // largo, al guardar y cada vez que se relee
 describe('dirección muy larga', () => {
-  it('no se demora: se guarda tal como venía', () => {
+  it('no se demora: se guarda sin leer, recortada a su tope (tanda A2, n.º 175)', () => {
     const text = `CALLE ${'1'.repeat(40_000)}`;
     const t = performance.now();
-    expect(cleanAddress(text)).toBe(text);
+    expect(cleanAddress(text)).toBe(text.slice(0, ADDRESS_PARSE_MAX));
     expect(performance.now() - t).toBeLessThan(300);
   });
   it('una dirección de verdad, con complemento largo, se sigue leyendo', () => {

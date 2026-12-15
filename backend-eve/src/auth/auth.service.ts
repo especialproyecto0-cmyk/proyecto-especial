@@ -1,4 +1,4 @@
-import { Injectable, ForbiddenException, Optional, UnauthorizedException } from '@nestjs/common';
+import { Injectable, ForbiddenException, HttpException, Optional, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
@@ -17,7 +17,8 @@ import { DeviceInfo, LoginSessions, tracksSessions } from './login-sessions.serv
 import { AdminTwoFactorService, type AdminTicket } from './admin-two-factor.service.js';
 import { SensitiveLogService } from '../sensitive-log/sensitive-log.service.js';
 import { describeDevice } from './session-device.js';
-import { checkPassword, LOGIN_TURNS, pretendCheck } from './login-pace.js';
+import { checkPassword, LOGIN_BUSY, LOGIN_TURNS, pretendCheck } from './login-pace.js';
+import { TurnLeft, TurnsBusy } from '../shared/turns.js';
 
 export const CAMPAIGN_SUSPENDED = 'Esta campaña está suspendida. Contacta a tu proveedor.';
 const passwordText = (value: unknown) => (typeof value === 'string' ? value : '');
@@ -55,12 +56,24 @@ export class AuthService {
   // from: desde qué conexión de internet llega (ver clientConnection).
   // device: el equipo, para «Dónde tienes tu sesión abierta» (ver LoginSessions).
   // Como mucho LOGIN_AT_ONCE entradas revisándose a la vez en todo el servidor; las demás, en fila (hallazgo n.º 66)
-  login(username: string, password: string, from?: Connection, device?: DeviceInfo) {
-    return LOGIN_TURNS.run(() => this.loginNow(username, password, from, device));
+  // Los turnos se reparten por conexión y quien se va mientras espera sale de la fila (signal; hallazgo n.º 70)
+  async login(username: string, password: string, from?: Connection, device?: DeviceInfo, signal?: AbortSignal) {
+    try {
+      return await LOGIN_TURNS.run(() => this.loginNow(username, password, from, device), { owner: from?.key ?? '', signal });
+    } catch (err) {
+      // 503 con mensaje: Login.jsx lo muestra tal cual (un 429 es la pausa de 15 minutos de un usuario)
+      if (err instanceof TurnsBusy) throw new ServiceUnavailableException(LOGIN_BUSY);
+      // Ya se fue: nadie recibe la respuesta (499, como «el cliente cerró», sin error en los registros)
+      if (err instanceof TurnLeft) throw new HttpException('Ya no estaba esperando', 499);
+      throw err;
+    }
   }
 
-  private async loginNow(username: string, password: string, from?: Connection, device?: DeviceInfo) {
-    const location = await this.tenancy.locateUsername(username ?? '');
+  private async loginNow(usernameInput: unknown, password: unknown, from?: Connection, device?: DeviceInfo) {
+    // El usuario y la clave siempre como texto, para todos igual: antes, una clave que no era texto daba con el usuario
+    // del Super Admin un error distinto al de los demás, y así se podía averiguar cuál era (hallazgo n.º 77)
+    const username = typeof usernameInput === 'string' ? usernameInput : '';
+    const location = await this.tenancy.locateUsername(username);
 
     // Los que no existen también cuentan: la pantalla responde igual. Y tardan lo mismo: esperan lo que suele
     // tardar revisar una clave, para que el tiempo no delate qué usuarios existen (hallazgo n.º 17), pero sin hacer el
@@ -75,14 +88,14 @@ export class AuthService {
       // de la verificación en dos pasos (o activarla). Ver two-factor.service.ts.
       if (location.kind === 'platform') {
         const { admin } = location;
-        if (!(await checkPassword(password ?? '', admin.passwordHash))) {
+        if (!(await checkPassword(passwordText(password), admin.passwordHash))) {
           throw new UnauthorizedException('Usuario o contraseña incorrectos');
         }
         return this.twoFactor.afterPassword(admin);
       }
 
       const { campaign } = location;
-      return this.tenancy.run(campaign.id, () => this.loginInCampaign(username, password, campaign, device));
+      return this.tenancy.run(campaign.id, () => this.loginInCampaign(username, passwordText(password), campaign, device));
     }, from);
   }
 

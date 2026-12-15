@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { NEXT_SESSION, updateAccount } from '../users/account-writes.js';
 import * as bcrypt from 'bcrypt';
 import { User } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
@@ -10,6 +11,8 @@ import { seal, unseal } from '../auth/secret-box.js';
 import { RemovedAccountsService } from '../users/removed-accounts.service.js';
 import { cleanHelperName, helperPassword } from '../digitizers/coordinator-helpers.rules.js';
 import { auxPersonName, auxUsernameBase } from './visor-aux.rules.js';
+
+const AUX_GONE = 'Ese auxiliar ya no está';
 
 // Los Auxiliares del Visor (docs/contexto.md, punto 60; ADR 0014): cuentas que le ayudan a UN
 // Visor con su libreta (ver notebook-actor.ts). Como los ayudantes del coordinador:
@@ -68,7 +71,7 @@ export class VisorAuxService {
   private async auxOrFail(input: unknown): Promise<User> {
     const id = Number(input);
     const user = Number.isInteger(id) && id > 0 ? await this.usersRepository.findOne({ where: { id, role: ROLE }, relations: ['person'] }) : null;
-    if (!user) throw new NotFoundException('Ese auxiliar ya no está');
+    if (!user) throw new NotFoundException(AUX_GONE);
     return user;
   }
 
@@ -165,10 +168,9 @@ export class VisorAuxService {
   async newPassword(idInput: unknown) {
     const user = await this.auxOrFail(idInput);
     const password = helperPassword();
-    user.passwordHash = await bcrypt.hash(password, 10);
-    user.helperSecret = seal(password);
-    user.sessionVersion = (user.sessionVersion ?? 0) + 1;
-    await this.usersRepository.save(user);
+    // Si otra persona lo quitó mientras tanto, no vuelve a existir (hallazgo n.º 95)
+    const change = { passwordHash: await bcrypt.hash(password, 10), helperSecret: seal(password), sessionVersion: NEXT_SESSION };
+    await updateAccount(this.usersRepository, user.id, change, AUX_GONE);
     await this.loginAttempts?.clear([loginKey(user.username)]);
     return this.list();
   }
@@ -177,12 +179,10 @@ export class VisorAuxService {
   async setSuspended(idInput: unknown, suspend: boolean) {
     const user = await this.auxOrFail(idInput);
     if (suspend && !user.suspendedAt) {
-      user.suspendedAt = new Date();
-      user.sessionVersion = (user.sessionVersion ?? 0) + 1;
+      await updateAccount(this.usersRepository, user.id, { suspendedAt: new Date(), sessionVersion: NEXT_SESSION }, AUX_GONE);
     } else if (!suspend) {
-      user.suspendedAt = null;
+      await updateAccount(this.usersRepository, user.id, { suspendedAt: null }, AUX_GONE);
     }
-    await this.usersRepository.save(user);
     return this.list();
   }
 

@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
+import * as bcrypt from 'bcrypt';
+import { In, IsNull, Not } from 'typeorm';
 import { BadRequestException, ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ACCOUNTS_AT_THE_SAME_TIME, NOT_A_COORDINATOR, NOT_A_LEADER, ONLY_FIELD_ACCOUNTS, UsersService, resetNeedsCode } from './users.service.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
@@ -7,6 +9,10 @@ import { mockRepository } from '../../test/mock-repository.js';
 import { User } from './user.entity.js';
 import { Person } from '../people/person.entity.js';
 import { InMemoryLoginAttempts, LoginAttempts } from '../auth/login-attempts.service.js';
+import { NEXT_SESSION } from './account-writes.js';
+
+// update de TypeORM: cuántas filas cambió (0 si la cuenta ya no estaba)
+const updated = (affected = 1) => ({ affected, raw: [], generatedMaps: [] });
 
 describe('UsersService', () => {
   it('should be defined', () => {
@@ -256,10 +262,10 @@ describe('UsersService', () => {
   describe('bulkResetPasswords', () => {
     it('da contraseña nueva a los marcados, salta Admin y a quien no tiene cuenta', async () => {
       const usersRepo = mockRepository<User>();
-      const ana = { personCedula: '1', role: 'leader', username: 'ana.p', passwordHash: 'viejo', person: { firstName: 'Ana', lastName: 'P' } } as User;
-      const admin = { personCedula: '2', role: 'admin', username: 'admin', passwordHash: 'viejo-admin', person: { firstName: 'Ad', lastName: 'Min' } } as User;
+      const ana = { id: 1, personCedula: '1', role: 'leader', username: 'ana.p', passwordHash: 'viejo', person: { firstName: 'Ana', lastName: 'P' } } as User;
+      const admin = { id: 2, personCedula: '2', role: 'admin', username: 'admin', passwordHash: 'viejo-admin', person: { firstName: 'Ad', lastName: 'Min' } } as User;
       vi.mocked(usersRepo.find).mockResolvedValue([ana, admin]);
-      vi.mocked(usersRepo.save).mockResolvedValue(undefined as never);
+      vi.mocked(usersRepo.update).mockResolvedValue(updated());
       const service = new UsersService(usersRepo, mockRepository<Person>());
 
       const result = await service.bulkResetPasswords(['1', '2', '3', '1']);
@@ -269,13 +275,30 @@ describe('UsersService', () => {
       expect(typeof result[0].password).toBe('string');
       expect(result[1]).toMatchObject({ personCedula: '2', success: false });
       expect(result[2]).toMatchObject({ personCedula: '3', success: false, message: 'Esta persona no tiene credenciales' });
-      // Solo se guarda Ana, con su clave nueva hasheada; la del Admin no se toca
-      expect(vi.mocked(usersRepo.save).mock.calls[0][0]).toEqual([ana]);
-      expect(ana.passwordHash).not.toBe('viejo');
-      expect(admin.passwordHash).toBe('viejo-admin');
-      // Su sesión abierta con la contraseña vieja se cierra (ver jwt.strategy.ts)
-      expect(ana.sessionVersion).toBe(1);
-      expect(admin.sessionVersion).toBeUndefined();
+      // Solo se cambia Ana, con su clave nueva hasheada, y su sesión abierta con la contraseña vieja se cierra
+      // (ver jwt.strategy.ts); la del Admin no se toca. Nunca con save (hallazgo n.º 95).
+      expect(usersRepo.update).toHaveBeenCalledTimes(1);
+      const [where, change] = vi.mocked(usersRepo.update).mock.calls[0];
+      expect(where).toEqual({ id: 1 });
+      expect(change).toMatchObject({ sessionVersion: NEXT_SESSION });
+      expect((change as { passwordHash: string }).passwordHash).toMatch(/^\$2/);
+      expect(usersRepo.save).not.toHaveBeenCalled();
+    });
+
+    // Hallazgo n.º 95: si otra persona la quitó mientras tanto, no vuelve a existir y no sale su clave
+    it('a quien quitaron mientras tanto no le da clave ni lo vuelve a crear', async () => {
+      const usersRepo = mockRepository<User>();
+      const ana = { id: 1, personCedula: '1', role: 'leader', username: 'ana.p', person: { firstName: 'Ana', lastName: 'P' } } as User;
+      const beto = { id: 2, personCedula: '2', role: 'leader', username: 'beto.r', person: { firstName: 'Beto', lastName: 'R' } } as User;
+      vi.mocked(usersRepo.find).mockResolvedValue([ana, beto]);
+      vi.mocked(usersRepo.update).mockResolvedValueOnce(updated(0)).mockResolvedValueOnce(updated(1));
+      const service = new UsersService(usersRepo, mockRepository<Person>());
+
+      const [first, second] = await service.bulkResetPasswords(['1', '2']);
+      expect(first).toEqual({ personCedula: '1', success: false, message: 'Esta persona no tiene credenciales' });
+      expect(second).toMatchObject({ personCedula: '2', success: true });
+      expect(usersRepo.save).not.toHaveBeenCalled();
+      expect(usersRepo.insert).not.toHaveBeenCalled();
     });
 
     it('sin nadie marcado es un error', async () => {
@@ -287,26 +310,25 @@ describe('UsersService', () => {
       const usersRepo = mockRepository<User>();
       const visor = { personCedula: 'VIS-1', role: 'viewer', username: 'visor', passwordHash: 'viejo', person: { firstName: 'Vera', lastName: 'V' } } as User;
       vi.mocked(usersRepo.find).mockResolvedValue([visor]);
-      vi.mocked(usersRepo.save).mockResolvedValue(undefined as never);
       const service = new UsersService(usersRepo, mockRepository<Person>());
       const [result] = await service.bulkResetPasswords(['VIS-1']);
       expect(result).toMatchObject({ success: false, message: 'Es Visor: se restablece sola, con el código de seguridad' });
       expect(result).not.toHaveProperty('password');
-      expect(visor.passwordHash).toBe('viejo');
+      expect(usersRepo.update).not.toHaveBeenCalled();
     });
   });
 
   describe('resetPassword', () => {
     it('al Visor, solo con el código de seguridad (por validar n.º 1 de la fase 4)', async () => {
       const usersRepo = mockRepository<User>();
-      const visor = { personCedula: 'VIS-1', role: 'viewer', username: 'visor', passwordHash: 'viejo', person: { firstName: 'Vera', lastName: 'V' } } as User;
+      const visor = { id: 7, personCedula: 'VIS-1', role: 'viewer', username: 'visor', passwordHash: 'viejo', person: { firstName: 'Vera', lastName: 'V' } } as User;
       vi.mocked(usersRepo.findOne).mockResolvedValue(visor);
-      vi.mocked(usersRepo.save).mockResolvedValue(visor);
+      vi.mocked(usersRepo.update).mockResolvedValue(updated());
       const codes = { assert: vi.fn().mockRejectedValue(new BadRequestException('Código de seguridad incorrecto')) };
       const service = new UsersService(usersRepo, mockRepository<Person>(), undefined, undefined, undefined, codes as never);
       await expect(service.resetPassword('VIS-1')).rejects.toThrow('Código de seguridad incorrecto');
       expect(codes.assert).toHaveBeenCalledWith(undefined);
-      expect(visor.passwordHash).toBe('viejo');
+      expect(usersRepo.update).not.toHaveBeenCalled();
       codes.assert.mockResolvedValue(undefined);
       await expect(service.resetPassword('VIS-1', 'el-código')).resolves.toMatchObject({ username: 'visor' });
       expect(codes.assert).toHaveBeenLastCalledWith('el-código');
@@ -315,13 +337,29 @@ describe('UsersService', () => {
 
     it('la contraseña nueva cierra la sesión abierta', async () => {
       const usersRepo = mockRepository<User>();
-      const ana = { personCedula: '1', role: 'pedagogo', username: 'ana.p', passwordHash: 'viejo', sessionVersion: 2, person: { firstName: 'Ana', lastName: 'P' } } as User;
+      const ana = { id: 3, personCedula: '1', role: 'pedagogo', username: 'ana.p', passwordHash: 'viejo', sessionVersion: 2, person: { firstName: 'Ana', lastName: 'P' } } as User;
       vi.mocked(usersRepo.findOne).mockResolvedValue(ana);
-      vi.mocked(usersRepo.save).mockResolvedValue(ana);
+      vi.mocked(usersRepo.update).mockResolvedValue(updated());
       const service = new UsersService(usersRepo, mockRepository<Person>());
-      await service.resetPassword('1');
-      expect(ana.sessionVersion).toBe(3);
-      expect(ana.passwordHash).not.toBe('viejo');
+      const { password } = await service.resetPassword('1');
+      const [where, change] = vi.mocked(usersRepo.update).mock.calls[0];
+      expect(where).toEqual({ id: 3 });
+      expect(change).toMatchObject({ sessionVersion: NEXT_SESSION });
+      expect(NEXT_SESSION()).toBe('"sessionVersion" + 1'); // sube en la base
+      expect(await bcrypt.compare(password, (change as { passwordHash: string }).passwordHash)).toBe(true);
+      expect(change).not.toHaveProperty('helperSecret'); // solo el ayudante y el auxiliar la guardan cifrada
+    });
+
+    // Hallazgo n.º 95: antes se guardaba con save, y si la cuenta se quitaba mientras tanto, volvía a existir
+    it('si otra persona la quitó mientras tanto, avisa y no la vuelve a crear', async () => {
+      const usersRepo = mockRepository<User>();
+      const ana = { id: 3, personCedula: '1', role: 'pedagogo', username: 'ana.p', person: { firstName: 'Ana', lastName: 'P' } } as User;
+      vi.mocked(usersRepo.findOne).mockResolvedValue(ana);
+      vi.mocked(usersRepo.update).mockResolvedValue(updated(0));
+      const service = new UsersService(usersRepo, mockRepository<Person>());
+      await expect(service.resetPassword('1')).rejects.toThrow(NotFoundException);
+      expect(usersRepo.save).not.toHaveBeenCalled();
+      expect(usersRepo.insert).not.toHaveBeenCalled();
     });
   });
 
@@ -337,7 +375,7 @@ describe('UsersService', () => {
       const beto = { id: 2, personCedula: '2', username: 'beto.r', role: 'leader', passwordHash: 'x', person: { firstName: 'Beto', lastName: 'R' } } as User;
       vi.mocked(usersRepo.find).mockResolvedValue([ana, beto]);
       vi.mocked(usersRepo.findOne).mockResolvedValue(ana);
-      vi.mocked(usersRepo.save).mockImplementation(async (u) => u as User);
+      vi.mocked(usersRepo.update).mockResolvedValue(updated());
       const service = new UsersService(usersRepo, mockRepository<Person>(), undefined, attempts as unknown as LoginAttempts);
       return { service, attempts, usersRepo };
     }
@@ -372,9 +410,9 @@ describe('UsersService', () => {
 
   describe('setSuspended', () => {
     const people = () => {
-      const bladimir = { personCedula: 'PED-1', role: 'pedagogo', username: 'bladimir', sessionVersion: 0, suspendedAt: null } as User;
-      const yaSuspendida = { personCedula: 'PED-2', role: 'pedagogo', username: 'marta', sessionVersion: 4, suspendedAt: new Date('2026-10-01') } as User;
-      const admin = { personCedula: 'ADM-1', role: 'admin', username: 'admin', sessionVersion: 0, suspendedAt: null } as User;
+      const bladimir = { id: 1, personCedula: 'PED-1', role: 'pedagogo', username: 'bladimir', sessionVersion: 0, suspendedAt: null } as User;
+      const yaSuspendida = { id: 2, personCedula: 'PED-2', role: 'pedagogo', username: 'marta', sessionVersion: 4, suspendedAt: new Date('2026-10-01') } as User;
+      const admin = { id: 3, personCedula: 'ADM-1', role: 'admin', username: 'admin', sessionVersion: 0, suspendedAt: null } as User;
       return { bladimir, yaSuspendida, admin };
     };
 
@@ -382,27 +420,39 @@ describe('UsersService', () => {
       const usersRepo = mockRepository<User>();
       const { bladimir, yaSuspendida, admin } = people();
       vi.mocked(usersRepo.find).mockResolvedValue([bladimir, yaSuspendida, admin]);
-      vi.mocked(usersRepo.save).mockResolvedValue(undefined as never);
+      vi.mocked(usersRepo.update).mockResolvedValue(updated());
       const service = new UsersService(usersRepo, mockRepository<Person>());
 
       expect(await service.setSuspended(['PED-1', 'PED-2', 'ADM-1'], true)).toEqual({ changed: 1, skippedAdmins: 1 });
-      expect(bladimir.suspendedAt).toBeInstanceOf(Date);
-      expect(bladimir.sessionVersion).toBe(1);
-      expect(yaSuspendida.sessionVersion).toBe(4); // ya estaba: no se vuelve a tocar
-      expect(admin.suspendedAt).toBeNull();
-      expect(vi.mocked(usersRepo.save).mock.calls[0][0]).toEqual([bladimir]);
+      // Solo Bladimir (la ya suspendida no se vuelve a tocar), solo si sigue sin suspender y nunca un Admin
+      const [where, change] = vi.mocked(usersRepo.update).mock.calls[0];
+      expect(where).toEqual({ id: In([1]), role: Not('admin'), suspendedAt: IsNull() });
+      expect(change).toEqual({ suspendedAt: expect.any(Date), sessionVersion: NEXT_SESSION });
+      expect(usersRepo.save).not.toHaveBeenCalled();
+    });
+
+    // Hallazgo n.º 95: la que otra persona quitó mientras tanto no vuelve a existir y no se cuenta
+    it('suspender a quien quitaron mientras tanto: no lo cuenta ni lo vuelve a crear', async () => {
+      const usersRepo = mockRepository<User>();
+      const { bladimir } = people();
+      vi.mocked(usersRepo.find).mockResolvedValue([bladimir]);
+      vi.mocked(usersRepo.update).mockResolvedValue(updated(0));
+      const service = new UsersService(usersRepo, mockRepository<Person>());
+      expect(await service.setSuspended(['PED-1'], true)).toEqual({ changed: 0, skippedAdmins: 0 });
+      expect(usersRepo.save).not.toHaveBeenCalled();
     });
 
     it('reactivar: quita la marca y no le cambia la contraseña', async () => {
       const usersRepo = mockRepository<User>();
       const { bladimir, yaSuspendida } = people();
       vi.mocked(usersRepo.find).mockResolvedValue([bladimir, yaSuspendida]);
-      vi.mocked(usersRepo.save).mockResolvedValue(undefined as never);
+      vi.mocked(usersRepo.update).mockResolvedValue(updated());
       const service = new UsersService(usersRepo, mockRepository<Person>());
 
       expect(await service.setSuspended(['PED-1', 'PED-2'], false)).toEqual({ changed: 1, skippedAdmins: 0 });
-      expect(yaSuspendida.suspendedAt).toBeNull();
-      expect(yaSuspendida.sessionVersion).toBe(4);
+      const [where, change] = vi.mocked(usersRepo.update).mock.calls[0];
+      expect(where).toEqual({ id: In([2]), role: Not('admin'), suspendedAt: Not(IsNull()) });
+      expect(change).toEqual({ suspendedAt: null }); // ni la contraseña ni la sesión
     });
 
     it('sin nadie marcado es un error', async () => {
@@ -414,20 +464,22 @@ describe('UsersService', () => {
   describe('setAccessUntil', () => {
     const now = new Date('2026-10-13T15:15:00Z');
     const people = () => [
-      { personCedula: 'PEDA-1', role: 'pedagogo_afiliados', accessUntil: null } as User,
-      { personCedula: 'ADM-1', role: 'admin', accessUntil: null } as User,
+      { id: 1, personCedula: 'PEDA-1', role: 'pedagogo_afiliados', accessUntil: null } as User,
+      { id: 2, personCedula: 'ADM-1', role: 'admin', accessUntil: null } as User,
     ];
 
     it('pone el plazo a los marcados, nunca a un Admin', async () => {
       const usersRepo = mockRepository<User>();
       const [ped, admin] = people();
       vi.mocked(usersRepo.find).mockResolvedValue([ped, admin]);
-      vi.mocked(usersRepo.save).mockResolvedValue(undefined as never);
+      vi.mocked(usersRepo.update).mockResolvedValue(updated());
       const service = new UsersService(usersRepo, mockRepository<Person>());
       const until = '2026-10-21T04:59:00.000Z'; // martes 20/10 11:59 p. m. en Colombia
       expect(await service.setAccessUntil(['PEDA-1', 'ADM-1'], until, now)).toMatchObject({ changed: 1, skippedAdmins: 1 });
-      expect(ped.accessUntil?.toISOString()).toBe(until);
-      expect(admin.accessUntil).toBeNull();
+      const [where, change] = vi.mocked(usersRepo.update).mock.calls[0];
+      expect(where).toEqual({ id: In([ped.id]), role: Not('admin') });
+      expect((change as { accessUntil: Date }).accessUntil.toISOString()).toBe(until);
+      expect(usersRepo.save).not.toHaveBeenCalled(); // la que quitaron mientras tanto no vuelve (hallazgo n.º 95)
     });
 
     it('null quita el plazo', async () => {
@@ -435,10 +487,10 @@ describe('UsersService', () => {
       const [ped] = people();
       ped.accessUntil = new Date('2026-10-20T00:00:00Z');
       vi.mocked(usersRepo.find).mockResolvedValue([ped]);
-      vi.mocked(usersRepo.save).mockResolvedValue(undefined as never);
+      vi.mocked(usersRepo.update).mockResolvedValue(updated());
       const service = new UsersService(usersRepo, mockRepository<Person>());
       await service.setAccessUntil(['PEDA-1'], null, now);
-      expect(ped.accessUntil).toBeNull();
+      expect(vi.mocked(usersRepo.update).mock.calls[0][1]).toEqual({ accessUntil: null });
     });
 
     it('mínimo 1 hora, fecha válida y alguien marcado', async () => {

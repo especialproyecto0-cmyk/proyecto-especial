@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, Not, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { schemaFor, tenantTableNames } from './entities.js';
 import { PlatformAdmin } from './platform-admin.entity.js';
@@ -111,6 +111,16 @@ export async function ensurePlatformAdmin(main: DataSource): Promise<void> {
     await repo.save(existing);
     logger.log(`Contraseña del Super Admin actualizada: ${username}`);
   }
+
+  // Si en Railway se cambió el usuario del Super Admin (por ejemplo, después de una filtración), el de antes deja de
+  // existir: ya no le sirven su clave, sus dos pasos ni sus sesiones abiertas (jwt.strategy revisa que siga en la
+  // base). Antes seguía entrando como Super Admin (hallazgo n.º 73). Solo queda el de SUPERADMIN_USERNAME. En los
+  // registros va cuántos se quitaron, nunca cuáles.
+  const removed = await repo.delete({ username: Not(username) });
+  if (removed.affected)
+    logger.warn(
+      `Se quitaron ${removed.affected} usuario(s) del Super Admin que ya no están en SUPERADMIN_USERNAME: ya no pueden entrar.`,
+    );
 
   // Su usuario también queda apartado: ninguna campaña lo puede tomar (hallazgo n.º 8)
   if (!(await claimPlatformUsername(main, username)))

@@ -706,7 +706,9 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
         driverName: driverName.trim(),
         driverPhone: phoneDigits,
         note: note ?? undefined,
-        waitingClientId: waiting?.clientId ?? waitingHere?.clientId ?? undefined,
+        // El carro que esperaba, solo si es de esta placa (si la cambiaron, se busca el de la placa nueva; hallazgo n.º 93)
+        waitingClientId:
+          (waiting && waiting.plate === normalized ? waiting.clientId : view.waiting.find((w) => w.plate === normalized)?.clientId) ?? undefined,
         confirm: true,
         at: new Date().toISOString(),
       },

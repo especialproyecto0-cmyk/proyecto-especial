@@ -4779,9 +4779,19 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Cómo arrancar B:** abrir una sesión con acceso al repositorio y pegarle el texto de «Para arrancar la sesión B»
       en `docs/seguridad/pasada-2.md`.
     - **Archivos tomados** (para arreglar; se quitan al subir a main): sesión B, tanda 1 (n.º 100, 102, 105, 106,
-      desde el 14 dic): `backend-eve/src/affiliates/affiliates.controller.ts` y `affiliates.service.ts` (cruces y
-      decidir foto), `backend-eve/src/digitizers/digitizers.service.ts`, `backend-eve/src/notebook/notebook-actor*.ts`,
-      `backend-eve/src/qa/__snapshots__/route-permissions.txt` y sus pruebas.
+      desde el 14 dic): `backend-eve/src/affiliates/affiliates.controller.ts`, `affiliates.service.ts` y
+      `affiliate-review.ts` (cruces y decidir foto), `backend-eve/src/digitizers/digitizers.service.ts`,
+      `backend-eve/src/notebook/notebook-actor*.ts`, `backend-eve/src/qa/__snapshots__/route-permissions.txt`,
+      `frontend-eve/src/pages/AccessDeadlineDialog.jsx` y `CredentialsPanel.jsx` (el aviso en «Plazo»),
+      `NotebookPanel.jsx` y `hooks/notebookAux.js` (el motivo en la pantalla del auxiliar), y sus pruebas
+      (`qa/api/03-scope.test.mjs`, `qa/escribe/e2e/63-auxiliar-visor.spec.mjs`).
+    - **Tanda 1 arreglada en la rama (15 dic 2026, con «Empezar tanda 1»):** n.º 100 (el informe de cruces queda solo
+      para Admin, Supervisor y Visor), n.º 102 (guardar una cédula de otro líder entra en el freno de «anotar cruce»; el
+      Excel del digitador sube el cruce sin el nombre del dueño; crear un líder ajeno entra en el freno de «revisar
+      cédula»), n.º 105 (el plazo vencido del Visor deja sin libreta a su auxiliar, y su pantalla le dice por qué —también
+      con el Visor suspendido o sin Visor, que antes decía «Intenta de nuevo»—; la ventana «Plazo» lo avisa; ADR 0014) y
+      n.º 106 (decidir una foto devuelve solo estado, cuándo y quién, no la ficha). Cada arreglo con su prueba,
+      que falla sin él. Verificación: ver el historial del 15 dic. Falta subir a main (con «súbelo a main»).
     - **Sesión A (su estado, 14 dic 2026; pausada el 13 dic):** 47 de 51 temas terminados (sus 33 revisados y 14 de
       los 18 que agregó su crítico de cobertura; c6, pruebas de carga y vigía, queda para aparte). **47 hallazgos
       confirmados (2 altos, 15 medios, 27 bajos, 3 informativos) y 3 por validar**, n.º 69 a 99 y 150 a 166 en
@@ -5123,6 +5133,18 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **15 dic 2026** — Seguridad, tanda 1 de arreglos de la sesión B, en la rama (con «Empezar tanda 1»): n.º 100
+  (cruces solo para Admin, Supervisor y Visor), n.º 102 (guardar una cédula de otro líder dentro del freno de «anotar
+  cruce», el Excel del digitador sin el nombre del dueño, crear un líder ajeno dentro del freno de «revisar cédula»),
+  n.º 105 (el plazo vencido del Visor deja sin libreta a su auxiliar, que ve el motivo en su pantalla; aviso en la
+  ventana «Plazo»; ADR 0014) y n.º 106 (decidir una foto devuelve solo estado, cuándo y quién). Cada arreglo con su
+  prueba, que falla sin él. Servidor 1.450 pruebas, lint (0 errores, los avisos de siempre) y compilación bien;
+  pantallas 973 pruebas, lint (0 errores) y compilación bien. QA completa: la que mira 5.963 bien y 0 fallaron; la que
+  escribe 234 bien y 0 fallaron. Los sondeos de la auditoría vueltos a correr contra el arreglo (copia local): cruces
+  403 para el coordinador; guardar la cédula ajena 409×60 y después 429; el auxiliar 403 en toda la libreta con el
+  plazo del Visor vencido; aprobar una foto ya no trae la ficha. Revisado en el navegador en computador y celular (la
+  ventana «Plazo» de un Visor y el auxiliar bloqueado). Sin medición con la base grande: nada nuevo muestra, cuenta ni
+  baja «de todos». Revisión rápida de seguridad: sin hallazgos nuevos. Falta subir a main (con «súbelo a main»).
 - **14 dic 2026** — Seguridad, sesión B terminada (en la rama): 19 hallazgos confirmados (n.º 100 a 118), 3 por
   validar y 2 descartados, con la tabla B y la sección B de hallazgos; vueltos a probar contra main de hoy (el n.º 101
   ya lo arregló el punto 92). Ningún arreglo todavía.

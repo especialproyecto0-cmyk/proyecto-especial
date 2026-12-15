@@ -12,6 +12,7 @@ informes completos de cada corrida quedan fuera del repositorio, en la carpeta t
 
 | Fecha | Fase | Perfil | Qué se revisó | Resultado |
 |---|---|---|---|---|
+| 15 dic 2026 | 3 | quick | La tanda 1 de arreglos de la sesión B, en la rama (n.º 100, 102, 105 y 106; `git diff origin/main...HEAD`): dos rutas cambian de roles (los cruces por líder y por coordinador, ahora solo Admin, Supervisor y Visor; retrato de permisos al día y QA de alcance con 403 para el coordinador y el líder, también sobre lo suyo); sin rutas ni tablas nuevas; el SQL a mano que cambia (`NotebookActors`) solo agrega una columna, con los valores como parámetros; los mensajes nuevos no llevan datos de personas (el cruce del Excel del digitador ya no dice el nombre del dueño); en las pantallas, solo una frase en la ventana «Plazo», sin nada guardado en el navegador. Nada nuevo que escriba en una Edil. | Sin hallazgos nuevos. |
 | 14 dic 2026 | 3 | quick | Lo que sube a main con el punto 93, los nombres en el mapa de los pedagogos (`git diff origin/main...HEAD`): solo pantallas (`PedagogoLocationsMap.jsx`, `utils/pedagogoMap.js`, `index.css`) y una prueba de la QA; sin rutas nuevas ni otros roles, sin tablas ni SQL. Lo que va como HTML dentro de cada bolita del mapa (iniciales, nombre corto y nombre completo para el lector de pantalla) va escapado, con prueba; en el navegador solo se guarda si «Ver nombres» está prendido o apagado (sin datos de personas). | Sin hallazgos. |
 | 13 dic 2026 | 3 | quick | Lo que sube a main con el punto 92 (ADR 0022; `git diff origin/main...HEAD`): las 4 rutas nuevas, solo del Admin y en el retrato de permisos (`GET`/`POST /digitizers/required-fields/people`, con el código de seguridad al guardar; `POST /leader-digit/of-coordinators` y `off-for-coordinators`); la tabla nueva `required_field_overrides` dentro de cada campaña (`TENANT_ENTITIES`); el SQL con los valores como parámetros (el grupo sale de una lista fija y la búsqueda palabra por palabra); se guarda solo a quienes son de verdad de ese grupo; el Historial con nombres y sin cédulas; el ayudante cortado en todas sus rutas con su coordinador suspendido; en las pantallas, nada nuevo guardado en el navegador ni `innerHTML` (los nombres solo cambian cómo se ven). | Sin hallazgos. Observación: en una Edil la ruta de campos a la medida también deja guardar los grupos de coordinadores y líderes (la lista blanca abre todo `/digitizers*`); no hace daño, porque allí no digitan. |
 | 7 dic 2026 | 3 | quick | Lo que sube a main con el plan de la pasada 2: las pruebas de carga (`qa/carga`, la semilla `qa/escala/jornada-base.sql` con `-v campana`), el disco del vigía y CloudFront para las fotos (punto 89). Sin rutas nuevas (el retrato de permisos no cambió), sin tablas nuevas. `qa/carga`: no corre sin `CARGA_CONFIRMO` y solo en una campaña «CARGA…» (sembrar, solo vacía; fotos, simulacro y cerrar, solo ya sembrada); el esquema se arma solo con el número revisado de la campaña y los valores van como parámetros o revisados antes (número, forma de bcrypt); «buscar» lee en una transacción de solo lectura y nunca el código de seguridad; las claves no se escriben en el registro; la imagen solo lleva lo que usa (`qa/.dockerignore`, nunca `.env.qa`); «cerrar» pone una clave al azar que no se guarda y saca de la sesión. Vigía: solo consultas de lectura a Railway y el error de Railway sale solo si es público. CloudFront: sin las tres variables, o con una mal, todo sigue por S3; los mensajes nunca llevan la llave; los enlaces firmados son de una foto y vencen como los de S3; la revisión del Super Admin sube un archivo de prueba, exige que sin firma no se entregue y lo borra. | Sin hallazgos. Observaciones: (1) «carga» todavía tiene `DATABASE_URL` de producción con permiso de escribir: quitarlo (punto 88); (2) `carga.admin1` sigue abierta en producción: solo ve datos inventados, pero con lo pesado del Admin (Informes) podría cargar al servidor de todas las campañas; cerrarla (o ponerle los dos pasos) cuando ya no se use; (3) la llave privada de CloudFront entra en la lista de cambio de claves. |
@@ -159,19 +160,33 @@ Reparto y reglas en `docs/seguridad/pasada-2.md`. Hallazgos nuevos de esta sesi�
 
 | Fecha | Fase | Perfil | Qué se revisó | Resultado |
 |---|---|---|---|---|
+
+### Hallazgos
+
+| # | Área | Qué pasa | Gravedad | Estado | Fecha |
+|---|---|---|---|---|---|
+
+## Pasada 2 — sesión B (la edita solo la sesión B)
+
+Reparto y reglas en `docs/seguridad/pasada-2.md`. Hallazgos nuevos de esta sesión: n.º 100 a 149.
+
+### Corridas
+
+| Fecha | Fase | Perfil | Qué se revisó | Resultado |
+|---|---|---|---|---|
 | 8 a 14 dic 2026 | 4 | standard | Los 19 temas de la tabla B sobre el código `d68e91d` (7 dic): 13 revisores, 24 candidatos probados en una copia local, un verificador independiente por candidato y la revisión final de cada registro. El 14 dic, los hallazgos cuyos archivos cambiaron se volvieron a probar contra main de ese día. | 19 confirmados (12 medios, 6 bajos, 1 informativo; n.º 100 a 118), 3 por validar (n.º 119 a 121) y 2 descartados (uno sin impacto; el otro es un fallo del «Modo práctica» de Transporte, que se cuenta aparte). La auditoría no arregló nada; el n.º 101 ya lo cortó el punto 92. |
 
 ### Hallazgos
 
 | # | Área | Qué pasa | Gravedad | Estado | Fecha |
 |---|---|---|---|---|---|
-| 100 | Permisos por rol | Un coordinador puede saber de quién es cualquier cédula de la campaña: el informe de cruces le muestra el nombre del líder, del coordinador y del afiliado que ya la tienen, aunque no sean suyos. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 100 | Permisos por rol | Un coordinador puede saber de quién es cualquier cédula de la campaña: el informe de cruces le muestra el nombre del líder, del coordinador y del afiliado que ya la tienen, aunque no sean suyos. | media | arreglado en la rama (15 dic 2026, tanda 1): el informe de cruces queda solo para Admin, Supervisor y Visor; ni el coordinador ni el líder lo abren, tampoco el de los suyos (ninguna pantalla de campo lo usaba). Pruebas: el retrato de permisos y la QA de alcance (403 para los dos) | 15 dic 2026 |
 | 101 | Permisos por rol | Con el coordinador suspendido, su ayudante seguía entrando, viendo los celulares de los líderes y digitando. | media | arreglado por el punto 92 (comprobado contra main el 14 dic: el ayudante ya no ve ni digita) | 14 dic 2026 |
-| 102 | Datos sensibles | Un digitador puede averiguar de qué líder es cualquier cédula de la campaña: «revisar cédula» frena a las 60, pero al guardar no hay freno y cada rechazo dice el nombre del líder dueño. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 102 | Datos sensibles | Un digitador puede averiguar de qué líder es cualquier cédula de la campaña: «revisar cédula» frena a las 60, pero al guardar no hay freno y cada rechazo dice el nombre del líder dueño. | media | arreglado en la rama (15 dic 2026, tanda 1): guardar una cédula de otro líder entra en el freno de «anotar cruce» (60 por minuto, y el Admin ve la alerta); al subir su Excel el cruce queda anotado sin el nombre del dueño (lo vio al revisar el archivo, con su freno), y el Admin a nombre de un digitador lo sigue viendo completo; crear un líder que es de otro coordinador entra en el freno de «revisar cédula». Prueba nueva (sin el arreglo, la vez 61 seguía contestando) | 15 dic 2026 |
 | 103 | Archivos | Después de que el verificador aprueba un registro, el permiso viejo para subir su foto sigue sirviendo: la foto ya aprobada se puede cambiar sin que nadie la vuelva a revisar. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
 | 104 | Archivos | Al pasar un afiliado a otro líder, el líder anterior sigue pudiendo cambiar su foto con un permiso que pidió antes (y el líder nuevo la ve), y con un enlace viejo ve la foto que sube el nuevo. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
-| 105 | Entrada y sesiones | Cuando al Visor se le vence el plazo, su auxiliar sigue entrando y trabajando en la libreta; y como el Visor ve la clave de su auxiliar, puede seguir entrando por esa cuenta. El usuario decidió (14 dic) que el plazo del Visor corta también al auxiliar. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
-| 106 | Datos sensibles | Al aprobar, rechazar o devolver una foto, la respuesta al Revisor trae la ficha completa del afiliado (correo, nacimiento, otro celular, ubicación, quién lo digitó…), aunque su lista solo muestra nombre, celular y dirección. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
+| 105 | Entrada y sesiones | Cuando al Visor se le vence el plazo, su auxiliar sigue entrando y trabajando en la libreta; y como el Visor ve la clave de su auxiliar, puede seguir entrando por esa cuenta. El usuario decidió (14 dic) que el plazo del Visor corta también al auxiliar. | media | arreglado en la rama (15 dic 2026, tanda 1): con el plazo del Visor vencido, su auxiliar no usa la libreta («…se le venció el plazo de acceso, y con él el tuyo»); al ampliarle el plazo, vuelve. Su pantalla le dice el motivo (antes, con el Visor suspendido o sin Visor, decía «Intenta de nuevo») y la ventana «Plazo» lo avisa cuando hay un Visor. Pruebas: unitarias y QA que escribe (sin el arreglo, el auxiliar seguía trabajando) | 15 dic 2026 |
+| 106 | Datos sensibles | Al aprobar, rechazar o devolver una foto, la respuesta al Revisor trae la ficha completa del afiliado (correo, nacimiento, otro celular, ubicación, quién lo digitó…), aunque su lista solo muestra nombre, celular y dirección. | media | arreglado en la rama (15 dic 2026, tanda 1): la respuesta al decidir una foto trae solo el estado, cuándo y quién decidió (lo que pinta la pantalla del Revisor), nunca la ficha. Prueba nueva (sin el arreglo, la ficha venía completa) | 15 dic 2026 |
 | 107 | Costos y abuso | Una carga de Excel armada de cierta forma, sin archivo, hace que el servidor guarde en memoria unos 200 MB antes de responder; varias seguidas pueden dejarlo sin memoria para todas las campañas. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
 | 108 | Datos sensibles (Historial) | Un nombre armado de cierta forma hace que el Historial no guarde la fila: un traspaso de afiliados o un cambio de nombre de un líder puede quedar sin rastro. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
 | 109 | Costos y abuso (Historial) | Ciertos avisos de descarga pueden dejar el Historial del Admin y el del Super Admin sin abrir (error) hasta que se borren a mano. | media | confirmado; sigue en main del 14 dic | 14 dic 2026 |
@@ -187,17 +202,3 @@ Reparto y reglas en `docs/seguridad/pasada-2.md`. Hallazgos nuevos de esta sesi�
 | 119 | Datos sensibles | Una restauración vieja pudo dejar el usuario del Super Admin en «Restaurado por» de algunas personas, y la búsqueda y la lista del líder lo muestran. | por validar | por validar: falta saber si en producción (o en algún respaldo) quedó alguno | 14 dic 2026 |
 | 120 | Costos y abuso | Un Excel pequeño armado de cierta forma hace que el proceso que lo lee use unos 1.600 MB (su tope es 256 MB). | por validar | por validar: falta saber qué hace Railway al pasar el límite de memoria (si corta solo ese proceso o reinicia el servidor); sigue en main del 14 dic | 14 dic 2026 |
 | 121 | Costos y abuso | Un archivo CSV armado de cierta forma hace subir mucho la memoria del servidor y del proceso que lo lee. | por validar | por validar: falta medir el caso grande y el tope de memoria del servidor en Railway | 14 dic 2026 |
-
-## Pasada 2 — sesión B (la edita solo la sesión B)
-
-Reparto y reglas en `docs/seguridad/pasada-2.md`. Hallazgos nuevos de esta sesión: n.º 100 a 149.
-
-### Corridas
-
-| Fecha | Fase | Perfil | Qué se revisó | Resultado |
-|---|---|---|---|---|
-
-### Hallazgos
-
-| # | Área | Qué pasa | Gravedad | Estado | Fecha |
-|---|---|---|---|---|---|

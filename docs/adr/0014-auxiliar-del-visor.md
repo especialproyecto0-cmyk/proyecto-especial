@@ -26,8 +26,11 @@ notas, crear reuniones y agregar contactos. Decidió:
   y la quita el Admin en Credenciales › «Auxiliares del Visor» (`/visor-aux`, `VisorAuxService`); cada cambio
   queda en el Historial. Quitarlo la deja en «Eliminados» (ADR 0013) y se recupera con su mismo Visor.
 - **La libreta es la del Visor**: en cada pedido, `NotebookActors` resuelve de quién es la libreta (el Visor:
-  la suya; el auxiliar: la de su Visor) y quién hace la acción. Si el Visor ya no está o está suspendido, el
-  auxiliar no puede trabajar.
+  la suya; el auxiliar: la de su Visor) y quién hace la acción. Si el Visor ya no está, está suspendido o se le
+  venció el plazo de acceso (Credenciales › Plazo), el auxiliar no puede trabajar: el plazo del Visor alcanza a
+  sus auxiliares (decisión del usuario, 14 dic 2026; hallazgo de seguridad n.º 105). En los tres casos el servidor
+  responde 403 con el motivo y la pantalla del auxiliar lo muestra («Por ahora no puedes usar la libreta», con
+  «Intentar de nuevo»). La ventana «Plazo» lo avisa cuando entre las cuentas hay un Visor.
 - **Quién hizo qué**: las notas, reuniones, fotos de reunión y contactos guardan `authorUserId` y
   `authorName` (null: el Visor, como todo lo de antes); los contactos, además, quién los mandó al Admin
   (`sentByUserId`, `sentByName`). Las reglas están en `notebook-actor.ts`, sin base de datos:

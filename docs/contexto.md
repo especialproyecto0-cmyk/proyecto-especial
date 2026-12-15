@@ -4789,6 +4789,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       subida), `backend-eve/src/affiliates/affiliates.controller.ts` y `affiliates.service.ts` (foto del volante),
       `backend-eve/src/digitizers/coordinator-digit.service.ts` y `digitizer-sheets.service.ts` (foto del registro),
       `backend-eve/src/notebook/meetings.service.ts` (fotos de reunión), y sus pruebas.
+      Sesión B, tanda 3 (n.º 110, 111, 116, 117, desde el 15 dic): `frontend-eve/src/utils/webPush.js`,
+      `utils/offlineData.js`, `utils/hashRoute.js`, `App.jsx`, `pages/MeetingAttendance.jsx`, `pages/PersonDetailPanel.jsx`,
+      `pages/PersonPhotos.jsx` y `pages/ClaimsReport.jsx`, y sus pruebas.
     - **Tanda 1 arreglada en la rama (15 dic 2026, con «Empezar tanda 1»):** n.º 100 (el informe de cruces queda solo
       para Admin, Supervisor y Visor), n.º 102 (guardar una cédula de otro líder entra en el freno de «anotar cruce»; el
       Excel del digitador sube el cruce sin el nombre del dueño; crear un líder ajeno entra en el freno de «revisar
@@ -4803,10 +4806,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       archivo se borra solo si nadie más lo usa). Sigue abierto del n.º 104: con una dirección para ver firmada antes
       del traspaso (vale hasta 2 horas), el líder anterior podría ver en ese rato la foto que suba el nuevo; cerrarlo
       pide guardar cada foto con su propia marca y cambiar la reconexión por cédula (propuesta aparte, si se quiere).
+    - **Tanda 3 arreglada en la rama (15 dic 2026, con «Empezar tanda 3»):** navegador. n.º 110 («Pasar lista» del Visor
+      ya no sube los invitados guardados con la cuenta que entró después: esperan a quien los guardó), n.º 111 (lo que se
+      escribe sin guardar lleva su dueño: otra cuenta en la pestaña no lo ve; la misma persona sí lo recupera), n.º 116
+      (el navegador suelta los avisos de Transporte de otra cuenta al entrar una distinta; decisión del 14 dic) y n.º 117
+      (la ficha de un enlace tiene que ser una sola cédula). Una vez después de este cambio, quien tenía los avisos de
+      Transporte prendidos los vuelve a prender (no se sabía de quién eran).
     - **Pruebas del censo que dependen del disco (visto el 15 dic 2026):** 4 pruebas de `census.service.spec.ts` fallan
       si en `backend-eve/uploads/census/` hay un `censo.dbf` o un `divipol.dbf` (el servidor local los baja ahí del
-      simulador de Amazon). No es de ningún arreglo: pasan sin esos archivos. Propuesta: que esas pruebas usen una
-      carpeta propia y no la del servidor.
+      simulador de Amazon; los baja la QA que escribe, en sus pruebas del censo, porque su servidor usa la misma carpeta).
+      No es de ningún arreglo: pasan sin esos archivos. Mientras tanto, la QA que mira se corre antes que la que escribe,
+      o con esa carpeta vacía. Propuesta: que esas pruebas usen una carpeta propia y no la del servidor.
     - **Sesión A (su estado, 14 dic 2026; pausada el 13 dic):** 47 de 51 temas terminados (sus 33 revisados y 14 de
       los 18 que agregó su crítico de cobertura; c6, pruebas de carga y vigía, queda para aparte). **47 hallazgos
       confirmados (2 altos, 15 medios, 27 bajos, 3 informativos) y 3 por validar**, n.º 69 a 99 y 150 a 166 en
@@ -5148,6 +5158,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **15 dic 2026** — Seguridad, tanda 3 de arreglos de la sesión B (navegador), en la rama (con «Empezar tanda 3»):
+  n.º 110 («Pasar lista» del Visor no sube los invitados guardados con la cuenta que entra después), n.º 111 (lo que se
+  escribe sin guardar lleva su dueño), n.º 116 (el navegador suelta los avisos de Transporte de otra cuenta al entrar
+  una distinta) y n.º 117 (la ficha de un enlace tiene que ser una sola cédula). Cada arreglo con su prueba, que falla
+  sin él (8 unitarias y 2 de la QA que escribe). Pantallas 982 pruebas, lint (0 errores) y compilación bien; servidor
+  sin cambios. QA completa: la que mira 5.991 bien y 0 fallaron; la que escribe 238 bien y 0 fallaron. Sondeos contra
+  el arreglo: p20 (la otra cuenta ve el formulario vacío), p22 (ningún invitado en la otra campaña) y p24 (el enlace mal
+  formado no pide nada ni deja descargas); p21 mira solo el servidor, que a propósito no cambia. Sin medición con la
+  base grande: nada nuevo muestra, cuenta ni baja «de todos». Revisión rápida de seguridad: sin hallazgos nuevos. Falta
+  subir a main (con «súbelo a main»).
 - **15 dic 2026** — Seguridad, tanda 2 de arreglos de la sesión B (fotos), en la rama (con «Empezar tanda 2»): n.º 104
   (la foto del afiliado se sube a un camino nuevo por permiso y el servidor la pasa a la del afiliado solo al
   registrarla, con el dueño revisado), n.º 103 (la foto de un registro se sube aparte y se guarda una copia propia del

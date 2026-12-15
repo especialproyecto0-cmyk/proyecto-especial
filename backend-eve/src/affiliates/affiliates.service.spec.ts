@@ -8,6 +8,8 @@ import { AffiliateClaimAttempt } from './affiliate-claim-attempt.entity.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import { AffiliatePhotoReview } from './affiliate-photo-review.entity.js';
 import { setPhotoStorageForTests } from '../storage/photo-storage.js';
+import { S3Client } from '@aws-sdk/client-s3';
+import { tenantStorage } from '../tenancy/tenant-context.js';
 
 function buildService() {
   const affiliatesRepository = mockRepository<Affiliate>();
@@ -28,6 +30,31 @@ function buildService() {
 
   return { service, affiliatesRepository, peopleRepository, claimAttemptsRepository, photoReviewsRepository, settingsRepository };
 }
+
+// Amazon de mentira: guarda llaves; copiar exige que exista la de origen (la miniatura, si está)
+function amazon(objects: string[]) {
+  const store = new Set(objects);
+  const client = new S3Client({ region: 'us-east-2', credentials: { accessKeyId: 'AKIAPRUEBA', secretAccessKey: 'secreta' } });
+  const send = vi.fn(async (cmd: { constructor: { name: string }; input: Record<string, any> }) => {
+    const op = cmd.constructor.name;
+    if (op === 'CopyObjectCommand') {
+      const from = String(cmd.input.CopySource).replace(/^eve-imagenes\//, '');
+      if (!store.has(from)) throw Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey', $metadata: { httpStatusCode: 404 } });
+      store.add(cmd.input.Key);
+      return {};
+    }
+    if (op === 'DeleteObjectsCommand') {
+      for (const o of cmd.input.Delete.Objects) store.delete(o.Key);
+      return {};
+    }
+    throw new Error(`No esperado: ${op}`);
+  });
+  (client as unknown as { send: typeof send }).send = send;
+  setPhotoStorageForTests({ client, bucket: 'eve-imagenes' });
+  return { store, send };
+}
+
+const inCampaign1 = <T>(fn: () => Promise<T>) => tenantStorage.run({ campaignId: 1, dataSource: {} as never }, fn);
 
 // Query builder "de mentira" con los mismos métodos encadenados (fluent) que
 // usan los métodos de borrado de historial de Revisión de Fotos.
@@ -189,13 +216,21 @@ describe('AffiliatesService', () => {
     it('al subir la foto, la respuesta al Líder también va recortada (al Admin, completa)', async () => {
       const { service, affiliatesRepository, settingsRepository } = buildService();
       vi.mocked(affiliatesRepository.findOne).mockResolvedValue(full);
+      const upload = (n: number) => {
+        const key = `c1/afiliados/subidas/123/m${n}.jpg`;
+        amazon([key]);
+        return key;
+      };
+      try {
+        vi.mocked(settingsRepository.findOneBy).mockResolvedValue(setting({ leadersOnlyNameAndCedula: true }));
+        expect(await inCampaign1(() => service.uploadPhoto('123', upload(1), true))).toEqual(nameAndCedulaOnly(full));
+        expect(await inCampaign1(() => service.uploadPhoto('123', upload(2), false))).toEqual(full);
 
-      vi.mocked(settingsRepository.findOneBy).mockResolvedValue(setting({ leadersOnlyNameAndCedula: true }));
-      expect(await service.uploadPhoto('123', 'c1/afiliados/123.jpg', true)).toEqual(nameAndCedulaOnly(full));
-      expect(await service.uploadPhoto('123', 'c1/afiliados/123.jpg', false)).toEqual(full);
-
-      vi.mocked(settingsRepository.findOneBy).mockResolvedValue(setting({}));
-      expect(await service.uploadPhoto('123', 'c1/afiliados/123.jpg', true)).toEqual(full);
+        vi.mocked(settingsRepository.findOneBy).mockResolvedValue(setting({}));
+        expect(await inCampaign1(() => service.uploadPhoto('123', upload(3), true))).toEqual(full);
+      } finally {
+        setPhotoStorageForTests(null);
+      }
     });
 
     it('junto con «Ocultar a los Líderes los afiliados sin censo»: primero se ocultan, después se recortan', async () => {
@@ -205,6 +240,32 @@ describe('AffiliatesService', () => {
       vi.mocked(settingsRepository.findOneBy).mockResolvedValue(setting({ leadersOnlyNameAndCedula: true, hideNotFoundFromLeaders: true }));
 
       expect(await service.findByLeader('2001', true, true)).toEqual([nameAndCedulaOnly(full)]);
+    });
+  });
+
+  // Hallazgo n.º 104: el líder sube a un camino de subida por permiso; solo al registrarla (con el dueño revisado)
+  // pasa a la foto vigente. Un permiso viejo (de antes de pasar el afiliado a otro líder) no llega a ella.
+  describe('uploadPhoto — la subida pasa a la foto vigente solo al registrarla', () => {
+    afterEach(() => setPhotoStorageForTests(null));
+    const UP = 'c1/afiliados/subidas/3001/lx1-abc123.jpg';
+
+    it('copia la subida (y su miniatura) a la foto vigente, borra la subida y la deja por validar', async () => {
+      const { store } = amazon([UP, 'c1/miniaturas/afiliados/subidas/3001/lx1-abc123.jpg']);
+      const { service, affiliatesRepository } = buildService();
+      vi.mocked(affiliatesRepository.findOne).mockResolvedValue({ personCedula: '3001' } as Affiliate);
+      await inCampaign1(() => service.uploadPhoto('3001', UP, false));
+      expect([...store].sort()).toEqual(['c1/afiliados/3001.jpg', 'c1/miniaturas/afiliados/3001.jpg']);
+      expect(affiliatesRepository.update).toHaveBeenCalledWith(
+        { personCedula: '3001' },
+        expect.objectContaining({ photoPath: 'c1/afiliados/3001.jpg', photoStatus: 'uploaded' }),
+      );
+    });
+
+    it('si la subida no llegó a Amazon, no se registra nada', async () => {
+      amazon([]);
+      const { service, affiliatesRepository } = buildService();
+      await expect(inCampaign1(() => service.uploadPhoto('3001', UP, true))).rejects.toThrow('no llegó');
+      expect(affiliatesRepository.update).not.toHaveBeenCalled();
     });
   });
 

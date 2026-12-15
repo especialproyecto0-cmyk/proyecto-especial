@@ -21,7 +21,7 @@ import { AffiliatesService } from '../affiliates/affiliates.service.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { personRoles } from '../shared/person-roles.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
-import { deletePhoto, draftPhotoKey, photoThumbUrl, photoUploadTicket, photoViewUrl, thumbKeyOf } from '../storage/photo-storage.js';
+import { copyPhoto, deletePhoto, draftSavedKey, draftUploadKey, photoThumbUrl, photoUploadTicket, photoViewUrl, thumbKeyOf } from '../storage/photo-storage.js';
 import { DigitizerSheet } from './digitizer-sheet.entity.js';
 import { DigitizerDraft } from './digitizer-draft.entity.js';
 import { DigitizerSheetsService, LEFT_OUT, LEFT_OUT_TEXT, draftColumns, type DraftData } from './digitizer-sheets.service.js';
@@ -1048,16 +1048,31 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     return out;
   }
 
-  // La foto del registro (opcional): permiso para subirla directo a Amazon y después guardarla
+  // La foto del registro (opcional): permiso para subirla directo a Amazon y después guardarla. El permiso
+  // apunta a un camino de subida que ningún registro usa (draftUploadKey); al guardarla, el servidor la copia a
+  // una llave propia (draftSavedKey). Así un permiso pedido antes de que el verificador decida no cambia la foto
+  // ya revisada (hallazgo n.º 103).
   async photoTicket(me: CurrentUser, id: number) {
     await this.myEditableDraft(me, id);
-    return photoUploadTicket(draftPhotoKey(id));
+    return photoUploadTicket(draftUploadKey(id));
   }
 
   async savePhoto(me: CurrentUser, id: number, pathInput: unknown) {
-    await this.myEditableDraft(me, id);
-    if (pathInput !== draftPhotoKey(id)) throw new BadRequestException('Foto inválida');
-    await this.draftsRepository.update({ id, pending: true, verifyStatus: In(['pending', 'returned']) }, { photoPath: pathInput, photoAt: new Date() });
+    const draft = await this.myEditableDraft(me, id);
+    if (pathInput !== draftUploadKey(id)) throw new BadRequestException('Foto inválida');
+    const saved = draftSavedKey(id);
+    if (!(await copyPhoto(pathInput, saved))) throw new BadRequestException('La foto no llegó. Tómala otra vez.');
+    await this.removePhotoFiles(pathInput);
+    // Solo si sigue sin decidir (el verificador pudo decidir mientras tanto)
+    const done = await this.draftsRepository.update(
+      { id, pending: true, verifyStatus: In(['pending', 'returned']) },
+      { photoPath: saved, photoAt: new Date() },
+    );
+    if (!done.affected) {
+      await this.removePhotoFiles(saved);
+      throw new ForbiddenException('Ese registro ya se revisó: no se puede cambiar');
+    }
+    if (draft.photoPath && draft.photoPath !== saved) await this.removePhotoFiles(draft.photoPath);
     return { saved: true };
   }
 

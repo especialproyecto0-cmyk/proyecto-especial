@@ -3,7 +3,7 @@ import { EntryOptions, enteredByColumns, entryHow, fillMissingPersonFields } fro
 import { MovementsService } from '../movements/movements.service.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { approvedKeyFor, copyPhoto, deletePhoto, isS3Key } from '../storage/photo-storage.js';
+import { affiliatePhotoKey, approvedKeyFor, copyPhoto, deletePhoto, isS3Key } from '../storage/photo-storage.js';
 import { reconnectAffiliatePhotos } from './affiliate-photo-reconnect.js';
 import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
@@ -879,11 +879,25 @@ export class AffiliatesService {
 
   // byLeader: la subió el Líder; con «Los líderes solo ven nombre y cédula» prendido, la
   // respuesta le llega recortada igual que su lista (ver nameAndCedulaOnly).
+  // uploadedKey: donde subió con su permiso (affiliateUploadKey; el controlador ya revisó que sea de esta cédula
+  // y que el afiliado sea suyo). Solo aquí pasa a la foto vigente, c<campaña>/afiliados/<cédula>.jpg: un permiso
+  // pedido antes de pasar el afiliado a otro líder solo escribe en un camino al que nadie apunta (hallazgo n.º 104).
   async uploadPhoto(
     personCedula: string,
-    photoPath: string,
+    uploadedKey: string,
     byLeader = false,
   ): Promise<Affiliate | ReturnType<typeof nameAndCedulaOnly> | null> {
+    const photoPath = affiliatePhotoKey(personCedula);
+    let arrived: boolean;
+    try {
+      arrived = await copyPhoto(uploadedKey, photoPath);
+    } catch (err) {
+      console.warn(`No se pudo guardar la foto de un afiliado: ${safeError(err)}`);
+      throw new ServiceUnavailableException('No se pudo guardar la foto. Intenta otra vez en un momento.');
+    }
+    if (!arrived) throw new BadRequestException('La foto no llegó. Vuelve a subirla.');
+    // La subida ya está copiada: si Amazon falla al borrarla, queda sola, sin que nadie la use
+    await deletePhoto(uploadedKey).catch((err) => console.warn('No se pudo borrar la subida de una foto:', safeError(err)));
     await this.affiliatesRepository.update(
       { personCedula },
       { photoPath, photoStatus: 'uploaded', uploadedAt: new Date() },

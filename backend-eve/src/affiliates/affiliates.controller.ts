@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { AffiliatesService } from './affiliates.service.js';
 import { AffiliateRemovalsService, cleanReason } from './affiliate-removals.service.js';
 import { type ReviewDecision } from './affiliates.service.js';
-import { affiliatePhotoKey, photoThumbUrl, photoUploadTicket, photoViewUrl } from '../storage/photo-storage.js';
+import { affiliateUploadKey, isAffiliateUploadKey, photoThumbUrl, photoUploadTicket, photoViewUrl } from '../storage/photo-storage.js';
 import { parseAffiliatePageQuery } from './affiliate-page.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -270,9 +270,11 @@ export class AffiliatesController {
   // GET /affiliates/:cedula/upload-signature — permiso temporal y firmado para
   // que el Líder suba la foto (y su miniatura) DIRECTO a Amazon desde su
   // navegador, sin que el archivo pase por este backend. Solo el propio Líder
-  // dueño del afiliado (o el Admin) puede pedirlo. La foto queda en
+  // dueño del afiliado (o el Admin) puede pedirlo. Se sube a un camino nuevo por
+  // permiso (affiliateUploadKey); al registrarla, el servidor la pasa a
   // c<campaña>/afiliados/<cédula>.jpg: así se reconecta sola por cédula si el
-  // afiliado se borra y se vuelve a subir.
+  // afiliado se borra y se vuelve a subir, y un permiso viejo (de antes de pasar
+  // el afiliado a otro líder) no llega a la foto vigente (hallazgo n.º 104).
   @Get(':cedula/upload-signature')
   @Roles('leader', 'admin')
   async getUploadSignature(@Param('cedula') cedula: string, @Req() req: any) {
@@ -286,12 +288,12 @@ export class AffiliatesController {
       assertLeaderCanChangePhoto(affiliate);
     }
 
-    return photoUploadTicket(affiliatePhotoKey(cedula));
+    return photoUploadTicket(affiliateUploadKey(cedula));
   }
 
   // El Líder ya subió la foto directo a Amazon (con el permiso de arriba) y
   // ahora avisa que quedó lista:
-  // PATCH /affiliates/:cedula/upload-photo   body: { "photoUrl": "c1/afiliados/<cédula>.jpg" }
+  // PATCH /affiliates/:cedula/upload-photo   body: { "photoUrl": "c1/afiliados/subidas/<cédula>/<marca>.jpg" }
   @Patch(':cedula/upload-photo')
   @Roles('leader', 'admin')
   async uploadPhoto(@Param('cedula') cedula: string, @Body('photoUrl') photoUrl: string, @Req() req: any) {
@@ -305,8 +307,8 @@ export class AffiliatesController {
       assertLeaderCanChangePhoto(affiliate);
     }
 
-    // Solo la llave de esta cédula (la del permiso): nadie apunta a otra foto
-    if (photoUrl !== affiliatePhotoKey(cedula)) {
+    // Solo una subida de esta cédula (la del permiso): la foto vigente la escribe el servidor
+    if (!isAffiliateUploadKey(photoUrl, cedula)) {
       throw new BadRequestException('Foto inválida');
     }
 

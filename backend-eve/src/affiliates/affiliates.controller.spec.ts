@@ -5,6 +5,8 @@ import { AffiliatesController } from './affiliates.controller.js';
 import { AffiliatesService } from './affiliates.service.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { tenantStorage } from '../tenancy/tenant-context.js';
+import { S3Client } from '@aws-sdk/client-s3';
+import { setPhotoStorageForTests } from '../storage/photo-storage.js';
 import type { DataVersions } from '../tenancy/data-versions.js';
 import type { DataSource } from 'typeorm';
 import type { Request, Response } from 'express';
@@ -120,28 +122,52 @@ describe('AffiliatesController', () => {
     };
     const controller = new AffiliatesController(service as unknown as AffiliatesService);
 
+    const up = (cedula: string) => `c1/afiliados/subidas/${cedula}/lx1-abc123.jpg`;
+
     it('le avisa al servicio que la subió el Líder (para recortar la respuesta con el botón prendido)', async () => {
       service.uploadPhoto.mockClear();
-      await inCampaign1(() => controller.uploadPhoto('3001', 'c1/afiliados/3001.jpg', leader));
-      expect(service.uploadPhoto).toHaveBeenCalledWith('3001', 'c1/afiliados/3001.jpg', true);
-      await inCampaign1(() => controller.uploadPhoto('3003', 'c1/afiliados/3003.jpg', { user: { role: 'admin', personCedula: '1' } }));
-      expect(service.uploadPhoto).toHaveBeenLastCalledWith('3003', 'c1/afiliados/3003.jpg', false);
+      await inCampaign1(() => controller.uploadPhoto('3001', up('3001'), leader));
+      expect(service.uploadPhoto).toHaveBeenCalledWith('3001', up('3001'), true);
+      await inCampaign1(() => controller.uploadPhoto('3003', up('3003'), { user: { role: 'admin', personCedula: '1' } }));
+      expect(service.uploadPhoto).toHaveBeenLastCalledWith('3003', up('3003'), false);
     });
 
-    it('guarda solo la llave de esa cédula en esa campaña', async () => {
-      await expect(inCampaign1(() => controller.uploadPhoto('3001', 'c1/afiliados/3001.jpg', leader))).resolves.toEqual({
-        cedula: '3001',
-        path: 'c1/afiliados/3001.jpg',
-      });
-      for (const bad of ['c1/afiliados/3003.jpg', 'c2/afiliados/3001.jpg', 'eve-afiliados/3001', ''])
+    // Hallazgo n.º 104: el permiso es para un camino de subida de esa cédula, nunca para la foto vigente
+    // (c1/afiliados/<cédula>.jpg), que solo la escribe el servidor al registrarla
+    it('registra solo una subida de esa cédula en esa campaña; la foto vigente no', async () => {
+      await expect(inCampaign1(() => controller.uploadPhoto('3001', up('3001'), leader))).resolves.toEqual({ cedula: '3001', path: up('3001') });
+      for (const bad of [
+        'c1/afiliados/3001.jpg',
+        'c1/afiliados/aprobadas/3001.jpg',
+        up('3003'),
+        'c2/afiliados/subidas/3001/lx1-abc123.jpg',
+        'c1/afiliados/subidas/3001/../3003.jpg',
+        'eve-afiliados/3001',
+        '',
+      ])
         await expect(inCampaign1(() => controller.uploadPhoto('3001', bad, leader))).rejects.toThrow('Foto inválida');
+    });
+
+    it('el permiso es para un camino de subida nuevo cada vez, nunca para la foto vigente', async () => {
+      // Firmar es un cálculo local: un cliente con llaves de mentira alcanza
+      const client = new S3Client({ region: 'us-east-2', credentials: { accessKeyId: 'AKIAPRUEBA', secretAccessKey: 'secreta' } });
+      setPhotoStorageForTests({ client, bucket: 'eve-imagenes' });
+      try {
+        const a = await inCampaign1(() => controller.getUploadSignature('3001', leader));
+        const b = await inCampaign1(() => controller.getUploadSignature('3001', leader));
+        expect(a.key).toMatch(/^c1\/afiliados\/subidas\/3001\/[A-Za-z0-9_-]+\.jpg$/);
+        expect(a.photo.fields.key).toBe(a.key);
+        expect(a.key).not.toBe(b.key);
+      } finally {
+        setPhotoStorageForTests(null);
+      }
     });
 
     it('el Líder no cambia una foto ya aprobada, ni la de un afiliado de otro líder', async () => {
       await expect(inCampaign1(() => controller.getUploadSignature('3002', leader))).rejects.toThrow('ya fue aprobada');
-      await expect(inCampaign1(() => controller.uploadPhoto('3002', 'c1/afiliados/3002.jpg', leader))).rejects.toThrow('ya fue aprobada');
+      await expect(inCampaign1(() => controller.uploadPhoto('3002', up('3002'), leader))).rejects.toThrow('ya fue aprobada');
       await expect(inCampaign1(() => controller.getUploadSignature('3003', leader))).rejects.toThrow('no pertenece a tu lista');
-      await expect(inCampaign1(() => controller.uploadPhoto('3003', 'c1/afiliados/3003.jpg', leader))).rejects.toThrow('no pertenece a tu lista');
+      await expect(inCampaign1(() => controller.uploadPhoto('3003', up('3003'), leader))).rejects.toThrow('no pertenece a tu lista');
     });
 
     it('el Líder quita la foto de un afiliado suyo, pero no una aprobada ni la de otro líder', async () => {

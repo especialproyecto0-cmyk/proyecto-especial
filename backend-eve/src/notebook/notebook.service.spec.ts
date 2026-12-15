@@ -166,6 +166,38 @@ describe('Reuniones: cada uno solo las suyas', () => {
   });
 });
 
+// Hallazgo n.º 112: el auxiliar volvía a guardar la llave de una foto del Visor como suya y, al borrar su copia,
+// se borraba el archivo del Visor. Cada foto se guarda una sola vez y el archivo se borra solo si nadie lo usa.
+describe('Fotos de reunión: una sola vez cada una', () => {
+  const KEY = 'c1/libreta/reunion-5/visor-foto.jpg';
+  const inCampaign1 = <T>(fn: () => Promise<T>) => tenantStorage.run({ campaignId: 1, dataSource: {} as any }, fn);
+  const aux = { owner: 7, userId: 12, name: 'Ana Rojas', ownerName: 'Carlos Pérez', aux: true };
+  const meetings = () => repo({ findOne: vi.fn().mockResolvedValue({ id: 5, ownerUserId: 7, authorUserId: null }) });
+
+  it('la llave de una foto que ya está en la reunión no se vuelve a guardar', async () => {
+    const photos = repo({ count: vi.fn(async ({ where }: any) => (where.photoPath === KEY ? 1 : 0)) });
+    const s = new MeetingsService(meetings(), repo(), repo(), photos);
+    await inCampaign1(async () => {
+      await expect(s.savePhoto(7, 5, KEY, aux)).rejects.toThrow('ya está guardada');
+    });
+    expect(photos.save).not.toHaveBeenCalled();
+  });
+
+  it('borrar una foto repetida (de antes) quita la fila pero no el archivo que otra sigue usando', async () => {
+    const files = vi.spyOn(MeetingsService.prototype as any, 'removePhotoFiles').mockResolvedValue(undefined);
+    const own = { id: 40, meetingId: 5, photoPath: KEY, authorUserId: 12 };
+    const still = repo({ findOne: vi.fn().mockResolvedValue(own), count: vi.fn().mockResolvedValue(1) });
+    await new MeetingsService(meetings(), repo(), repo(), still).removePhoto(7, 5, 40, aux);
+    expect(still.delete).toHaveBeenCalledWith({ id: 40 });
+    expect(files).not.toHaveBeenCalled();
+    // Si ya nadie la usa, sí se borra
+    const alone = repo({ findOne: vi.fn().mockResolvedValue(own), count: vi.fn().mockResolvedValue(0) });
+    await new MeetingsService(meetings(), repo(), repo(), alone).removePhoto(7, 5, 40, aux);
+    expect(files).toHaveBeenCalledWith(KEY);
+    files.mockRestore();
+  });
+});
+
 describe('«+ Agregar» dentro de la reunión', () => {
   const service = (meetings = repo(), attendees = repo()) => new MeetingsService(meetings, attendees, repo(), repo());
   const mine = () => repo({ findOne: vi.fn().mockResolvedValue({ id: 5, ownerUserId: 7, groups: {} }) });

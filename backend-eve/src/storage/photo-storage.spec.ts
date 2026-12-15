@@ -2,6 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { S3Client } from '@aws-sdk/client-s3';
 import {
   affiliatePhotoKey,
+  affiliateUploadKey,
+  approvedKeyFor,
+  draftSavedKey,
+  draftUploadKey,
+  isAffiliateUploadKey,
+  isRegistryPhotoKey,
   campaignPhotoPrefix,
   deletePhoto,
   deletePhotoPrefix,
@@ -230,5 +236,28 @@ describe('fotos en Amazon — buscar y borrar', () => {
     ]);
     for (const bad of ['', 'c2', 'c2/afiliados/', '/', 'x/'])
       await expect(deletePhotoPrefix(bad)).rejects.toThrow('Camino inválido');
+  });
+});
+
+// Hallazgos n.º 103 y 104: los permisos de subida apuntan a caminos que ninguna foto guardada usa
+describe('fotos en Amazon — caminos de subida', () => {
+  it('la del afiliado: un camino nuevo por permiso, que no es la foto vigente ni la aprobada', () => {
+    const a = affiliateUploadKey('1001', 'm1', 1);
+    expect(a).toBe('c1/afiliados/subidas/1001/m1.jpg');
+    expect(affiliateUploadKey('1001', undefined, 1)).not.toBe(affiliateUploadKey('1001', undefined, 1));
+    expect(isAffiliateUploadKey(a, '1001', 1)).toBe(true);
+    expect(isAffiliateUploadKey(a, '1002', 1)).toBe(false);
+    expect(isAffiliateUploadKey(a, '1001', 2)).toBe(false);
+    expect(isAffiliateUploadKey(affiliatePhotoKey('1001', 1), '1001', 1)).toBe(false);
+    expect(isAffiliateUploadKey('c1/afiliados/subidas/1001/../1002.jpg', '1001', 1)).toBe(false);
+    // La aprobada se saca solo de la foto vigente, nunca de una subida
+    expect(approvedKeyFor(a)).toBeNull();
+  });
+
+  it('la de un registro: se sube a un camino que no es de ningún registro y se guarda una copia con su marca', () => {
+    expect(draftUploadKey(41, 1)).toBe('c1/planillas/subidas/registro-41.jpg');
+    expect(isRegistryPhotoKey(draftUploadKey(41, 1))).toBe(false);
+    expect(draftSavedKey(41, 'm1', 1)).toBe('c1/planillas/registro-41-m1.jpg');
+    expect(isRegistryPhotoKey(draftSavedKey(41, undefined, 1))).toBe(true);
   });
 });

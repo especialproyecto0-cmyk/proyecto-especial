@@ -559,6 +559,10 @@ export class MeetingsService {
   async savePhoto(ownerUserId: number, id: number, photoPath: unknown, by?: NotebookActor) {
     await this.mine(ownerUserId, id);
     if (!isMeetingPhotoKey(photoPath, id)) throw new BadRequestException('Foto inválida');
+    // Cada foto se guarda una sola vez: la de otra persona (el Visor u otro auxiliar) no se vuelve a guardar como
+    // propia; si no, al borrar esa copia se borraba el archivo de la otra (hallazgo n.º 112). Las pantallas siempre
+    // usan la llave de un permiso nuevo, así que ningún guardado de verdad repite una.
+    if ((await this.photosRepository.count({ where: { photoPath } })) > 0) throw new BadRequestException('Esa foto ya está guardada en la reunión');
     await this.roomForPhoto(id);
     const saved = await this.photosRepository.save(this.photosRepository.create({ meetingId: id, photoPath, ...authorOf(by) }));
     return {
@@ -578,7 +582,8 @@ export class MeetingsService {
     if (!photo) return { removed: true };
     if (!canChange(by, meeting.authorUserId)) this.assertCan(by, photo.authorUserId);
     await this.photosRepository.delete({ id: photoId });
-    await this.removePhotoFiles(photo.photoPath);
+    // El archivo se borra solo si ninguna otra foto lo usa (por las repetidas que hayan quedado de antes)
+    if ((await this.photosRepository.count({ where: { photoPath: photo.photoPath } })) === 0) await this.removePhotoFiles(photo.photoPath);
     return { removed: true };
   }
 

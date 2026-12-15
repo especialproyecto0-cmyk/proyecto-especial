@@ -108,7 +108,7 @@ export class DigitizerDraft {
   @Column({ type: 'jsonb', nullable: true })
   verifierFixes: Record<string, string | null> | null;
 
-  // Una foto del registro (opcional, informativa), en Amazon (ver draftPhotoKey)
+  // Una foto del registro (opcional, informativa), en Amazon (ver draftSavedKey; las de antes, draftPhotoKey)
   @Column({ type: 'text', nullable: true })
   photoPath: string | null;
 

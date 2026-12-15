@@ -65,6 +65,29 @@ export function approvedKeyFor(key: string | null | undefined): string | null {
   return m ? `${m[1]}/afiliados/aprobadas/${m[2]}.jpg` : null;
 }
 
+// Donde sube el líder (o el Admin) con su permiso: un camino nuevo por permiso.
+// La imagen pasa a affiliatePhotoKey solo cuando el servidor la registra, con el
+// dueño ya revisado (upload-photo). Así un permiso pedido antes de pasar el
+// afiliado a otro líder, o de borrarlo, no llega a la foto vigente (hallazgo
+// n.º 104). approvedKeyFor y la reconexión por cédula no reconocen este camino.
+export const affiliateUploadKey = (
+  cedula: string,
+  mark = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+  campaignId = currentCampaignId(),
+) => `c${campaignId}/afiliados/subidas/${segment(cedula)}/${segment(mark)}.jpg`;
+
+// Si esa llave es una subida de esa cédula en esta campaña
+export const isAffiliateUploadKey = (
+  key: unknown,
+  cedula: string,
+  campaignId = currentCampaignId(),
+): key is string =>
+  typeof key === 'string' &&
+  isS3Key(key) &&
+  new RegExp(
+    `^c${campaignId}/afiliados/subidas/${segment(cedula)}/[A-Za-z0-9_-]+\\.jpg$`,
+  ).test(key);
+
 export const leaderVisitPhotoKey = (
   note: { id: number; leaderCedula: string; createdAt: Date | string },
   type: 'leader' | 'house',
@@ -79,11 +102,32 @@ export const roundPhotoKey = (
 ) =>
   `c${campaignId}/pedagogia-afiliados/ronda-${segment(roundId)}/${segment(cedula)}.jpg`;
 
-// La foto de un registro que digitó un coordinador (ver CoordinatorDigitService)
+// La foto de un registro que digitó un coordinador (ver CoordinatorDigitService).
+// Así se guardaban antes del hallazgo n.º 103: el permiso subía directo a esta
+// llave, la misma que guardaba el registro. Los registros de antes la conservan.
 export const draftPhotoKey = (
   draftId: number,
   campaignId = currentCampaignId(),
 ) => `c${campaignId}/planillas/registro-${segment(draftId)}.jpg`;
+
+// Donde el navegador sube la foto de un registro (coordinador, ayudante o
+// digitador en modo planilla): el permiso apunta solo aquí y ningún registro la
+// usa (isRegistryPhotoKey no la reconoce). Al guardarla, el servidor la copia a
+// draftSavedKey. Así un permiso pedido antes de que el verificador decida, o de
+// que el Admin integre, no cambia la foto ya revisada (hallazgo n.º 103).
+export const draftUploadKey = (
+  draftId: number,
+  campaignId = currentCampaignId(),
+) => `c${campaignId}/planillas/subidas/registro-${segment(draftId)}.jpg`;
+
+// La que guarda el registro (y, al integrarlo, la persona): una copia con su
+// marca, a la que no apunta ningún permiso. isRegistryPhotoKey la reconoce.
+export const draftSavedKey = (
+  draftId: number,
+  mark = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+  campaignId = currentCampaignId(),
+) =>
+  `c${campaignId}/planillas/registro-${segment(draftId)}-${segment(mark)}.jpg`;
 
 // La foto de un registro que digitó un coordinador. Al entrar a la base pasa
 // a ser la foto de la persona (si no tenía), sin copiarla: se sigue usando la

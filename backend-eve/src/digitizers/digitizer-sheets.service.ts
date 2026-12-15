@@ -25,7 +25,7 @@ import {
 } from './digitizer-sheets.rules.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 import { recordActivity } from './coordinator-activity.js';
-import { deletePhoto, draftPhotoKey, photoUploadTicket } from '../storage/photo-storage.js';
+import { copyPhoto, deletePhoto, draftSavedKey, draftUploadKey, photoUploadTicket } from '../storage/photo-storage.js';
 import { likePattern, searchWords } from '../people/person-search.js';
 
 // Modo planilla. Con él, los afiliados que digitan los Digitadores no entran
@@ -324,16 +324,28 @@ export class DigitizerSheetsService {
 
   // La foto del registro (opcional), mientras su planilla no se haya
   // revisado: permiso para subirla directo a Amazon y después guardarla. Al
-  // integrar la planilla queda como foto de la persona si no tenía.
+  // integrar la planilla queda como foto de la persona si no tenía. Se sube a un
+  // camino que ningún registro usa (draftUploadKey) y al guardarla el servidor la
+  // copia a una llave propia (draftSavedKey): un permiso pedido antes de que el
+  // Admin integre no cambia la foto de la persona (hallazgo n.º 103).
   async draftPhotoTicket(username: string, id: number) {
     await this.myPendingDraft(username, id);
-    return photoUploadTicket(draftPhotoKey(id));
+    return photoUploadTicket(draftUploadKey(id));
   }
 
   async saveDraftPhoto(username: string, id: number, pathInput: unknown, now = new Date()) {
-    await this.myPendingDraft(username, id);
-    if (pathInput !== draftPhotoKey(id)) throw new BadRequestException('Foto inválida');
-    await this.draftsRepository.update({ id, pending: true }, { photoPath: pathInput, photoAt: now });
+    const draft = await this.myPendingDraft(username, id);
+    if (pathInput !== draftUploadKey(id)) throw new BadRequestException('Foto inválida');
+    const saved = draftSavedKey(id);
+    if (!(await copyPhoto(pathInput, saved))) throw new BadRequestException('La foto no llegó. Tómala otra vez.');
+    await deletePhoto(pathInput).catch(() => undefined);
+    // Solo si la planilla sigue sin integrar (el Admin pudo integrarla mientras tanto)
+    const done = await this.draftsRepository.update({ id, pending: true }, { photoPath: saved, photoAt: now });
+    if (!done.affected) {
+      await deletePhoto(saved).catch(() => undefined);
+      throw new ForbiddenException('Esa planilla ya se revisó: si hay que corregir algo, lo corrige el admin');
+    }
+    if (draft.photoPath && draft.photoPath !== saved) await deletePhoto(draft.photoPath).catch(() => undefined);
     return { saved: true };
   }
 

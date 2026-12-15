@@ -16,7 +16,7 @@ import { DIGITS_OFFLINE, forgetDrafts, forgetKept } from './utils/offlineData.js
 import { clearDone, ownerOf, readQueue, writeQueue } from './utils/offlineQueue.js'
 import { setWords } from './utils/words.js'
 import { CAMPAIGN_EVENT, applyLook, checkLook, lookBeforeLogin, lookForUser, rememberLook, sameCampaignLook, trustKnownLook } from './utils/look.js'
-import { forgetPushOnLogout } from './utils/webPush.js'
+import { forgetPushOnLogout, releasePushForOtherOwner } from './utils/webPush.js'
 import { LOGGED_OUT_ELSEWHERE, OTHER_TAB_KEY, OTHER_TAB_TEXT, OTHER_TAB_TITLE, watchAccount } from './utils/accountWatch.js'
 import { showInfo } from './utils/notice.js'
 
@@ -96,6 +96,10 @@ function App() {
     invalidateApiCache()
     clearPlatformSession()
     forgetKept(localStorage, DIGITS_OFFLINE.includes(loggedInUser?.role) ? ownerOf(loggedInUser) : '')
+    // Lo que escribía otra cuenta en esta pestaña no le sale a quien entra; la misma persona sí lo recupera (n.º 111)
+    forgetDrafts(sessionStorage, ownerOf(loggedInUser))
+    // Los avisos de Transporte de otra cuenta dejan de llegar a este navegador (n.º 116, decisión del 14 dic 2026)
+    releasePushForOtherOwner(ownerOf(loggedInUser)).catch(() => undefined)
     // La entrada trae cómo está el modo discreto (ver utils/look.js)
     rememberLook(loggedInUser?.campaign)
     setUser(loggedInUser)
@@ -178,6 +182,8 @@ function App() {
     if (!user) return undefined
     return watchAccount(user, (next) => {
       invalidateApiCache()
+      // Entró otra cuenta (o salió) en otra pestaña: lo que se escribía aquí no le sale a la siguiente (n.º 111)
+      forgetDrafts(sessionStorage, ownerOf(next))
       try {
         if (next) sessionStorage.setItem(OTHER_TAB_KEY, '1')
         else sessionStorage.setItem(LOGOUT_REASON_KEY, LOGGED_OUT_ELSEWHERE)

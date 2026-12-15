@@ -477,7 +477,7 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose, canEdit = false, no
   useEffect(() => {
     let cancelled = false
     const cached = cache.current.get(current)
-    const request = cached ? Promise.resolve(cached) : api.get(`/lookup/person/${current}`).then((res) => res.data)
+    const request = cached ? Promise.resolve(cached) : api.get(`/lookup/person/${encodeURIComponent(current)}`).then((res) => res.data)
     request
       .then((data) => {
         cache.current.set(current, data)

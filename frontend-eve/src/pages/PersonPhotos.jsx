@@ -27,7 +27,7 @@ function PersonPhotos({ cedula, meetingPhotosPath = null }) {
     if (!enabled) return
     let cancelled = false
     api
-      .get(`/lookup/person/${cedula}/photos`)
+      .get(`/lookup/person/${encodeURIComponent(cedula)}/photos`)
       .then((res) => !cancelled && setLoaded({ cedula, photos: res.data }))
       .catch(() => !cancelled && setLoaded({ cedula, photos: [] }))
     return () => {

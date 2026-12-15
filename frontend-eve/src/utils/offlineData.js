@@ -1,4 +1,4 @@
-import { isUnreachable, ownerOf, queueKey, readQueue } from './offlineQueue.js'
+import { isUnreachable, ownerOf, queueKey, readQueue, signedInUser } from './offlineQueue.js'
 
 // Lo que el digitador necesita para trabajar sin internet con la copia de EVE
 // en el equipo (ver utils/appCopy.js): su cuenta, sus líderes o coordinadores,
@@ -106,28 +106,37 @@ export function sessionExpired(token, now = Date.now()) {
 
 // Lo que estaba escribiendo en el formulario, por si la página se recarga
 // (ej. vuelve la señal con la sesión vencida). En esta pestaña nada más.
-export function readDraft(key, storage = globalThis.sessionStorage) {
+// Cada borrador lleva a su dueño (campaña:usuario): después de un 401 le vuelve a salir a la misma persona, nunca a
+// otra que entre en esa pestaña, ni de otra campaña (hallazgo n.º 111). Sin nadie adentro no se lee ni se guarda.
+const draftOwner = () => ownerOf(signedInUser())
+const draftItem = (owner, key) => `${DRAFT_PREFIX}${owner}:${key}`
+
+export function readDraft(key, storage = globalThis.sessionStorage, owner = draftOwner()) {
+  if (!owner) return null
   try {
-    return JSON.parse(storage?.getItem(`${DRAFT_PREFIX}${key}`) ?? 'null')
+    return JSON.parse(storage?.getItem(draftItem(owner, key)) ?? 'null')
   } catch {
     return null
   }
 }
 
-export function writeDraft(key, data, storage = globalThis.sessionStorage) {
+export function writeDraft(key, data, storage = globalThis.sessionStorage, owner = draftOwner()) {
+  if (!owner) return
   try {
     const empty = Object.entries(data).every(([k, v]) => k.endsWith('Problem') || v === '' || v == null)
-    if (empty) storage?.removeItem(`${DRAFT_PREFIX}${key}`)
-    else storage?.setItem(`${DRAFT_PREFIX}${key}`, JSON.stringify(data))
+    if (empty) storage?.removeItem(draftItem(owner, key))
+    else storage?.setItem(draftItem(owner, key), JSON.stringify(data))
   } catch {
     // sin almacenamiento: se digita igual
   }
 }
 
-export function forgetDrafts(storage = globalThis.sessionStorage) {
+// Todos (al salir) o todos menos los de quien entra (también los de antes, sin dueño)
+export function forgetDrafts(storage = globalThis.sessionStorage, keepOwner = '') {
   try {
+    const mine = keepOwner ? `${DRAFT_PREFIX}${keepOwner}:` : null
     const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i))
-    for (const key of keys) if (key?.startsWith(DRAFT_PREFIX)) storage.removeItem(key)
+    for (const key of keys) if (key?.startsWith(DRAFT_PREFIX) && !(mine && key.startsWith(mine))) storage.removeItem(key)
   } catch {
     // nada que borrar
   }

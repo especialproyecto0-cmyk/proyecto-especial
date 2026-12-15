@@ -24,6 +24,20 @@ describe('parseHash / formatHash', () => {
   })
 })
 
+// Hallazgo n.º 117: un enlace con «../» en la ficha hacía pedir otra cosa al servidor a nombre de quien lo abría
+describe('parseFichaStack: cada ficha es una sola cédula', () => {
+  it('descarta lo que no es un tramo de la dirección', () => {
+    expect(parseFichaStack(parseHash('#/inicio?ficha=..%2F..%2Fmap%2Fexport.xlsx%3F,1001,..').query.ficha)).toEqual(['1001'])
+    expect(parseFichaStack('.,1001,a\\b,c?d,e#f,2002')).toEqual(['1001', '2002'])
+  })
+
+  it('codificada, la cédula no sale de /lookup/person/', () => {
+    const path = new URL(`/lookup/person/${encodeURIComponent('../../map/export.xlsx?')}`, 'http://x').pathname
+    expect(path.startsWith('/lookup/person/')).toBe(true)
+    expect(path.slice('/lookup/person/'.length).includes('/')).toBe(false)
+  })
+})
+
 describe('parseFichaStack', () => {
   it('separa las cédulas de la ficha en cascada', () => {
     expect(parseFichaStack('1001,2001, 3001')).toEqual(['1001', '2001', '3001'])

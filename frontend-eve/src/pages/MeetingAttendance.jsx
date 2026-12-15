@@ -33,6 +33,7 @@ import {
   writePending,
 } from '../utils/notebook.js'
 import { titleCaseName } from '../utils/homeSummary.js'
+import { signedInAs } from '../utils/offlineQueue.js'
 
 const PAGE = 150
 const OFFLINE_TEXT = 'Sin conexión: lo que marques en la lista queda en este equipo y se sube solo cuando vuelva la señal.'
@@ -131,12 +132,16 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
     [owner],
   )
 
-  // Subir lo de esta reunión: las marcas juntas y los de fuera de EVE de a uno
+  // Subir lo de esta reunión: las marcas juntas y los de fuera de EVE de a uno. Antes de cada pedido revisa que siga
+  // adentro quien lo guardó: si salió y entró otra persona en el equipo, espera a que vuelva (hallazgos n.º 58 y 110;
+  // antes, lo que faltaba se subía con el pase de la otra cuenta, a una reunión suya)
   const flush = useCallback(async () => {
-    if (sending.current || navigator.onLine === false) return
+    if (sending.current || navigator.onLine === false || !signedInAs(owner)) return
     const mine = pendingFor(readPending(owner), id)
     if (!mine.marks.length && !mine.guests.length) return
     sending.current = true
+    // Sin señal, o la respuesta llegó cuando ya había salido quien lo guardó (es de su sesión de antes): queda guardado
+    const keep = (err) => isNetworkError(err) || !signedInAs(owner)
     try {
       if (mine.marks.length) {
         try {
@@ -158,12 +163,13 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
           })
           setSyncError('')
         } catch (err) {
-          if (isNetworkError(err)) throw err
+          if (keep(err)) throw err
           changePending((s) => dropSentMarks(s, id, mine.marks))
           setSyncError(err.response?.data?.message || 'Unas marcas no se pudieron guardar.')
         }
       }
       for (const guest of mine.guests) {
+        if (!signedInAs(owner)) break
         try {
           const res = await api.post(`/notebook/meetings/${id}/guests`, guest)
           changePending((s) => dropGuest(s, guest.clientId))
@@ -174,13 +180,13 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
             return next
           })
         } catch (err) {
-          if (isNetworkError(err)) throw err
+          if (keep(err)) throw err
           changePending((s) => dropGuest(s, guest.clientId))
           setSyncError(`${titleCaseName(guest.name)}: ${err.response?.data?.message || 'no se pudo guardar.'}`)
         }
       }
     } catch {
-      // Sin señal o el servidor no respondió: se queda en el equipo y se reintenta
+      // Sin señal, el servidor no respondió o entró otra persona: se queda en el equipo y se reintenta
     } finally {
       sending.current = false
     }

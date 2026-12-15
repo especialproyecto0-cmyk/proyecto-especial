@@ -1,4 +1,5 @@
 import api from '../api/axios.js'
+import { ownerOf, signedInUser } from './offlineQueue.js'
 
 // Avisos de Transporte al celular aunque EVE esté cerrada (Web Push; ver
 // docs/adr/0004 y sw/sw.js). Cada persona da permiso una vez en su celular. En
@@ -6,6 +7,27 @@ import api from '../api/axios.js'
 
 export const pushSupported = () =>
   typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+
+// De quién son los avisos de este navegador (campaña:usuario). Si entra otra cuenta, se sueltan (decisión del
+// usuario, 14 dic 2026; hallazgo n.º 116); la misma persona que vuelve a entrar después de una sesión vencida los
+// conserva. El servidor no ve navegadores: solo el navegador sabe que cambió de dueño.
+const PUSH_OWNER_KEY = 'eve:avisos:dueno'
+
+function rememberPushOwner() {
+  try {
+    localStorage.setItem(PUSH_OWNER_KEY, ownerOf(signedInUser()))
+  } catch {
+    // sin almacenamiento: al entrar otra cuenta se sueltan igual (dueño desconocido)
+  }
+}
+
+function forgetPushOwner() {
+  try {
+    localStorage.removeItem(PUSH_OWNER_KEY)
+  } catch {
+    // nada que borrar
+  }
+}
 
 // «La clave pública» del servidor viene en base64 de URL: el navegador la quiere en bytes
 export function keyBytes(base64) {
@@ -29,7 +51,10 @@ export async function pushState() {
   if (!sub || Notification.permission !== 'granted') return 'off'
   // Se vuelve a atar a la sesión de quien está adentro (hallazgo n.º 20): el servidor solo le manda mientras la
   // sesión con la que se activó siga abierta; si se venció y la persona volvió a entrar, sigue recibiendo
-  api.post('/transport/push/subscribe', sub.toJSON()).catch(() => undefined)
+  api
+    .post('/transport/push/subscribe', sub.toJSON())
+    .then(rememberPushOwner)
+    .catch(() => undefined)
   return 'on'
 }
 
@@ -43,6 +68,7 @@ export async function enablePush() {
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key.publicKey) }))
   await api.post('/transport/push/subscribe', sub.toJSON())
+  rememberPushOwner()
   return 'on'
 }
 
@@ -53,6 +79,7 @@ export async function disablePush() {
     await api.post('/transport/push/unsubscribe', { endpoint: sub.endpoint }).catch(() => undefined)
     await sub.unsubscribe().catch(() => undefined)
   }
+  forgetPushOwner()
   return 'off'
 }
 
@@ -72,7 +99,26 @@ export async function forgetPushOnLogout(token) {
     }
     await sub.unsubscribe().catch(() => undefined)
   })().catch(() => undefined)
+  forgetPushOwner()
   await Promise.race([work, new Promise((resolve) => setTimeout(resolve, 4000))])
+}
+
+// Al entrar una cuenta (App.jsx, handleLoginSuccess): si los avisos de este navegador son de otra (o no se sabe de
+// quién, como los activados antes de este cambio), el navegador los suelta; el servicio de avisos responde que ya no
+// existen en el próximo envío y el servidor borra la fila (transport-push.service.ts).
+export async function releasePushForOtherOwner(owner) {
+  if (!pushSupported()) return
+  let saved
+  try {
+    saved = localStorage.getItem(PUSH_OWNER_KEY)
+  } catch {
+    saved = null
+  }
+  if (owner && saved === owner) return
+  const reg = await navigator.serviceWorker.getRegistration()
+  const sub = await reg?.pushManager.getSubscription()
+  if (sub) await sub.unsubscribe().catch(() => undefined)
+  forgetPushOwner()
 }
 
 // Lo que se le dice a la persona en cada caso

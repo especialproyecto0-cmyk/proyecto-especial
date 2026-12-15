@@ -37,9 +37,14 @@ function safeDecode(value) {
   }
 }
 
-// Las cédulas de la ficha abierta (en cascada) viajan juntas en ?ficha=a,b,c
+// Las cédulas de la ficha abierta (en cascada) viajan juntas en ?ficha=a,b,c. Cada una es un solo tramo de la
+// dirección al servidor: lo que traiga '/', '\\', '?', '#' o sea '.' o '..' no es una cédula y se descarta (un enlace
+// armado así hacía pedir otra cosa a nombre de quien lo abría, hallazgo n.º 117).
 export function parseFichaStack(value) {
-  return (value || '').split(',').map((c) => c.trim()).filter(Boolean)
+  return (value || '')
+    .split(',')
+    .map((c) => c.trim())
+    .filter((c) => c && c !== '.' && c !== '..' && !/[/\\?#]/.test(c))
 }
 
 // Pantallas del menú: id interno ↔ palabra en la URL (en español, la ve el usuario).

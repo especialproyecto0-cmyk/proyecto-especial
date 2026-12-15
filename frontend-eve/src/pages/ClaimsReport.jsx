@@ -13,7 +13,7 @@ function ClaimsReport({ scope, cedula, entityName }) {
   useEffect(() => {
     let cancelled = false
     api
-      .get(`/affiliates/claims/by-${scope}/${cedula}`)
+      .get(`/affiliates/claims/by-${scope}/${encodeURIComponent(cedula)}`)
       .then((res) => !cancelled && setData(res.data))
       .catch(() => !cancelled && setError('No se pudo cargar el reporte de cruces'))
     return () => {

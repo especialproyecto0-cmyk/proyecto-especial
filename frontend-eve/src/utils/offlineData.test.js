@@ -97,12 +97,33 @@ describe('sin internet: la sesión y el formulario', () => {
 
   it('lo que estaba escribiendo sobrevive a recargar; vacío no se guarda', () => {
     const storage = memoryStorage()
-    writeDraft('affiliate:L1', { cedula: '123', firstName: '', addressProblem: true }, storage)
-    expect(readDraft('affiliate:L1', storage)).toEqual({ cedula: '123', firstName: '', addressProblem: true })
-    writeDraft('affiliate:L1', { cedula: '', firstName: '', addressProblem: false }, storage)
-    expect(readDraft('affiliate:L1', storage)).toBeNull()
-    writeDraft('affiliate:L2', { cedula: '9' }, storage)
+    writeDraft('affiliate:L1', { cedula: '123', firstName: '', addressProblem: true }, storage, '1:dig.a')
+    expect(readDraft('affiliate:L1', storage, '1:dig.a')).toEqual({ cedula: '123', firstName: '', addressProblem: true })
+    writeDraft('affiliate:L1', { cedula: '', firstName: '', addressProblem: false }, storage, '1:dig.a')
+    expect(readDraft('affiliate:L1', storage, '1:dig.a')).toBeNull()
+    writeDraft('affiliate:L2', { cedula: '9' }, storage, '1:dig.a')
     forgetDrafts(storage)
     expect(storage.data.size).toBe(0)
+  })
+
+  // Hallazgo n.º 111: lo que escribía una cuenta le salía como propio a la siguiente que entraba en esa pestaña
+  it('el borrador es de quien lo escribió: otra cuenta no lo ve; la misma, después de volver a entrar, sí', () => {
+    const storage = memoryStorage()
+    writeDraft('coordinator:G1', { cedula: '123', firstName: 'ANA' }, storage, '1:dig.a')
+    expect(readDraft('coordinator:G1', storage, '2:dig.b')).toBeNull()
+    expect(readDraft('coordinator:G1', storage, '1:dig.a')).toEqual({ cedula: '123', firstName: 'ANA' })
+    // Sin nadie adentro, ni se lee ni se guarda
+    expect(readDraft('coordinator:G1', storage, '')).toBeNull()
+    writeDraft('coordinator:G2', { cedula: '9' }, storage, '')
+    expect([...storage.data.keys()]).toEqual(['eve:borrador:1:dig.a:coordinator:G1'])
+  })
+
+  it('al entrar otra cuenta se borran los de las demás (también los de antes, sin dueño); los suyos quedan', () => {
+    const storage = memoryStorage()
+    writeDraft('coordinator:G1', { cedula: '1' }, storage, '1:dig.a')
+    writeDraft('coordinator:G1', { cedula: '2' }, storage, '2:dig.b')
+    storage.setItem('eve:borrador:coordinator:G1', JSON.stringify({ cedula: '3' }))
+    forgetDrafts(storage, '2:dig.b')
+    expect([...storage.data.keys()]).toEqual(['eve:borrador:2:dig.b:coordinator:G1'])
   })
 })

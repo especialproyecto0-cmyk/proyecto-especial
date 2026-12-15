@@ -94,28 +94,21 @@ test('[val-verif-huella] Lo que cambia después de verificar (nacimiento, sexo, 
   expect(inCampaign(D.id, 'coordinators', c.cedula)).toBe(1)
 })
 
-test('[val-verif-huella-vieja] Al pasar a la huella nueva, lo ya aprobado sin cambios sigue aprobado y lo cambiado vuelve a verificarse', async () => {
-  const rules = await import(new URL('../../../backend-eve/dist/campaign-verify/verify-rules.js', import.meta.url).href)
+test('[val-verif-huella-vieja] Lo decidido con la huella de antes (un respaldo viejo restaurado) vuelve a verificarse y no entra hasta revisarlo (n.º 160)', async () => {
   const { S, D, c, V } = await verifying('VERIF HUELLA VIEJA', 5)
-  const l = await ok('POST', '/leaders', S.admin, {
-    cedula: `9${F}${RUN.slice(-5)}06`,
-    firstName: 'LIDER',
-    lastName: `HUELLA ${RUN}`,
-    coordinatorCedula: c.cedula,
-  })
+  const leader = `9${F}${RUN.slice(-5)}06`
+  await ok('POST', '/leaders', S.admin, { cedula: leader, firstName: 'LIDER', lastName: `HUELLA ${RUN}`, coordinatorCedula: c.cedula })
   await approve(S, V, c.cedula)
-  await approve(S, V, `9${F}${RUN.slice(-5)}06`)
-  const schema = `"campaign_${Number(S.id)}"`
-  // Como quedaron las decisiones de antes de este cambio: con la huella vieja
-  sqlCopy(
-    `UPDATE ${schema}.campaign_verify_records v SET fingerprint = ${rules.personFingerprintV1Sql('p')} FROM ${schema}.persons p WHERE p.cedula = v.cedula`,
-  )
-  // Al líder le cambiaron el celular después de aprobarlo (con la huella vieja, ya no coincide)
-  sqlCopy(`UPDATE ${schema}.persons SET phone = '3009998877' WHERE cedula = '9${F}${RUN.slice(-5)}06'`)
-  // Lo que corre el servidor al arrancar
-  sqlCopy(rules.fingerprintUpgradeSql(schema))
+  await approve(S, V, leader)
+  // Como quedan las decisiones de un respaldo de antes del 24 y 28 nov: con otra huella. El servidor ya no la pasa a
+  // la nueva al arrancar (eso volvía «verificado» lo que nadie revisó con lo de hoy)
+  sqlCopy(`UPDATE "campaign_${Number(S.id)}".campaign_verify_records SET fingerprint = 'huella-de-antes'`)
   await ok('POST', '/platform/integrate', 'superadmin', { sourceId: S.id, destinationId: D.id })
-  expect(inCampaign(D.id, 'coordinators', c.cedula), 'el coordinador sin cambios sigue aprobado y entra').toBe(1)
-  expect(inCampaign(D.id, 'leaders', `9${F}${RUN.slice(-5)}06`), 'al líder cambiado hay que verificarlo otra vez').toBe(0)
-  expect(l).toBeTruthy()
+  expect(inCampaign(D.id, 'coordinators', c.cedula), 'el coordinador hay que verificarlo otra vez').toBe(0)
+  expect(inCampaign(D.id, 'leaders', leader), 'el líder también').toBe(0)
+  // Se vuelve a verificar y entonces sí
+  await approve(S, V, c.cedula)
+  await ok('POST', '/platform/integrate', 'superadmin', { sourceId: S.id, destinationId: D.id })
+  expect(inCampaign(D.id, 'coordinators', c.cedula)).toBe(1)
+  expect(inCampaign(D.id, 'leaders', leader), 'el líder sigue sin revisar').toBe(0)
 })

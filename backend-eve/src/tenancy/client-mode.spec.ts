@@ -64,7 +64,9 @@ describe('el modo cliente en el servidor', () => {
 
   it('los interruptores de lo que ven los líderes: el Admin del cliente no los cambia; el soporte sí', async () => {
     process.env.CLIENT_MODE = 'true';
-    const service = new SystemService(...(new Array(20).fill({}) as []));
+    const service = new SystemService(
+      ...(Array.from({ length: 20 }, () => ({})) as []),
+    );
     const run = (impersonatedBy?: string) =>
       tenantStorage.run(
         {

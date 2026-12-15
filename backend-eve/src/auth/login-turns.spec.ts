@@ -89,7 +89,7 @@ describe('La fila para entrar (hallazgo n.º 70)', () => {
 
     // Se sueltan todas: la fila queda vacía
     while (open.size > 0)
-      for (const username of [...open.keys()]) await finish(username);
+      for (const username of Array.from(open.keys())) await finish(username);
     await Promise.allSettled(results);
     expect(LOGIN_TURNS.state).toEqual({ running: 0, waiting: 0 });
   });

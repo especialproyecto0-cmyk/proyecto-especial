@@ -79,15 +79,12 @@ export default function PlatformCities({ onChanged }) {
     if (done) await changed()
   }
 
+  // known: { cities, people, examples } de todas las por revisar (no solo las que se muestran)
   async function fixKnown(known) {
-    const people = known.reduce((sum, item) => sum + item.people, 0)
-    const examples = known
-      .slice(0, 3)
-      .map((item) => `${item.value} → ${item.suggestion}`)
-      .join(', ')
+    const examples = known.examples.map((item) => `${item.value} → ${item.suggestion}`).join(', ')
     const done = await confirm({
       title: '¿Corregir las que son la misma ciudad escrita distinto?',
-      message: `${known.length === 1 ? 'Una ciudad' : `${n(known.length)} ciudades`} (${examples}${known.length > 3 ? '…' : ''}), ${peopleText(people)} en total. ${BACKUP}`,
+      message: `${known.cities === 1 ? 'Una ciudad' : `${n(known.cities)} ciudades`} (${examples}${known.cities > known.examples.length ? '…' : ''}), ${peopleText(known.people)} en total. ${BACKUP}`,
       confirmLabel: 'Corregirlas todas',
       action: () => api.post('/platform/cities/fix-known').then((r) => r.data),
       busyLabel: 'Corrigiendo…',
@@ -134,8 +131,10 @@ export default function PlatformCities({ onChanged }) {
     )
   if (!data) return <p className="text-sm text-gray-500">Revisando las ciudades de todas las campañas…</p>
 
+  // El servidor manda las de más personas (items) y cuenta todas (total); «known» resume las escritas distinto de todas
   const { items, added } = data
-  const known = items.filter((item) => item.known && item.suggestion)
+  const total = data.total ?? items.length
+  const known = data.known ?? { cities: 0, people: 0, examples: [] }
   const otherCity = officialMunicipality(other)
 
   return (
@@ -154,7 +153,7 @@ export default function PlatformCities({ onChanged }) {
           <div className="flex flex-wrap items-center gap-2 self-start">
             <div role="tablist" aria-label="Ciudades" className="inline-flex rounded-full bg-gray-100 p-1">
               {[
-                ['pending', `Por revisar (${n(items.length)})`],
+                ['pending', `Por revisar (${n(total)})`],
                 ['added', `Agregadas por ti (${n(added.length)})`],
               ].map(([id, label]) => (
                 <button
@@ -190,24 +189,24 @@ export default function PlatformCities({ onChanged }) {
         {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
 
         {view === 'pending' ? (
-          items.length === 0 ? (
+          total === 0 ? (
             <p className="mt-4 text-sm text-green-700 text-center py-6">✓ Todas las ciudades de todas las campañas están en la lista.</p>
           ) : (
             <>
-              {known.length > 0 && (
+              {known.cities > 0 && (
                 <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded border border-purple-200 bg-purple-50 px-3 py-2">
                   <p className="flex-1 min-w-[14rem] text-xs text-purple-900">
-                    {known.length === 1
+                    {known.cities === 1
                       ? 'Una es la misma ciudad escrita distinto'
-                      : `${n(known.length)} son la misma ciudad escrita distinto`}{' '}
-                    (ej. {known[0].value} → {known[0].suggestion}).
+                      : `${n(known.cities)} son la misma ciudad escrita distinto`}{' '}
+                    (ej. {known.examples[0]?.value} → {known.examples[0]?.suggestion}).
                   </p>
                   <button
                     type="button"
                     onClick={() => fixKnown(known)}
                     className="text-sm bg-purple-600 text-white px-3 py-1.5 rounded-md font-medium hover:bg-purple-700"
                   >
-                    Corregirlas todas · {peopleText(known.reduce((sum, item) => sum + item.people, 0))}
+                    Corregirlas todas · {peopleText(known.people)}
                   </button>
                 </div>
               )}
@@ -285,6 +284,11 @@ export default function PlatformCities({ onChanged }) {
                 >
                   Ver más (faltan {n(items.length - shown)})
                 </button>
+              )}
+              {items.length <= shown && total > items.length && (
+                <p className="mt-3 text-xs text-gray-500 text-center">
+                  Se muestran las {n(items.length)} con más personas de {n(total)}. Cuando corrijas estas, salen las siguientes.
+                </p>
               )}
             </>
           )

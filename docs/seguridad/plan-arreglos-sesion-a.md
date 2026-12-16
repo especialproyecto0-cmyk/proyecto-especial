@@ -57,6 +57,17 @@ claves). El n.º 178 y el n.º 181 se arreglan en el código sin esperar ese dat
 | Tanda | Estado | Hallazgos cerrados |
 |---|---|---|
 | A1 | arreglada en la rama (15 dic 2026); QA completa pasada (la que escribe 238/238; en la que mira, solo las 4 del censo que dependen del disco) | 150, 151, 161, 167, 168, 174 |
+| A2 | arreglada en la rama (15 y 16 dic 2026); QA completa con A2 a A11 juntas: la que mira 6.072/0, la que escribe 238/238 | 163, 164, 165, 169, 175 |
+| A3 | arreglada en la rama (15 y 16 dic 2026); QA completa con A2 a A11 juntas: la que mira 6.072/0, la que escribe 238/238 | 156, 162 |
+| A4 | arreglada en la rama (15 y 16 dic 2026); QA completa con A2 a A11 juntas: la que mira 6.072/0, la que escribe 238/238 | 88, 170, 173, 176, 177, 178 |
+| A5 | arreglada en la rama (15 y 16 dic 2026); QA completa con A2 a A11 juntas: la que mira 6.072/0, la que escribe 238/238 | 69, 70, 73, 77, 79, 91, 95, 96, 99 |
+| A6 | arreglada en la rama (15 y 16 dic 2026); QA completa con A2 a A11 juntas: la que mira 6.072/0, la que escribe 238/238 | 71, 72, 80, 81, 86, 97, 160, 166, 179 |
+| A7 | arreglada en la rama (15 y 16 dic 2026); QA completa con A2 a A11 juntas: la que mira 6.072/0, la que escribe 238/238 | 74, 90, 94, 157, 158 |
+| A8 | arreglada en la rama (15 y 16 dic 2026); QA completa con A2 a A11 juntas: la que mira 6.072/0, la que escribe 238/238 | 92, 93, 152, 153, 159 |
+| A9 | arreglada en la rama (15 y 16 dic 2026); QA completa con A2 a A11 juntas: la que mira 6.072/0, la que escribe 238/238 | 82, 85, 154, 171, 172, 181 |
+| A10 | arreglada en la rama (15 y 16 dic 2026); QA completa con A2 a A11 juntas: la que mira 6.072/0, la que escribe 238/238 | 75, 78, 83, 84 (y el 119 de la sesión B), 180, 182 |
+| A11 | arreglada en la rama (15 y 16 dic 2026); QA completa con A2 a A11 juntas: la que mira 6.072/0, la que escribe 238/238 | 87, 155; 98 listo para activar (falta el certificado de Railway) |
+| — | ya estaban arreglados: el n.º 76 es el 106 y el 89 es el 103 (tandas 1 y 2 de la sesión B) | 76, 89 |
 
 ## La lista (los 64 hallazgos de la sesión A)
 

@@ -4847,6 +4847,50 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       mira 5.993 bien y 4 fallaron (las del censo que dependen del disco, punto de arriba: con la carpeta vacía pasan
       las 27), la que escribe 238 bien y 0 fallaron. Al montar: revisar que ninguna persona tenga una foto de otra
       campaña (`docs/por-checar-al-montar.md`).
+    - **Tandas A2 a A11 arregladas en la rama (15 y 16 dic 2026), en modo automático:** los 58 que quedaban de la
+      sesión A (el n.º 98, listo para activar). Cada arreglo con su prueba, que falla sin él. En palabras simples:
+      - **A2, textos con tope de largo:** notas de visitas (2.000 letras) y de llamadas (500; el historial trae las 100
+        más nuevas), nombres, correo, dirección, celular y ciudad de las personas, grupos; ningún texto de más de
+        20.000 letras llega al servidor, y los respaldos ya no se caen por una nota gigante (n.º 163, 164, 165, 169, 175).
+      - **A3:** se quitan las rutas que mandaban todos los afiliados de una vez y ninguna pantalla usaba (n.º 156, 162).
+      - **A4, esperas con tiempo máximo:** el índice de búsqueda, las descargas que nadie lee (2 min), restaurar o borrar
+        una campaña (60 s), «Pedir paquete» (5 s); los turnos de las descargas se reparten entre campañas (n.º 88, 170,
+        173, 176, 177, 178).
+      - **A5, entrar:** la fila para entrar tiene tope y suelta a quien se fue; el tope por conexión no se puede apagar
+        con el dato de red; los intentos viejos se borran a los 20 minutos; un Super Admin cambiado en Railway ya no
+        entra; una campaña a medio crear ya no deja a todas sin entrar; el soporte que se corta cierra la sesión del
+        Super Admin (n.º 69, 70, 73, 77, 79, 91, 95, 96, 99).
+      - **A6, respaldos, restaurar e integrar:** un solo respaldo «antes de…» para varios borrados a la vez; al
+        restaurar, el rol y los accesos de hoy, y las cuentas de otra persona o nuevas vuelven suspendidas; lo de un
+        respaldo viejo vuelve a verificarse; al integrar, lo aprobado se traba mientras se copia (n.º 71, 72, 80, 81, 86,
+        97, 160, 166, 179).
+      - **A7:** el código de seguridad de antes, escrito en el programa, ya no vale (la campaña sin código propio recibe
+        uno al azar al arrancar); el modo cliente lo cierra también el servidor; dos guardados a la vez ya no se pisan
+        (n.º 74, 90, 94, 157, 158).
+      - **A8, Transporte:** la placa y la hora de una entrega bien revisadas; topes a fotos (30 por minuto), pedidos de
+        carros (5 cada 10 minutos), avisos (uno cada 2 s) y al sonido urgente del celular de los Admin (uno cada 2 min
+        por punto); las conexiones en vivo se cierran solas (n.º 92, 93, 152, 153, 159).
+      - **A9:** cada campaña con su parte del cupo de Google y sin Google en campañas suspendidas; los barrios nuevos de
+        una campaña solo los ve ella hasta que el Super Admin los revise (tope de 3.000 por revisar); Ciudades y «Cargar
+        la lista» de barrios ya no frenan el servidor (n.º 82, 85, 154, 171, 172, 181).
+      - **A10:** la marca «para eliminar» solo la cambia quien la puso; el panel de líder del coordinador, solo con «Mis
+        Líderes»; un afiliado eliminado que vuelve como líder le sale al Admin en «Por revisar»; «restaurado por» ya no
+        sale; los pedagogos reciben de sus líderes solo lo que usan (n.º 75, 78, 83, 84 y el 119 de la sesión B, 180,
+        182).
+      - **A11:** un censo dañado no traba el servidor ni reemplaza al que estaba; la QA devuelve el censo que había; la
+        conexión a la base revisa el certificado cuando el usuario ponga `DATABASE_CA_CERT` en Railway (n.º 87, 155, 98).
+      - Los n.º 76 y 89 eran los mismos 106 y 103, ya arreglados por la sesión B.
+      Medido con la base grande (266.500 afiliados, con 40 mil ciudades inventadas y 40 mil barrios por revisar):
+      Super Admin › Ciudades, de 19,5 s a 276 ms (68 KB; muestra las 500 con más personas y cuenta las 40.000), y la
+      pantalla sale en 0,9 s en el computador y 1,0 s en el celular con el procesador 4 veces más lento (137 KB, 517
+      elementos, sin errores); la vista previa de «Cargar la lista» de barrios, de 18 s a 468 ms; mientras tanto, lo
+      liviano esperó como mucho 108 ms. Pruebas del servidor 1.593 y de las pantallas 985; lint sin errores y compilan.
+      QA completa con todo junto: la que mira 6.072 bien y 0 fallaron (también las del censo), la que escribe 238 bien y 0
+      fallaron, y dejó el censo de esta máquina como estaba. El SQL de restaurar con los accesos de hoy, probado en
+      Postgres de verdad (con ROLLBACK). Revisión rápida de seguridad sin hallazgos nuevos. Lo de montar (un solo Super
+      Admin, el código de las campañas que no tengan, el certificado de la base…) en `docs/por-checar-al-montar.md`.
+      Falta: juntar la sección de la sesión A en `docs/seguridad/hallazgos.md` cuando ella pare, la revisión final a
+      fondo y, para main, «súbelo a main» con la QA completa y el chequeo de escala.
     - **Sesión B: terminada (14 dic 2026), en modo automático desde ese día.** Sus 19 temas revisados sobre el código
       del 7 dic, con 24 candidatos probados en una copia local, un verificador independiente para cada uno y la revisión
       final de cada registro. **19 confirmados (12 medios, 6 bajos, 1 informativo; n.º 100 a 118), 3 por validar
@@ -5182,6 +5226,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **16 dic 2026** — Seguridad, tandas A2 a A11 de los arreglos de la sesión A, en la rama, en modo automático (punto
+  90): los 58 hallazgos que quedaban (topes de largo, rutas que mandaban todo, esperas con tiempo máximo, entrar y
+  sesiones, respaldos y restaurar, código de seguridad y modo cliente, Transporte, Google, barrios y ciudades, permisos
+  finos y lo que se ve de más, el censo y la QA). El n.º 98 queda listo para activar con el certificado de Railway; los
+  n.º 76 y 89 ya estaban (son el 106 y el 103). Super Admin › Ciudades con 40 mil inventadas, de 19,5 s a 276 ms, y la
+  vista previa de barrios, de 18 s a 468 ms (base grande). Pruebas del servidor 1.593 y de las pantallas 985; QA
+  completa: la que mira 6.072 bien y 0 fallaron, la que escribe 238 bien y 0 fallaron. Revisión rápida de seguridad sin
+  hallazgos nuevos.
 - **15 dic 2026** — Seguridad, tanda A1 de los arreglos de la sesión A (los hace la sesión B), en la rama, en modo
   automático («sigue con la tanda A2 hazlo en automático hasta que termines todos»): n.º 150, 151, 161, 167, 168 y
   174 (punto 90). Fotos de personas solo de la propia campaña; se quitan las rutas `/people`; tope de largo antes de

@@ -728,6 +728,44 @@ reales. Se van tachando a medida que se hacen.
       "photoPath" !~ '^cN/'` (con el número de la campaña en lugar de `N`) debe dar 0. Si da más, contarle al usuario
       antes de tocar nada.
 
+## Tandas A2 a A11 de la sesión A (diciembre 2026)
+
+Antes de desplegar en Railway, y en el primer arranque:
+
+- [ ] **Un solo Super Admin (n.º 73).** Al arrancar, el servidor deja en `public.platform_admins` solo la fila del
+      usuario de `SUPERADMIN_USERNAME` y borra las demás (en los registros sale solo cuántas). Antes de desplegar,
+      `SELECT count(*) FROM public.platform_admins` debe dar 1. Si da más y alguna se usa a propósito, avisar antes.
+- [ ] **Cada campaña con su código de seguridad (n.º 74).** Ya no sirve el código de antes que estaba en el
+      programa: la campaña que no tenga uno propio recibe uno al azar en el primer arranque. Antes de desplegar,
+      `SELECT id, name FROM public.campaigns WHERE "securityCode" IS NULL OR btrim("securityCode") = ''` (solo id y
+      nombre, nunca el código). Si sale alguna (por ejemplo la 16 o la 21), después del arranque el Super Admin le
+      dice al Admin el código nuevo (Super Admin › Campañas). Nunca pegarlo en el chat.
+- [ ] **El dato de red de Railway (n.º 99).** El tope de intentos de entrar por conexión cuenta la pareja «borde de
+      Railway y persona» cuando `X-Real-IP` no coincide con el último de `X-Forwarded-For`. Ver en los registros del
+      primer día si sale «x-real-ip no coincide»: si sale siempre, contarle al usuario (Railway cambió cómo manda ese
+      dato).
+- [ ] **El certificado de la base (n.º 98, por validar).** Sin `DATABASE_CA_CERT` el servidor avisa al arrancar «La
+      conexión a la base va cifrada sin revisar su certificado». Para que lo revise: el usuario copia a mano el
+      certificado del Postgres de Railway (el texto «-----BEGIN CERTIFICATE-----…») en la variable `DATABASE_CA_CERT`
+      del servidor (⋮ › Edit, nunca el Raw Editor). Primero ver si `DATABASE_URL` va por la red privada
+      (`postgres.railway.internal`): si es así el riesgo es bajo y puede esperar. Probar en una réplica antes: con un
+      certificado equivocado el servidor no conecta.
+- [ ] **El cupo de Google por campaña (n.º 82).** Cada campaña con Google prendido gasta como mucho su parte del cupo
+      del mes (el cupo entre las campañas con Google). La tabla nueva `public.google_campaign_usage` la arma el
+      servidor solo. Revisar a fin de mes en Super Admin › Google Maps que ninguna campaña se quedó corta sin razón.
+- [ ] **Modo cliente (n.º 90).** En una instalación con `CLIENT_MODE`, el Admin de la campaña ya no usa (ni pidiéndolo
+      directo al servidor) Credenciales en bloque, Revisión de fotos, Censo, el recorrido de Transporte ni los
+      interruptores de lo que ven los líderes; el soporte sí. Probarlo con una cuenta de Admin antes de entregar.
+- [ ] **Barrios por revisar (n.º 85).** Los barrios nuevos de una campaña solo los ven en esa campaña hasta que el
+      Super Admin los revise, con tope de 3.000 por revisar por campaña (los que pasen se guardan en la persona pero
+      no entran a la lista). Si en los registros sale «ya tiene 3000 barrios por revisar», revisar Super Admin ›
+      Barrios.
+- [ ] **El censo dañado (n.º 87).** Un Censo.DBF o divipol.DBF con la cabecera alterada ya no se guarda (la pantalla
+      dice qué pasó) y no reemplaza al que estaba. Al subir el censo real, ver que entra completo como siempre.
+- [ ] **Transporte (n.º 152, 153 y 159).** Un punto puede mandar 30 fotos por minuto y 5 pedidos de carros cada 10
+      minutos, y el aviso al celular de los Admin sale como mucho uno cada 2 minutos por punto. El día de elecciones,
+      mirar en los registros si algún punto llegó al tope de verdad (no por abuso) y avisar.
+
 ## Código y respaldos (tanda 3 de la fase 4 de seguridad, hallazgos n.º 40, 41 y 44, noviembre 2026)
 
 - [ ] Los respaldos «antes de…» ahora se guardan hasta 60 por campaña (antes, 60 entre todas) y 30 días: revisar en

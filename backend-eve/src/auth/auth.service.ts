@@ -9,7 +9,7 @@ import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import type { Campaign } from '../tenancy/campaign.entity.js';
 import { userLook, type PlatformLook } from '../tenancy/look.js';
-import { EXPIRED_MESSAGE, SUSPENDED_MESSAGE, accessExpired } from './jwt.strategy.js';
+import { EXPIRED_MESSAGE, LEADER_VIEW_OFF, SUSPENDED_MESSAGE, accessExpired } from './jwt.strategy.js';
 import { InMemoryLoginAttempts, LoginAttempts, LoginAttemptsBase } from './login-attempts.service.js';
 import type { Connection } from './client-connection.js';
 import { TwoFactorService } from './two-factor.service.js';
@@ -207,7 +207,12 @@ export class AuthService {
   // un User). En vez de una segunda contraseña, le damos un botón "Cambiar
   // vista" que pide un token nuevo para el otro rol, ya probado contra la
   // tabla real — sin tocar en nada cómo funcionan los permisos por rol.
-  async switchRole(currentUser: { userId: number; username: string; personCedula: string; campaignId: number }, targetRole: UserRole) {
+  async switchRole(
+    currentUser: { userId: number; username: string; personCedula: string; campaignId: number; sessionId?: string | null; impersonatedBy?: string | null },
+    targetRole: UserRole,
+  ) {
+    // El pase nuevo sería de la cuenta, sin la marca de soporte: lo que hiciera después saldría como de ella
+    if (currentUser.impersonatedBy) throw new ForbiddenException('Dando soporte no se cambia de vista');
     const eligible = await this.isEligibleForRole(currentUser.personCedula, targetRole);
     if (!eligible) {
       throw new ForbiddenException('No tienes ese rol asignado');
@@ -217,6 +222,11 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException('Tu acceso fue revocado');
     }
+    // El coordinador pasa a su panel de líder solo con «Mis Líderes» prendido (antes solo lo cuidaba la pantalla; n.º 78)
+    if (targetRole === 'leader' && user.role === 'coordinator') {
+      const coordinator = await this.coordinatorsRepository.findOneBy({ personCedula: currentUser.personCedula });
+      if (!coordinator?.showLeaders) throw new ForbiddenException(LEADER_VIEW_OFF);
+    }
 
     const payload = {
       sub: currentUser.userId,
@@ -225,6 +235,8 @@ export class AuthService {
       personCedula: currentUser.personCedula,
       cid: currentUser.campaignId,
       sv: user.sessionVersion ?? 0,
+      // La misma sesión de este equipo: si la cierra desde Seguridad, el pase de la otra vista también deja de servir
+      ...(currentUser.sessionId ? { sid: currentUser.sessionId } : {}),
     };
 
     const otherRole = await this.findOtherRole(targetRole, currentUser.personCedula);

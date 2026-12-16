@@ -200,6 +200,46 @@ describe('LeadersService', () => {
     });
   });
 
+  // n.º 83: un afiliado eliminado volvía a entrar si lo registraban como líder, sin salirle al Admin en «Por revisar»
+  describe('un afiliado eliminado que vuelve como líder', () => {
+    function withRemovals() {
+      const built = buildService();
+      const removals = { markReturned: vi.fn().mockResolvedValue(1) };
+      const service = new LeadersService(
+        built.leadersRepository,
+        built.peopleRepository,
+        built.coordinatorsRepository,
+        built.pedagogyNotesRepository,
+        built.affiliatesRepository,
+        undefined,
+        removals as never,
+      );
+      vi.mocked(built.peopleRepository.findOneBy).mockResolvedValue({ cedula: baseInput.cedula, firstName: 'X', lastName: 'Y' } as Person);
+      vi.mocked(built.leadersRepository.findOneBy).mockResolvedValue(null);
+      return { ...built, service, removals };
+    }
+
+    it('lo de un digitador queda para que el Admin lo revise, con quién y cómo', async () => {
+      const { service, affiliatesRepository, removals } = withRemovals();
+      // Se le creó su propio afiliado: antes no estaba
+      vi.mocked(affiliatesRepository.manager.query).mockResolvedValue([1] as never);
+      await service.create(baseInput, { enteredBy: { username: 'dig.ana', name: 'ANA DIGITADORA' } });
+      expect(removals.markReturned).toHaveBeenCalledWith([baseInput.cedula], 'digitado', 'ANA DIGITADORA', expect.any(Date), false, 'lider');
+    });
+
+    it('lo del Admin queda revisado; si ya era afiliado (no volvió), no se anota nada', async () => {
+      const a = withRemovals();
+      vi.mocked(a.affiliatesRepository.manager.query).mockResolvedValue([1] as never);
+      await a.service.create(baseInput, { adminName: 'EL ADMIN' });
+      expect(a.removals.markReturned).toHaveBeenCalledWith([baseInput.cedula], 'admin', 'EL ADMIN', expect.any(Date), true, 'lider');
+
+      const b = withRemovals();
+      vi.mocked(b.affiliatesRepository.manager.query).mockResolvedValue([] as never);
+      await b.service.create(baseInput, { enteredBy: { username: 'dig.ana', name: 'ANA' } });
+      expect(b.removals.markReturned).not.toHaveBeenCalled();
+    });
+  });
+
   describe('la foto del volante del líder como su propio afiliado vuelve al volver a subirlo (punto 66)', () => {
     const inCampaign = <T>(fn: () => Promise<T>) => tenantStorage.run({ campaignId: 7, dataSource: {} as any }, fn);
 

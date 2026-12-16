@@ -20,7 +20,8 @@ export type ReturnVia = 'admin' | 'digitado';
 // internet); planilla = una planilla de digitador que integró el Admin; coordinador = lo que digitó un coordinador,
 // verificado e integrado; excel = la carga masiva del Admin; manual = el Admin uno por uno; libreta = un contacto de
 // la libreta del Visor que agregó el Admin. Los de antes del punto 77 no lo tienen (se sabe solo admin o digitado).
-export type ReturnHow = 'directo' | 'planilla' | 'coordinador' | 'excel' | 'manual' | 'libreta';
+// lider: se registró como líder y con eso volvió a ser su propio afiliado (n.º 83)
+export type ReturnHow = 'directo' | 'planilla' | 'coordinador' | 'excel' | 'manual' | 'libreta' | 'lider';
 
 @Entity('affiliate_removals')
 @Index(['personCedula', 'removedAt'])

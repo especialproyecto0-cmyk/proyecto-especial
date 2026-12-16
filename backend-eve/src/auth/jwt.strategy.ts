@@ -17,6 +17,8 @@ export const EXPIRED_MESSAGE = 'Tu plazo de acceso terminó.';
 // un pase de antes, o de una sesión que se cerró, ya no sirve
 export const SUPERADMIN_SESSION_CLOSED = 'Tu sesión se cerró. Vuelve a entrar con tu código de verificación.';
 export const SESSION_ENDED_MESSAGE = 'Tu sesión terminó. Vuelve a iniciar sesión.';
+// El coordinador que también es líder ve su panel de líder solo con «Mis Líderes» prendido (n.º 78)
+export const LEADER_VIEW_OFF = 'El Admin no te tiene prendido «Mis Líderes». Vuelve a entrar para seguir como coordinador.';
 
 // El pase es de esta cuenta (sub: su número)
 export function sameAccount(id: unknown, sub: unknown): boolean {
@@ -109,6 +111,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             // La cerró desde otro equipo (ver LoginSessions). Las cuentas que ven todo, siempre con su sesión.
             if (tracksSessions(payload.role) && !payload.sid) throw new UnauthorizedException(SESSION_ENDED_MESSAGE);
             if (payload.sid) await this.sessions?.assertOpen(payload.sid, payload.role, { username: payload.username, campaignId: campaignId! });
+            // La cuenta es de coordinador y el pase de líder (cambió de vista): solo mientras el Admin le tenga prendido
+            // «Mis Líderes». Antes la regla estaba solo en la pantalla (hallazgo n.º 78)
+            if (payload.role === 'leader' && account.role === 'coordinator') {
+                const [row] = await this.dataSource.query(
+                    `SELECT "showLeaders" FROM "${schemaFor(campaignId!)}".coordinators WHERE "personCedula" = $1`,
+                    [payload.personCedula],
+                );
+                if (row && !row.showLeaders) throw new UnauthorizedException(LEADER_VIEW_OFF);
+            }
         }
 
         // El coordinador: qué le dejó ver el Admin (ver coordinatorRouteAllowed en RolesGuard)

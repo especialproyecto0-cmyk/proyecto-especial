@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Req, Res, ForbiddenException, UseInterceptors, UploadedFile, BadRequestException, Optional } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { LeadersService } from './leaders.service.js';
+import { AffiliateRemovalsService } from '../affiliates/affiliate-removals.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -24,6 +25,7 @@ export class LeadersController {
   constructor(
     private readonly leadersService: LeadersService,
     @Optional() private readonly dataVersions?: DataVersions,
+    @Optional() private readonly removals?: AffiliateRemovalsService,
   ) {}
 
   @Get()
@@ -46,8 +48,13 @@ export class LeadersController {
 
   @Post()
   @Roles('admin')
-  create(@Body() data: any) {
-    return this.leadersService.create(data);
+  async create(@Req() req: any, @Body() data: any) {
+    return this.leadersService.create(data, { adminName: await this.whoName(req) });
+  }
+
+  // Quien hace algo, con su nombre (queda si vuelve a meter a un afiliado eliminado; n.º 83)
+  private whoName(req: any): Promise<string> {
+    return this.removals?.whoName(req?.user) ?? Promise.resolve(String(req?.user?.username ?? 'Admin'));
   }
 
   // POST /leaders/bulk-upload   (form-data, campo "file", opcionales "sheetName" y "coordinatorCedula")
@@ -56,6 +63,7 @@ export class LeadersController {
   @RecordUpload('leaders')
   @UseInterceptors(UploadFile())
   async bulkUpload(
+    @Req() req: any,
     @UploadedFile() file: Express.Multer.File,
     @Body('sheetName') sheetName?: string,
     // Si el frontend eligió un Coordinador de antemano, se aplica a TODAS las
@@ -88,7 +96,7 @@ export class LeadersController {
       coordinatorCedula: fixedCoordinatorCedula || String(row['COORDINA'] ?? row['CC COORDINADOR'] ?? '').trim(),
     }));
 
-    return this.leadersService.bulkCreate(rows);
+    return this.leadersService.bulkCreate(rows, await this.whoName(req));
   }
 
   // PATCH /leaders/:cedula/review-status   body: { "reviewStatus": "approved" }

@@ -283,6 +283,44 @@ describe('PedagogyService', () => {
       expect(where[1].personCedula.value).toEqual(['lider-9']);
     });
 
+    // n.º 180: recibía la ficha entera del líder y de su coordinador, y el usuario de quien los digitó
+    it('getMyLeaders manda solo lo que usa su pantalla (nombre, celular, dirección y ubicación)', async () => {
+      const { service, assignmentsRepository, leadersRepository, leaderAssignmentsRepository } = buildService();
+      vi.mocked(assignmentsRepository.find).mockResolvedValue([{ coordinatorCedula: 'coord-1' } as any]);
+      vi.mocked(leaderAssignmentsRepository.find).mockResolvedValue([]);
+      const person = (cedula: string) => ({
+        cedula,
+        firstName: 'ANA',
+        lastName: 'RUIZ',
+        phone: '3001112233',
+        phone2: '3009998877',
+        email: 'ana@correo.co',
+        birthDate: '1980-01-02',
+        sex: 'F',
+        address: 'CALLE 1 # 2-3',
+        neighborhood: 'CENTRO',
+        lat: 4.6,
+        lng: -74.1,
+        geoPrecision: 'exacta',
+        restoredBy: 'jorge.super',
+      });
+      vi.mocked(leadersRepository.find).mockResolvedValue([
+        {
+          personCedula: 'lider-1',
+          coordinatorCedula: 'coord-1',
+          pedagogyStatus: null,
+          enteredBy: 'dig.ana',
+          person: person('lider-1'),
+          coordinator: { personCedula: 'coord-1', enteredBy: 'dig.luis', person: person('coord-1') },
+        } as any,
+      ]);
+      const [leader] = await service.getMyLeaders('ped-1');
+      const text = JSON.stringify(leader);
+      for (const extra of ['ana@correo.co', '1980-01-02', '3009998877', 'dig.ana', 'dig.luis', 'jorge.super', '"sex"']) expect(text).not.toContain(extra);
+      expect(leader.person).toMatchObject({ firstName: 'ANA', phone: '3001112233', address: 'CALLE 1 # 2-3', lat: 4.6, lng: -74.1 });
+      expect(leader.coordinator?.person).toEqual({ cedula: 'coord-1', firstName: 'ANA', lastName: 'RUIZ', phone: '3001112233' });
+    });
+
     it('getMyLeaders sin nada asignado no consulta líderes', async () => {
       const { service, assignmentsRepository, leadersRepository } = buildService();
       vi.mocked(assignmentsRepository.find).mockResolvedValue([]);

@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException, Optional } from '@nestjs/common';
 import { EntryOptions, enteredByColumns, entryHow, fillMissingPersonFields } from '../shared/entry-options.js';
 import { MovementsService } from '../movements/movements.service.js';
+import { AffiliateRemovalsService } from '../affiliates/affiliate-removals.service.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Leader } from './leader.entity.js';
@@ -65,6 +66,8 @@ export class LeadersService {
     private readonly affiliatesRepository: Repository<Affiliate>,
     // «Movimientos» de la campaña (ver ADR 0010)
     @Optional() private readonly movements?: MovementsService,
+    // El rastro de los afiliados eliminados (ver más abajo, n.º 83)
+    @Optional() private readonly removals?: AffiliateRemovalsService,
   ) {}
 
   findAll(): Promise<Leader[]> {
@@ -170,6 +173,10 @@ export class LeadersService {
 
     const how = entryHow(opts);
     const who = opts.enteredBy?.name ?? opts.adminName ?? null;
+    // Si se había eliminado como afiliado, con esto volvió: queda quién y cómo, y lo de un digitador (o un
+    // coordinador) le sale al Admin en «Por revisar», como cualquier afiliado que vuelve (hallazgo n.º 83)
+    if (selfAdded)
+      await this.removals?.markReturned([person.cedula], opts.enteredBy ? 'digitado' : 'admin', who ?? 'Admin', new Date(), !opts.enteredBy || !!opts.seenByAdmin, 'lider');
     if (how && isNew) await this.movements?.countEntry('leader', how, { added: 1 }, who);
     if (how && selfAdded) await this.movements?.countEntry('affiliate', how, { added: 1 }, who);
 
@@ -197,7 +204,8 @@ export class LeadersService {
   // ---- CARGA MASIVA: por LOTES, con SQL directo — ver explicación completa en
   // coordinators.service.ts (mismo patrón, solo cambia la tabla de "padre" a
   // validar: aquí es coordinators, no groups).
-  async bulkCreate(rows: CreateLeaderInput[]): Promise<any[]> {
+  // adminName: quien sube el Excel (queda como quien volvió a meter a un afiliado eliminado)
+  async bulkCreate(rows: CreateLeaderInput[], adminName = 'Admin'): Promise<any[]> {
     const results: any[] = [];
 
     const coordCedulasInRows = [...new Set(rows.map((r) => r.coordinatorCedula).filter(Boolean))];
@@ -246,7 +254,7 @@ export class LeadersService {
 
     for (let i = 0; i < dedupedRows.length; i += BATCH_SIZE) {
       const batch = dedupedRows.slice(i, i + BATCH_SIZE);
-      await this.processBatch(batch, results);
+      await this.processBatch(batch, results, adminName);
     }
 
     return results;
@@ -254,7 +262,7 @@ export class LeadersService {
 
   // batch ya viene sin coordinador inválido y sin cédulas repetidas (bulkCreate
   // lo resuelve una sola vez sobre TODO el archivo).
-  private async processBatch(batch: CreateLeaderInput[], results: any[]): Promise<void> {
+  private async processBatch(batch: CreateLeaderInput[], results: any[], adminName = 'Admin'): Promise<void> {
     if (batch.length === 0) return;
 
     const cedulas = batch.map((r) => r.cedula);
@@ -367,6 +375,8 @@ export class LeadersService {
     // nuevos de verdad no hay nada que reconectar y no vale la pena hacer esperar la carga
     if (selfAdded.size > 0) {
       this.reconnectSelfPhotos([...selfAdded]).catch((err) => console.warn('Reconectar fotos de los líderes tras la carga falló:', safeError(err)));
+      // Los que se habían eliminado como afiliados: volvieron por el Excel del Admin (n.º 83)
+      await this.removals?.markReturned([...selfAdded], 'admin', adminName, new Date(), true, 'lider');
     }
 
     batch.forEach((row) => {

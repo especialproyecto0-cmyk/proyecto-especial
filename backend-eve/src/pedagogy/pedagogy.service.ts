@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { leaderVisitPhotoKey, photoUploadTicket, photoViewUrl } from '../storage/photo-storage.js';
 import { Leader, PedagogyStatus } from '../leaders/leader.entity.js';
+import { fieldLeader, type FieldLeader } from '../people/field-people.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import { PedagogyNote } from './pedagogy-note.entity.js';
 import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
@@ -223,7 +224,8 @@ export class PedagogyService {
   // Líderes que le tocan a este Pedagogo — todos los de sus Coordinadores
   // asignados más los que le asignaron sueltos, con su último estado de
   // pedagogía (una sola consulta: un líder que esté por los dos lados sale una vez).
-  async getMyLeaders(pedagogoCedula: string): Promise<Leader[]> {
+  // Solo lo que usa su pantalla, con la ubicación para su mapa (ver field-people.ts; n.º 180)
+  async getMyLeaders(pedagogoCedula: string): Promise<FieldLeader[]> {
     const [coordinatorCedulas, leaderCedulas] = await Promise.all([
       this.getAssignedCoordinatorCedulas(pedagogoCedula),
       this.getAssignedLeaderCedulas(pedagogoCedula),
@@ -234,11 +236,12 @@ export class PedagogyService {
     ];
     if (where.length === 0) return [];
 
-    return this.leadersRepository.find({
+    const leaders = await this.leadersRepository.find({
       where,
       relations: ['person', 'coordinator', 'coordinator.person'],
       order: { person: { firstName: 'ASC', lastName: 'ASC' } },
     });
+    return leaders.map((l) => fieldLeader(l, true));
   }
 
   // Mismo mapa que ve el Pedagogo (leaders + su dirección geocodificada), pero

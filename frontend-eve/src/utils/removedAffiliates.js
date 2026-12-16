@@ -34,6 +34,7 @@ export const HOW_OPTIONS = [
   { value: 'excel', label: 'Excel del Admin' },
   { value: 'manual', label: 'A mano por el Admin' },
   { value: 'libreta', label: 'Desde la libreta del Visor' },
+  { value: 'lider', label: 'Registrado como líder' },
 ]
 export const REASON_FILTER_OPTIONS = [...REMOVAL_REASON_OPTIONS, { value: 'none', label: 'Sin motivo' }]
 

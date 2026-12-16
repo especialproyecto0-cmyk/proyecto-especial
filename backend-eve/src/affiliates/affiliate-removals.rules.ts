@@ -29,6 +29,7 @@ const REASONS: RemovalReason[] = [
 ];
 const SOURCES: RemovalSource[] = ['pedagogia', 'ficha', 'lista', 'otra_vez'];
 export const RETURN_HOWS: ReturnHow[] = [
+  'lider',
   'directo',
   'planilla',
   'coordinador',
@@ -44,6 +45,7 @@ export const RETURN_HOW_TEXT: Record<ReturnHow, string> = {
   excel: 'Excel del Admin',
   manual: 'A mano por el Admin',
   libreta: 'Desde la libreta del Visor',
+  lider: 'Registrado como líder',
 };
 
 export interface RemovalsQuery {

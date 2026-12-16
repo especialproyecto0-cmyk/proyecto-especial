@@ -180,8 +180,8 @@ export class UsersService {
   // quitaron el acceso, lo suspendieron o le cambiaron la contraseña, así que
   // debe ser lo más rápida posible. null = ya no tiene cuenta.
   // helperOf: el coordinador de un Ayudante (ver CoordinatorHelpersService)
-  sessionState(username: string): Promise<Pick<User, 'id' | 'suspendedAt' | 'sessionVersion' | 'accessUntil' | 'helperOf' | 'transportPointId'> | null> {
-    return this.usersRepository.findOne({ where: { username }, select: ['id', 'suspendedAt', 'sessionVersion', 'accessUntil', 'helperOf', 'transportPointId'] });
+  sessionState(username: string): Promise<Pick<User, 'id' | 'role' | 'suspendedAt' | 'sessionVersion' | 'accessUntil' | 'helperOf' | 'transportPointId'> | null> {
+    return this.usersRepository.findOne({ where: { username }, select: ['id', 'role', 'suspendedAt', 'sessionVersion', 'accessUntil', 'helperOf', 'transportPointId'] });
   }
 
   private normalizeUsernamePart(raw: string): string {

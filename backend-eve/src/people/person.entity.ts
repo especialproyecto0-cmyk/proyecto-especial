@@ -108,7 +108,9 @@ export class Person {
   @Column({ type: 'text', nullable: true })
   restoredFrom: string | null
 
-  @Column({ type: 'text', nullable: true })
+  // Nunca sale en las respuestas (select: false): en lo restaurado antes del 27 nov aquí quedó el usuario del Super
+  // Admin, y las listas y la búsqueda lo devolvían tal cual. La ficha dice «Soporte de EVE» (hallazgos n.º 84 y 119)
+  @Column({ type: 'text', nullable: true, select: false })
   restoredBy: string | null
 
   // Antes de guardar: una fecha de nacimiento que no es fecha responde «no es válida»

@@ -8,9 +8,11 @@ import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { PedagogyNote } from '../pedagogy/pedagogy-note.entity.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { AffiliatesModule } from '../affiliates/affiliates.module.js';
 
 @Module({
-  imports: [TenantDbModule.forFeature([Leader, Person, Coordinator, PedagogyNote, Affiliate]), AuthModule],
+  // AffiliatesModule: el rastro de eliminados (un líder nuevo vuelve a ser su propio afiliado; n.º 83)
+  imports: [TenantDbModule.forFeature([Leader, Person, Coordinator, PedagogyNote, Affiliate]), AuthModule, AffiliatesModule],
   controllers: [LeadersController],
   providers: [LeadersService],
   exports: [LeadersService],

@@ -1,7 +1,7 @@
 import { Injectable, Logger, Optional, OnModuleInit, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PedagogoLocation, pedagogoLocation } from '../pedagogy/pedagogo-location.js';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { photoThumbUrl, photoUploadTicket, photoViewUrl, roundPhotoKey } from '../storage/photo-storage.js';
 import { AffiliatePedagogyRound } from './affiliate-pedagogy-round.entity.js';
@@ -14,6 +14,7 @@ import { Leader } from '../leaders/leader.entity.js';
 import { User, PublicUser, publicUser } from '../users/user.entity.js';
 import { AffiliateRemovalsService } from '../affiliates/affiliate-removals.service.js';
 import { cleanIds } from '../shared/id-list.js';
+import { fieldLeader, type FieldLeader } from '../people/field-people.js';
 import { sumInParts } from '../shared/in-parts.js';
 import { namedParams, numberedParams, personFieldCondition, personSearchCondition } from '../people/person-search.js';
 
@@ -96,6 +97,9 @@ export interface NeighborhoodSuggestion {
 }
 
 const SUGGESTION_LIMIT = 50;
+
+// La marca «para eliminar» de otro Pedagogo no se reemplaza ni se quita: solo quien la puso (n.º 75)
+export const FLAGGED_BY_OTHER = 'Otro pedagogo ya lo marcó para eliminar: solo quien lo marcó puede cambiar o quitar la marca';
 
 // Lo más larga que puede ser la explicación de «Marcar para eliminar» (n.º 63)
 export const FLAG_COMMENT_MAX = 500;
@@ -501,7 +505,8 @@ export class AffiliatePedagogyService implements OnModuleInit {
     return maxByLeader;
   }
 
-  async getMyLeaders(pedagogoCedula: string, roundId: number): Promise<Leader[]> {
+  // Solo lo que usa su pantalla (ver field-people.ts; n.º 182)
+  async getMyLeaders(pedagogoCedula: string, roundId: number): Promise<FieldLeader[]> {
     const assignments = await this.assignmentsRepository.find({ where: { pedagogoCedula, roundId } });
     const leaderCedulas = assignments.map((a) => a.leaderCedula);
     if (leaderCedulas.length === 0) return [];
@@ -519,10 +524,12 @@ export class AffiliatePedagogyService implements OnModuleInit {
     // con el mismo nombre de propiedad "person" en dos niveles — eso traía mal
     // el nombre del coordinador en el front) — el volumen es chico (líderes de
     // un solo pedagogo), así que no pesa nada.
-    return leaders.sort((a, b) => {
-      const coordCompare = fullNameOf(a.coordinator?.person).localeCompare(fullNameOf(b.coordinator?.person));
-      return coordCompare !== 0 ? coordCompare : fullNameOf(a.person).localeCompare(fullNameOf(b.person));
-    });
+    return leaders
+      .sort((a, b) => {
+        const coordCompare = fullNameOf(a.coordinator?.person).localeCompare(fullNameOf(b.coordinator?.person));
+        return coordCompare !== 0 ? coordCompare : fullNameOf(a.person).localeCompare(fullNameOf(b.person));
+      })
+      .map((l) => fieldLeader(l));
   }
 
   // Verifica que este líder esté asignado a este pedagogo EN esta ronda — sin
@@ -625,6 +632,9 @@ export class AffiliatePedagogyService implements OnModuleInit {
       throw new NotFoundException('Afiliado no encontrado');
     }
     await this.assertPedagogoCanAccessLeaderInRound(pedagogoCedula, roundId, affiliate.leaderCedula);
+    if (affiliate.pedagogyFlaggedByCedula && affiliate.pedagogyFlaggedByCedula !== pedagogoCedula) {
+      throw new ForbiddenException(FLAGGED_BY_OTHER);
+    }
 
     const hasPhotoThisRound = await this.photosRepository.existsBy({ roundId, affiliateCedula });
     if (hasPhotoThisRound) {
@@ -632,13 +642,21 @@ export class AffiliatePedagogyService implements OnModuleInit {
     }
 
     const flaggedAt = new Date();
-    await this.affiliatesRepository.update(affiliateCedula, {
-      pedagogyFlagReason: reason,
-      pedagogyFlagComment: trimmedComment,
-      pedagogyFlaggedAt: flaggedAt,
-      pedagogyFlaggedByCedula: pedagogoCedula,
-      pedagogyFlaggedRoundId: roundId,
-    });
+    // Solo si no tiene marca o es la suya, en el mismo guardado: si otro lo marcó mientras tanto, no se pisa
+    const saved = await this.affiliatesRepository.update(
+      [
+        { personCedula: affiliateCedula, pedagogyFlaggedByCedula: IsNull() },
+        { personCedula: affiliateCedula, pedagogyFlaggedByCedula: pedagogoCedula },
+      ],
+      {
+        pedagogyFlagReason: reason,
+        pedagogyFlagComment: trimmedComment,
+        pedagogyFlaggedAt: flaggedAt,
+        pedagogyFlaggedByCedula: pedagogoCedula,
+        pedagogyFlaggedRoundId: roundId,
+      },
+    );
+    if (!saved.affected) throw new ForbiddenException(FLAGGED_BY_OTHER);
     // Espejo en affiliate_pedagogy_flags (ver esa entidad) — sobrevive si el
     // Afiliado se borra, para que la marca se reconecte sola si esa cédula se
     // vuelve a subir (AffiliatesService.reconnectPedagogyFlags).
@@ -659,21 +677,26 @@ export class AffiliatePedagogyService implements OnModuleInit {
     if (affiliate.pedagogyFlaggedByCedula !== pedagogoCedula) {
       throw new ForbiddenException('Solo el Pedagogo que lo marcó puede desmarcarlo');
     }
-    await this.clearFlag(affiliateCedula);
+    await this.clearFlag(affiliateCedula, pedagogoCedula);
     return { unflagged: true };
   }
 
-  private async clearFlag(affiliateCedula: string): Promise<void> {
-    await this.affiliatesRepository.update(affiliateCedula, {
-      pedagogyFlagReason: null,
-      pedagogyFlagComment: null,
-      pedagogyFlaggedAt: null,
-      pedagogyFlaggedByCedula: null,
-      pedagogyFlaggedRoundId: null,
-    });
+  // by: solo si la marca es de ese Pedagogo (al desmarcar); sin él, la que haya (al subir la foto, etc.)
+  private async clearFlag(affiliateCedula: string, by?: string): Promise<void> {
+    const cleared = await this.affiliatesRepository.update(
+      by ? { personCedula: affiliateCedula, pedagogyFlaggedByCedula: by } : affiliateCedula,
+      {
+        pedagogyFlagReason: null,
+        pedagogyFlagComment: null,
+        pedagogyFlaggedAt: null,
+        pedagogyFlaggedByCedula: null,
+        pedagogyFlaggedRoundId: null,
+      },
+    );
+    if (by && !cleared.affected) throw new ForbiddenException('Solo el Pedagogo que lo marcó puede desmarcarlo');
     // Se quita también el espejo — si no, una futura reconexión (ver
     // flagAffiliate) resucitaría una marca que ya se había quitado a propósito.
-    await this.flagsRepository.delete({ affiliateCedula });
+    await this.flagsRepository.delete(by ? { affiliateCedula, flaggedByCedula: by } : { affiliateCedula });
   }
 
   // ---- Admin: la lista de "marcados para eliminar" (filtrable) ----

@@ -473,6 +473,58 @@ describe('AffiliatePedagogyService — la nota de «Marcar para eliminar»', () 
     return { service, flagsRepository, affiliatesRepository };
   }
 
+  // n.º 182: recibía la ficha entera de sus líderes y coordinadores y los usuarios de quienes los digitaron
+  it('sus líderes: solo nombre, celular y dirección; del coordinador, nombre y celular', async () => {
+    const { service } = build();
+    const assignments = (service as unknown as { assignmentsRepository: { find: ReturnType<typeof vi.fn> } }).assignmentsRepository;
+    assignments.find.mockResolvedValue([{ leaderCedula: 'lider-1', roundId: 1 }]);
+    const leaders = (service as unknown as { leadersRepository: { find: ReturnType<typeof vi.fn> } }).leadersRepository;
+    const person = { cedula: 'x', firstName: 'ANA', lastName: 'RUIZ', phone: '300', phone2: '301', email: 'a@b.co', birthDate: '1980-01-02', sex: 'F', address: 'CALLE 1', lat: 4.6, lng: -74.1 };
+    leaders.find.mockResolvedValue([
+      { personCedula: 'lider-1', coordinatorCedula: 'c-1', enteredBy: 'dig.ana', person, coordinator: { personCedula: 'c-1', enteredBy: 'dig.luis', person } },
+    ]);
+    const [leader] = await service.getMyLeaders('ped-1', 1);
+    const text = JSON.stringify(leader);
+    for (const extra of ['a@b.co', '1980-01-02', '"301"', 'dig.ana', 'dig.luis', '"sex"', '"lat"']) expect(text).not.toContain(extra);
+    expect(leader.person).toMatchObject({ firstName: 'ANA', phone: '300', address: 'CALLE 1' });
+    expect(leader.coordinator?.person).toEqual({ cedula: 'x', firstName: 'ANA', lastName: 'RUIZ', phone: '300' });
+  });
+
+  // n.º 75: un Pedagogo podía reemplazar la marca que otro puso y después quitarla
+  it('la marca de otro Pedagogo no se reemplaza; la propia sí', async () => {
+    const { service, affiliatesRepository, flagsRepository } = build();
+    vi.spyOn(service, 'assertPedagogoCanAccessLeaderInRound').mockResolvedValue(undefined);
+    const photos = (service as unknown as { photosRepository: { existsBy: ReturnType<typeof vi.fn> } }).photosRepository;
+    photos.existsBy.mockResolvedValue(false);
+    vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue({ personCedula: '111', leaderCedula: '50', pedagogyFlaggedByCedula: '800' } as never);
+    await expect(service.flagAffiliate('111', 1, '900', 'otro', null)).rejects.toThrow('Otro pedagogo ya lo marcó');
+    expect(affiliatesRepository.update).not.toHaveBeenCalled();
+    expect(flagsRepository.upsert).not.toHaveBeenCalled();
+
+    // Si otro lo marca mientras tanto (entre leer y guardar), el guardado no lo pisa
+    vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue({ personCedula: '111', leaderCedula: '50', pedagogyFlaggedByCedula: null } as never);
+    vi.mocked(affiliatesRepository.update).mockResolvedValue({ affected: 0 } as never);
+    await expect(service.flagAffiliate('111', 1, '900', 'otro', null)).rejects.toThrow('Otro pedagogo ya lo marcó');
+    expect(flagsRepository.upsert).not.toHaveBeenCalled();
+    const [where] = vi.mocked(affiliatesRepository.update).mock.calls[0];
+    expect(JSON.stringify(where)).toContain('"pedagogyFlaggedByCedula":"900"');
+
+    vi.mocked(affiliatesRepository.update).mockResolvedValue({ affected: 1 } as never);
+    await expect(service.flagAffiliate('111', 1, '900', 'otro', null)).resolves.toEqual({ flagged: true });
+    expect(flagsRepository.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('desmarcar: solo quien marcó, también si la marca cambió de dueño mientras tanto', async () => {
+    const { service, affiliatesRepository, flagsRepository } = build();
+    vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue({ personCedula: '111', pedagogyFlaggedByCedula: '900' } as never);
+    vi.mocked(affiliatesRepository.update).mockResolvedValue({ affected: 0 } as never);
+    await expect(service.unflagAffiliate('111', '900')).rejects.toThrow('Solo el Pedagogo que lo marcó');
+    expect(flagsRepository.delete).not.toHaveBeenCalled();
+    vi.mocked(affiliatesRepository.update).mockResolvedValue({ affected: 1 } as never);
+    await expect(service.unflagAffiliate('111', '900')).resolves.toEqual({ unflagged: true });
+    expect(flagsRepository.delete).toHaveBeenCalledWith({ affiliateCedula: '111', flaggedByCedula: '900' });
+  });
+
   it('con más de 500 letras no se guarda, y lo dice', async () => {
     const { service, affiliatesRepository } = build();
     await expect(service.flagAffiliate('111', 1, '900', 'otro', 'x'.repeat(501))).rejects.toThrow(

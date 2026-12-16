@@ -22,6 +22,7 @@ import { Client } from 'pg';
 import * as XLSX from 'xlsx';
 import { campaignSchemas } from './campaign-schemas.js';
 import { matchPlaceKey, normalizePlaceText, isDerivedKey, PlaceCatalogEntry } from '../voting-places/place-match.js';
+import { databaseSsl } from '../shared/database-ssl.js';
 
 const XLSX_PATH = resolve(process.env.XLSX_PATH ?? '../puestos_barranquilla.xlsx');
 const BACKFILL_BATCH = 5000;
@@ -184,7 +185,7 @@ async function main(): Promise<void> {
 
   console.log(`Excel: ${catalogPlaces.length} puestos geocodificados (${XLSX_PATH})`);
 
-  const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+  const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: databaseSsl() });
   await client.connect();
 
   try {

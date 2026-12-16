@@ -1,6 +1,17 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { API_URL, APP_URL, QA_DIR } from '../lib/env.mjs'
@@ -167,6 +178,64 @@ async function s3RemoveNew(before) {
   return fresh.length
 }
 
+// El censo (censo.dbf y divipol.dbf) es uno solo para el servidor de esta máquina: el de la copia usa la misma
+// carpeta y el mismo depósito del simulador, y la prueba del censo sube uno de mentira. Se guarda el que había y
+// se devuelve al final (hallazgo n.º 155). Si no había, se quita el de mentira.
+const CENSUS_DIR = join(BACKEND, 'uploads', 'census')
+const CENSUS_FILES = ['censo.dbf', 'divipol.dbf']
+const BACKUPS_BUCKET = serverEnv.S3_BUCKET_RESPALDOS?.trim()
+function censusS3() {
+  if (!S3_ON || !BACKUPS_BUCKET) return null
+  const require = createRequire(join(BACKEND, 'package.json'))
+  const aws = require('@aws-sdk/client-s3')
+  const client = new aws.S3Client({
+    region: serverEnv.AWS_REGION,
+    credentials: { accessKeyId: serverEnv.AWS_ACCESS_KEY_ID, secretAccessKey: serverEnv.AWS_SECRET_ACCESS_KEY },
+    endpoint: serverEnv.S3_ENDPOINT,
+    forcePathStyle: true,
+  })
+  return { client, aws }
+}
+async function saveCensus(dir) {
+  const saved = { dir, disk: {}, cloud: {} }
+  mkdirSync(join(dir, 'censo'), { recursive: true })
+  for (const name of CENSUS_FILES) {
+    const from = join(CENSUS_DIR, name)
+    saved.disk[name] = existsSync(from)
+    if (saved.disk[name]) copyFileSync(from, join(dir, 'censo', name))
+  }
+  const s3 = censusS3()
+  if (s3) {
+    for (const name of CENSUS_FILES) {
+      try {
+        const got = await s3.client.send(new s3.aws.GetObjectCommand({ Bucket: BACKUPS_BUCKET, Key: `censo/${name}` }))
+        saved.cloud[name] = Buffer.from(await got.Body.transformToByteArray())
+      } catch {
+        saved.cloud[name] = null // no estaba
+      }
+    }
+  }
+  return saved
+}
+async function restoreCensus(saved) {
+  if (!saved) return
+  for (const name of CENSUS_FILES) {
+    const to = join(CENSUS_DIR, name)
+    if (saved.disk[name]) copyFileSync(join(saved.dir, 'censo', name), to)
+    else rmSync(to, { force: true })
+    rmSync(`${to}.llegando`, { force: true })
+  }
+  const s3 = censusS3()
+  if (s3) {
+    for (const name of CENSUS_FILES) {
+      if (!(name in saved.cloud)) continue
+      const Key = `censo/${name}`
+      if (saved.cloud[name]) await s3.client.send(new s3.aws.PutObjectCommand({ Bucket: BACKUPS_BUCKET, Key, Body: saved.cloud[name] }))
+      else await s3.client.send(new s3.aws.DeleteObjectCommand({ Bucket: BACKUPS_BUCKET, Key }))
+    }
+  }
+}
+
 function runTests(name, args, env) {
   console.log(`\n━━ ${name} ━━`)
   const started = Date.now()
@@ -187,6 +256,7 @@ const copy = `${COPY_PREFIX}${Date.now()}`
 const copyUrl = withDb(SOURCE_DB, copy)
 let backupDir = null
 let photosBefore = null
+let censusBefore = null
 let interrupted = false
 let ok = false
 
@@ -227,6 +297,12 @@ async function cleanup() {
   }
   await new Promise((r) => setTimeout(r, 1500))
   sh('dropdb', ['--maintenance-db', SOURCE_DB, '--if-exists', '--force', copy], { quiet: true })
+  try {
+    await restoreCensus(censusBefore)
+    if (censusBefore) console.log('  El censo de esta máquina quedó como estaba.')
+  } catch (err) {
+    console.log(`  ⚠ No se pudo devolver el censo que había: ${err.message}`)
+  }
   if (backupDir) rmSync(backupDir, { recursive: true, force: true })
   try {
     const removed = await s3RemoveNew(photosBefore)
@@ -255,6 +331,7 @@ try {
 
   console.log(`\n1. Copiando la base ${source}…`)
   backupDir = mkdtempSync(join(tmpdir(), 'eve-qa-escribe-'))
+  censusBefore = await saveCensus(backupDir)
   const dump = join(backupDir, 'base.dump')
   sh('pg_dump', ['-Fc', '-f', dump, SOURCE_DB])
   sh('createdb', ['--maintenance-db', SOURCE_DB, copy])

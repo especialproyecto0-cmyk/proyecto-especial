@@ -1,7 +1,8 @@
 import { Controller, Get, Post, UseGuards, UseInterceptors, UploadedFiles, UploadedFile, Body, BadRequestException } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
-import { existsSync, mkdirSync } from 'fs';
+import { existsSync, mkdirSync, renameSync, rmSync } from 'fs';
+import { checkDbfFile, DbfDamagedError } from '../scripts/dbf.js';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { CensusService } from './census.service.js';
@@ -15,6 +16,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const CENSUS_DIR = join(__dirname, '..', '..', 'uploads', 'census');
+// Lo que va llegando, antes de revisarlo
+const ARRIVING = '.llegando';
 if (!existsSync(CENSUS_DIR)) {
     mkdirSync(CENSUS_DIR, { recursive: true });
 }
@@ -60,9 +63,11 @@ export class CensusController {
                 storage: diskStorage({
                     destination: CENSUS_DIR,
                     filename: (req, file, callback) => {
-                        // Nombre fijo según el campo, sin importar cómo se llame el archivo original
+                        // Nombre fijo según el campo, sin importar cómo se llame el archivo original. Llega con
+                        // otro nombre y pasa al de siempre solo si está bien (ver uploadFiles): uno dañado no borra
+                        // el que ya estaba
                         const fixedName = file.fieldname === 'censoFile' ? 'censo.dbf' : 'divipol.dbf';
-                        callback(null, fixedName);
+                        callback(null, `${fixedName}${ARRIVING}`);
                     },
                 }),
             },
@@ -72,6 +77,21 @@ export class CensusController {
         if (!files.censoFile && !files.divipolFile) {
             throw new BadRequestException('No se recibió ningún archivo');
         }
+        // La cabecera de cada uno, contra su tamaño real (n.º 87). Si uno está dañado no se guarda ninguno
+        const arrived = [
+            files.censoFile && { label: 'Censo.DBF', name: 'censo.dbf' },
+            files.divipolFile && { label: 'divipol.DBF', name: 'divipol.dbf' },
+        ].filter(Boolean) as Array<{ label: string; name: string }>;
+        for (const f of arrived) {
+            try {
+                checkDbfFile(join(CENSUS_DIR, `${f.name}${ARRIVING}`));
+            } catch (err) {
+                for (const g of arrived) rmSync(join(CENSUS_DIR, `${g.name}${ARRIVING}`), { force: true });
+                if (err instanceof DbfDamagedError) throw new BadRequestException(`${f.label}: ${err.message} No se guardó ningún archivo.`);
+                throw err;
+            }
+        }
+        for (const f of arrived) renameSync(join(CENSUS_DIR, `${f.name}${ARRIVING}`), join(CENSUS_DIR, f.name));
         // Del disco se copian a Amazon (el disco de Railway se borra en cada
         // despliegue, ver census-files.ts). Censo.DBF llega a disco
         // (diskStorage, streamed) — de ahí la importación a census_records

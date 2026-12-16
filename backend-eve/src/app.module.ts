@@ -35,6 +35,7 @@ import { NotebookModule } from './notebook/notebook.module.js';
 import { MovementsModule } from './movements/movements.module.js';
 import { SensitiveLogModule } from './sensitive-log/sensitive-log.module.js';
 import { SecurityCodeModule } from './tenancy/security-code.module.js';
+import { databaseSsl } from './shared/database-ssl.js';
 
 @Module({
   imports: [
@@ -46,9 +47,9 @@ import { SecurityCodeModule } from './tenancy/security-code.module.js';
       // tienen su propia conexión (ver tenancy/tenancy.service.ts).
       entities: GLOBAL_ENTITIES,
       synchronize: true, // igual que con SQLite: arma/actualiza las tablas solo, según las entidades
-      // Railway (y la mayoría de Postgres en la nube) exige conexión SSL, pero con
-      // un certificado que Node no reconoce por defecto — esto le dice que confíe igual.
-      ssl: { rejectUnauthorized: false },
+      // Railway (y la mayoría de Postgres en la nube) exige conexión SSL, con un certificado que Node no reconoce
+      // por defecto: con DATABASE_CA_CERT se revisa; sin él, se confía igual (ver database-ssl.ts, n.º 98)
+      ssl: databaseSsl(),
       // Sube el número de conexiones simultáneas que se pueden abrir a la vez.
       // Necesario para que las cargas masivas (que ahora procesan 20 filas en
       // paralelo) tengan suficientes conexiones disponibles y no se queden

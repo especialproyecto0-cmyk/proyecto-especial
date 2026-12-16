@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { EMPTY, Observable, Subject, filter, finalize, interval, map, merge, takeUntil, timer } from 'rxjs';
 import { Client } from 'pg';
 import { randomUUID } from 'node:crypto';
+import { databaseSsl } from '../shared/database-ssl.js';
 
 // Avisos al instante de Transporte (ver docs/adr/0004): cuando un punto
 // entrega un carro, pide carros o el admin responde, las pantallas abiertas se
@@ -65,7 +66,7 @@ export class TransportEventsService implements OnModuleInit, OnModuleDestroy {
 
   private async listen() {
     try {
-      const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+      const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: databaseSsl() });
       client.on('notification', (msg) => {
         if (msg.channel !== CHANNEL || !msg.payload) return;
         try {

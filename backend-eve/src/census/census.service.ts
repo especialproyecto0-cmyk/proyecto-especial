@@ -9,7 +9,7 @@ import { VotingPlace } from '../voting-places/voting-place.entity.js';
 import { CensusExtraRecord } from './census-extra-record.entity.js';
 import { CensusRecord } from './census-record.entity.js';
 import { matchPlaceKey, normalizePlaceText, isDerivedKey, PlaceCatalogEntry } from '../voting-places/place-match.js';
-import { readDbfRecords } from '../scripts/dbf.js';
+import { checkDbfFile, DbfDamagedError, readDbfRecords } from '../scripts/dbf.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { InMemoryJobs, Jobs, PlatformJobs } from '../jobs/platform-jobs.service.js';
 import { censusFileInfo, ensureCensusFile, saveCensusFile } from './census-files.js';
@@ -145,7 +145,8 @@ export class CensusService {
     // que se importe completo.
     private async importCensoToDb(): Promise<void> {
         const runId = `${Date.now()}`;
-        const progress = { imported: 0, total: (await DBFFile.open(CENSO_PATH)).recordCount, duplicates: 0 };
+        // La cabecera, revisada contra el tamaño del archivo (n.º 87)
+        const progress = { imported: 0, total: checkDbfFile(CENSO_PATH).recordCount, duplicates: 0 };
         await this.jobs.progress(CENSO_JOB, progress);
 
         let affiliateCedulas: Set<string> | null = null;
@@ -242,6 +243,18 @@ export class CensusService {
         }
     }
 
+    // divipol.DBF con la cabecera revisada antes (un archivo alterado dejaba al lector trabajando sin parar o sin
+    // memoria; hallazgo n.º 87)
+    private async readDivipol() {
+        try {
+            checkDbfFile(DIVIPOL_PATH);
+        } catch (err) {
+            if (err instanceof DbfDamagedError) throw new BadRequestException(`divipol.DBF: ${err.message}`);
+            throw err;
+        }
+        return (await DBFFile.open(DIVIPOL_PATH)).readRecords();
+    }
+
     private normalizeCode(value: any, width: number): string {
         const num = parseInt(String(value ?? '0'), 10);
         return String(isNaN(num) ? 0 : num).padStart(width, '0');
@@ -292,8 +305,7 @@ export class CensusService {
         }
 
         // ---- Paso 1: armar el índice de puestos de votación (divipol.dbf) ----
-        const divipolFile = await DBFFile.open(DIVIPOL_PATH);
-        const divipolRecords = await divipolFile.readRecords();
+        const divipolRecords = await this.readDivipol();
 
         const divipolIndex = new Map<string, any>();
         for (const record of divipolRecords) {
@@ -604,8 +616,7 @@ export class CensusService {
     // quedar la localidad; crossAffiliates() resuelve la suya de nuevo con el
     // divipol.dbf que esté cargado EN ESE MOMENTO (puede ser otro más nuevo).
     private async buildDivipolLocalityIndex(): Promise<Map<string, string | null>> {
-        const divipolFile = await DBFFile.open(DIVIPOL_PATH);
-        const divipolRecords = await divipolFile.readRecords();
+        const divipolRecords = await this.readDivipol();
         const index = new Map<string, string | null>();
         for (const record of divipolRecords) {
             const key = `${normalizePlaceText(this.dbfText(record.DIVNOMMUN))}|${normalizePlaceText(this.dbfText(record.DIVNOMPUE))}`;

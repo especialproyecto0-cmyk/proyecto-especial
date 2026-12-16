@@ -7,7 +7,7 @@ import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { VotingPlace } from '../voting-places/voting-place.entity.js';
 import { CensusExtraRecord } from './census-extra-record.entity.js';
 import { CensusRecord } from './census-record.entity.js';
-import { readDbfRecords } from '../scripts/dbf.js';
+import { checkDbfFile, readDbfRecords } from '../scripts/dbf.js';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { tenantStorage } from '../tenancy/tenant-context.js';
 import { CENSUS_OFF_MESSAGE } from './census-switch.js';
@@ -20,7 +20,7 @@ vi.mock('fs', async (importOriginal) => {
   return { ...actual, existsSync: vi.fn(), statSync: vi.fn() };
 });
 vi.mock('dbffile', () => ({ DBFFile: { open: vi.fn() } }));
-vi.mock('../scripts/dbf.js', () => ({ readDbfRecords: vi.fn() }));
+vi.mock('../scripts/dbf.js', () => ({ readDbfRecords: vi.fn(), checkDbfFile: vi.fn(), DbfDamagedError: class DbfDamagedError extends Error {} }));
 
 function fluentSelectBuilder(rows: any[]) {
   return { select: vi.fn().mockReturnThis(), getRawMany: vi.fn().mockResolvedValue(rows) };
@@ -56,6 +56,7 @@ function buildService(options: {
   const service = new CensusService(affiliatesRepository, votingPlacesRepository, extraRecordsRepository, censusRecordsRepository);
   return {
     service,
+    affiliatesRepository,
     affiliatesManagerQuery,
     votingPlacesManagerQuery,
     extraRecordsRepository,
@@ -207,11 +208,16 @@ describe('CensusService', () => {
 
   describe('importación de censo.dbf a la base de datos', () => {
     it('startCensoImport() no deja arrancar una segunda corrida mientras la primera sigue en curso', async () => {
-      let resolveOpen!: (value: { recordCount: number }) => void;
-      vi.mocked(DBFFile.open).mockReturnValue(new Promise((resolve) => { resolveOpen = resolve as never; }) as never);
+      // La primera se queda leyendo los afiliados hasta que la prueba la suelte
+      let release!: (rows: unknown[]) => void;
+      vi.mocked(checkDbfFile).mockReturnValue({ recordCount: 0 } as never);
       vi.mocked(readDbfRecords).mockReturnValue([] as never);
 
-      const { service, censusRecordsRepository } = buildService({ affiliateRows: [] });
+      const { service, censusRecordsRepository, affiliatesRepository } = buildService({ affiliateRows: [] });
+      vi.mocked(affiliatesRepository.createQueryBuilder).mockReturnValue({
+        select: vi.fn().mockReturnThis(),
+        getRawMany: () => new Promise((resolve) => (release = resolve)),
+      } as never);
       vi.mocked(censusRecordsRepository.upsert).mockResolvedValue({} as never);
       vi.mocked(censusRecordsRepository.createQueryBuilder).mockReturnValue({
         delete: vi.fn().mockReturnValue({ where: vi.fn().mockReturnThis(), execute: vi.fn().mockResolvedValue({ affected: 0 }) }),
@@ -224,7 +230,7 @@ describe('CensusService', () => {
       const second = await service.startCensoImport();
       expect(second).toEqual({ started: false });
 
-      resolveOpen({ recordCount: 0 });
+      release([]);
     });
 
     it('no arranca si censo.dbf no se ha subido (ni en disco ni en Amazon)', async () => {
@@ -237,7 +243,7 @@ describe('CensusService', () => {
     });
 
     it('importa las filas con cédula, descarta las que no traen cédula, y borra lo que quedó de una corrida anterior', async () => {
-      vi.mocked(DBFFile.open).mockResolvedValue({ recordCount: 3 } as never);
+      vi.mocked(checkDbfFile).mockReturnValue({ recordCount: 3 } as never);
       vi.mocked(readDbfRecords).mockReturnValue([
         { CENCED: 'A100', CENDEP: 1, CENMUN: 1, CENZON: 1, CENPUE: 1, CENMESA: 5 },
         { CENCED: 'A200', CENDEP: 3, CENMUN: 1, CENZON: 2, CENPUE: 10, CENMESA: '' },
@@ -279,7 +285,7 @@ describe('CensusService', () => {
     });
 
     it('una cédula repetida en el archivo: se queda la última y la importación sigue, y dice cuántas', async () => {
-      vi.mocked(DBFFile.open).mockResolvedValue({ recordCount: 4 } as never);
+      vi.mocked(checkDbfFile).mockReturnValue({ recordCount: 4 } as never);
       vi.mocked(readDbfRecords).mockReturnValue([
         { CENCED: 'A100', CENDEP: 1, CENMUN: 1, CENZON: 1, CENPUE: 1, CENMESA: 5 },
         { CENCED: 'A200', CENDEP: 3, CENMUN: 1, CENZON: 2, CENPUE: 10, CENMESA: 2 },
@@ -305,7 +311,7 @@ describe('CensusService', () => {
     });
 
     it('sin CENSO_FULL, descarta cédulas del censo que no son afiliados (para no llenar el disco de un plan gratis)', async () => {
-      vi.mocked(DBFFile.open).mockResolvedValue({ recordCount: 2 } as never);
+      vi.mocked(checkDbfFile).mockReturnValue({ recordCount: 2 } as never);
       vi.mocked(readDbfRecords).mockReturnValue([
         { CENCED: 'A100', CENDEP: 1, CENMUN: 1, CENZON: 1, CENPUE: 1, CENMESA: 5 }, // afiliado
         { CENCED: 'X999', CENDEP: 1, CENMUN: 1, CENZON: 1, CENPUE: 1, CENMESA: 5 }, // NO es afiliado
